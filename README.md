@@ -5,7 +5,7 @@ Claude Code の個人設定一式。`~/.claude` から symlink で参照させ�
 ## セットアップ
 
 ```bash
-git clone git@github.com:<account>/hir4ta-developer.git ~/Projects/hir4ta-developer
+git clone git@github.com:iroha924/hir4ta-developer.git ~/Projects/hir4ta-developer
 ~/Projects/hir4ta-developer/install.sh
 ```
 
