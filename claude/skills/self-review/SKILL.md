@@ -1,21 +1,21 @@
 ---
 name: self-review
-description: Reviews the current branch's own changes before they go out, in any language or stack. Runs the project's own checks, then launches fresh-context reviewers in parallel (security / conventions / correctness) and adjudicates what they find. Use it when asked to "self-review this", "review my changes", "check this before I push", or when about to open a PR. Works with no PR and no network. Reports findings; changes nothing unless already asked to fix.
+description: 言語・スタックを問わず、現在のブランチの変更を世に出す前にレビューする。プロジェクト自身のチェックを走らせたうえで、まっさらなコンテキストのレビュアーを並列に起動し（セキュリティ / 規約 / 正しさ）、挙がった指摘を裁定する。「セルフレビューして」「変更をレビューして」「push する前に確認して」と言われたとき、あるいは PR を出す直前に使う。PR もネットワークもない状態で動く。報告するだけで、修正まで依頼されていない限り何も変更しない。
 ---
 
-# self-review — review your own branch before it goes out
+# self-review — 自分のブランチを世に出す前にレビューする
 
-A review of work you just did is worth little when the same context that produced it judges it: you already believe the code is right, so you read it looking for confirmation. This skill exists to buy the one thing that cannot be self-supplied — **reviewers that have never seen your reasoning**.
+自分がやったばかりの仕事を、それを生んだのと同じコンテキストが判定しても、得られるものは少ない。コードが正しいと既に信じている以上、確認するつもりで読んでしまうからである。このスキルは、自前では調達できない唯一のもの — **あなたの思考を一度も見ていないレビュアー** — を手に入れるために存在する。
 
-Three properties make it worth the tokens:
+トークンに見合う理由は 3 つある:
 
-- **Fresh context.** Every reviewer is a new agent that gets the diff and nothing else. Not a fork, never the conversation's history, never "here's what I was trying to do".
-- **Reproduction over argument.** A finding that ships with executed output is acted on; one that is only argued gets adjudicated by a fourth agent that tries to refute it.
-- **Evidenced negatives.** "No findings" is only useful when it lists what was actually checked. An unevidenced clean bill is indistinguishable from a reviewer that did nothing.
+- **まっさらなコンテキスト。** すべてのレビュアーは、diff だけを受け取る新規エージェントである。fork ではなく、会話の履歴も渡さず、「何をやろうとしていたか」も渡さない。
+- **論証より再現。** 実行した出力を伴う finding はそのまま対処される。論証しかない finding は、それを反証しにいく 4 体目のエージェントによって裁定される。
+- **根拠のある否定。** 「指摘なし」が役に立つのは、実際に何を確認したかが列挙されているときだけである。根拠のない太鼓判は、何もしなかったレビュアーと見分けがつかない。
 
-It has zero side effects: no commits, no pushes, no state files. It does not decide whether the change may merge — it reports, and you decide.
+副作用は一切ない。コミットも push も状態ファイルもない。変更をマージしてよいかを決めるのはこのスキルではない — 報告するだけで、決めるのはあなたである。
 
-## Step 1 — Scope the review
+## Step 1 — レビュー範囲を決める
 
 ```bash
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "not a git repository"; exit 0; }
@@ -27,117 +27,117 @@ git diff --stat "$merge_base"..HEAD
 git status --porcelain
 ```
 
-- Not a git repository, no resolvable base branch, or an empty diff → say so and stop.
-- The default scope is **committed changes since the merge-base**. If there are uncommitted changes, ask with **AskUserQuestion** whether to include them, presenting the list. Do not decide this yourself: a half-finished edit reviewed as if final produces findings that waste the user's attention.
-- **If they are to be included, commit them first.** Reviewers read a commit range, so uncommitted work is invisible to them.
-- Report the changed files and the diff size, and state the scope explicitly before going further.
+- git リポジトリでない、解決できる base ブランチがない、diff が空 → その旨を述べて終了する。
+- 既定の範囲は **merge-base 以降のコミット済み変更**。未コミットの変更がある場合は、その一覧を提示したうえで **AskUserQuestion** で含めるかどうかを尋ねること。ここを自分で決めないこと。書きかけの編集を完成品としてレビューすると、ユーザーの注意を浪費する findings が出る。
+- **含める場合は、先にコミットすること。** レビュアーはコミット範囲を読むので、未コミットの作業は彼らから見えない。
+- 変更ファイルと diff のサイズを報告し、先へ進む前に範囲を明示すること。
 
-**The tree stays frozen from here until Step 3's results are collected.** Reviewers read the range, but one that also opens a file sees whatever is on disk now. If you must edit, commit and re-run against the new range.
+**ここから Step 3 の結果を回収するまで、ツリーは凍結する。** レビュアーは範囲を読むが、ファイルを開くレビュアーはその時点でディスク上にあるものを見る。どうしても編集が必要なら、コミットして新しい範囲で再実行すること。
 
-## Step 2 — Run the project's own checks first
+## Step 2 — まずプロジェクト自身のチェックを走らせる
 
-These are ground truth: a failing check is a confirmed finding with no LLM judgment involved, and it is far cheaper than any reviewer. **Discover the commands rather than assuming them** — read the manifest and the CI workflow, and prefer what CI actually runs:
+これらは動かぬ事実である。落ちたチェックは LLM の判断を一切介さない確定 finding であり、どのレビュアーよりはるかに安い。**コマンドは想定せず、見つけること** — マニフェストと CI ワークフローを読み、CI が実際に走らせているものを優先する:
 
-| Look in | For |
+| 見る場所 | 探すもの |
 |---|---|
-| `package.json` `scripts` | `lint`, `typecheck`, `test`, `build`, and any project-specific gate |
-| `Makefile`, `justfile`, `Taskfile.yml` | `make check`, `just test`, … |
+| `package.json` の `scripts` | `lint`, `typecheck`, `test`, `build`、およびプロジェクト固有のゲート |
+| `Makefile`, `justfile`, `Taskfile.yml` | `make check`, `just test` など |
 | `Cargo.toml` | `cargo clippy -- -D warnings`, `cargo test` |
 | `pyproject.toml` / `tox.ini` / `noxfile.py` | `ruff`, `mypy`, `pytest` |
 | `go.mod` | `go vet ./...`, `go test ./...`, `golangci-lint run` |
-| `Gemfile`, `mix.exs`, `pom.xml`, `build.gradle`, `composer.json` | that ecosystem's equivalents |
-| `.github/workflows/`, `.gitlab-ci.yml` | **the authoritative list** — CI is what will actually block the change |
+| `Gemfile`, `mix.exs`, `pom.xml`, `build.gradle`, `composer.json` | そのエコシステムの相当物 |
+| `.github/workflows/`, `.gitlab-ci.yml` | **これが正典** — 実際に変更をブロックするのは CI である |
 
-Run the narrowest set that covers the diff, then the full set if the diff is broad. Report each command and its result verbatim; **do not claim a command passed unless you ran it.** If a check cannot run here (missing tool, no network, needs a different OS), say which and why — that goes in the "not covered" list at the end.
+diff をカバーする最小の組み合わせを走らせ、diff が広範なら全体を走らせる。各コマンドとその結果をそのまま報告すること。**走らせていないコマンドを通ったと主張しないこと。** ここで走らせられないチェックがあるなら（ツールがない、ネットワークがない、別の OS が必要）、どれがなぜかを述べること。それは最後の「カバーできていないこと」に入る。
 
-Also grep the changed files for committed secrets, since not every project has a scanner:
+併せて、変更ファイルにコミットされたシークレットがないか grep すること。スキャナを持たないプロジェクトもあるためである:
 
 ```bash
 git diff --name-only "$merge_base"..HEAD | tr '\n' '\0' | xargs -0 grep -nE \
   "AKIA[0-9A-Z]{16}|gh[ps]_[A-Za-z0-9]{36,}|xox[baprs]-[0-9A-Za-z-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(api[_-]?key|secret|password|token)[\"']?[[:space:]]*[:=][[:space:]]*[\"'][A-Za-z0-9_+/-]{16,}[\"']" 2>/dev/null
 ```
 
-A match may be a test fixture — present the matching lines and let the reader judge rather than declaring a leak.
+ヒットしてもテストフィクスチャかもしれない。漏洩と断定せず、該当行を提示して読み手に判断させること。
 
-## Step 3 — Launch reviewers with fresh context
+## Step 3 — まっさらなコンテキストでレビュアーを起動する
 
-Give each reviewer **the commit range and the changed-file list**, never the diff text (it does not fit for a real change) and never why the change was made. They have `Bash` and read the range themselves.
+各レビュアーには **コミット範囲と変更ファイル一覧** を渡す。diff のテキストは渡さない（実際の変更では収まらない）し、なぜその変更をしたのかも渡さない。彼らは `Bash` を持ち、自分で範囲を読む。
 
 ```text
-Agent(review-security,    prompt: "git diff <merge_base>..HEAD ; <changed files>")
-Agent(review-conventions, prompt: "git diff <merge_base>..HEAD ; <changed files>")
-Agent(review-adversarial, prompt: "git diff <merge_base>..HEAD ; <changed files>")
+Agent(review-security,    prompt: "git diff <merge_base>..HEAD ; <変更ファイル>")
+Agent(review-conventions, prompt: "git diff <merge_base>..HEAD ; <変更ファイル>")
+Agent(review-adversarial, prompt: "git diff <merge_base>..HEAD ; <変更ファイル>")
 ```
 
-The three perspectives are independent, so launch them in one message and let them run in parallel.
+3 つの観点は互いに独立しているので、1 つのメッセージで起動して並列に走らせること。
 
-### Scale the pass to the diff
+### diff の規模にパスを合わせる
 
-Three reviewers on a three-line change costs more than it can return. Judge by what the diff touches, not line count alone:
+3 行の変更に 3 体のレビュアーを充てると、得られるものよりコストが上回る。行数だけでなく、diff が何に触れているかで判断すること:
 
-| Diff | Reviewers |
+| diff | レビュアー |
 |---|---|
-| Formatting, comments, a rename, a version bump, docs only | **none** — Step 2 is the whole review. Say so and stop. |
-| One file, one behaviour, no new external boundary | `review-adversarial` only |
-| New logic, a new API/CLI/schema surface, or several modules | all three |
-| Auth, crypto, subprocess execution, path handling, deserialisation, or anything parsing untrusted input | all three, and tell `review-security` which surface to focus on |
+| フォーマット、コメント、リネーム、バージョン上げ、ドキュメントのみ | **なし** — Step 2 がレビューのすべて。その旨を述べて終了する |
+| 1 ファイル、1 つの挙動、新たな外部境界なし | `review-adversarial` のみ |
+| 新規ロジック、新しい API/CLI/スキーマの面、複数モジュール | 3 体すべて |
+| 認証、暗号、サブプロセス実行、パス操作、デシリアライズ、信頼できない入力のパース | 3 体すべて。加えて `review-security` にどの面へ集中するかを伝える |
 
-Set `effort` per reviewer instead of letting all three inherit the session's. Precision holds at low effort, and depth pays unevenly: `review-adversarial` is where an exhaustive sweep earns its cost (`xhigh`), while `review-conventions` largely reads documents and compares them to code (`medium`).
+`effort` は 3 体ともセッションの値を継承させるのではなく、レビュアーごとに設定すること。低い effort でも精度は保たれる一方、深さの効き方は一様ではない。網羅的に掃くコストが報われるのは `review-adversarial`（`xhigh`）であり、`review-conventions` はドキュメントを読んでコードと突き合わせるのが主なので `medium` でよい。
 
-If the project has its **own** review skill or reviewer agents, prefer those — they encode constraints these generic ones cannot know. Use this skill for what the project has not specialised.
+プロジェクトに **独自の** レビュースキルやレビュアーエージェントがあるなら、そちらを優先すること。汎用のものには知り得ない制約が埋め込まれている。このスキルは、プロジェクトが専用化していない部分に使う。
 
-## Step 4 — Collapse duplicates, and fold findings into each other
+## Step 4 — 重複をまとめ、findings を互いに畳み込む
 
-Reviewers run blind to each other, so expect overlap — in practice a few of a dozen findings arrive more than once. Before acting:
+レビュアーは互いを知らずに走るので、重なりが出るのが前提である。実際、十数件の findings のうち数件は複数回挙がってくる。手を付ける前に:
 
-- **Same defect, several reporters** → one entry, noting the corroboration. Independent agreement *raises* confidence; it does not make two findings.
-- **One fix resolves several findings** → say so before fixing anything. Fixes genuinely collapse (removing a redundant validation can settle a documented-order discrepancy at the same time), and missing that produces churn and an inflated diff.
-- **A finding that contradicts another** → keep both and say they conflict. Do not silently pick one.
+- **同じ欠陥を複数が報告** → 1 エントリにまとめ、裏付けが取れている旨を記す。独立した一致は確信度を *上げる* のであって、2 件の finding になるのではない。
+- **1 つの修正で複数の findings が解消する** → 何かを直す前にその旨を述べる。修正は実際に畳み込まれる（冗長な検証を取り除くと、文書化された順序との不一致まで同時に解消する、など）。これを見落とすと手戻りと肥大した diff を生む。
+- **他と矛盾する finding** → 両方残し、矛盾していると述べる。黙って一方を選ばないこと。
 
-## Step 5 — Adjudicate what needs it
+## Step 5 — 必要なものを裁定する
 
-**Send to `review-validator` only a HIGH/CRITICAL finding that arrived without a reproduction.** A reviewer that ran the failure and pasted the output has already done this; re-deriving it is duplicated work.
+**`review-validator` に送るのは、再現の伴わない HIGH/CRITICAL の finding だけ。** 失敗を実行して出力を貼ったレビュアーは既にこれを終えている。導出し直すのは二度手間である。
 
 ```text
-Agent(review-validator, prompt: "<one finding: file, line, failure scenario>")
+Agent(review-validator, prompt: "<finding 1 件: ファイル、行、失敗シナリオ>")
 ```
 
-- `valid` → confirmed; carry the reproduction forward
-- `invalid` → drop it, and record a one-line reason under "excluded findings", so the same false positive does not return next round
-- `unsure` → keep it, labelled as unverified, with what would settle it
+- `valid` → 確定。再現を先へ持っていく
+- `invalid` → 落とす。同じ false positive が次回また戻ってこないよう、「除外した findings」に理由を 1 行で記録する
+- `unsure` → 未検証とラベルして残し、何があれば決着するかを添える
 
-A finding whose reporter already reproduced it is confirmed on that evidence — quote the reproduction instead of re-running it. MEDIUM/LOW are not adjudicated; report them with their reporter's confidence.
+報告者が既に再現している finding は、その根拠をもって確定とする — 走らせ直すのではなく再現を引用すること。MEDIUM/LOW は裁定しない。報告者の確信度を添えて報告する。
 
-Then, for every finding you will act on, ask one more question: **is there an existing test aimed at this, and why did it pass?** A test whose fixture filters out before the assertion, or that compares two reads of unchanged data, is its own finding and usually the more durable one.
+続けて、対処するすべての finding についてもう 1 つ問うこと: **これを狙った既存のテストはあるか、あるならなぜ通ったのか。** フィクスチャがアサーションの手前で絞り込んでしまっているテストや、変化しないデータの 2 回の読み取りを比較しているテストは、それ自体が finding であり、多くの場合そちらのほうが持続的である。
 
-## Step 6 — Report
+## Step 6 — 報告する
 
-Lead with the outcome. Then:
+結論から始める。続けて:
 
-1. **Scope** — committed only or including uncommitted, diff size, base branch, and how many reviewers ran and why.
-2. **Step 2 results** — each command and what it returned. Name anything that could not run.
-3. **Findings**, most severe first: file:line, the concrete failure scenario, whether it was reproduced, and confidence. If the host provides a findings-reporting tool, use it once rather than also printing the list as prose.
-4. **Excluded findings** — what was dropped and why (one line each).
-5. **What is not covered.** Be specific: "Windows-only behaviour was not verified on this machine", "no staging credentials, so the payment path is untested", "the linter this project uses is not installed here". Vague completeness claims are worse than a named gap.
-6. **That this skill changed nothing** — no commit, no push.
+1. **範囲** — コミット済みのみか未コミットを含むか、diff のサイズ、base ブランチ、何体のレビュアーを走らせ、それはなぜか。
+2. **Step 2 の結果** — 各コマンドと戻り値。走らせられなかったものは名指しする。
+3. **findings**（深刻度の高い順） — file:line、具体的な失敗シナリオ、再現したかどうか、確信度。ホストが findings 報告用のツールを提供している場合は、それを 1 回使い、同じ内容を散文でも出力しないこと。
+4. **除外した findings** — 何を落としたか、なぜか（各 1 行）。
+5. **カバーできていないこと。** 具体的に書くこと: 「Windows 固有の挙動はこのマシンで検証していない」「staging の認証情報がないため決済経路は未テスト」「このプロジェクトが使う linter がここに入っていない」。曖昧な網羅性の主張は、名指しされた欠落より悪い。
+6. **このスキルは何も変更していないこと** — コミットなし、push なし。
 
-**If the user already asked for the findings to be fixed** — "review and fix", or the review is part of work they told you to finish — report first exactly as above, then continue into the fixes without waiting for another instruction. The report-then-stop default exists so a review never becomes an unrequested rewrite; it is not a reason to ignore an instruction you already have.
+**ユーザーが既に findings の修正まで依頼している場合**（「レビューして直して」、あるいはレビューが、やり切るよう指示された作業の一部である場合）は、まず上記のとおり報告し、次の指示を待たずにそのまま修正へ進むこと。「報告して止まる」という既定は、レビューが頼まれてもいない書き換えに化けるのを防ぐためにある。既に受けている指示を無視する理由ではない。
 
-When fixing: severity order, apply Step 4's folding, and **verify each fix goes red on the pre-fix code** before claiming it works. A fix whose test passes both before and after did not fix anything.
+修正するときは深刻度順に行い、Step 4 の畳み込みを適用し、**各修正が修正前のコードで red になることを確認してから** 動いたと主張すること。修正前後どちらでも通るテストは、何も直していない。
 
-## Hard rules
+## 絶対に守ること
 
-- Never tell a reviewer to be conservative, to report only high-confidence findings, or to filter its own output. Suppression instructions are followed literally and cost real findings; filtering is Step 5's job.
-- Never treat a HIGH finding as confirmed on reasoning alone — either its reporter reproduced it or `review-validator` did.
-- Never invent a finding to look thorough. An empty findings list with an evidenced list of what was checked is a good outcome.
-- Never claim a check passed without running it, and never let a subagent's assertion stand in for output you can see.
-- Never commit, push, open a PR, or write state files as part of the review itself.
+- レビュアーに「控えめにしろ」「確信度の高い findings だけ報告しろ」「自分の出力を絞り込め」と指示しないこと。抑制の指示は文字どおり従われ、実在する findings を失う。絞り込みは Step 5 の仕事である。
+- HIGH の finding を推論だけで確定扱いしないこと。報告者が再現したか、`review-validator` が再現したかのいずれかであること。
+- 網羅的に見せるために finding をでっち上げないこと。何を確認したかの根拠つき一覧が添えられた空の findings リストは、良い結果である。
+- 走らせていないチェックを通ったと主張しないこと。自分の目で見られる出力の代わりに、サブエージェントの主張を据えないこと。
+- レビューそのものの一部として、コミット・push・PR 作成・状態ファイルの書き出しをしないこと。
 
-## Troubleshooting
+## トラブルシューティング
 
-- **"not a git repository"** — run it from inside the repository.
-- **No base branch resolves** — create a local `main`, or set it with `git remote set-head origin -a`, then re-run.
-- **Empty diff** — HEAD is at or behind the base. The changes are probably on another branch or still uncommitted.
-- **A reviewer says the range does not resolve** — it was given a bad range; re-derive `merge_base` and relaunch. Do not let it fall back to reading the working tree.
-- **`review-validator` keeps returning `unsure`** — the environment lacks what the claim needs (another OS, an external service, a forceable race). Report it as unverified and name what would settle it, rather than guessing.
-- **A reviewer's report is enormous** — that is expected for a large diff; the value is in the findings and the evidenced negatives. Summarise for the user, do not paste it.
+- **「not a git repository」** — リポジトリの中から実行すること。
+- **base ブランチが解決しない** — ローカルに `main` を作るか、`git remote set-head origin -a` で設定してから再実行する。
+- **diff が空** — HEAD が base と同じか、それより後ろにある。変更は別のブランチにあるか、まだ未コミットである可能性が高い。
+- **レビュアーが「範囲が解決しない」と言う** — 渡した範囲が不正である。`merge_base` を導出し直して起動し直すこと。作業ツリーを読むほうへフォールバックさせないこと。
+- **`review-validator` が `unsure` を返し続ける** — その主張の検証に必要なもの（別の OS、外部サービス、強制可能な競合状態）が環境にない。推測せず、未検証として報告し、何があれば決着するかを名指しすること。
+- **レビュアーのレポートが巨大** — 大きな diff では想定内である。価値は findings と根拠のある否定にある。ユーザーには要約を伝え、貼り付けないこと。
