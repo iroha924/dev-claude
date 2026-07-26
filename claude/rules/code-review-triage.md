@@ -1,4 +1,4 @@
-# Code Review Triage
+# コードレビューのトリアージ
 
 他者 (人 / AI) からのレビューを受け取った時の triage 原則。CI 上の AI レビュー (Gemini / GPT / Claude 等) も同様。
 
@@ -16,7 +16,7 @@
 - 再現できない、または実 I/O で確認できないなら **判定を保留して user に確認**を仰ぐ
 - 「自分が正しいはず」で押し切らない
 
-## Cyclic false positive
+## 繰り返される false positive
 
 - AI レビューワーが同じ false positive を 2 回以上指摘する場合、PR コメントで明示的に反論を残す (training cutoff / 実証ログ / 一次ソース URL を引用)
 - 無視するだけだと、reviewer が更新された次回 / 別 reviewer が同じ指摘を繰り返す

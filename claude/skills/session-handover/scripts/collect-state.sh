@@ -95,12 +95,12 @@ echo "}"
 # 人間向けサマリを stderr へ
 {
   echo ""
-  echo "=== Collected Project State ==="
-  echo "Target: $(pwd)"
+  echo "=== 収集したプロジェクト状態 ==="
+  echo "対象: $(pwd)"
   if git rev-parse --git-dir > /dev/null 2>&1; then
-    echo "Branch: $(git branch --show-current 2>/dev/null)"
-    echo "Behind origin: $(git rev-list --count HEAD..origin/$(git branch --show-current) 2>/dev/null || echo N/A)"
-    echo "Uncommitted files: $(git status --short 2>/dev/null | wc -l | tr -d ' ')"
+    echo "ブランチ: $(git branch --show-current 2>/dev/null)"
+    echo "origin からの遅れ: $(git rev-list --count HEAD..origin/$(git branch --show-current) 2>/dev/null || echo N/A)"
+    echo "未コミットファイル数: $(git status --short 2>/dev/null | wc -l | tr -d ' ')"
   fi
   echo "==============================="
 } 1>&2

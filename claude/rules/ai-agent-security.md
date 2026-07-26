@@ -12,7 +12,7 @@ paths:
   - ".claude/settings.local.json"
 ---
 
-# AI Agent Security
+# AI エージェントのセキュリティ
 
 コーディングエージェント（Claude Code / GitHub Actions 上の AI / MCP 連携 / webhook 常駐）を**運用する側**のセキュリティ規律。アプリコードの脆弱性ではなく「エージェント基盤そのものが攻撃面になる」問題を扱う。CI / MCP / hooks / settings を触るときにロードされる。
 

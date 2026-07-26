@@ -1,4 +1,4 @@
-# CI Discipline
+# CI の規律
 
 CI workflow を触る / CI 結果を信用する時の原則。
 

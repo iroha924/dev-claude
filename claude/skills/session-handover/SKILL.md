@@ -7,11 +7,11 @@ metadata:
   version: "2.0"
 ---
 
-# Session Handover
+# セッション引き継ぎ
 
 次のセッション（Claude or 開発者）が迷わず再開できる引き継ぎドキュメントを生成・更新する。Why / 却下案 / 失敗を必ず残し、読み順を明示し、追記で履歴を保存する。
 
-## Quick Start
+## クイックスタート
 
 ```
 User: 引き継ぎ作って
@@ -178,7 +178,7 @@ bash ~/.claude/skills/session-handover/scripts/validate.sh <handover-dir>
 - 該当ドキュメントを補強
 - 再度 validate.sh → PASS 確認してからユーザー報告
 
-## Anti-patterns
+## アンチパターン
 
 - ❌ 会話ログをそのままコピー（要点抽出なし）
 - ❌ 「詳細は Slack 参照」で本文空（リンク切れリスク、情報ソースを内包すべき）

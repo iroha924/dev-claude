@@ -179,7 +179,7 @@ plan mode で `src/billing/` を変更すること。
 - ユーザーレベル: `~/.claude/rules/` （全プロジェクト共通）
 - シンボリックリンク対応
 
-### Path-specific Rules
+### パス条件付きルール
 
 ```markdown
 ---

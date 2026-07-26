@@ -3,7 +3,7 @@
 # 「判断」でなく「機構」でレビュー観点数・エージェント tier を決めるための deterministic step。
 # 出典: monopoly-source/.claude/rules/sev-classification.md
 #
-# usage:
+# 使い方:
 #   review-scale.sh [base_ref]         # 既定 base_ref=origin/main。cwd の git repo の diff を見る
 #   review-scale.sh --files "a b c"    # ファイル一覧を直接渡す（設計フェーズ等 diff 前でも使える）
 #
@@ -60,7 +60,7 @@ done <<< "$files"
 
 echo "SEV=${sev}"
 echo "REASON=${reason}"
-echo "FILES=$(printf '%s\n' "$files" | grep -c .) changed"
+echo "FILES=$(printf '%s\n' "$files" | grep -c .) 件変更"
 echo "---PROFILE---"
 case "$sev" in
   1)

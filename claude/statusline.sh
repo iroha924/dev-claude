@@ -7,26 +7,26 @@ five_h_reset=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at // empty'
 seven_d_reset=$(echo "$input" | jq -r '.rate_limits.seven_day.resets_at // empty')
 ctx_pct=$(echo "$input" | jq -r '.context_window.used_percentage // empty')
 
-# Gruvbox Dark 20-step gradient (5% per step)
-# Anchors: aqua → green → yellow → orange → purple → red
+# Gruvbox Dark の 20 段階グラデーション（5% 刻み）
+# アンカー: aqua → green → yellow → orange → purple → red
 R=(142 150 159 167 176 184 197 210 224 237 250 251 252 252 253 254 232 211 231 251)
 G=(192 191 190 189 188 187 187 188 188 189 189 177 165 152 140 128 131 134 104  73)
 B=(124 107  90  72  55  38  40  42  43  45  47  43  38  34  29  25  90 155 104  52)
 
-# Braille density glyphs — 9 levels, 0-8 dots
+# 点字による濃度表現 — 9 段階、0〜8 ドット
 BRAILLE=('⠀' '⠁' '⠃' '⠇' '⠏' '⠟' '⠿' '⡿' '⣿')
 
 format() {
   local pct=$1 label=$2
   local reset='\033[0m' bold='\033[1m'
-  local label_color='\033[38;2;168;153;132m'  # gruvbox fg4 — warm neutral gray
+  local label_color='\033[38;2;168;153;132m'  # gruvbox fg4 — 暖色系のニュートラルグレー
   local used
   used=$(printf '%.0f' "$pct")
 
   local idx=$((used / 5))
   [ "$idx" -gt 19 ] && idx=19
 
-  local level=$(( (used * 8 + 50) / 100 ))  # round to nearest
+  local level=$(( (used * 8 + 50) / 100 ))  # 四捨五入
   [ "$level" -gt 8 ] && level=8
 
   local color

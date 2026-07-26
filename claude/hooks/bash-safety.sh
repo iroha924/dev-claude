@@ -17,7 +17,7 @@ COMMAND="$(jq -r '.tool_input.command // ""' <<<"$INPUT")"
 if [[ "$COMMAND" =~ (^|[[:space:]])--no-verify($|[[:space:]]) ]] \
   || [[ "$COMMAND" =~ (^|[[:space:]])--no-gpg-sign($|[[:space:]]) ]]; then
   cat >&2 <<EOF
-Blocked: --no-verify / --no-gpg-sign は禁止です。
+ブロックしました: --no-verify / --no-gpg-sign は禁止です。
 理由: ~/.claude/rules/git-commit.md
 回避: hook が落ちる根本原因を直してから再実行してください。
 EOF
