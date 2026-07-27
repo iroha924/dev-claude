@@ -28,6 +28,10 @@ for name in CLAUDE.md REFERENCE.md settings.json statusline.sh agents rules hook
   link "$SRC/$name" "$DST/$name"
 done
 
+# knowledge/ はリポジトリ直下（claude/ の外）。公式情報ウォッチが蓄積する
+# ベストプラクティス集を、どの PC のセッションからも参照できるようにする。
+link "$REPO/knowledge" "$DST/knowledge"
+
 # skills はディレクトリ単位ではなくスキル個別に張る。
 # ~/.claude/skills には外部インストールのスキル（hallmark -> ~/.agents/...）が
 # 同居するため、ディレクトリごと置き換えるとそれを巻き込んでしまう。

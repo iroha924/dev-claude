@@ -68,12 +68,13 @@ description: Claude 公式情報の日次ウォッチ。新着を検出し、要
 ### 5. S 判定: 提案の作成と PR
 
 1. **具体化**: 「どのファイルのどの記述が、出典のどの記述を根拠に、どう変わるべきか」を書き出す。これが言えない提案は捨てる
-2. **リジェクト記憶**: `history.proposals` のうち `status: "rejected"` のものと、`claude/docs-watch-` で始まる過去の closed(unmerged)PR のタイトルを確認する。同種の提案は再提出しない
-3. **敵対的セルフレビュー**: 提案ごとに subagent に「この変更は不要・有害・時期尚早である」と反論させる(観点: KISS/YAGNI 違反でないか、出典の読み違えでないか、既存ルールで既にカバーされていないか)。反論に耐えた提案だけ残す
-4. 残った提案がなければ PR は作らない。それも正しい結果
-5. 残った提案があれば、ブランチ `claude/docs-watch-YYYYMMDD` に変更をコミットし、PR を 1 本作成する。PR 本文には提案ごとに「出典リンク / 変更理由 / セルフレビューで出た反論とその棄却理由」を書く
-6. PR 作成ツール(GitHub MCP 等)が使えない環境なら、ブランチを push した上で PR 作成 URL(`https://github.com/iroha924/hir4ta-developer/pull/new/<ブランチ名>`)を通知の要点に含め、PR 化は人に委ねる
-7. 作成した提案を `history.proposals` に追記する: `{"date", "title", "branch", "pr_url", "status": "open"}`
+2. **モデル非依存の維持**: rules/skills/hooks/agents/CLAUDE.md にモデル名・モデル固有挙動を書き込む提案はしない(このリポジトリはモデル依存を意図的に排除している)。モデル固有の知見は knowledge/ に隔離し、rules へ反映する場合はモデルが変わっても成立する原則に翻訳する。翻訳できないならナレッジ止まりが正解。skills フロントマターの `model:` はティア別名(sonnet 等)のみ可、フルモデル ID の固定は不可
+3. **リジェクト記憶**: `history.proposals` のうち `status: "rejected"` のものと、`claude/docs-watch-` で始まる過去の closed(unmerged)PR のタイトルを確認する。同種の提案は再提出しない
+4. **敵対的セルフレビュー**: 提案ごとに subagent に「この変更は不要・有害・時期尚早である」と反論させる(観点: KISS/YAGNI 違反でないか、出典の読み違えでないか、既存ルールで既にカバーされていないか、モデル依存を持ち込んでいないか)。反論に耐えた提案だけ残す
+5. 残った提案がなければ PR は作らない。それも正しい結果
+6. 残った提案があれば、ブランチ `claude/docs-watch-YYYYMMDD` に変更をコミットし、PR を 1 本作成する。PR 本文には提案ごとに「出典リンク / 変更理由 / セルフレビューで出た反論とその棄却理由」を書く
+7. PR 作成ツール(GitHub MCP 等)が使えない環境なら、ブランチを push した上で PR 作成 URL(`https://github.com/iroha924/hir4ta-developer/pull/new/<ブランチ名>`)を通知の要点に含め、PR 化は人に委ねる
+8. 作成した提案を `history.proposals` に追記する: `{"date", "title", "branch", "pr_url", "status": "open"}`
 
 ### 5.5. 提案ステータスの更新
 

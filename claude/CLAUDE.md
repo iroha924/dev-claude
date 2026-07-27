@@ -95,3 +95,7 @@ Claude Code / Claude API について答えるときは**記憶から答えな�
   （全ページ索引: <https://code.claude.com/docs/llms.txt>）
 - `REFERENCE.md` は手元の索引として残してあるが**常駐させない**。必要になった時に開く。
   中身は書いた時点のスナップショットであって一次ソースではない
+- `~/.claude/knowledge/` に公式情報ウォッチが蓄積した出典付きベストプラクティス集がある
+  （prompting / context-engineering / agent-design / claude-code-features / models）。
+  プロンプト設計・エージェント設計・Claude Code 活用の判断で迷ったら該当トピックを開く。
+  これも**常駐させない**。必要になった時だけ読む

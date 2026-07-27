@@ -33,7 +33,7 @@ claude/
 ├── local-marketplace/ 自作プラグイン（~/.claude/local-marketplace へ symlink）
 ├── scheduled-tasks/   定期実行タスク
 └── skills/            スキル
-knowledge/             公式情報ウォッチが蓄積するベストプラクティス集（symlink 対象外）
+knowledge/             公式情報ウォッチが蓄積するベストプラクティス集（~/.claude/knowledge へ symlink）
 ```
 
 `~/.claude` 側での対応:
@@ -43,6 +43,7 @@ knowledge/             公式情報ウォッチが蓄積するベストプラク
 | `claude/CLAUDE.md` 他のファイル | 同名の symlink |
 | `claude/agents/` `rules/` `hooks/` `scheduled-tasks/` | ディレクトリごと symlink |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>` として**スキル個別に** symlink |
+| `knowledge/`（リポジトリ直下） | `~/.claude/knowledge` として symlink。常駐ロードはされず、必要時に参照される |
 
 `skills` だけディレクトリ単位で張らないのは、`~/.claude/skills` に外部インストールのスキルが同居するため。`hallmark`（`nutlope/hallmark` を `~/.agents/skills/` へインストールしたもの）は `.skill-lock.json` の hash 管理下にあり、ディレクトリごと置き換えると巻き込んでしまう。
 
