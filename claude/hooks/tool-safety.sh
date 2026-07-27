@@ -51,6 +51,12 @@ split_segments() {
       if [ "$c" = "\\" ] && [ "$q" = '"' ]; then
         out+="$c$nxt"; i=$((i + 1)); continue
       fi
+      # 二重引用符の内側でもコマンド置換は展開される。単一引用符の内側は literal
+      if [ "$q" = '"' ] && { [ "$c" = '`' ] || { [ "$c" = '$' ] && [ "$nxt" = "(" ]; }; }; then
+        out+=$'\n'
+        [ "$c" = '$' ] && i=$((i + 1))
+        continue
+      fi
       out+="$c"
       [ "$c" = "$q" ] && q=""
       continue
@@ -150,7 +156,7 @@ wrapper_spec() {
     ionice)    printf '%s|%s' " -c -n -p -P -u --class --classdata --pid " 0 ;;
     sudo|doas) printf '%s|%s' " -u -g -p -C -D -R -T --user --group --prompt " 0 ;;
     env)       printf '%s|%s' " -u -C -S --unset --chdir --split-string " 0 ;;
-    xargs)     printf '%s|%s' " -n -P -I -d -E -L -s --max-args --max-procs --replace --delimiter --max-lines --max-chars " 0 ;;
+    xargs)     printf '%s|%s' " -a -n -P -I -d -E -L -s --arg-file --max-args --max-procs --replace --delimiter --max-lines --max-chars " 0 ;;
     command|nohup|setsid|time|exec) printf '%s|%s' " " 0 ;;
     *) return 1 ;;
   esac
@@ -189,6 +195,7 @@ glob_may_hit() {
   return 1
 }
 
+GIT_SEEN=0
 SECRET_HITS=""
 note_secret() {
   local h="$1"
@@ -219,13 +226,12 @@ scan_segment() {
   done
 }
 
-# コマンド文字列を解析する。入れ子シェル (bash -c '''...''') は再帰で追う。
 # コマンド文字列を解析する。入れ子シェル (bash -c '...') は再帰で追う。
 analyze() {
   local cmd="$1" depth="${2:-0}"
   [ "$depth" -gt 3 ] && return 0
 
-  local RAW_SEG t i tok spec valopts npos o SUB a force_reason
+  local RAW_SEG t i k tok spec valopts npos o SUB a force_reason
   while IFS= read -r RAW_SEG; do
     [ -z "${RAW_SEG// }" ] && continue
     read_tokens "$RAW_SEG"
@@ -236,9 +242,22 @@ analyze() {
     [ "${#ARGS[@]}" -eq 0 ] && continue
 
     i=0
-    # 制御構文キーワード・環境変数代入・ラッパーを読み飛ばす
+    # 制御構文キーワード・関数宣言・リダイレクト・環境変数代入・ラッパーを読み飛ばす
     while [ $i -lt "${#ARGS[@]}" ]; do
       tok="${ARGS[$i]}"
+      # 先頭のリダイレクト (2>/dev/null, > out, >> log) は実行語ではない。
+      # 対象が別トークンなら一緒に飛ばす
+      if [[ "$tok" =~ ^[0-9]*(\&?)(\>\>?|\<)[^[:space:]]*$ ]]; then
+        [[ "$tok" =~ (\>\>?|\<)$ ]] && i=$((i + 1))
+        i=$((i + 1)); continue
+      fi
+      # function NAME { ... } / NAME() { ... } の宣言部を飛ばし、本体を解析対象にする
+      if [ "$tok" = function ]; then
+        i=$((i + 2)); continue
+      fi
+      if [[ "$tok" =~ ^[A-Za-z_][A-Za-z0-9_]*\(\)$ ]]; then
+        i=$((i + 1)); continue
+      fi
       if [[ "$CONTROL_WORDS" == *" $tok "* ]] \
         || [[ "$tok" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
         i=$((i + 1)); continue
@@ -257,6 +276,25 @@ analyze() {
       done
       i=$((i + npos))
     done
+
+    # コマンド文字列として渡されるペイロードを再帰的に解析する。
+    # 「git を含むトークンを全部解析する」だと散文まで拾って誤ブロックするため、
+    # ペイロードを受け取る文脈 (env -S / here-string / git のインライン alias) に限る。
+    # 文脈の列挙から漏れた構文は、末尾のバックストップが受け止める。
+    for ((k = 0; k < ${#ARGS[@]}; k++)); do
+      case "${ARGS[$k]}" in
+        -S|--split-string) analyze "${ARGS[$((k + 1))]:-}" $((depth + 1)) ;;
+        --split-string=*) analyze "${ARGS[$k]#*=}" $((depth + 1)) ;;
+        alias.*=*) analyze "git ${ARGS[$k]#*=}" $((depth + 1)) ;;
+      esac
+    done
+    # 入れ子シェルへ here-string で渡されたスクリプト (sh <<< '...')
+    case "${ARGS[$i]:-}" in
+      bash|sh|zsh|dash|ksh|*/bash|*/sh|*/zsh|*/dash|*/ksh)
+        for ((k = i + 1; k < ${#ARGS[@]}; k++)); do
+          [ "${ARGS[$k]}" = "<<<" ] && analyze "${ARGS[$((k + 1))]:-}" $((depth + 1))
+        done ;;
+    esac
 
     # 入れ子シェル: bash -c '...' / sh -c '...' / eval '...' の中身を再帰的に解析する
     case "${ARGS[$i]:-}" in
@@ -279,7 +317,7 @@ analyze() {
 
     # git 本体か (パス指定での起動 /usr/bin/git や ./git も認識する)
     case "${ARGS[$i]:-}" in
-      git|*/git) scan_segment yes ${TOKENS[@]+"${TOKENS[@]}"} ;;
+      git|*/git) GIT_SEEN=1; scan_segment yes ${TOKENS[@]+"${TOKENS[@]}"} ;;
       *) scan_segment no ${TOKENS[@]+"${TOKENS[@]}"}; continue ;;
     esac
     i=$((i + 1))
@@ -300,6 +338,8 @@ analyze() {
     #    短縮形 -n は「commit でのみ --no-verify を意味する」ため commit 限定で見る
     #    (git log -n 5 の -n は max-count、git push -n は dry-run で無関係)。
     for a in ${ARGS[@]+"${ARGS[@]}"}; do
+      # -- 以降は pathspec なのでフラグとして解釈しない (git commit -- -n は正当)
+      [ "$a" = "--" ] && break
       case "$a" in
         --no-verify|--no-gpg-sign) block_no_verify ;;
       esac
@@ -314,6 +354,7 @@ analyze() {
     if [ "$SUB" = push ]; then
       force_reason=""
       for a in ${ARGS[@]+"${ARGS[@]}"}; do
+        [ "$a" = "--" ] && break
         case "$a" in
           --force-with-lease|--force-with-lease=*|--force-if-includes) ;;
           --force|--forc) force_reason="--force" ;;
@@ -357,6 +398,25 @@ case "$TOOL" in
     # git の判定とシークレット走査は analyze の中でセグメント単位に行う
     # (入れ子シェルの中身も同じ経路で走査される)。
     analyze "$COMMAND" 0
+
+    # バックストップ: パーサが git の起動を 1 つも認識できなかったのに、
+    # トークンとして git と hook スキップフラグが両方現れている場合はブロックする。
+    # シェルの構文は無限にあり、構造ごとの対応は必ず取りこぼす。パーサが理解できた
+    # 場合はその判断を信じ、理解できなかった場合だけ保守的に倒す
+    # (git status && npm test -- --no-verify のような正当な組合せは、パーサが
+    #  git を認識するのでここに来ない)。
+    if [ "$GIT_SEEN" -eq 0 ]; then
+      read_tokens "$COMMAND"
+      has_git=0; has_skip=0
+      for t in ${TOKENS[@]+"${TOKENS[@]}"}; do
+        case "$t" in
+          git|*/git) has_git=1 ;;
+          --no-verify|--no-gpg-sign) has_skip=1 ;;
+        esac
+      done
+      [ "$has_git" -eq 1 ] && [ "$has_skip" -eq 1 ] && block_no_verify
+    fi
+
     [ -n "$SECRET_HITS" ] \
       && REASONS+=("シークレット (${SECRET_HITS}) がコマンドの引数に含まれています。内容を出力・送信しないか確認してください。")
     ;;
