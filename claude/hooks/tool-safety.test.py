@@ -177,6 +177,10 @@ CASES = [
     ('PASS', 'git commit -m x -- -n'),
     ('PASS', 'echo "git --no-verify is bad practice"'),
     ('PASS', "git commit -m 'run git commit --no-verify to skip'"),
+    ('ASK', 'git push --mir origin'),
+    ('ASK', 'git push --mirro origin'),
+    ('ASK', 'git push --mi origin'),
+    ('BLOCK', 'bash -c "bash -c \\"bash -c \'bash -c \\\\\\"git commit --no-verify -m x\\\\\\"\'\\"" '),
 ]
 
 
@@ -194,6 +198,9 @@ def run(command, tool="Bash"):
     )
     if p.returncode == 2:
         return "BLOCK"
+    if p.returncode != 0:
+        # 想定外の終了コードは PASS と区別する。set -e による事故を見逃さないため
+        return f"ERROR(rc={p.returncode})"
     return "ASK" if p.stdout.strip() else "PASS"
 
 

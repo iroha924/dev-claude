@@ -227,9 +227,26 @@ scan_segment() {
 }
 
 # コマンド文字列を解析する。入れ子シェル (bash -c '...') は再帰で追う。
+# トークン列に git と hook スキップフラグが両方あればブロックする粗い判定。
+# パーサが構造を理解できなかったときの最後の砦。
+backstop_block() {
+  local has_git=0 has_skip=0 x
+  read_tokens "$1"
+  for x in ${TOKENS[@]+"${TOKENS[@]}"}; do
+    case "$x" in
+      git|*/git) has_git=1 ;;
+      --no-verify|--no-gpg-sign) has_skip=1 ;;
+    esac
+  done
+  if [ "$has_git" -eq 1 ] && [ "$has_skip" -eq 1 ]; then block_no_verify; fi
+  return 0
+}
+
 analyze() {
   local cmd="$1" depth="${2:-0}"
-  [ "$depth" -gt 3 ] && return 0
+  # 深すぎる入れ子は精密解析を諦めるが、ブロック条件だけは粗い判定で守る
+  # (打ち切りが hook スキップ禁止の抜け穴になってはいけない)。
+  if [ "$depth" -gt 3 ]; then backstop_block "$cmd"; return 0; fi
 
   local RAW_SEG t i k tok spec valopts npos o SUB a force_reason
   while IFS= read -r RAW_SEG; do
@@ -358,7 +375,8 @@ analyze() {
         case "$a" in
           --force-with-lease|--force-with-lease=*|--force-if-includes) ;;
           --force|--forc) force_reason="--force" ;;
-          --mirror) force_reason="--mirror (リモート ref の強制更新と削除)" ;;
+          # git は一意に定まる略記を受け付ける (--mi 以降は --mirror に確定)
+          --mi|--mir|--mirr|--mirro|--mirror) force_reason="--mirror (リモート ref の強制更新と削除)" ;;
           +*) force_reason="+refspec" ;;
           -[a-zA-Z]*) [[ "$a" == *f* ]] && force_reason="-f (短縮フラグ)" ;;
         esac
@@ -368,6 +386,9 @@ analyze() {
         && REASONS+=("force push を検出しました (${force_reason})。対象ブランチと影響を確認してください。--force-with-lease で足りないか検討を。")
     fi
   done < <(split_segments "$cmd")
+  # while ループの終了ステータスは本体で最後に実行したコマンドのものになる。
+  # 判定が偽で終わると analyze が非ゼロを返し、set -e でフックが落ちるため明示的に成功で返す。
+  return 0
 }
 
 # パスがシークレットかどうかを判定して種別を返す (空なら非該当)。
@@ -391,8 +412,9 @@ case "$TOOL" in
     # ファイル操作系はパスだけを見る。permissions の deny は前方一致で
     # .env.preview のような命名を網羅できないため、ここで拾う。
     hit="$(classify_secret "$FILE_PATH")"
-    [ -n "$hit" ] \
-      && REASONS+=("シークレット (${hit}) をファイル操作の対象にしています。内容を出力・送信しないか確認してください。")
+    if [ -n "$hit" ]; then
+      REASONS+=("シークレット (${hit}) をファイル操作の対象にしています。内容を出力・送信しないか確認してください。")
+    fi
     ;;
   *)
     # git の判定とシークレット走査は analyze の中でセグメント単位に行う
@@ -405,20 +427,11 @@ case "$TOOL" in
     # 場合はその判断を信じ、理解できなかった場合だけ保守的に倒す
     # (git status && npm test -- --no-verify のような正当な組合せは、パーサが
     #  git を認識するのでここに来ない)。
-    if [ "$GIT_SEEN" -eq 0 ]; then
-      read_tokens "$COMMAND"
-      has_git=0; has_skip=0
-      for t in ${TOKENS[@]+"${TOKENS[@]}"}; do
-        case "$t" in
-          git|*/git) has_git=1 ;;
-          --no-verify|--no-gpg-sign) has_skip=1 ;;
-        esac
-      done
-      [ "$has_git" -eq 1 ] && [ "$has_skip" -eq 1 ] && block_no_verify
-    fi
+    if [ "$GIT_SEEN" -eq 0 ]; then backstop_block "$COMMAND"; fi
 
-    [ -n "$SECRET_HITS" ] \
-      && REASONS+=("シークレット (${SECRET_HITS}) がコマンドの引数に含まれています。内容を出力・送信しないか確認してください。")
+    if [ -n "$SECRET_HITS" ]; then
+      REASONS+=("シークレット (${SECRET_HITS}) がコマンドの引数に含まれています。内容を出力・送信しないか確認してください。")
+    fi
     ;;
 esac
 
