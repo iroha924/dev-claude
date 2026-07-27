@@ -85,7 +85,10 @@ build_line() {
     left=$(printf '%b%s%b' "$label_color" "$label" "$reset")
   fi
   if [ -n "$epoch" ]; then
-    right=$(printf '%b│%b ↻ %s' "$sep_color" "$reset" "$(date -r "$epoch" '+%m/%d %H:%M')")
+    # date -r は BSD/macOS、-d @epoch は GNU/Linux。両対応
+    local ts
+    ts=$(date -r "$epoch" '+%m/%d %H:%M' 2>/dev/null) || ts=$(date -d "@$epoch" '+%m/%d %H:%M')
+    right=$(printf '%b│%b ↻ %s' "$sep_color" "$reset" "$ts")
   fi
   if [ -n "$left" ] && [ -n "$right" ]; then
     printf '%b %b' "$left" "$right"
