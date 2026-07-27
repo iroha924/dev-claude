@@ -12,7 +12,7 @@ description: >
   更新後の確認に使用。コードレビューには使わない（コードレビューツールを使用）。
   CLAUDE.md レビューには使わない（/claude-md-audit を使用）。
 argument-hint: "[skill-path or --all] [--fix]"
-allowed-tools: Read, Edit, Glob, Grep, WebFetch
+allowed-tools: Read, Glob, Grep, WebFetch
 context: fork
 model: sonnet
 ---

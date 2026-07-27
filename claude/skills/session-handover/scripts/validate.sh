@@ -29,14 +29,14 @@ check() {
 
   if [ "$result" = "ok" ]; then
     PASS=$((PASS + 1))
-    echo "✅ $desc"
+    echo "○ $desc"
   elif [ "$severity" = "warn" ]; then
     WARN=$((WARN + 1))
-    echo "⚠️  $desc"
+    echo "△  $desc"
     ISSUES+=("警告: $desc")
   else
     FAIL=$((FAIL + 1))
-    echo "❌ $desc"
+    echo "× $desc"
     ISSUES+=("不合格: $desc")
   fi
 }
@@ -122,7 +122,7 @@ if [ -f "$HANDOVER_DIR/04-next-actions.md" ]; then
   check "04-next-actions.md が存在する" "ok"
   NEXT="$HANDOVER_DIR/04-next-actions.md"
 
-  grep -qE '(優先度|Priority|優先順位)\s*[0-91-3]|🔴|🟠|🟡|P[0-9]' "$NEXT" \
+  grep -qE '(優先度|Priority|優先順位)\s*[1-9]|P[0-9]' "$NEXT" \
     && check "優先度が付いている" "ok" \
     || check "優先度が付いている" "warn" warn
 
@@ -151,7 +151,7 @@ SECRET_PATTERNS='(api[_-]?key|secret|token|password|passwd|bearer|authorization|
 
 if grep -rEiq "$SECRET_PATTERNS" "$HANDOVER_DIR" 2>/dev/null; then
   check "シークレットが検出されない" "fail"
-  echo "    ⚠️  シークレットの疑いがあるファイル:"
+  echo "    △  シークレットの疑いがあるファイル:"
   grep -rElI "$SECRET_PATTERNS" "$HANDOVER_DIR" 2>/dev/null | head -5 | sed 's/^/      /'
 else
   check "シークレットが検出されない" "ok"
@@ -191,7 +191,7 @@ echo "合格: $PASS / 不合格: $FAIL / 警告: $WARN (合計: $TOTAL)"
 
 if [ $FAIL -gt 0 ]; then
   echo ""
-  echo "❌ 検証不合格"
+  echo "× 検証不合格"
   echo ""
   echo "重大な問題:"
   for issue in "${ISSUES[@]}"; do
@@ -202,7 +202,7 @@ if [ $FAIL -gt 0 ]; then
   exit 1
 elif [ $WARN -gt 3 ]; then
   echo ""
-  echo "⚠️  警告あり（品質改善を推奨）"
+  echo "△  警告あり（品質改善を推奨）"
   echo ""
   for issue in "${ISSUES[@]}"; do
     echo "  $issue"
@@ -210,6 +210,6 @@ elif [ $WARN -gt 3 ]; then
   exit 0
 else
   echo ""
-  echo "✅ 検証合格"
+  echo "○ 検証合格"
   exit 0
 fi

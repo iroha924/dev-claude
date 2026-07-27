@@ -44,7 +44,7 @@
 - **PostgreSQL に click/conversion テーブルは無い**（計測イベントは BigQuery）。PG は「計測を成立させる設定」と「成果を確定して支払うまで」。
 - **全 PG テーブルが `tenant` 列を持ち、Int autoincrement ID**。ロール: `postgres`(migration/superuser) / `rlsuser`(server, RLS 有効) / `proxyuser`(tracker・workflow, RLS バイパス)。
 - BigQuery データセット: `onetag_api`(生イベント) / `airbyte_source`(ASP) / `dbt_onetag`(マート)。
-- データ基盤: tracker → Cloud Logging → BigQuery(生) → **dbt(staging→intermediate→mart)** → **Cube.js** → 画面。⚠️ **dbt は定期実行で数分の更新ラグ**（承認直後は古い値を参照しうる）。
+- データ基盤: tracker → Cloud Logging → BigQuery(生) → **dbt(staging→intermediate→mart)** → **Cube.js** → 画面。△ **dbt は定期実行で数分の更新ラグ**（承認直後は古い値を参照しうる）。
 
 ## インフラ
 
