@@ -8,6 +8,8 @@ description: >
   （Read/Edit 用）と glob パターン（Bash 用）の公式権限ルール構文に対して検証。
   セキュリティ態勢のレビュー時、設定変更後、チームへのデプロイ前に使用。
   フックには使わない（/hooks-audit を使用）。コードレビューには使わない。
+when_to_use: >
+  「権限設定を見て」「settings.json のセキュリティチェック」「allow が緩すぎないか」と言われたとき。permissions を編集した直後、設定を他人に配る前。
 argument-hint: "[settings-path] [--all]"
 allowed-tools: Read, Glob, Grep, WebFetch
 context: fork

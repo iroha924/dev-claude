@@ -7,6 +7,8 @@ description: >
   (.claude/agents/) とユーザー (~/.claude/agents/) の両方をチェック。エージェント
   作成時、セキュリティ監査時、エージェント委譲の失敗デバッグに使用。スキルレビュー
   には使わない（/skill-audit を使用）。フックには使わない（/hooks-audit を使用）。
+when_to_use: >
+  「エージェント定義を見て」「サブエージェントがうまく呼ばれない」「agents/ をチェック」と言われたとき。.claude/agents/ 配下の .md を追加・編集した直後。委譲が期待通りに起きないときの原因切り分け。
 argument-hint: "[agents-dir or file] [--all]"
 allowed-tools: Read, Glob, Grep, WebFetch
 context: fork

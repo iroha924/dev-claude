@@ -40,6 +40,11 @@
   - 太字: `✔` (U+2714) / `✘` (U+2718)
   - 汎用: `○` `×` `△` `※`
 - **タスクリストは GFM 構文** (`- [ ]` / `- [x]`) を使う。`☑` `☒` のような Unicode チェックボックス記号は使わない
+- **ルールの「なぜ」はブロックレベルの HTML コメントに書く**。CLAUDE.md と rules では
+  `<!-- ... -->` は context に注入される前に除去されるため、**トークンを消費せずに**
+  由来・出典・過去の失敗を残せる（コードブロック内のコメントは除去されない。
+  Read ツールで開けば人間には見える）。ルール本文は短く保ったまま、
+  「これは何を防ぐために書かれたのか」を失わずに済む
 
 ## 出力の量
 
@@ -69,3 +74,23 @@ Claude Code / Claude API について答えるときは**記憶から答えな�
   （prompting / context-engineering / agent-design / claude-code-features / models）。
   プロンプト設計・エージェント設計・Claude Code 活用の判断で迷ったら該当トピックを開く。
   これも**常駐させない**。必要になった時だけ読む
+
+## 知見をどこに書くか
+
+<!--
+  auto memory は ~/.claude/projects/<repo>/memory/ に置かれ、公式に machine-local と
+  明記されている（複数マシン間で同期されない）。この設定一式は symlink + git で
+  複数 PC に配っているので、恒久的な知見を auto memory に書くと PC ごとに黙って分岐する。
+  出典: https://code.claude.com/docs/en/memory
+-->
+
+auto memory（Claude が自動保存するメモ）は**そのマシンにしか残らない**。複数 PC で同じ設定を使っているので、置き場所を意識的に選ぶ:
+
+| 内容 | 置き場所 |
+|---|---|
+| 全プロジェクトに効く恒久的な規範 | `~/.claude/rules/` または `~/.claude/CLAUDE.md`（git 管理） |
+| 出典付きの一般的ベストプラクティス | `~/.claude/knowledge/`（git 管理） |
+| そのリポジトリ固有の事実（ビルドコマンド、環境の癖、デバッグの勘所） | auto memory または そのプロジェクトの `CLAUDE.md` |
+| そのマシン固有の事情 | auto memory または `CLAUDE.local.md` |
+
+**「他の PC でも成り立ってほしい」と思ったものを auto memory に保存しない。**そこに書くと同期されず、後から探せない。git 管理下のどれかに書く。

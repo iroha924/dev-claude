@@ -8,6 +8,8 @@ description: >
   フックをチェック。フック編集時、フック失敗のデバッグ時、セキュリティ監査に使用。
   CLAUDE.md レビューには使わない（/claude-md-audit を使用）。コードレビューには
   使わない。
+when_to_use: >
+  「フック設定を見て」「フックが動かない」「hooks の設定が正しいか」と言われたとき。settings.json の hooks を編集した直後。
 argument-hint: "[hooks.json path]"
 allowed-tools: Read, Glob, Grep, Bash(jq *), WebFetch
 context: fork
