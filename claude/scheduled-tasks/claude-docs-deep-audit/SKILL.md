@@ -59,11 +59,25 @@ description: 週次ディープ監査。rules/skills/hooks/agents/CLAUDE.md 全�
 
 ### 5.5. 帳簿を main に確定させる
 
-修正 PR のブランチを切る前に、`claude/scheduled-tasks/claude-docs-deep-audit/freshness.json` と `claude/scheduled-tasks/claude-docs-watch/history.json` の更新を main で commit & push する(claude-docs-watch の手順 5 と同じ理由: 帳簿と提案を同じコミットに混ぜない、提案ブランチに帳簿を置き去りにしない)。この時点で作業ツリーはクリーンになる。
+修正 PR のブランチを切る前に、帳簿の更新を main で commit & push する(claude-docs-watch の手順 5 と同じ理由: 帳簿と提案を同じコミットに混ぜない、提案ブランチに帳簿を置き去りにしない)。
+
+対象は次の 3 つ。**`knowledge/` を忘れないこと** — 手順 2 で「検討中」を「見送り(理由)」に倒すなど適用状況を書き換えており、これも main 直行の帳簿である。
+
+```bash
+git add knowledge/ \
+  claude/scheduled-tasks/claude-docs-deep-audit/freshness.json \
+  claude/scheduled-tasks/claude-docs-watch/history.json
+git commit -m "chore(deep-audit): YYYY-MM-DD の監査結果"
+git push origin main
+```
+
+`git status` がクリーンになったことを確認してから次に進む。
 
 ### 6. 修正 PR
 
 価値ゲートとリジェクト記憶、敵対的セルフレビュー、PR 作成ツールが使えない場合のフォールバック、**ブランチ名の衝突回避**は claude-docs-watch の手順 6 と同一基準(ベース名は `claude/deep-audit-YYYYMMDD`)。クリーンな main からブランチを切り、修正だけをコミットして PR を 1 本作成し、作成後は `git checkout main` で戻る。指摘ゼロなら PR は作らず、手順 5.5 の commit & push だけで終わる。
+
+PR を作ったら **`history.proposals` に追記する**: `{"date", "title", "branch", "pr_url", "status": "open"}`。日次ウォッチの手順 2 がこの配列の `open` エントリだけを見てステータスを追従させるので、ここに載せないと deep-audit の PR はダッシュボードのパイプラインに現れず、close されてもリジェクト記憶に残らない(同じ提案を再提出してしまう)。追記後に main で commit & push する。
 
 ### 7. 通知
 

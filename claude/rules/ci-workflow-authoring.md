@@ -6,6 +6,13 @@ paths:
   - "**/action.yaml"
   - "**/.gitlab-ci.yml"
   - "**/Jenkinsfile"
+  - ".circleci/**"
+  - ".buildkite/**"
+  - "**/azure-pipelines.yml"
+  - "**/azure-pipelines.yaml"
+  - "**/bitbucket-pipelines.yml"
+  - "**/.drone.yml"
+  - "**/cloudbuild.yaml"
 ---
 
 # CI workflow を書くときの規律

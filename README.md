@@ -49,7 +49,7 @@ knowledge/             公式情報ウォッチが蓄積するベストプラク
 
 ## フックのテスト
 
-`claude/hooks/bash-safety.sh` を変更したら回帰テストを実行する。実際に見つかったバイパス・誤検知のケースを 77 件収めてある。
+`claude/hooks/bash-safety.sh` を変更したら回帰テストを実行する。実際に見つかったバイパス・誤検知のケースを 86 件収めてある。
 
 ```bash
 python3 claude/hooks/bash-safety.test.py

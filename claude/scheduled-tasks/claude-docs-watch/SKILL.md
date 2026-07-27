@@ -83,6 +83,8 @@ A 判定のものを `knowledge/README.md` のフォーマットに従って該�
 
 backlog からエントリを外す変更と、それに対応する `knowledge/` への追記は**必ず同じコミットに入れる**(手順 5 でまとめて commit される)。片方だけが残ると、消化済み扱いなのに知見が残っていない状態になる。
 
+**タイムラインの追記もここで行う**: 今回処理した全アイテム(S/A/B とバックログ消化分)のエントリを `history.timeline` に追記する。`state.seen` の更新と同じコミットに入れるため。既読マークだけが先に push され、その後セッションが落ちると、そのアイテムは二度と新着として現れずタイムラインからも永久に欠落する(history.json は追記専用で後から復元する手段がない)。
+
 ### 5. 帳簿を main に確定させる
 
 ここまでの `knowledge/`・`state.json`・`history.json` の変更を **main で commit & push する**。新着の有無に関わらず毎回通る手順。提案ブランチを切る前にここを通すことで、帳簿と提案が同じコミットに混ざらない、提案ブランチに帳簿が置き去りにならない、を機構で担保する。
@@ -121,7 +123,7 @@ S 判定がなければこの手順は何もしない。
 
 ### 7. ダッシュボード更新
 
-`history.timeline` に今日のエントリを追記し(削除・圧縮はしない)、`references/dashboard.md` の仕様に従って**全履歴**から HTML を再生成して、`state.dashboard_url` の Artifact を更新する。更新に失敗したら `source_health.dashboard` にエラーを記録して続行する。
+`references/dashboard.md` の仕様に従って、`history.json` の**全履歴**から HTML を再生成して `state.dashboard_url` の Artifact を更新する(タイムラインへの追記は手順 4 で済んでいる)。更新に失敗したら `source_health.dashboard` にエラーを記録して続行する。
 
 新着ゼロの日も `last_checked` と `source_health` は更新するので、健全性欄が最新になるようダッシュボードは毎回再生成する。
 
