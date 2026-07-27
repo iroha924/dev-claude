@@ -1,14 +1,13 @@
 ---
 name: hooks-audit
 description: >
-  フック設定の正確性とセキュリティを監査する。イベント名（25 有効イベント）、
+  フック設定の正確性とセキュリティを監査する。イベント名（有効イベント一覧と照合）、
   ハンドラータイプ（command/http/prompt/agent）、タイプ別必須フィールド、タイム
   アウト範囲、マッチャー正規表現コンパイル、async 制限、セキュリティ（コマンド内
   シークレット禁止、HTTP は allowedEnvVars 使用）を検証。プロジェクトとユーザーの
   フックをチェック。フック編集時、フック失敗のデバッグ時、セキュリティ監査に使用。
   CLAUDE.md レビューには使わない（/claude-md-audit を使用）。コードレビューには
   使わない。
-user-invocable: true
 argument-hint: "[hooks.json path]"
 allowed-tools: Read, Glob, Grep, Bash(jq *), WebFetch
 context: fork

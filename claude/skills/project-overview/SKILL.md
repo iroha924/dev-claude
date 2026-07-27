@@ -5,7 +5,7 @@ disable-model-invocation: true
 context: fork
 agent: general-purpose
 effort: high
-allowed-tools: Bash(git *) Bash(date *) Bash(open *) Read Glob Grep Write Edit Agent
+allowed-tools: Bash(git *) Bash(date *) Read Glob Grep Write Edit Agent
 ---
 
 # Project Overview 再生成 (オンデマンド再生成方針)

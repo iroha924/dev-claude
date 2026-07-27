@@ -8,7 +8,6 @@ description: >
   .claude/rules/ との矛盾なし。CLAUDE.md 編集時、プロジェクト指示の品質チェック、
   Claude のルール遵守率向上に使用。rules/ ファイルには使わない（/rules-audit を
   使用）。コードレビューには使わない。
-user-invocable: true
 argument-hint: "[path] [--all]"
 allowed-tools: Read, Glob, Grep, WebFetch
 context: fork

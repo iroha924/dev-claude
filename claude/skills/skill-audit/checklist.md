@@ -6,7 +6,7 @@
 - https://github.com/anthropics/skills （公式サンプル）
 
 ## Name ルール
-- 必須フィールド
+- Claude Code では任意（listing に出る表示名。コマンド名はディレクトリ名から決まり、plugin skill のみ `name` がコマンド末尾セグメントを上書き）。Agent Skills 仕様では必須
 - 1-64 文字
 - 小文字、数字、ハイフンのみ
 - 親ディレクトリ名と一致
@@ -16,7 +16,7 @@
 
 ## Description ルール
 - 必須フィールド（Claude Code では推奨、Agent Skills 仕様では必須）
-- 1-1024 文字（Claude Code は 1024 超を切り詰め）
+- 1-1024 文字（Agent Skills 仕様の上限）。Claude Code の listing では `description` + `when_to_use` の合算が 1,536 文字で切り詰め（`skillListingMaxDescChars` 設定で変更可）
 - string 型であること（YAML リストではない — 既知のパースバグ）
 - 構造: [何をするか] + [いつ使うか] + [主要機能]
 - ユーザーが実際に言いそうなトリガーフレーズを含む
@@ -42,6 +42,11 @@ description: 洗練されたマルチページドキュメントシステムを�
 # 技術的すぎる
 description: 階層関係を持つ Project エンティティモデルを実装。
 ```
+
+## その他のフロントマターフィールド（Claude Code）
+- `when_to_use`: いつ使うかの追加コンテキスト（トリガーフレーズ・依頼例）。listing で `description` に連結され、1,536 文字上限に合算
+- `paths`: glob パターン。一致するファイルを扱う時のみ自動ロード
+- `disallowed-tools`: skill 有効中に使用プールから除外するツール（次のユーザーメッセージで解除）
 
 ## フロントマターセキュリティ
 - 全フィールドに XML アングルブラケット (< >) 禁止（システムプロンプトに注入される）

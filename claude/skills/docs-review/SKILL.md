@@ -7,8 +7,9 @@ description: >
   ドキュメントのレビュー、品質評価、リリース前のドキュメント監査、包括的な
   ドキュメントレビューに使用。コードレビューには使わない（コードレビューツールを
   使用）。ドキュメント作成には使わない（直接依頼）。
-user-invocable: true
 argument-hint: "[docs-directory-path or file] [--focus category]"
+context: fork
+disallowed-tools: Write, Edit
 ---
 
 # /docs-review — マルチエージェントドキュメントレビュー

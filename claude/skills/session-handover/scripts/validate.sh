@@ -3,7 +3,7 @@
 # VALIDATION.md のチェックリストを機械的に適用。
 #
 # 使い方:
-#   bash ~/.claude/skills/session-handover/scripts/validate.sh <handover-dir>
+#   bash "${CLAUDE_SKILL_DIR}/scripts/validate.sh" <handover-dir>
 #
 # 出力: 合格/不合格のスコア + 詳細理由
 

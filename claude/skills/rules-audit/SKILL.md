@@ -7,7 +7,6 @@ description: >
   新しいルール追加時、ルール再編成時、Claude が指示を無視する場合のルール品質
   チェックに使用。CLAUDE.md 自体には使わない（/claude-md-audit を使用）。
   フック設定には使わない（/hooks-audit を使用）。
-user-invocable: true
 argument-hint: "[rules-dir or file] [--all]"
 allowed-tools: Read, Glob, Grep, WebFetch
 context: fork

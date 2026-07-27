@@ -5,9 +5,6 @@ argument-hint: [issue-id]
 disable-model-invocation: true
 ---
 
-<!-- PR レビューやコード実装そのものには使わない（それらは /code-review や各 developer agent）。本 skill は Linear issue の成果物・受入条件の確定/更新に限定。 -->
-
-
 # linear-issue — 成果物と受入条件を確定する
 
 Linear issue の **成果物** と **受入条件** を、全レイヤ横断の調査で確定し、多観点レビューで漏れを潰して更新する個人用ワークフロー。
@@ -16,12 +13,18 @@ Linear issue の **成果物** と **受入条件** を、全レイヤ横断の�
 
 対象 issue: **$ARGUMENTS**（空なら現在ブランチ `git branch --show-current` の `ot-xxxx` から推定、それも無ければユーザーに確認）。
 
+**前提**: monopoly-source リポジトリ内（cwd）での実行を前提とする（本文で参照する `rules/*.md` は monopoly-source 側の project rules）。
+
+## 使わない場面
+
+PR レビューやコード実装そのものには使わない（それらは `/code-review` や各 developer agent）。本 skill は Linear issue の成果物・受入条件の確定/更新に限定する。
+
 ## リポジトリ前提
 
 | repo | パス | 役割 |
 |------|------|------|
 | monopoly-source | カレント（cwd） | 現行システム本体（app / trpc / cube / db） |
-| dbt-onetag-project | `/Users/shunichi/Projects/dbt-onetag-project` | データ変換層（Cube が参照するマート生成） |
+| dbt-onetag-project | `~/Projects/dbt-onetag-project` | データ変換層（Cube が参照するマート生成） |
 | asta | `~/Projects/asta`（無ければ `gh repo clone netmarketing/asta ~/Projects/asta`） | 移行元(Java/Spring)。要件の一次資料 |
 | ALLADiN | `~/Projects/ALLADiN`（無ければ `gh repo clone netmarketing/ALLADiN ~/Projects/ALLADiN`） | 最古の移行元(PHP)。**一部画面は現役** |
 

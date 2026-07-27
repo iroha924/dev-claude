@@ -13,6 +13,8 @@ disable-model-invocation: true
 
 対象: **$ARGUMENTS**（OT-XXXX か障害の説明。空なら現在ブランチや直近の会話文脈から推定、無ければ確認）。
 
+**前提**: monopoly-source リポジトリ内での実行を前提とする（参照する `.claude/reports/postmortems/` や `rules/prisma-schema.md` はそちらにある）。
+
 ## 原則（先に読む）
 
 - **出典なき主張は書かない**: 「ログが示す」「調査の結果」だけの断定は禁止。`rules/subagent-verification.md` に従い、observed（出典付き事実）と hypothesized（仮説）を明確に分ける。出典を取れないものは草案に「未確認」と明記する。

@@ -8,7 +8,6 @@ description: >
   （Read/Edit 用）と glob パターン（Bash 用）の公式権限ルール構文に対して検証。
   セキュリティ態勢のレビュー時、設定変更後、チームへのデプロイ前に使用。
   フックには使わない（/hooks-audit を使用）。コードレビューには使わない。
-user-invocable: true
 argument-hint: "[settings-path] [--all]"
 allowed-tools: Read, Glob, Grep, WebFetch
 context: fork
