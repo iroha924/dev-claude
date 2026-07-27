@@ -52,11 +52,13 @@ description: Claude 公式情報の日次ウォッチ。新着を検出し、要
 | ソース | 取得方法 |
 | --- | --- |
 | Platform リリースノート | WebFetch: <https://platform.claude.com/docs/en/release-notes/overview>(このページ自体が日付付きリリースノート) |
-| Claude Code リリース | `mcp__github__list_releases`(anthropics/claude-code)。使えなければ raw の CHANGELOG.md を WebFetch |
+| Claude Code リリース | WebFetch: <https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md>(日付付き見出しで構成されている) |
 | Anthropic News | WebSearch(例: `site:anthropic.com/news` を今週日付で) |
 | Anthropic Engineering | WebSearch(`site:anthropic.com/engineering`) |
 | Claude Blog | WebSearch(`site:claude.com/blog`) |
 | YouTube(Anthropic 公式) | WebSearch(`Anthropic YouTube` + 週内日付。ベストエフォート) |
+
+**Claude Code リリースに GitHub MCP を使わないのは意図的**(`mcp__github__list_releases` の方が構造化データで扱いやすいが、採らない)。このルーティンのセッションのリポジトリスコープは `iroha924/hir4ta-developer` だけで、`anthropics/claude-code` への MCP 呼び出しは**必ず拒否される**。スコープに足せば通るようになるが、**無人で毎朝動く自律エージェントに他人のリポジトリへの恒久的な API 権限を与えることになる**ため足さない。欲しいのは CHANGELOG 1 ファイルで、それは認証もスコープも要らない raw 取得で足りる。GitHub MCP は自リポジトリ(手順 2 の PR 照会、手順 6 の PR 作成)にだけ使う。
 
 取得の成否を `source_health` に記録する(`last_success` / `last_error`)。失敗したソースはリトライ 1 回、それでも失敗なら諦めて先へ進む。WebSearch 経由の情報は一次ソースを直接確認できていないため、日付・URL が未確認の場合はその旨を要約に付記する。
 
@@ -118,12 +120,16 @@ backlog からエントリを外す変更と、それに対応する `knowledge/
 ここまでの `knowledge/`・`state.json`・`history.json` の変更を **main で commit & push する**。新着の有無に関わらず毎回通る手順。提案ブランチを切る前にここを通すことで、帳簿と提案が同じコミットに混ざらない、提案ブランチに帳簿が置き去りにならない、を機構で担保する。
 
 ```bash
-git add knowledge/ claude/scheduled-tasks/claude-docs-watch/
+git add knowledge/ \
+  claude/scheduled-tasks/claude-docs-watch/state.json \
+  claude/scheduled-tasks/claude-docs-watch/history.json
 git commit -m "chore(docs-watch): ${TODAY} の巡回結果"
 git push origin main
 ```
 
-変更がなければ commit は不要(`git status` がクリーンなら次へ)。この時点で作業ツリーはクリーンになっている。
+**ディレクトリ丸ごと `git add` しないこと。** `claude/scheduled-tasks/claude-docs-watch/` には `SKILL.md` と `references/` も入っており、丸ごと staging すると自己更新（下記「自己更新」節で PR 経由と定めているもの）が main へ直行してしまう。main 直行が許されているのは `state.json` と `history.json` の 2 ファイルだけ。
+
+変更がなければ commit は不要(`git status` がクリーンなら次へ)。この時点で作業ツリーはクリーンになっている。**`git status` に上記 2 ファイルと `knowledge/` 以外の変更が残っていたら、それは PR に載せるべきもの**なので、手順 6 で扱う。
 
 ### 6. S 判定: 提案の作成と PR
 
