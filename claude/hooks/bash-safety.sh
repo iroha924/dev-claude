@@ -2,17 +2,16 @@
 # Bash 実行前の安全フック (PreToolUse)。
 # 1. git の --no-verify / --no-gpg-sign をブロック
 #    (~/.claude/rules/git-commit.md「hook をスキップしない」を物理的に強制)
-# 2. force push を位置非依存で検出して確認 (ask) に落とす
-#    (settings.json の ask は前方一致のため引数順で素通りする穴を塞ぐ)
+# 2. force push (--force / -f / +refspec / --mirror) を確認 (ask) に落とす
 #    --force-with-lease は git-commit.md で許可されているため対象外。
 # 3. シークレットファイルへの言及を検出して確認 (ask) に落とす
 #    (permissions の Read deny は Bash 経由を塞がないため、ここで補う)
 #
 # 設計方針:
-# - コマンドの分割は引用符を尊重する。引用された区切り文字 (git -C '/tmp/a(b)' 等) で
-#   セグメントが割れると、git とフラグが分離してガードが素通りする。
-# - git の識別はトークン単位の走査で行う。ラッパー (timeout 5 / stdbuf -o L 等) は
-#   値を取るオプションと位置引数の数まで含めて読み飛ばす。
+# - 解析はすべて**引用符を尊重したトークン列**の上で行う。文字列に正規表現をかける方式や
+#   引用符を先に落としてから空白で割る方式は、GIT_EDITOR='true foo' git commit --no-verify の
+#   ように引用値に空白が入るだけでトークン数がずれ、ガードが素通りする。
+# - ラッパー (timeout 5 / stdbuf -o L 等) は値を取るオプションと位置引数の数まで含めて読み飛ばす。
 # - ask は最後にまとめて 1 回だけ返す。途中で return すると、同じコマンドに含まれる
 #   別のハザード (force push の後ろのシークレット送信など) が承認者に伝わらない。
 #
@@ -33,7 +32,8 @@ INPUT="$(cat)"
 COMMAND="$(jq -r '.tool_input.command // ""' <<<"$INPUT")"
 
 # 引用符を尊重してコマンドを区切る。区切り文字は ; | & ( ) ` と $( 。
-# 引用符の内側にある区切り文字は区切りとして扱わない。
+# 引用符の内側にある区切り文字は区切りとして扱わない
+# (git -C '/tmp/repo(foo)' commit のようなパスでセグメントが割れないように)。
 split_segments() {
   local s="$1" out="" c nxt q="" i n
   n=${#s}
@@ -53,32 +53,64 @@ split_segments() {
       *) out+="$c" ;;
     esac
   done
-  printf '%s' "$out"
+  # 末尾に改行を付ける。付けないと読み手の while read が最終セグメントを取りこぼす。
+  printf '%s\n' "$out"
 }
 
-# git のフラグ判定用の正規化。
-# メッセージ引数 (-m / --message / -F / --file) の値を取り除く。
-# コミットメッセージ内の --no-verify や --force を誤検知しないため。
-# git は分離形 (-m "x")、密着形 (-m"x" / -mx)、= 形 (--message="x") をすべて受け付けるので
-# 全形を対象にする。引用形を先に処理してから非引用形を処理する (順序が重要)。
-# 最後に引用符を外す。git push "--force" のように引用された正当なフラグを拾うため。
-normalize_flags() {
-  sed -E "
-    s/(^|[[:space:]])(-m|-F|--message|--file)([[:space:]]*=?[[:space:]]*)(\"[^\"]*\"|'[^']*')/\1/g;
-    s/(^|[[:space:]])(--message|--file)=[^[:space:]]+/\1/g;
-    s/(^|[[:space:]])(-m|-F)=?[^[:space:]-][^[:space:]]*/\1/g;
-  " <<<"$1" | tr -d "\"'"
+# 引用符を尊重してトークンに分割し、NUL 区切りで出力する。
+# 引用符は取り除くが、引用された空白でトークンを割らない。
+tokenize() {
+  local s="$1" tok="" q="" c nxt i n started=0
+  local -a out=()
+  n=${#s}
+  for ((i = 0; i < n; i++)); do
+    c="${s:i:1}"
+    if [ -n "$q" ]; then
+      if [ "$c" = "$q" ]; then q=""; else tok+="$c"; fi
+      continue
+    fi
+    case "$c" in
+      \\) nxt="${s:i+1:1}"; tok+="$nxt"; started=1; i=$((i + 1)) ;;
+      \'|\") q="$c"; started=1 ;;
+      ' ' | $'\t' | $'\n')
+        if [ "$started" = 1 ]; then out+=("$tok"); tok=""; started=0; fi ;;
+      *) tok+="$c"; started=1 ;;
+    esac
+  done
+  [ "$started" = 1 ] && out+=("$tok")
+  printf '%s\0' ${out[@]+"${out[@]}"}
 }
 
-# シークレット走査用の正規化。
-# メッセージ本文 (-m / --message) だけを取り除き、**ファイルパスは残す**。
-# -F / --file の値はパスなので、これを消すと git commit --file=.env を見逃す
-# (シークレットを git 履歴へコピーする経路になる)。
-SCANTEXT="$(sed -E "
-  s/(^|[[:space:]])(-m|--message)([[:space:]]*=?[[:space:]]*)(\"[^\"]*\"|'[^']*')/\1/g;
-  s/(^|[[:space:]])--message=[^[:space:]]+/\1/g;
-  s/(^|[[:space:]])-m=?[^[:space:]-][^[:space:]]*/\1/g;
-" <<<"$COMMAND" | tr -d "\"'")"
+read_tokens() { # $1: 文字列 -> 配列 TOKENS
+  TOKENS=()
+  local t
+  while IFS= read -r -d '' t; do TOKENS+=("$t"); done < <(tokenize "$1")
+}
+
+# メッセージ引数を取り除く。
+# $1 = "flags" なら -m/--message と -F/--file の両方 (git のフラグ判定用)。
+# $1 = "scan"  なら -m/--message のみ。-F/--file の値はパスなので残す
+#                (git commit --file=.env を見逃さないため)。
+strip_message_args() {
+  local mode="$1"; shift
+  local -a in=("$@") out=()
+  local j=0 t
+  while [ $j -lt "${#in[@]}" ]; do
+    t="${in[$j]}"
+    case "$t" in
+      -m|--message) j=$((j + 2)); continue ;;
+      -m=*|--message=*|-m?*) j=$((j + 1)); continue ;;
+    esac
+    if [ "$mode" = flags ]; then
+      case "$t" in
+        -F|--file) j=$((j + 2)); continue ;;
+        -F=*|--file=*|-F?*) j=$((j + 1)); continue ;;
+      esac
+    fi
+    out+=("$t"); j=$((j + 1))
+  done
+  printf '%s\0' ${out[@]+"${out[@]}"}
+}
 
 # ラッパーごとの「値を取るオプション」と「読み飛ばす位置引数の数」。
 # timeout 5 git ... のように位置引数を取るものを飛ばさないと git に到達できない。
@@ -101,26 +133,27 @@ GIT_VALUE_OPTS=" -C -c --git-dir --work-tree --namespace --exec-path --config-en
 
 REASONS=()
 
-SEGMENTS="$(split_segments "$COMMAND")"
-
 while IFS= read -r RAW_SEG; do
   [ -z "${RAW_SEG// }" ] && continue
-  SEG="$(normalize_flags "$RAW_SEG")"
-  read -ra TOKENS <<<"$SEG" || true
+  read_tokens "$RAW_SEG"
   [ "${#TOKENS[@]}" -eq 0 ] && continue
+  ARGS=()
+  while IFS= read -r -d '' t; do ARGS+=("$t"); done \
+    < <(strip_message_args flags ${TOKENS[@]+"${TOKENS[@]}"})
+  [ "${#ARGS[@]}" -eq 0 ] && continue
 
   i=0
   # 環境変数代入 (GIT_EDITOR=true) とラッパー (env / sudo / timeout ...) を読み飛ばす
-  while [ $i -lt "${#TOKENS[@]}" ]; do
-    tok="${TOKENS[$i]}"
+  while [ $i -lt "${#ARGS[@]}" ]; do
+    tok="${ARGS[$i]}"
     if [[ "$tok" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
       i=$((i + 1)); continue
     fi
     spec="$(wrapper_spec "$tok")" || break
     valopts="${spec%|*}"; npos="${spec#*|}"
     i=$((i + 1))
-    while [ $i -lt "${#TOKENS[@]}" ]; do
-      o="${TOKENS[$i]}"
+    while [ $i -lt "${#ARGS[@]}" ]; do
+      o="${ARGS[$i]}"
       case "$o" in
         --*=*) i=$((i + 1)) ;;
         -*) if [[ "$valopts" == *" $o "* ]]; then i=$((i + 2)); else i=$((i + 1)); fi ;;
@@ -131,7 +164,7 @@ while IFS= read -r RAW_SEG; do
   done
 
   # git 本体か (パス指定での起動 /usr/bin/git や ./git も認識する)
-  case "${TOKENS[$i]:-}" in
+  case "${ARGS[$i]:-}" in
     git|*/git) ;;
     *) continue ;;
   esac
@@ -139,46 +172,53 @@ while IFS= read -r RAW_SEG; do
 
   # git のグローバルオプションを読み飛ばす。値を別トークンで取るものは値ごと飛ばす
   # (git --work-tree /tmp push -f のような分離形を取りこぼさないため)。
-  while [ $i -lt "${#TOKENS[@]}" ]; do
-    o="${TOKENS[$i]}"
+  while [ $i -lt "${#ARGS[@]}" ]; do
+    o="${ARGS[$i]}"
     case "$o" in
       --*=*) i=$((i + 1)) ;;
       -*) if [[ "$GIT_VALUE_OPTS" == *" $o "* ]]; then i=$((i + 2)); else i=$((i + 1)); fi ;;
       *) break ;;
     esac
   done
-  SUB="${TOKENS[$i]:-}"
+  SUB="${ARGS[$i]:-}"
   [ -z "$SUB" ] && continue
 
   # 1. git の --no-verify / --no-gpg-sign を禁止。
   # サブコマンドは限定しない: commit / push / merge / rebase / pull / cherry-pick / revert / am など
   # hook をスキップし得るものは複数あり、列挙は取りこぼしの温床になる。
   # これはブロックなので、見つけた時点で終了する (コマンド全体を実行させない)。
-  if [[ "$SEG" =~ (^|[[:space:]])--no-(verify|gpg-sign)($|[^a-zA-Z0-9=-]) ]]; then
-    cat >&2 <<EOF
+  for a in ${ARGS[@]+"${ARGS[@]}"}; do
+    case "$a" in
+      --no-verify|--no-gpg-sign)
+        cat >&2 <<EOF
 ブロックしました: git の --no-verify / --no-gpg-sign は禁止です。
 理由: ~/.claude/rules/git-commit.md
 回避: hook が落ちる根本原因を直してから再実行してください。
 EOF
-    exit 2
-  fi
+        exit 2 ;;
+    esac
+  done
 
-  # 2. git push の force は引数の位置・表記に関係なく確認に落とす。
-  #    対象: --force / --forc 等の一意な略記 / 短縮フラグ束ね (-fu) / +refspec
+  # 2. git push の force を確認に落とす。
+  #    対象: --force / その略記 / 短縮フラグ束ね (-fu) / +refspec / --mirror
+  #    --mirror はローカルに無いリモート ref を削除し、変更 ref を強制更新する
   #    対象外: --force-with-lease (git-commit.md で許可)
   if [ "$SUB" = push ]; then
     force_reason=""
-    if [[ "$SEG" =~ (^|[[:space:]])--forc[e]?($|[^a-zA-Z0-9=-]) ]]; then
-      force_reason="--force"
-    elif [[ "$SEG" =~ (^|[[:space:]])-[a-zA-Z]*f[a-zA-Z]*($|[^a-zA-Z0-9=-]) ]]; then
-      force_reason="-f (短縮フラグ)"
-    elif [[ "$SEG" =~ [[:space:]]\+[A-Za-z0-9_/.-]+:? ]]; then
-      force_reason="+refspec"
-    fi
+    for a in ${ARGS[@]+"${ARGS[@]}"}; do
+      case "$a" in
+        --force-with-lease|--force-with-lease=*|--force-if-includes) ;;
+        --force|--forc) force_reason="--force" ;;
+        --mirror) force_reason="--mirror (リモート ref の強制更新と削除)" ;;
+        +*) force_reason="+refspec" ;;
+        -[a-zA-Z]*) [[ "$a" == *f* ]] && force_reason="-f (短縮フラグ)" ;;
+      esac
+      [ -n "$force_reason" ] && break
+    done
     [ -n "$force_reason" ] \
       && REASONS+=("force push を検出しました (${force_reason})。対象ブランチと影響を確認してください。--force-with-lease で足りないか検討を。")
   fi
-done <<<"$SEGMENTS"
+done < <(split_segments "$COMMAND")
 
 # 3. シークレットファイルへの言及を検出する。
 #    読み取りコマンドを列挙する方式は原理的に漏れる (python -c open(...) / dd if=... /
@@ -186,8 +226,13 @@ done <<<"$SEGMENTS"
 #    そこでコマンド名は問わず「シークレットのパスが引数に現れたら確認する」方針にする。
 #    ブロックではなく ask なので、正当な用途は都度承認すればよい。
 #    公開前提のテンプレート (.env.example 等) はトークンごとに個別除外する。
+read_tokens "$COMMAND"
+SCAN=()
+while IFS= read -r -d '' t; do SCAN+=("$t"); done \
+  < <(strip_message_args scan ${TOKENS[@]+"${TOKENS[@]}"})
+
 secret_hits=""
-for TOKEN in $SCANTEXT; do
+for TOKEN in ${SCAN[@]+"${SCAN[@]}"}; do
   # テンプレートの出現をトークンから取り除いてから判定する。
   # こうしないと `sed -n 1p .env .env.example` のように 1 トークンでもテンプレートが
   # 混ざると実ファイルまで免除されてしまう。

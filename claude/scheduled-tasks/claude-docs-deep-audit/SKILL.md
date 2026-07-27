@@ -46,7 +46,7 @@ description: 週次ディープ監査。rules/skills/hooks/agents/CLAUDE.md 全�
 
 今回検証した各ファイルについて `{"<repo相対パス>": "YYYY-MM-DD"}` を更新する。監査できなかったファイルは日付を進めない。90 日以上検証されていないファイルがあれば通知の要点に含める。
 
-### 5. スコアカードとダッシュボード
+### 5. スコアカード
 
 **算出方法 (method: `area-avg-v1`)**: 領域ごとにスコアを出し、その単純平均を総合スコアとする。領域は rules+CLAUDE.md / hooks+settings / agents+scheduled-tasks+knowledge / skills の 4 つ。
 
@@ -55,7 +55,9 @@ description: 週次ディープ監査。rules/skills/hooks/agents/CLAUDE.md 全�
 
 全指摘を一括で減点しないのは、指摘は領域内に偏って出るため一括だと領域の広さで機械的に低スコアになるから。領域平均なら「どの領域が弱いか」も同時に見える。算出方法を変えるときは `method` の値も変え、過去エントリを遡って書き換えない(推移の比較可能性は `method` が同じエントリ同士でのみ成立する)。
 
-結果を `claude/scheduled-tasks/claude-docs-watch/history.json`(リポジトリルートからの相対パス)の `scorecards` 配列に**追記**する(置き換え禁止): `{"date", "method", "score", "prev_score", "open_findings", "area_scores": {...}, "highlights": [一行 x 最大3]}`。`prev_score` は `method` が同じ直前エントリの `score`(なければ null)。その後 claude-docs-watch の `references/dashboard.md` の仕様でダッシュボードを再生成・更新する。
+結果を `claude/scheduled-tasks/claude-docs-watch/history.json`(リポジトリルートからの相対パス)の `scorecards` 配列に**追記**する(置き換え禁止): `{"date", "method", "score", "prev_score", "open_findings", "area_scores": {...}, "highlights": [一行 x 最大3]}`。`prev_score` は `method` が同じ直前エントリの `score`(なければ null)。
+
+ダッシュボードの再生成はここでは行わない。手順 6 で PR を作ると `history.proposals` が増えるため、その後(手順 6.5)にまとめて生成する。
 
 ### 5.5. 帳簿を main に確定させる
 
@@ -77,7 +79,11 @@ git push origin main
 
 価値ゲートとリジェクト記憶、敵対的セルフレビュー、PR 作成ツールが使えない場合のフォールバック、**ブランチ名の衝突回避**は claude-docs-watch の手順 6 と同一基準(ベース名は `claude/deep-audit-YYYYMMDD`)。クリーンな main からブランチを切り、修正だけをコミットして PR を 1 本作成し、作成後は `git checkout main` で戻る。指摘ゼロなら PR は作らず、手順 5.5 の commit & push だけで終わる。
 
-PR を作ったら **`history.proposals` に追記する**: `{"date", "title", "branch", "pr_url", "status": "open"}`。日次ウォッチの手順 2 がこの配列の `open` エントリだけを見てステータスを追従させるので、ここに載せないと deep-audit の PR はダッシュボードのパイプラインに現れず、close されてもリジェクト記憶に残らない(同じ提案を再提出してしまう)。追記後に main で commit & push する。
+PR を作ったら **`history.proposals` に追記する**: `{"date", "title", "branch", "pr_url", "status"}`。PR を実際に作成できた場合のみ `"open"`、ブランチ push だけで PR 化を人に委ねた場合は `"pending"`(claude-docs-watch の手順 6 と同一基準)。日次ウォッチの手順 2 がこの配列の未解決エントリを見てステータスを追従させるので、ここに載せないと deep-audit の PR はダッシュボードのパイプラインに現れず、close されてもリジェクト記憶に残らない(同じ提案を再提出してしまう)。追記後に main で commit & push する。
+
+### 6.5. ダッシュボード更新
+
+`history.json` の全履歴(スコアカードと proposals の両方が最新の状態)から、claude-docs-watch の `references/dashboard.md` の仕様で HTML を再生成し、`state.dashboard_url` の Artifact を更新する。手順 5 ではなくここで生成するのは、手順 6 で追加した PR をパイプライン欄に反映させるため。
 
 ### 7. 通知
 

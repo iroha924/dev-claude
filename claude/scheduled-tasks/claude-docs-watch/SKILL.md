@@ -36,13 +36,15 @@ description: Claude 公式情報の日次ウォッチ。新着を検出し、要
 
 | ソース種別 | 判定 |
 | --- | --- |
-| Platform リリースノート | `latest_date` より新しい日付のエントリが新着 |
+| Platform リリースノート | `latest_date` より新しい日付は新着。`latest_date` と**同じ日付**のエントリは、`seen_on_latest_date`(その日に処理済みのエントリ見出しの配列)に無ければ新着 |
 | Claude Code リリース | `latest_version` より新しいバージョンが新着 |
 | その他(記事・動画) | `seen.<source>.urls` の URL 完全一致、**または** `seen.<source>.titles` の正規化タイトル一致のどちらにも当たらなければ新着 |
 
 タイトルの正規化は「小文字化し、英数字以外(記号・空白)を除去」した文字列同士の比較。WebSearch 経由で URL が確認できなかった記事は `titles` 側に記録されており、後日 URL 付きで再出現しても正規化タイトルで既読と判定される(URL だけで比較すると同じ記事を新着として処理してしまう)。
 
 新しく記録するときも同じ規則に従う。URL が確定しているものは `urls` へ、確定していないものは `titles` へ入れる(`title:` のような接頭辞を `urls` に混ぜない)。
+
+リリースノートは 1 ページに日付付きエントリが積まれる形式で、同じ日に後からエントリが増えることがある。`latest_date` だけを進めると、その日の追加分を永久に取りこぼす。`latest_date` を更新するときは `seen_on_latest_date` をその日に処理したエントリ見出しで置き換え、`latest_date` が変わらない日は既存の配列に追記する。
 
 ※ この実行環境のプロキシは **anthropic.com / claude.com / youtube.com への直接アクセスを 403 で拒否する**(2026-07-27 確認)。それらのソースは最初から WebSearch を使うこと。platform.claude.com と github.com は WebFetch 可能。
 
@@ -59,7 +61,10 @@ description: Claude 公式情報の日次ウォッチ。新着を検出し、要
 
 ### 2. 提案ステータスの更新
 
-`history.proposals` の `status: "open"` の各エントリについて GitHub で現状を確認し、マージ済みなら `"merged"`、マージされず close されたなら `"rejected"` に更新する。rejected には close 時のコメントから理由を一行で `"reason"` に記録する(これがリジェクト記憶の実体になる)。
+`history.proposals` の未解決エントリについて GitHub で現状を確認して更新する。
+
+- `status: "open"` — マージ済みなら `"merged"`、マージされず close されたなら `"rejected"` に更新する。rejected には close 時のコメントから理由を一行で `"reason"` に記録する(これがリジェクト記憶の実体になる)
+- `status: "pending"` — PR 未作成のままブランチだけがある状態。`branch` の名前で PR を検索し、見つかったら `pr_url` を埋めて `"open"` に昇格させる。見つからなければ `pending` のまま据え置く。ブランチ自体が消えていれば `"rejected"`(理由: ブランチ削除)にして決着させる
 
 新着の有無に関わらず毎回実行する。新着がない日に PR がマージ・close されてもステータスが追従するようにするため。
 
@@ -67,7 +72,14 @@ description: Claude 公式情報の日次ウォッチ。新着を検出し、要
 
 新着がなければこの手順は何もしない(飛ばすのではなく、対象ゼロとして進む)。
 
-各新着の本文を WebFetch で取得し(YouTube はトランスクリプトが取れる範囲で。取れなければタイトルと説明文のみで B 扱い)、要約した上でトリアージする:
+各新着の本文を取得して要約し、トリアージする。取得方法は手順 1 と同じ制約に従う:
+
+- platform.claude.com / github.com は WebFetch で本文を取得する
+- **anthropic.com / claude.com / youtube.com は WebFetch が 403 になる**ため、WebSearch で記事タイトルを検索し、検索結果のスニペットと引用元(要約記事・ミラー)から要点を集める。本文を直接読めていないので、knowledge/ に書くときは「未検証注記」欄にその旨を残す(`knowledge/README.md` の項目フォーマット)
+- 一次ソースの本文が取れなかった記事は **S 判定にしない**。二次情報だけを根拠に rules を書き換える提案はしない(CLAUDE.md「評価・分析の誠実性」)。A 止まりにして、後日本文が取れたら再評価する
+- YouTube はトランスクリプトが取れる範囲で。取れなければタイトルと説明文のみで B 扱い
+
+トリアージ:
 
 - **S: 直接影響** — rules/skills/hooks/agents/CLAUDE.md の記述と矛盾する、または明確な欠落を埋める知見。例: 新モデルの推奨プロンプト形式、hooks の新イベント、skills の新仕様、deprecated 告知
 - **A: 蓄積価値** — 今すぐ反映するものはないが、開発プラクティスとして重要な知見
@@ -119,7 +131,7 @@ S 判定がなければこの手順は何もしない。
 
 7. PR 作成ツール(GitHub MCP 等)が使えない環境なら、ブランチを push した上で PR 作成 URL(`https://github.com/iroha924/hir4ta-developer/pull/new/<ブランチ名>`)を通知の要点に含め、PR 化は人に委ねる
 8. **main に戻る**: `git checkout main`
-9. 作成した提案を `history.proposals` に追記する: `{"date", "title", "branch", "pr_url", "status": "open"}`(main 側の帳簿なので手順 8 でコミットされる)
+9. 作成した提案を `history.proposals` に追記する: `{"date", "title", "branch", "pr_url", "status"}`。**PR を実際に作成できた場合のみ `"open"`**。手順 7 のフォールバック(ブランチを push しただけで PR 化を人に委ねた場合)は `"pending"` とし、`pr_url` は空にして `branch` を必ず記録する。存在しない PR を `open` として置くと、手順 2 が永久に照会し続けて解決しない(main 側の帳簿なので手順 8 でコミットされる)
 
 ### 7. ダッシュボード更新
 

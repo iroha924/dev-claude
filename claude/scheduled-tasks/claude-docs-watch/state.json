@@ -3,7 +3,12 @@
   "last_checked": "2026-07-27",
   "seen": {
     "platform-release-notes": {
-      "latest_date": "2026-07-24"
+      "latest_date": "2026-07-24",
+      "seen_on_latest_date": [
+        "Claude Opus 5 launched (claude-opus-5, 1M context, 128k output)",
+        "effort ladder low..max; fast-mode removed for Opus 4.7",
+        "mid-conversation tool changes beta; server-side fallback default mode beta"
+      ]
     },
     "claude-code-releases": {
       "latest_version": "v2.1.220"
