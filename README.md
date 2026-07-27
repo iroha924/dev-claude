@@ -103,7 +103,13 @@ knowledge/             公式情報ウォッチが蓄積するベストプラク
       { "path": "~/.gnupg", "mode": "deny" }
     ]
   },
-  "excludedCommands": ["docker *"]
+  "filesystem": {
+    "allowWrite": ["~/Library/pnpm", "~/.local/share/pnpm", "~/.cache/pnpm", "~/.npm"]
+  },
+  "network": {
+    "allowedDomains": ["registry.npmjs.org", "*.npmjs.org"]
+  },
+  "excludedCommands": ["docker *", "gh *", "gcloud *", "terraform *", "git *"]
 }
 ```
 
@@ -123,16 +129,11 @@ knowledge/             公式情報ウォッチが蓄積するベストプラク
 
 毎ターンの承認を減らしたくない場合は `sandbox.autoAllowBashIfSandboxed` を `false` にする（隔離は保ったまま確認だけ戻る）。
 
-### 未検証: ルーティンとの相互作用
+### ルーティンとの相互作用
 
-日次・週次のルーティンは無人セッションで `git push` を実行する。サンドボックスのネットワーク層は既定でドメインを事前許可しないため、**承認する人がいない状態で確認待ちになる可能性**がある。
+日次・週次のルーティンは無人セッションで `git push` を実行する。当初これがサンドボックスのネットワーク層と衝突する懸念があったが、**`git *` を `excludedCommands` に入れたことで解消**した（git はサンドボックス外で従来どおり動く）。
 
-ただし次の理由でリスクは低いと見ている。
-
-- トリガーのコンテナに `bubblewrap` が入っていなければサンドボックスは起動せず、警告を出して従来どおり実行される
-- 仮に失敗しても**通知に出る**（`claude-docs-watch` の手順 8 が「できなかったこと」を必ず報告する）。静かに壊れる経路ではない
-
-初回の自動実行の通知で `git push` 関連の失敗が報告されたら、`sandbox.enabled` を `false` に戻すか、ルーティンのトリガー側で無効化する。
+万一それでも失敗した場合は**通知に出る**（`claude-docs-watch` の手順 8 が「できなかったこと」を必ず報告する）。静かに壊れる経路ではないので、通知を読んでいれば気づける。
 
 ### 各 OS でのセットアップ
 
@@ -144,14 +145,44 @@ knowledge/             公式情報ウォッチが蓄積するベストプラク
 
 依存が足りない環境では**警告を出して非サンドボックスで実行する**（起動を止めない）ので、未整備の PC でも壊れない。`/sandbox` を開くと現在のモードと不足している依存が確認できる。
 
-### 相性の悪いコマンド
+### 相性の悪いコマンド（実地で確認したもの）
 
-サンドボックス下で落ちるものが既知でいくつかある。落ちたら `excludedCommands` に足す。
+導入初日に踏んだものを反映してある。原因が 2 種類あり、対処が違う。
 
-- `docker` — 非互換（既に除外済み）
+**TLS 検証に失敗する（Go 製 CLI）— `excludedCommands` で外す**
+
+`gh` `gcloud` `terraform` は Seatbelt 下で証明書検証に失敗する。公式に名指しで記載がある既知の非互換で、ドメインを許可しても直らない。
+
+```
+Post "https://api.github.com/graphql": tls: failed to verify certificate
+```
+
+`curl` は通るのに `gh` だけ落ちるのが特徴。
+
+**SSH が通らない — `excludedCommands` で外す**
+
+サンドボックスのネットワークは HTTP/SOCKS プロキシ経由なので SSH が通らない。
+
+```
+nc: authentication method negotiation failed
+```
+
+このリポジトリは SSH で clone する前提なので、`git *` を除外しないと `push` `fetch` が軒並み落ちる。**`git` を除外している理由はこれ**（公式ドキュメントに明記はなく、上のログからの推測）。
+
+**書き込み先が作業ディレクトリの外 — `filesystem.allowWrite` で許可する**
+
+`pnpm install` はグローバルストアに書いて `node_modules` へハードリンクするので、作業ディレクトリしか書けないサンドボックスでは失敗する。公式はこのケースについて、`excludedCommands` で丸ごと外すより **`allowWrite` でパスを許可する方を推奨**している。
+
+ストアの実際の場所は `pnpm store path` で確認できる。上の設定に無ければ足す。
+
+**その他の既知**
+
 - `jest` — `watchman` が非互換。`jest --no-watchman` で回避
-- macOS の Go 製 CLI（`gh` `gcloud` `terraform`）— Seatbelt 下で TLS 検証に失敗することがある
 - `open` `osascript` — Apple Events が既定で塞がれる（`-600` エラー）
+
+**除外の代償**: `excludedCommands` に入れたコマンドは**サンドボックスの保護を一切受けない**。`git` を外したことで、`credentials.files` による `~/.ssh` の読み取り拒否も git には適用されない（SSH 認証に必要なので、これは意図した動作）。
+
+残る保護範囲は `npm` `pnpm` `python` などの**他人のコードを実行する経路**で、元々そこが本命の脅威モデルだった。
 
 ### 無効化
 

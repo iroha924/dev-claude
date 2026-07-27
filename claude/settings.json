@@ -116,8 +116,26 @@
         }
       ]
     },
+    "filesystem": {
+      "allowWrite": [
+        "~/Library/pnpm",
+        "~/.local/share/pnpm",
+        "~/.cache/pnpm",
+        "~/.npm"
+      ]
+    },
+    "network": {
+      "allowedDomains": [
+        "registry.npmjs.org",
+        "*.npmjs.org"
+      ]
+    },
     "excludedCommands": [
-      "docker *"
+      "docker *",
+      "gh *",
+      "gcloud *",
+      "terraform *",
+      "git *"
     ]
   },
   "statusLine": {
