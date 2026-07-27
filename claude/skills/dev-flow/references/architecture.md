@@ -80,5 +80,5 @@
 | 金額は最小単位(円)を Int。Decimal 不可 | Int | prisma-schema.md |
 
 ## 関連 SEV / CUJ
-- SEV は変更ファイルパスで判定（`rules/sev-classification.md`）。tracker/SDK/migration/schema = SEV-1。web/trpc/workflow = SEV-2。
+- SEV は変更ファイルパスで判定（`.claude/rules/sev-classification.md`）。tracker/SDK/migration/schema = SEV-1。web/trpc/workflow = SEV-2。
 - CUJ-1 = 計測（tracker）。ここへの波及は最優先で確認。

@@ -1,6 +1,6 @@
 # ダッシュボード仕様
 
-固定 URL の Artifact「Claude 最新情報ダッシュボード」。毎回 `state.json` と `history.json` から HTML を全再生成して同じ URL に再デプロイする(URL は `state.dashboard_url`。favicon は `📡` で固定)。
+固定 URL の Artifact「Claude 最新情報ダッシュボード」。毎回 `state.json` と `history.json` から HTML を全再生成して同じ URL に再デプロイする(URL は `state.dashboard_url`。Artifact ツールの favicon パラメータには U+1F4E1 のパラボラアンテナ絵文字を毎回同じ値で渡す。favicon は絵文字のみ受け付ける仕様のため、ドキュメント規約の絵文字禁止の例外)。
 
 生成前に `artifact-design` スキルをロードすること。ライト/ダーク両テーマ対応、外部リソース読み込みなし(CSP 制約)、日本語 UI。
 

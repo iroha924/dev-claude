@@ -9,6 +9,7 @@
   "claude/hooks/bash-safety.sh": null,
   "claude/rules/ai-agent-security.md": null,
   "claude/rules/ci-discipline.md": null,
+  "claude/rules/ci-workflow-authoring.md": null,
   "claude/rules/code-quality.md": null,
   "claude/rules/code-review-triage.md": null,
   "claude/rules/git-commit.md": null,

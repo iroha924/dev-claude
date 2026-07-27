@@ -3,6 +3,7 @@ name: project-overview
 description: いま居る git repo のキャッチアップ資料(タブ切り替え式 overview HTML)を、現在のコードベースから再生成する。実装後や他人の変更を pull した後、資料が古くなったときに /project-overview で実行する。個人用のオンデマンド再生成(差分追跡 UI は持たない)。特定プロジェクトに依存しない。
 disable-model-invocation: true
 context: fork
+background: false
 agent: general-purpose
 effort: high
 allowed-tools: Bash(git *) Bash(date *) Read Glob Grep Write Edit Agent

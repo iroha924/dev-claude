@@ -40,10 +40,10 @@ OneTag の確定済み issue（OT-4563 / OT-4544）で確立した構造。既�
 <誰がいつ何を決めたか。要件オーナー確認の要否。>
 ```
 
-## 品質基準（`rules/acceptance-criteria.md` / `goal-driven-execution.md`）
+## 品質基準（`.claude/rules/acceptance-criteria.md` / `~/.claude/rules/goal-driven-execution.md`）
 - 受入条件は「〜が表示される」「〜を返す」など**観測可能な振る舞い**で書く（「動く」「正しい」は不可）。
 - 各成果物に最低1つの検証可能な AC。
-- feature interaction（新機能 × 既存の特例/whitelist/legacy 分岐）の 2×2 マトリクスで抜けセルを潰す（`rules/testing.md`）。
+- feature interaction（新機能 × 既存の特例/whitelist/legacy 分岐）の 2×2 マトリクスで抜けセルを潰す（`.claude/rules/testing.md`）。
 - 破壊的変更・外部向け変更はスコープ/デプロイ順序/通知を明記。
 
 ## 更新

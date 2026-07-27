@@ -5,6 +5,7 @@ paths:
   - "**/action.yml"
   - "**/action.yaml"
   - "**/*.tf"
+  - ".mcp.json"
   - "**/.mcp.json"
   - ".claude/hooks/**"
   - ".claude/settings.json"
@@ -64,7 +65,13 @@ CVSS 高スコアの injection が刺さった事例など。エージェント�
 - MCP tool の出力・webhook payload は untrusted データとして扱う（中核原則）。
 - webhook 常駐サーバは localhost バインド + 認証必須。公開する場合は署名検証（HMAC）を fail-closed にする。
 
-### 5. エージェントの権限境界
+### 5. 権限設定の限界を理解する
+
+- `permissions.deny` の `Read(...)` は **Bash 経由の読み取りを塞がない**。`Read(~/.ssh/**)` を deny しても `cat ~/.ssh/id_rsa` は Bash ルールの管轄。両方に書く必要がある
+- Bash パターンは**前方一致**なので引数順で迂回される（`git push origin main --force` は `Bash(git push --force *)` に一致しない）。引数の順序に依存しない防御が要るなら hook 側の正規表現で書く
+- したがって allow/deny は「うっかり」を減らす仕組みであって、敵対的な回避に対する境界ではない。本当に守りたいものは権限設定だけに委ねない
+
+### 6. エージェントの権限境界
 
 - 破壊的・外部発信・本番影響のある操作は、エージェント単独で実行させず human 承認を挟む（各プロジェクトの autonomy-boundary 規約に従う）。
 - untrusted 入力を読んだ後に権限ある操作へ進む「read-then-act」経路が、prompt injection の主経路。読む→実行の間に検証/確認を必ず置く。

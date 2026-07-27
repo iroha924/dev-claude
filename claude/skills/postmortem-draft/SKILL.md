@@ -13,14 +13,14 @@ disable-model-invocation: true
 
 対象: **$ARGUMENTS**（OT-XXXX か障害の説明。空なら現在ブランチや直近の会話文脈から推定、無ければ確認）。
 
-**前提**: monopoly-source リポジトリ内での実行を前提とする（参照する `.claude/reports/postmortems/` や `rules/prisma-schema.md` はそちらにある）。
+**前提**: monopoly-source リポジトリ内での実行を前提とする（参照する `.claude/reports/postmortems/` や `.claude/rules/prisma-schema.md` はそちらにある）。
 
 ## 原則（先に読む）
 
-- **出典なき主張は書かない**: 「ログが示す」「調査の結果」だけの断定は禁止。`rules/subagent-verification.md` に従い、observed（出典付き事実）と hypothesized（仮説）を明確に分ける。出典を取れないものは草案に「未確認」と明記する。
+- **出典なき主張は書かない**: 「ログが示す」「調査の結果」だけの断定は禁止。`.claude/rules/subagent-verification.md` に従い、observed（出典付き事実）と hypothesized（仮説）を明確に分ける。出典を取れないものは草案に「未確認」と明記する。
 - **blameless**: 個人の非でなくシステム・プロセスの欠陥として書く。「誰が」でなく「何が・なぜ」。
 - **既存様式が SSOT**: 新しいテンプレートを発明しない。着手時に `.claude/reports/postmortems/TEMPLATE.md`（様式の SSOT）と直近の実ファイルを 1-2 本読み、その構成（見出し・粒度・action item の書き方）に合わせる。
-- **人間が最終判断**: 草案はファイルに書き出すまで。Slack / Linear への投稿・issue 作成は勝手にしない（`rules/autonomy-boundary.md`）。必要なら下書きを提示して確認を取る。
+- **人間が最終判断**: 草案はファイルに書き出すまで。Slack / Linear への投稿・issue 作成は勝手にしない（`.claude/rules/autonomy-boundary.md`）。必要なら下書きを提示して確認を取る。
 - **捏造禁止**: 数値・時刻・原因は必ず一次ソースで裏取り。取れなければ空欄にして「要確認」と残す。
 
 ## 実行フロー
@@ -41,7 +41,7 @@ disable-model-invocation: true
 | Linear | 関連 issue・release ラベル | issue ID |
 | メトリクス | observability MCP（latency / error rate / request count の spike） | metric type / timestamp / 値 |
 
-サブエージェントに調査を委譲した場合、返ってきた主張は本体で出典を再確認してから採用する（`rules/subagent-verification.md`）。
+サブエージェントに調査を委譲した場合、返ってきた主張は本体で出典を再確認してから採用する（`.claude/rules/subagent-verification.md`）。
 
 ### Phase 2 — 根本原因
 - observability の spike（時刻・値）× 変更イベント（deploy/PR/config）の**相関**で仮説を立てる。
@@ -50,7 +50,7 @@ disable-model-invocation: true
 
 ### Phase 3 — 再発照合
 - `.claude/reports/postmortems/` の全ファイルを走査し、症状・根本原因・影響サービスが類似する過去事例を探す。見つかれば「類似: `<file>`（OT-XXXX, 日付）」を出典付きで記す。
-- ルール群にも埋め込み教訓がある（例: `rules/prisma-schema.md` の OT-3524 revert chain、tracker downtime #3607 等）。grep して該当すれば引用。
+- ルール群にも埋め込み教訓がある（例: `.claude/rules/prisma-schema.md` の OT-3524 revert chain、tracker downtime #3607 等）。grep して該当すれば引用。
 - 「同じ失敗が N 回目」なら、それ自体を最重要の finding として上げる。
 
 ### Phase 4 — 草案生成と action item

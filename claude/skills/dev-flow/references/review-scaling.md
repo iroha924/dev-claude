@@ -6,12 +6,14 @@
 
 観点数・エージェント tier を「勘」で決めない。**スクリプトで SEV を算出し、その出力どおりの観点セットを使う**。
 
+スクリプトのパスは SKILL.md 側で `${CLAUDE_SKILL_DIR}/scripts/review-scale.sh` として解決される（この参照ファイル内では変数展開されないため、パスは SKILL.md の記述に従う）。引数の渡し方は 2 通り:
+
 ```bash
 # 設計フェーズ（diff 前）: 想定変更ファイルを渡す
-"${CLAUDE_SKILL_DIR}/scripts/review-scale.sh" --files "packages/onetag-database/prisma/schema.prisma ..."
+<review-scale.sh> --files "packages/onetag-database/prisma/schema.prisma ..."
 
 # 実装後（diff あり）: base からの diff を自動で見る
-"${CLAUDE_SKILL_DIR}/scripts/review-scale.sh" origin/main
+<review-scale.sh> origin/main
 # dbt など別 repo は該当 repo の cwd で実行 or --files で渡す
 ```
 

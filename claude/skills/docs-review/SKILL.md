@@ -9,6 +9,7 @@ description: >
   使用）。ドキュメント作成には使わない（直接依頼）。
 argument-hint: "[docs-directory-path or file] [--focus category]"
 context: fork
+background: false
 disallowed-tools: Write, Edit
 ---
 
