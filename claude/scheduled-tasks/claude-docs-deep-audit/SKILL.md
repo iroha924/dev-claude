@@ -97,6 +97,16 @@ PR を作ったら **予約したエントリを更新する**: `{"date", "title
 
 更新に失敗したら `claude/scheduled-tasks/claude-docs-watch/state.json` の `source_health.dashboard` にエラーを記録して続行する(claude-docs-watch の手順 7 と同じ)。**ただし記録だけで終わらせず、手順 7 の通知に必ず出す。**
 
+**この手順で `state.json` を書き換えたら、main で commit & push して締める。** 帳簿を確定させる手順 5.5 と手順 6 はどちらもこれより前にあり、この後に commit する手順が無い。放置すると記録が作業ツリーに残ったまま失われ(次回の実行は手順 0 で `git checkout main && git pull` から始まる)、ダッシュボードが壊れたまま帳簿上は健全に見える。成功して何も書き換えていなければ commit は不要。
+
+```bash
+git add claude/scheduled-tasks/claude-docs-watch/state.json
+git commit -m "chore(deep-audit): ${TODAY} のダッシュボード健全性を記録"
+git push origin main
+```
+
+`git status` がクリーンになったことを確認してから手順 7 へ進む。
+
 ### 7. 通知
 
 最後の応答に要点をまとめる: スコアと前回比、指摘件数の内訳、PR の URL(作った場合)、90 日以上未検証のファイル。
