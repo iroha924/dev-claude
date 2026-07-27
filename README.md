@@ -89,6 +89,76 @@ knowledge/             公式情報ウォッチが蓄積するベストプラク
 
 既にセットアップ済みの PC では `git pull` 後に `~/.claude/hooks` がリンク切れとして残る。`install.sh` を再実行すれば掃除される（リンク先が本リポジトリ配下の壊れた symlink のみを削除するので、外部インストールのスキルは巻き込まない）。
 
+## Bash のサンドボックス
+
+`settings.json` で `sandbox.enabled` を有効にしてある。Bash コマンドとその**子プロセス**の到達範囲を OS が強制する（macOS は Seatbelt、Linux / WSL2 は bubblewrap）。
+
+```json
+"sandbox": {
+  "enabled": true,
+  "credentials": {
+    "files": [
+      { "path": "~/.ssh",   "mode": "deny" },
+      { "path": "~/.aws",   "mode": "deny" },
+      { "path": "~/.gnupg", "mode": "deny" }
+    ]
+  },
+  "excludedCommands": ["docker *"]
+}
+```
+
+フックを捨てた後の受け皿がこれになる。フックは「コマンド文字列を読んで意図を当てる」方式だったので、`cat` を `less` や `xxd` や `python -c` に替えられると破れた。サンドボックスは**実行後の到達範囲を縛る**ので、文字列の解析を必要としない。`permissions.deny` の限界（`Read(...)` は Bash 経由を塞がない、Bash パターンは前方一致で迂回される）は `rules/ai-agent-security.md` に書いてあるとおりで、そこを埋める層。
+
+既定の境界は「書き込みは作業ディレクトリとセッションの一時ディレクトリのみ」「ネットワークは事前許可なし、初回に確認」。読み取りは既定で広いので、秘密ファイルは上記の `credentials.files` で明示的に塞いでいる。
+
+### 挙動の変化: 確認プロンプトが減る
+
+サンドボックス内で実行できた Bash コマンドは**確認なしで走る**（`autoAllowBashIfSandboxed` の既定が `true`）。境界そのものが承認の代わりになるという設計で、これが導入の主目的でもある。
+
+ただし次は変わらず効く。
+
+- `permissions.deny` は常に優先される
+- `/` やホームディレクトリを対象にした `rm` は依然として確認を求める
+- `Bash(git push *)` のような**引数まで指定した** ask ルールはサンドボックス下でも確認を求める
+
+毎ターンの承認を減らしたくない場合は `sandbox.autoAllowBashIfSandboxed` を `false` にする（隔離は保ったまま確認だけ戻る）。
+
+### 未検証: ルーティンとの相互作用
+
+日次・週次のルーティンは無人セッションで `git push` を実行する。サンドボックスのネットワーク層は既定でドメインを事前許可しないため、**承認する人がいない状態で確認待ちになる可能性**がある。
+
+ただし次の理由でリスクは低いと見ている。
+
+- トリガーのコンテナに `bubblewrap` が入っていなければサンドボックスは起動せず、警告を出して従来どおり実行される
+- 仮に失敗しても**通知に出る**（`claude-docs-watch` の手順 8 が「できなかったこと」を必ず報告する）。静かに壊れる経路ではない
+
+初回の自動実行の通知で `git push` 関連の失敗が報告されたら、`sandbox.enabled` を `false` に戻すか、ルーティンのトリガー側で無効化する。
+
+### 各 OS でのセットアップ
+
+| OS | 必要なもの |
+| --- | --- |
+| macOS | なし（Seatbelt 内蔵） |
+| Linux / WSL2 | `bubblewrap` と `socat`（`apt install bubblewrap socat` 等）。Unix ドメインソケットを塞ぐ seccomp フィルタは任意で `npm i -g @anthropic-ai/sandbox-runtime` |
+| Windows ネイティブ | **非対応**。WSL2 上で動かす |
+
+依存が足りない環境では**警告を出して非サンドボックスで実行する**（起動を止めない）ので、未整備の PC でも壊れない。`/sandbox` を開くと現在のモードと不足している依存が確認できる。
+
+### 相性の悪いコマンド
+
+サンドボックス下で落ちるものが既知でいくつかある。落ちたら `excludedCommands` に足す。
+
+- `docker` — 非互換（既に除外済み）
+- `jest` — `watchman` が非互換。`jest --no-watchman` で回避
+- macOS の Go 製 CLI（`gh` `gcloud` `terraform`）— Seatbelt 下で TLS 検証に失敗することがある
+- `open` `osascript` — Apple Events が既定で塞がれる（`-600` エラー）
+
+### 無効化
+
+挙動が合わなければ `settings.json` の `sandbox.enabled` を `false` にするだけで元に戻る。プロジェクト単位で切りたい場合は、そのプロジェクトの `.claude/settings.local.json`（git 管理外）で上書きする。
+
+**完全な隔離境界ではない。**既定では TLS を検査しないのでドメインフロンティングは防げず、広いドメイン許可は情報流出の経路になりうる。「うっかり」と「暴走」を減らす層であって、敵対者を止める壁ではない。
+
 ## 公式情報ウォッチ（Routine による自動運用）
 
 Claude Code on the web の Routine が 2 本、このリポジトリを最新のベストプラクティスに追従させる:

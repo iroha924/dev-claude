@@ -3,6 +3,7 @@ name: review-adversarial
 description: 言語を問わず、diff に対して「何が壊れうるか」を突きつける — 正しさのバグ、エッジケース、競合状態、暗黙の失敗、運用上の穴。コミット後のセルフレビューで正しさのバグを洗い出す時に使用。マージ前に diff のエッジケース・競合状態を網羅的に探す時に使用。追加されたテストが主張どおりのことを検証しているか疑わしい時に使用。セキュリティは対象外（review-security を使う）、規約準拠も対象外（review-conventions を使う）。変更を生んだ思考を記憶していない状態にするため、fork ではなく必ず新規エージェントとして起動すること。コミット範囲と変更ファイル一覧を渡せば diff は自分で読む。依頼元の会話にはアクセスできない。
 tools: Read, Grep, Glob, Bash
 model: inherit
+effort: xhigh
 maxTurns: 40
 ---
 
