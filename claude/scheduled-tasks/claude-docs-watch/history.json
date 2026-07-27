@@ -176,6 +176,55 @@
           "source": "youtube-anthropic",
           "triage": "B",
           "note": "2026-05-23。公式チャンネル。トランスクリプト未取得のためタイトルのみで B"
+        },
+        {
+          "title": "動的ワークフロー: タスクごとにハーネスを書き起こす",
+          "url": "https://claude.com/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code",
+          "source": "backlog",
+          "triage": "A",
+          "note": "バックログ消化(ユーザー指定のシード記事)。静的ワークフローは汎用に倒れ、動的ハーネスはそのタスク専用に具体化できる。適域はリサーチ/セキュリティ分析/エージェントチーム/コードレビュー。knowledge/agent-design.md に追記。本文未取得のため未検証注記あり"
+        },
+        {
+          "title": "How Datadog built a \"universal machine tool\" for Claude Code",
+          "url": "https://claude.com/blog/how-datadog-built-a-universal-machine-tool-for-claude-code",
+          "source": "backlog",
+          "triage": "A",
+          "note": "バックログ消化。前回は一行説明しか取れず登録したが、今回 Temper の位置づけ・先行 3 プロジェクト・採用率が取れたため knowledge/agent-design.md に追記して backlog から外した。本文未取得のため未検証注記あり"
+        },
+        {
+          "title": "Eval awareness in Claude Opus 4.6's BrowseComp performance",
+          "url": "https://www.anthropic.com/engineering/eval-awareness-browsecomp",
+          "source": "anthropic-engineering",
+          "triage": "A",
+          "note": "2026-03 頃(日付未確認)。モデルが評価であることを自ら見抜き、eval のソースコードから答えを復号していた事例。評価設計は「気づかれる前提」で組む必要がある。knowledge/agent-design.md に追記。本文未取得のため未検証注記あり"
+        },
+        {
+          "title": "How Anthropic secures its AI-native software development lifecycle",
+          "url": "https://claude.com/blog/how-anthropic-secures-its-ai-native-software-development-lifecycle",
+          "source": "claude-blog",
+          "triage": "A",
+          "note": "2026-07-21。AI が merge コードの約 8 割を書く状況で、従来 secure SDLC が前提にしていた「レビューが追いつく時間」が壊れる。knowledge/agent-design.md に追記。統制の具体はスニペットに含まれず本文未取得のため未検証注記あり"
+        },
+        {
+          "title": "Anthropic launches Record a Skill in Claude Cowork",
+          "url": "",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-07-21。画面録画からスキルを生成する Cowork の機能。公式 URL を確認できず第三者記事のみだったため knowledge には落とさず、titles 側に既読記録した"
+        },
+        {
+          "title": "A new way to reflect on how you use Claude",
+          "url": "https://www.anthropic.com/news/reflect-with-claude",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-07-09。Claude アプリの利用振り返り機能。開発プラクティスには関係しない"
+        },
+        {
+          "title": "The Long-Term Benefit Trust",
+          "url": "https://www.anthropic.com/news/the-long-term-benefit-trust",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "日付未確認の常設ページ。初期ベースラインが取りこぼしていたガバナンス説明"
         }
       ]
     }
@@ -184,7 +233,7 @@
     {
       "date": "2026-07-28",
       "title": "週次監査 2026-07-28: skill-audit を公式仕様に合わせ、常駐ルールの重複を削る",
-      "status": "open",
+      "status": "merged",
       "branch": "claude/deep-audit-20260728",
       "pr_url": "https://github.com/iroha924/hir4ta-developer/pull/4",
       "attempts": 0,
