@@ -70,6 +70,7 @@ CVSS 高スコアの injection が刺さった事例など。エージェント�
 - `permissions.deny` の `Read(...)` は **Bash 経由の読み取りを塞がない**。`Read(~/.ssh/**)` を deny しても `cat ~/.ssh/id_rsa` は Bash ルールの管轄。両方に書く必要がある
 - Bash パターンは**前方一致**なので引数順で迂回される（`git push origin main --force` は `Bash(git push --force *)` に一致しない）。引数の順序に依存しない防御が要るなら hook 側の正規表現で書く
 - したがって allow/deny は「うっかり」を減らす仕組みであって、敵対的な回避に対する境界ではない。本当に守りたいものは権限設定だけに委ねない
+- **文字列一致に頼らない層が要るなら sandbox を使う**。`sandbox.enabled` は Bash とその子プロセスの到達範囲を **OS が強制**する（macOS は Seatbelt、Linux / WSL2 は bubblewrap）。コマンド文字列を解析しないので、`cat` を `less` や `xxd` や `python -c` に置き換える類の迂回が原理的に効かない。秘密ファイルは `sandbox.credentials.files` に `mode: "deny"` で列挙する。ただし既定では TLS を検査しないためドメインフロンティングは防げず、完全な隔離境界ではない
 
 ### 6. エージェントの権限境界
 

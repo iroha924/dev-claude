@@ -3,6 +3,7 @@ name: review-security
 description: 言語・スタックを問わず、diff を OWASP 系の脆弱性の観点でレビューする。認証・入力処理・外部リクエストに触れる diff をレビューする時に使用。依存関係を追加・更新した時に使用。リリース前に OWASP 観点の最終確認をする時に使用。変更を生んだ思考を一切記憶していない状態でレビューさせるため、fork ではなく必ず新規エージェントとして起動すること — その記憶があるとレビューが追認に変わる。コミット範囲と変更ファイル一覧を渡せば diff は自分で読む。依頼元の会話にはアクセスできない。
 tools: Read, Grep, Glob, Bash
 model: inherit
+effort: high
 maxTurns: 40
 ---
 
