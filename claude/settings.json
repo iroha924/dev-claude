@@ -134,20 +134,6 @@
   "language": "Japanese",
   "sandbox": {
     "enabled": true,
-    "network": {
-      "allowedDomains": [
-        "registry.npmjs.org",
-        "*.npmjs.org"
-      ]
-    },
-    "filesystem": {
-      "allowWrite": [
-        "~/Library/pnpm",
-        "~/.local/share/pnpm",
-        "~/.cache/pnpm",
-        "~/.npm"
-      ]
-    },
     "credentials": {
       "files": [
         {
@@ -164,12 +150,27 @@
         }
       ]
     },
+    "filesystem": {
+      "allowWrite": [
+        "~/Library/pnpm/store",
+        "~/Library/Caches/pnpm",
+        "~/.local/share/pnpm/store",
+        "~/.cache/pnpm",
+        "~/.npm"
+      ]
+    },
+    "network": {
+      "allowedDomains": [
+        "registry.npmjs.org",
+        "*.npmjs.org"
+      ]
+    },
     "excludedCommands": [
-      "docker *",
-      "gh *",
-      "gcloud *",
-      "terraform *",
-      "git *"
+      "docker",
+      "gh",
+      "gcloud",
+      "terraform",
+      "git"
     ]
   },
   "alwaysThinkingEnabled": true,
