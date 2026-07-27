@@ -42,7 +42,7 @@ REASONS=()
 # (git -C '/tmp/repo(foo)' commit のようなパスでセグメントが割れないように)。
 # バックスラッシュ+改行は行継続なので空白に潰す (区切りにしない)。
 split_segments() {
-  local s="$1" out="" c nxt i n q=""
+  local s="$1" out="" c nxt i n q="" qtop=""
   local -a qstack=()
   n=${#s}
   for ((i = 0; i < n; i++)); do
@@ -61,20 +61,34 @@ split_segments() {
       out+="$c$nxt"; i=$((i + 1)); continue
     fi
 
-    # コマンド置換 $( ... ) の中身は、引用の内外を問わず独立したシェル文脈になる。
-    # 外側の引用状態を退避して未引用として解析し、閉じ括弧で復帰する。
+    # コマンド置換 $( ... ) と ` ... ` の中身は、引用の内外を問わず独立した
+    # シェル文脈になる。外側の引用状態を退避して未引用として解析し、閉じで復帰する。
     # こうしないと "$(echo x; git commit --no-verify)" の中の ; が区切りとして
     # 認識されず、git のセグメントが取り出せない。
+    # スタックの要素は "P<外側の引用状態>" ($( ... ) 用) と "B<同>" (バッククォート用)。
+    # 負の添字は bash 3.2 (macOS の system bash) で使えないので末尾は計算で求める。
     if [ "$c" = '$' ] && [ "$nxt" = '(' ]; then
-      qstack+=("$q"); q=""; out+=$'\n'; i=$((i + 1)); continue
+      qstack+=("P$q"); q=""; out+=$'\n'; i=$((i + 1)); continue
+    fi
+    if [ "$c" = '`' ]; then
+      qtop=""
+      [ "${#qstack[@]}" -gt 0 ] && qtop="${qstack[$((${#qstack[@]} - 1))]}"
+      if [ "${qtop:0:1}" = "B" ]; then
+        q="${qtop:1}"; unset "qstack[$((${#qstack[@]} - 1))]"
+      else
+        qstack+=("B$q"); q=""
+      fi
+      out+=$'\n'; continue
     fi
     if [ "$c" = ')' ] && [ "${#qstack[@]}" -gt 0 ]; then
-      q="${qstack[-1]}"; unset 'qstack[-1]'; out+=$'\n'; continue
+      qtop="${qstack[$((${#qstack[@]} - 1))]}"
+      if [ "${qtop:0:1}" = "P" ]; then
+        q="${qtop:1}"; unset "qstack[$((${#qstack[@]} - 1))]"
+      fi
+      out+=$'\n'; continue
     fi
 
     if [ -n "$q" ]; then
-      # 二重引用符の内側のバッククォート置換も区切る
-      if [ "$c" = '`' ]; then out+=$'\n'; continue; fi
       out+="$c"
       [ "$c" = "$q" ] && q=""
       continue
@@ -174,7 +188,8 @@ wrapper_spec() {
     sudo|doas) printf '%s|%s' " -u -g -p -C -D -R -T -r -t --user --group --prompt --close-from --chdir --chroot --command-timeout --role --type --other-user " 0 ;;
     env)       printf '%s|%s' " -u -C -S --unset --chdir --split-string " 0 ;;
     xargs)     printf '%s|%s' " -a -n -P -I -d -E -L -s --arg-file --max-args --max-procs --replace --delimiter --max-lines --max-chars " 0 ;;
-    command|nohup|setsid|time|exec) printf '%s|%s' " " 0 ;;
+    exec)      printf '%s|%s' " -a " 0 ;;
+    command|nohup|setsid|time) printf '%s|%s' " " 0 ;;
     *) return 1 ;;
   esac
 }
@@ -193,7 +208,7 @@ is_hook_skip_flag() {
   esac
   # "--no-verify" / "--no-gpg-sign" の接頭辞であり、他の --no-* と紛れない長さがあるもの
   case "--no-verify" in "$a"*) [ "${#a}" -ge 6 ] && return 0 ;; esac
-  case "--no-gpg-sign" in "$a"*) [ "${#a}" -ge 7 ] && return 0 ;; esac
+  case "--no-gpg-sign" in "$a"*) [ "${#a}" -ge 6 ] && return 0 ;; esac
   return 1
 }
 
@@ -392,11 +407,14 @@ analyze() {
     # 1. hook スキップの禁止。長形式はサブコマンドを問わず、
     #    短縮形 -n は「commit でのみ --no-verify を意味する」ため commit 限定で見る
     #    (git log -n 5 の -n は max-count、git push -n は dry-run で無関係)。
-    for a in ${ARGS[@]+"${ARGS[@]}"}; do
+    for ((k = 0; k < ${#ARGS[@]}; k++)); do
+      a="${ARGS[$k]}"
       # -- 以降は pathspec なのでフラグとして解釈しない (git commit -- -n は正当)
       [ "$a" = "--" ] && break
       if is_hook_skip_flag "$a"; then block_no_verify; fi
-      if [ "$SUB" = commit ] && [[ "$a" =~ ^-[a-zA-Z]*n[a-zA-Z]*$ ]]; then
+      # -n は commit のオプションとして現れたときだけ --no-verify を意味する。
+      # サブコマンドより前 (nice -n 10 / xargs -n 1 のようなラッパーの引数) は対象外
+      if [ "$SUB" = commit ] && [ "$k" -gt "$i" ] && [[ "$a" =~ ^-[a-zA-Z]*n[a-zA-Z]*$ ]]; then
         block_no_verify
       fi
     done
@@ -412,7 +430,7 @@ analyze() {
           --force-with-lease|--force-with-lease=*|--force-if-includes) ;;
           --force|--forc) force_reason="--force" ;;
           # git は一意に定まる略記を受け付ける (--mi 以降は --mirror に確定)
-          --mi|--mir|--mirr|--mirro|--mirror) force_reason="--mirror (リモート ref の強制更新と削除)" ;;
+          --m|--mi|--mir|--mirr|--mirro|--mirror) force_reason="--mirror (リモート ref の強制更新と削除)" ;;
           +*) force_reason="+refspec" ;;
           -[a-zA-Z]*) [[ "$a" == *f* ]] && force_reason="-f (短縮フラグ)" ;;
         esac
@@ -439,7 +457,9 @@ classify_secret() {
   elif [[ "$probe" =~ \.(pem|p12|pfx)($|[^A-Za-z0-9]) ]]; then printf '鍵ファイル'
   # .key は jq の '.key' や JS の object.key と紛らわしいので、パス区切りを含む
   # トークンに限る。鍵の配布形式は .pem が主流であり、誤検知を減らす方を優先する。
-  elif [[ "$probe" =~ /[^/[:space:]]*\.key($|[^A-Za-z0-9]) ]]; then printf '鍵ファイル'
+  # .key は jq の '.key' や正規表現の '\.key' と紛らわしい。
+  # 「英数字で終わる basename + .key」の形だけをファイル名とみなす
+  elif [[ "$probe" =~ (^|/)[A-Za-z0-9_-]+\.key($|[^A-Za-z0-9]) ]]; then printf '鍵ファイル'
   fi
 }
 

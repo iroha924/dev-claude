@@ -26,7 +26,8 @@ description: Claude 公式情報の日次ウォッチ。新着を検出し、要
 ### 0. 準備
 
 1. `git checkout main && git pull origin main`
-2. `claude/scheduled-tasks/claude-docs-watch/state.json`(`seen`、`backlog`、`dashboard_url`、`source_health`)と `history.json`(`timeline`、`proposals`、`scorecards`)を読む
+2. **今日の日付を JST で 1 回だけ決める**: `TODAY="$(TZ=Asia/Tokyo date +%F)"`。実行環境は UTC で、8:00 JST の時点ではまだ前日になっている。以降に日付を書き込むフィールドは**すべてこの値を使う**(`history.timeline[].date`、`proposals[].date`、`state.last_checked`、`source_health[].last_success`、`knowledge/` の「追加日」、コミットメッセージ、ブランチ名)。個別に `date` を呼ぶと UTC の前日が混ざり、ダッシュボードの「今日の新着」が空に見える
+3. `claude/scheduled-tasks/claude-docs-watch/state.json`(`seen`、`backlog`、`dashboard_url`、`source_health`)と `history.json`(`timeline`、`proposals`、`scorecards`)を読む
 
 ### 1. ソース巡回
 
@@ -106,7 +107,7 @@ backlog からエントリを外す変更と、それに対応する `knowledge/
 
 ```bash
 git add knowledge/ claude/scheduled-tasks/claude-docs-watch/
-git commit -m "chore(docs-watch): YYYY-MM-DD の巡回結果"
+git commit -m "chore(docs-watch): ${TODAY} の巡回結果"
 git push origin main
 ```
 
@@ -121,11 +122,11 @@ git push origin main
 3. **リジェクト記憶**: `history.proposals` のうち `status: "rejected"` のものと、`claude/docs-watch-` で始まる過去の closed(unmerged)PR のタイトルを確認する。同種の提案は再提出しない
 4. **敵対的セルフレビュー**: 提案ごとに subagent に「この変更は不要・有害・時期尚早である」と反論させる(観点: KISS/YAGNI 違反でないか、出典の読み違えでないか、既存ルールで既にカバーされていないか、モデル依存を持ち込んでいないか)。反論に耐えた提案だけ残す
 5. 残った提案がなければ PR は作らない。それも正しい結果。ただし手順 4 で `planned` として登録済みのエントリは放置せず、`"rejected"`(理由: 価値ゲートまたはセルフレビューで棄却)にして決着させる
-6. 残った提案があれば、手順 5 でクリーンになった main からブランチを切り、提案の変更だけをコミットして push し、PR を 1 本作成する。ブランチ名は `claude/docs-watch-YYYYMMDD`(YYYYMMDD は **JST の日付**)を基本とするが、**同名がすでに存在する場合は `-2`、`-3` と連番を足して衝突を避ける**(同じ日に 2 回目の実行があっても止まらないようにするため)。PR 本文には提案ごとに「出典リンク / 変更理由 / セルフレビューで出た反論とその棄却理由」を書く
+6. 残った提案があれば、手順 5 でクリーンになった main からブランチを切り、提案の変更だけをコミットして push し、PR を 1 本作成する。ブランチ名は `claude/docs-watch-${TODAY//-/}`(手順 0 で決めた JST の日付)を基本とするが、**同名がすでに存在する場合は `-2`、`-3` と連番を足して衝突を避ける**(同じ日に 2 回目の実行があっても止まらないようにするため)。PR 本文には提案ごとに「出典リンク / 変更理由 / セルフレビューで出た反論とその棄却理由」を書く
 
     ```bash
-    # 実行環境は UTC。8:00 JST は UTC ではまだ前日なので、日付は JST で取る
-    base="claude/docs-watch-$(TZ=Asia/Tokyo date +%Y%m%d)"; branch="$base"; n=2
+    # 手順 0 で決めた JST の日付を使う (個別に date を呼ばない)
+    base="claude/docs-watch-${TODAY//-/}"; branch="$base"; n=2
     while git show-ref --verify --quiet "refs/heads/$branch" \
       || git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; do
       branch="$base-$n"; n=$((n+1))

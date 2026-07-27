@@ -194,6 +194,19 @@ CASES = [
     ('PASS', 'git commit --no-edit'),
     ('PASS', 'git merge --no-ff main'),
     ('PASS', 'echo "$(ls -la)"'),
+    ('ASK', 'git push --m origin'),
+    ('BLOCK', 'git commit --no-g -m x'),
+    ('ASK', 'cat server.key'),
+    ('ASK', 'cat ./server.key'),
+    ('PASS', 'nice -n 10 git commit -m x'),
+    ('PASS', 'sudo -n git commit -m x'),
+    ('PASS', 'xargs -n 1 git commit -m x'),
+    ('ASK', 'exec -a harmless git push --force origin main'),
+    ('BLOCK', 'exec -a harmless git commit --no-verify -m x'),
+    ('ASK', 'echo "`echo x; git push --force origin main`"'),
+    ('BLOCK', 'echo "`echo x; git commit --no-verify -m x`"'),
+    ('PASS', "jq -r '.key' config.json"),
+    ('PASS', "rg '\\.key' src"),
 ]
 
 

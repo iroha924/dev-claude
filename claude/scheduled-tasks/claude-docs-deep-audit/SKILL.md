@@ -14,7 +14,8 @@ description: 週次ディープ監査。rules/skills/hooks/agents/CLAUDE.md 全�
 ### 0. 準備
 
 1. `git checkout main && git pull origin main`
-2. `knowledge/` 全ファイルと `claude/scheduled-tasks/claude-docs-deep-audit/freshness.json` を読む
+2. **今日の日付を JST で 1 回だけ決める**: `TODAY="$(TZ=Asia/Tokyo date +%F)"`。実行環境は UTC で、9:00 JST の時点ではまだ前日になっている。`scorecards[].date`、`proposals[].date`、`freshness.json` の日付、コミットメッセージ、ブランチ名はすべてこの値を使う
+3. `knowledge/` 全ファイルと `claude/scheduled-tasks/claude-docs-deep-audit/freshness.json` を読む
 
 ### 1. 構造監査(既存スキルの活用)
 
@@ -39,7 +40,7 @@ description: 週次ディープ監査。rules/skills/hooks/agents/CLAUDE.md 全�
 
 ### 3. 陳腐化スキャン
 
-- **モデル名**: rules/skills/agents/CLAUDE.md 内のモデル名・モデル ID が現行世代か。deprecated なら置き換えを提案
+- **モデル名**: rules/skills/agents/CLAUDE.md にモデル名・モデル ID が現れていないか。現行世代かどうかを問わず、**新しい名前に置き換えるのではなく除去する**。このリポジトリはモデル非依存を保つ方針で、置き換えは次の世代でまた陳腐化する参照を増やすだけ。モデル固有の事実は `knowledge/models.md` に移し、rules 側にはモデルが変わっても成立する原則だけを残す(翻訳できないならルールごと落とす)。skills フロントマターの `model:` はティア別名(sonnet 等)のみ可
 - **リンク切れ**: ドキュメント内の URL を確認(HEAD 相当の軽い取得で可)。リダイレクトは新 URL へ更新、404 は代替を探す
 - **仕様変更**: settings.json のキー、hooks のイベント名、skills のフロントマターが現行仕様か。判断には記憶を使わず公式ドキュメント(<https://code.claude.com/docs/llms.txt> から辿る)を参照する
 
@@ -70,7 +71,7 @@ description: 週次ディープ監査。rules/skills/hooks/agents/CLAUDE.md 全�
 git add knowledge/ \
   claude/scheduled-tasks/claude-docs-deep-audit/freshness.json \
   claude/scheduled-tasks/claude-docs-watch/history.json
-git commit -m "chore(deep-audit): YYYY-MM-DD の監査結果"
+git commit -m "chore(deep-audit): ${TODAY} の監査結果"
 git push origin main
 ```
 
@@ -78,9 +79,11 @@ git push origin main
 
 ### 6. 修正 PR
 
-価値ゲートとリジェクト記憶、敵対的セルフレビュー、PR 作成ツールが使えない場合のフォールバック、**ブランチ名の衝突回避**は claude-docs-watch の手順 6 と同一基準(ベース名は `claude/deep-audit-YYYYMMDD`。YYYYMMDD は `TZ=Asia/Tokyo date +%Y%m%d` で取る。実行環境は UTC のため、そのままだと前日の日付になる)。クリーンな main からブランチを切り、修正だけをコミットして PR を 1 本作成し、作成後は `git checkout main` で戻る。指摘ゼロなら PR は作らず、手順 5.5 の commit & push だけで終わる。
+価値ゲートとリジェクト記憶、敵対的セルフレビュー、PR 作成ツールが使えない場合のフォールバック、**ブランチ名の衝突回避**は claude-docs-watch の手順 6 と同一基準(ベース名は `claude/deep-audit-${TODAY//-/}`。手順 0 で決めた JST の日付を使い、個別に `date` を呼ばない)。クリーンな main からブランチを切り、修正だけをコミットして PR を 1 本作成し、作成後は `git checkout main` で戻る。指摘ゼロなら PR は作らず、手順 5.5 の commit & push だけで終わる。
 
-PR を作ったら **`history.proposals` に追記する**: `{"date", "title", "branch", "pr_url", "status"}`。PR を実際に作成できた場合のみ `"open"`、ブランチ push だけで PR 化を人に委ねた場合は `"pending"`(claude-docs-watch の手順 6 と同一基準)。日次ウォッチの手順 2 がこの配列の未解決エントリを見てステータスを追従させるので、ここに載せないと deep-audit の PR はダッシュボードのパイプラインに現れず、close されてもリジェクト記憶に残らない(同じ提案を再提出してしまう)。追記後に main で commit & push する。
+**PR を作る前に予約する**: 手順 5.5 の帳簿コミットに、今回提案する修正を `{"date", "title", "status": "planned"}` として `history.proposals` に含めておく。PR 作成後・帳簿コミット前にセッションが落ちると、PR が存在するのに帳簿に記録がなく、ダッシュボードにも載らず次回の監査が同じ変更を再提出してしまう(claude-docs-watch の手順 4 と同じ失敗窓)。
+
+PR を作ったら **予約したエントリを更新する**: `{"date", "title", "branch", "pr_url", "status"}`。PR を実際に作成できた場合のみ `"open"`、ブランチ push だけで PR 化を人に委ねた場合は `"pending"`(claude-docs-watch の手順 6 と同一基準)。日次ウォッチの手順 2 がこの配列の未解決エントリを見てステータスを追従させるので、ここに載せないと deep-audit の PR はダッシュボードのパイプラインに現れず、close されてもリジェクト記憶に残らない(同じ提案を再提出してしまう)。更新後に main で commit & push する。提案を作らないと決めた場合も `planned` を放置せず `"rejected"`(理由: 価値ゲートで棄却)にして決着させる。
 
 ### 6.5. ダッシュボード更新
 
