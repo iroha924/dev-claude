@@ -51,7 +51,8 @@ description: 階層関係を持つ Project エンティティモデルを実装�
 ## フロントマターセキュリティ
 - 全フィールドに XML アングルブラケット (< >) 禁止（システムプロンプトに注入される）
 - YAML 内でのコード実行禁止
-- `allowed-tools` で最小権限
+- `allowed-tools` は**アクセス制限ではない**。公式は "It does not restrict which tools are available: every tool remains callable" と明記しており、スキルを起動したターンの間だけ承認プロンプトを省く事前承認にすぎない（次のユーザーメッセージで解除）。範囲は手順が実際に使うものに絞る
+- ツールを実際に使用プールから外すのは `disallowed-tools`。「このスキルの間は絶対に呼ばせない」を実現したいならこちらを使う
 
 ## 構造ルール
 - ファイル名は厳密に `SKILL.md`（大文字小文字区別）

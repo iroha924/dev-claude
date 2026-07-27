@@ -7,7 +7,7 @@ description: >
   予約プレフィックス禁止）、構造（SKILL.md 正確な命名、フォルダ kebab-case、
   500行以内、README.md 不要）、段階的開示（200行超はサポートファイル活用）、
   ベストプラクティス（実行可能な指示、エラーハンドリング、例示、否定トリガー）、
-  セキュリティ（allowed-tools 制限、埋め込みシークレット禁止）。スコア付きレポート
+  セキュリティ（事前承認の範囲、埋め込みシークレット禁止）。スコア付きレポート
   出力、--fix で修正案を提示。スキル公開前の監査、プラグイン品質チェック、ガイドライン
   更新後の確認に使用。コードレビューには使わない（コードレビューツールを使用）。
   CLAUDE.md レビューには使わない（/claude-md-audit を使用）。
@@ -53,7 +53,7 @@ model: sonnet
 
 | # | チェック | ルール |
 |---|---------|-------|
-| A1 | name 存在・kebab-case | `^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`、`--` 禁止、1-64文字、フォルダ名と一致 |
+| A1 | name があれば kebab-case | `^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`、`--` 禁止、1-64文字。**name の欠落を CRITICAL 扱いしない** — Claude Code では任意で、省略時はディレクトリ名が使われる。personal/project skill では表示ラベルにしか効かず、コマンド名はディレクトリ名から決まるので「フォルダ名と一致」も要求しない（plugin skill と Agent Skills 仕様での扱いは [checklist.md](checklist.md) を参照） |
 | A2 | description 存在 | 空でない、string 型（YAML リストではない） |
 | A3 | 全フロントマターフィールドに XML アングルブラケットなし | `<` `>` 禁止（セキュリティ: フロントマターはシステムプロンプトに注入される） |
 | A4 | 予約プレフィックスなし | name に "claude" または "anthropic" = 予約済み |
@@ -97,7 +97,7 @@ model: sonnet
 
 | # | チェック | 重要度 | ルール |
 |---|---------|--------|-------|
-| F1 | allowed-tools でアクセス制限 | MEDIUM | 最小権限の原則 |
+| F1 | allowed-tools の事前承認が広すぎない | MEDIUM | `allowed-tools` は**制限ではない**（公式: "It does not restrict which tools are available: every tool remains callable"）。起動ターン中だけ承認を省く指定なので、範囲は手順が実際に使うものに絞る。ツールをプールから外したいなら `disallowed-tools` |
 | F2 | コンテンツにシークレットなし | CRITICAL | API キー、トークン、パスワード禁止 |
 
 ## フェーズ 3: スコアリングとレポート
