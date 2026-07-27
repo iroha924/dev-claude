@@ -6,7 +6,6 @@
   "claude/agents/review-conventions.md": null,
   "claude/agents/review-security.md": null,
   "claude/agents/review-validator.md": null,
-  "claude/hooks/bash-safety.sh": null,
   "claude/rules/ai-agent-security.md": null,
   "claude/rules/ci-discipline.md": null,
   "claude/rules/ci-workflow-authoring.md": null,
@@ -31,5 +30,12 @@
   "claude/skills/rules-audit/": null,
   "claude/skills/self-review/": null,
   "claude/skills/session-handover/": null,
-  "claude/skills/skill-audit/": null
+  "claude/skills/skill-audit/": null,
+  "claude/scheduled-tasks/claude-docs-watch/": null,
+  "claude/scheduled-tasks/claude-docs-deep-audit/": null,
+  "claude/scheduled-tasks/appstore-readiness/": null,
+  "claude/scheduled-tasks/prod-morning-check/": null,
+  "claude/scheduled-tasks/retrieval-check/": null,
+  "claude/scheduled-tasks/weekly-cost-review/": null,
+  "claude/hooks/tool-safety.sh": null
 }

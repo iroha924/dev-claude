@@ -23,6 +23,7 @@ description: 週次ディープ監査。rules/skills/hooks/agents/CLAUDE.md 全�
 - `rules-audit --all`
 - `claude-md-audit`(~/.claude/CLAUDE.md 相当として claude/CLAUDE.md)
 - `skill-audit`(claude/skills/ 配下)
+- `skill-audit`(claude/scheduled-tasks/ 配下の SKILL.md。スコアカードで採点する領域なので、監査対象から外さない)
 - `hooks-audit`(claude/hooks/ と settings.json のフック設定)
 - `agents-audit`(claude/agents/ 配下)
 

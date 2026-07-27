@@ -38,7 +38,7 @@
       "Bash(echo:*)",
       "Bash(printf:*)",
       "Bash(sed -n:*)",
-      "Bash(git symbolic-ref:*)",
+      "Bash(git symbolic-ref --quiet --short refs/remotes/origin/HEAD)",
       "Bash(curl -s -o /dev/null -w:*)",
       "Bash(curl -sI:*)",
       "Read(//tmp/**)",
@@ -105,7 +105,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/bash-safety.sh",
+            "command": "bash ~/.claude/hooks/tool-safety.sh",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Edit|Write|NotebookEdit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/tool-safety.sh",
             "timeout": 10
           }
         ]

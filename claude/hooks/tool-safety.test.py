@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""bash-safety.sh の回帰テスト。
+"""tool-safety.sh の回帰テスト。
 
 hook を変更したら必ず実行する:
-    python3 claude/hooks/bash-safety.test.py
+    python3 claude/hooks/tool-safety.test.py
 
 各ケースの期待値:
   BLOCK -- exit 2 で拒否 (git の --no-verify / --no-gpg-sign)
@@ -16,7 +16,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-HOOK = Path(__file__).with_name("bash-safety.sh")
+HOOK = Path(__file__).with_name("tool-safety.sh")
 
 CASES = [
     ('ASK', 'env -u GIT_CONFIG_GLOBAL git push -f origin main'),
@@ -113,13 +113,49 @@ CASES = [
     ('ASK', 'git push --mirror'),
     ('PASS', 'git push --force-with-lease=main origin main'),
     ('PASS', 'git push --force-if-includes origin main'),
+    ('BLOCK', 'if true; then git commit --no-verify; fi'),
+    ('BLOCK', '{ git commit --no-verify; }'),
+    ('BLOCK', '! git commit --no-verify'),
+    ('ASK', 'while true; do git push -f origin main; done'),
+    ('BLOCK', 'for f in a b; do git commit --no-verify; done'),
+    ('BLOCK', "bash -c 'git commit --no-verify'"),
+    ('ASK', "bash -c 'git push --force origin main'"),
+    ('BLOCK', 'sh -c "git commit --no-verify"'),
+    ('BLOCK', "eval 'git commit --no-verify'"),
+    ('BLOCK', 'git commit -n -m x'),
+    ('BLOCK', 'git commit -an -m x'),
+    ('PASS', 'git log -n 5'),
+    ('PASS', 'git push -n origin main'),
+    ('ASK', 'git commit -m "$(cat .env)"'),
+    ('ASK', 'git commit -m "`cat ~/.ssh/id_rsa`"'),
+    ('BLOCK', 'git commit \\\n  --no-verify -m x'),
+    ('ASK', 'git push origin main \\\n  --force'),
+    ('ASK', 'tar czf /tmp/ssh.tgz ~/.ssh'),
+    ('ASK', 'cp -R ~/.aws /tmp/aws-copy'),
+    ('ASK', 'zip -r /tmp/gpg.zip ~/.gnupg'),
+    ('PASS', 'git commit -m "document \\"quoted\\" --no-verify behavior"'),
+    # 第7ラウンド P2: Read/Edit も同じガードで守る (deny の列挙漏れを構造的に塞ぐ)
+    ("ASK", "/repo/.env.preview", "Read"),
+    ("ASK", "/repo/.env.qa", "Read"),
+    ("ASK", "/repo/.env.backup", "Read"),
+    ("ASK", "/home/u/.ssh/id_ecdsa", "Read"),
+    ("ASK", "/repo/certs/client.p12", "Read"),
+    ("ASK", "/repo/config/server.key", "Edit"),
+    ("PASS", "/repo/.env.example", "Read"),
+    ("PASS", "/repo/README.md", "Read"),
+    ("PASS", "/repo/claude/settings.json", "Write"),
 ]
 
 
-def run(command):
+def run(command, tool="Bash"):
+    payload = (
+        {"tool_name": tool, "tool_input": {"command": command}}
+        if tool == "Bash"
+        else {"tool_name": tool, "tool_input": {"file_path": command}}
+    )
     p = subprocess.run(
         ["bash", str(HOOK)],
-        input=json.dumps({"tool_input": {"command": command}}),
+        input=json.dumps(payload),
         capture_output=True,
         text=True,
     )
@@ -130,11 +166,13 @@ def run(command):
 
 def main():
     failures = []
-    for want, command in CASES:
-        got = run(command)
+    for case in CASES:
+        want, command = case[0], case[1]
+        tool = case[2] if len(case) > 2 else "Bash"
+        got = run(command, tool)
         if got != want:
             failures.append((want, got, command))
-            print(f"NG  want={want:5} got={got:5} :: {command}")
+            print(f"NG  want={want:5} got={got:5} [{tool}] :: {command}")
     if failures:
         print(f"\n{len(failures)} / {len(CASES)} 件が失敗")
         return 1
