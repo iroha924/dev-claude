@@ -63,7 +63,7 @@ description: 週次ディープ監査。rules/skills/hooks/agents/CLAUDE.md 全�
 
 ### 6. 修正 PR
 
-価値ゲートとリジェクト記憶、敵対的セルフレビュー、PR 作成ツールが使えない場合のフォールバックは claude-docs-watch の手順 5 と同一基準。クリーンな main から `git checkout -b claude/deep-audit-YYYYMMDD` してブランチを切り、修正だけをコミットして PR を 1 本作成する。作成後は `git checkout main` で戻る。指摘ゼロなら PR は作らず、手順 5.5 の commit & push だけで終わる。
+価値ゲートとリジェクト記憶、敵対的セルフレビュー、PR 作成ツールが使えない場合のフォールバック、**ブランチ名の衝突回避**は claude-docs-watch の手順 5 と同一基準(ベース名は `claude/deep-audit-YYYYMMDD`)。クリーンな main からブランチを切り、修正だけをコミットして PR を 1 本作成し、作成後は `git checkout main` で戻る。指摘ゼロなら PR は作らず、手順 5.5 の commit & push だけで終わる。
 
 ### 7. 通知
 
