@@ -42,33 +42,50 @@ REASONS=()
 # (git -C '/tmp/repo(foo)' commit のようなパスでセグメントが割れないように)。
 # バックスラッシュ+改行は行継続なので空白に潰す (区切りにしない)。
 split_segments() {
-  local s="$1" out="" c nxt q="" i n
+  local s="$1" out="" c nxt i n q=""
+  local -a qstack=()
   n=${#s}
   for ((i = 0; i < n; i++)); do
     c="${s:i:1}"
     nxt="${s:i+1:1}"
+
+    # 単一引用符の内側は完全に literal (置換も展開もされない)
+    if [ "$q" = "'" ]; then
+      out+="$c"
+      [ "$c" = "'" ] && q=""
+      continue
+    fi
+
+    # 二重引用符の内側でもバックスラッシュエスケープは効く
+    if [ "$q" = '"' ] && [ "$c" = "\\" ]; then
+      out+="$c$nxt"; i=$((i + 1)); continue
+    fi
+
+    # コマンド置換 $( ... ) の中身は、引用の内外を問わず独立したシェル文脈になる。
+    # 外側の引用状態を退避して未引用として解析し、閉じ括弧で復帰する。
+    # こうしないと "$(echo x; git commit --no-verify)" の中の ; が区切りとして
+    # 認識されず、git のセグメントが取り出せない。
+    if [ "$c" = '$' ] && [ "$nxt" = '(' ]; then
+      qstack+=("$q"); q=""; out+=$'\n'; i=$((i + 1)); continue
+    fi
+    if [ "$c" = ')' ] && [ "${#qstack[@]}" -gt 0 ]; then
+      q="${qstack[-1]}"; unset 'qstack[-1]'; out+=$'\n'; continue
+    fi
+
     if [ -n "$q" ]; then
-      if [ "$c" = "\\" ] && [ "$q" = '"' ]; then
-        out+="$c$nxt"; i=$((i + 1)); continue
-      fi
-      # 二重引用符の内側でもコマンド置換は展開される。単一引用符の内側は literal
-      if [ "$q" = '"' ] && { [ "$c" = '`' ] || { [ "$c" = '$' ] && [ "$nxt" = "(" ]; }; }; then
-        out+=$'\n'
-        [ "$c" = '$' ] && i=$((i + 1))
-        continue
-      fi
+      # 二重引用符の内側のバッククォート置換も区切る
+      if [ "$c" = '`' ]; then out+=$'\n'; continue; fi
       out+="$c"
       [ "$c" = "$q" ] && q=""
       continue
     fi
+
     case "$c" in
       \\)
         if [ "$nxt" = $'\n' ]; then out+=" "; else out+="$c$nxt"; fi
         i=$((i + 1)) ;;
       \'|\") q="$c"; out+="$c" ;;
       ';' | '|' | '&' | '(' | ')' | '`' | $'\n') out+=$'\n' ;;
-      '$')
-        if [ "$nxt" = "(" ]; then out+=$'\n'; i=$((i + 1)); else out+="$c"; fi ;;
       *) out+="$c" ;;
     esac
   done
@@ -154,7 +171,7 @@ wrapper_spec() {
     stdbuf)    printf '%s|%s' " -i -o -e --input --output --error " 0 ;;
     nice)      printf '%s|%s' " -n --adjustment " 0 ;;
     ionice)    printf '%s|%s' " -c -n -p -P -u --class --classdata --pid " 0 ;;
-    sudo|doas) printf '%s|%s' " -u -g -p -C -D -R -T --user --group --prompt " 0 ;;
+    sudo|doas) printf '%s|%s' " -u -g -p -C -D -R -T -r -t --user --group --prompt --close-from --chdir --chroot --command-timeout --role --type --other-user " 0 ;;
     env)       printf '%s|%s' " -u -C -S --unset --chdir --split-string " 0 ;;
     xargs)     printf '%s|%s' " -a -n -P -I -d -E -L -s --arg-file --max-args --max-procs --replace --delimiter --max-lines --max-chars " 0 ;;
     command|nohup|setsid|time|exec) printf '%s|%s' " " 0 ;;
@@ -165,6 +182,20 @@ wrapper_spec() {
 GIT_VALUE_OPTS=" -C -c --git-dir --work-tree --namespace --exec-path --config-env --super-prefix "
 # シェルの制御構文キーワード。実行語の前に現れるので読み飛ばす。
 CONTROL_WORDS=" if then else elif fi while until do done for in case esac select function { } ! coproc "
+
+# git は一意に定まる長オプションの略記を受け付ける (--no-verif = --no-verify)。
+# 完全形だけを見ると素通りするので、略記も含めて判定する。
+# ブロック側は取りこぼしより過検出の方が安全なので、接頭辞一致で広めに取る。
+is_hook_skip_flag() {
+  local a="$1"
+  case "$a" in
+    --no-verify|--no-gpg-sign) return 0 ;;
+  esac
+  # "--no-verify" / "--no-gpg-sign" の接頭辞であり、他の --no-* と紛れない長さがあるもの
+  case "--no-verify" in "$a"*) [ "${#a}" -ge 6 ] && return 0 ;; esac
+  case "--no-gpg-sign" in "$a"*) [ "${#a}" -ge 7 ] && return 0 ;; esac
+  return 1
+}
 
 block_no_verify() {
   cat >&2 <<EOF
@@ -235,8 +266,8 @@ backstop_block() {
   for x in ${TOKENS[@]+"${TOKENS[@]}"}; do
     case "$x" in
       git|*/git) has_git=1 ;;
-      --no-verify|--no-gpg-sign) has_skip=1 ;;
     esac
+    if is_hook_skip_flag "$x"; then has_skip=1; fi
   done
   if [ "$has_git" -eq 1 ] && [ "$has_skip" -eq 1 ]; then block_no_verify; fi
   return 0
@@ -248,7 +279,7 @@ analyze() {
   # (打ち切りが hook スキップ禁止の抜け穴になってはいけない)。
   if [ "$depth" -gt 3 ]; then backstop_block "$cmd"; return 0; fi
 
-  local RAW_SEG t i k tok spec valopts npos o SUB a force_reason
+  local RAW_SEG t i k tok spec valopts npos o SUB a av force_reason
   while IFS= read -r RAW_SEG; do
     [ -z "${RAW_SEG// }" ] && continue
     read_tokens "$RAW_SEG"
@@ -302,7 +333,14 @@ analyze() {
       case "${ARGS[$k]}" in
         -S|--split-string) analyze "${ARGS[$((k + 1))]:-}" $((depth + 1)) ;;
         --split-string=*) analyze "${ARGS[$k]#*=}" $((depth + 1)) ;;
-        alias.*=*) analyze "git ${ARGS[$k]#*=}" $((depth + 1)) ;;
+        alias.*=*)
+          av="${ARGS[$k]#*=}"
+          # 値が ! で始まる alias はシェルが実行するので、git を前置してはいけない
+          if [ "${av:0:1}" = "!" ]; then
+            analyze "${av:1}" $((depth + 1))
+          else
+            analyze "git $av" $((depth + 1))
+          fi ;;
       esac
     done
     # 入れ子シェルへ here-string で渡されたスクリプト (sh <<< '...')
@@ -357,9 +395,7 @@ analyze() {
     for a in ${ARGS[@]+"${ARGS[@]}"}; do
       # -- 以降は pathspec なのでフラグとして解釈しない (git commit -- -n は正当)
       [ "$a" = "--" ] && break
-      case "$a" in
-        --no-verify|--no-gpg-sign) block_no_verify ;;
-      esac
+      if is_hook_skip_flag "$a"; then block_no_verify; fi
       if [ "$SUB" = commit ] && [[ "$a" =~ ^-[a-zA-Z]*n[a-zA-Z]*$ ]]; then
         block_no_verify
       fi

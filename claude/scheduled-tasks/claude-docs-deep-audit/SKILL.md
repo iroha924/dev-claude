@@ -78,7 +78,7 @@ git push origin main
 
 ### 6. 修正 PR
 
-価値ゲートとリジェクト記憶、敵対的セルフレビュー、PR 作成ツールが使えない場合のフォールバック、**ブランチ名の衝突回避**は claude-docs-watch の手順 6 と同一基準(ベース名は `claude/deep-audit-YYYYMMDD`)。クリーンな main からブランチを切り、修正だけをコミットして PR を 1 本作成し、作成後は `git checkout main` で戻る。指摘ゼロなら PR は作らず、手順 5.5 の commit & push だけで終わる。
+価値ゲートとリジェクト記憶、敵対的セルフレビュー、PR 作成ツールが使えない場合のフォールバック、**ブランチ名の衝突回避**は claude-docs-watch の手順 6 と同一基準(ベース名は `claude/deep-audit-YYYYMMDD`。YYYYMMDD は `TZ=Asia/Tokyo date +%Y%m%d` で取る。実行環境は UTC のため、そのままだと前日の日付になる)。クリーンな main からブランチを切り、修正だけをコミットして PR を 1 本作成し、作成後は `git checkout main` で戻る。指摘ゼロなら PR は作らず、手順 5.5 の commit & push だけで終わる。
 
 PR を作ったら **`history.proposals` に追記する**: `{"date", "title", "branch", "pr_url", "status"}`。PR を実際に作成できた場合のみ `"open"`、ブランチ push だけで PR 化を人に委ねた場合は `"pending"`(claude-docs-watch の手順 6 と同一基準)。日次ウォッチの手順 2 がこの配列の未解決エントリを見てステータスを追従させるので、ここに載せないと deep-audit の PR はダッシュボードのパイプラインに現れず、close されてもリジェクト記憶に残らない(同じ提案を再提出してしまう)。追記後に main で commit & push する。
 

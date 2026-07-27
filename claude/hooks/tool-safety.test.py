@@ -181,6 +181,19 @@ CASES = [
     ('ASK', 'git push --mirro origin'),
     ('ASK', 'git push --mi origin'),
     ('BLOCK', 'bash -c "bash -c \\"bash -c \'bash -c \\\\\\"git commit --no-verify -m x\\\\\\"\'\\"" '),
+    ('BLOCK', 'git commit --no-verif -m x'),
+    ('BLOCK', 'git commit --no-veri -m x'),
+    ('BLOCK', 'git commit --no-gpg-sig -m x'),
+    ('BLOCK', 'echo "$(echo x; git commit --no-verify -m x)"'),
+    ('ASK', 'echo "$(true && git push -f origin main)"'),
+    ('BLOCK', 'echo "$(cd /tmp && git commit --no-verify -m x)"'),
+    ('ASK', "git -c alias.yolo='!git push --force origin main' yolo"),
+    ('BLOCK', "git -c alias.skip='!git commit --no-verify -m x' skip"),
+    ('ASK', 'sudo --command-timeout 30 git push --force origin main'),
+    ('BLOCK', 'sudo --chdir /repo git commit --no-verify -m x'),
+    ('PASS', 'git commit --no-edit'),
+    ('PASS', 'git merge --no-ff main'),
+    ('PASS', 'echo "$(ls -la)"'),
 ]
 
 

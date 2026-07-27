@@ -121,10 +121,11 @@ git push origin main
 3. **リジェクト記憶**: `history.proposals` のうち `status: "rejected"` のものと、`claude/docs-watch-` で始まる過去の closed(unmerged)PR のタイトルを確認する。同種の提案は再提出しない
 4. **敵対的セルフレビュー**: 提案ごとに subagent に「この変更は不要・有害・時期尚早である」と反論させる(観点: KISS/YAGNI 違反でないか、出典の読み違えでないか、既存ルールで既にカバーされていないか、モデル依存を持ち込んでいないか)。反論に耐えた提案だけ残す
 5. 残った提案がなければ PR は作らない。それも正しい結果。ただし手順 4 で `planned` として登録済みのエントリは放置せず、`"rejected"`(理由: 価値ゲートまたはセルフレビューで棄却)にして決着させる
-6. 残った提案があれば、手順 5 でクリーンになった main からブランチを切り、提案の変更だけをコミットして push し、PR を 1 本作成する。ブランチ名は `claude/docs-watch-YYYYMMDD` を基本とするが、**同名がすでに存在する場合は `-2`、`-3` と連番を足して衝突を避ける**(同じ日に 2 回目の実行があっても止まらないようにするため)。PR 本文には提案ごとに「出典リンク / 変更理由 / セルフレビューで出た反論とその棄却理由」を書く
+6. 残った提案があれば、手順 5 でクリーンになった main からブランチを切り、提案の変更だけをコミットして push し、PR を 1 本作成する。ブランチ名は `claude/docs-watch-YYYYMMDD`(YYYYMMDD は **JST の日付**)を基本とするが、**同名がすでに存在する場合は `-2`、`-3` と連番を足して衝突を避ける**(同じ日に 2 回目の実行があっても止まらないようにするため)。PR 本文には提案ごとに「出典リンク / 変更理由 / セルフレビューで出た反論とその棄却理由」を書く
 
     ```bash
-    base="claude/docs-watch-$(date +%Y%m%d)"; branch="$base"; n=2
+    # 実行環境は UTC。8:00 JST は UTC ではまだ前日なので、日付は JST で取る
+    base="claude/docs-watch-$(TZ=Asia/Tokyo date +%Y%m%d)"; branch="$base"; n=2
     while git show-ref --verify --quiet "refs/heads/$branch" \
       || git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; do
       branch="$base-$n"; n=$((n+1))
