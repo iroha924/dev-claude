@@ -231,6 +231,14 @@ CASES = [
     ('ASK', "script -c 'git push --force origin main' /dev/null"),
     ('PASS', 'git push origin -- main'),
     ('PASS', 'git -c user.name=x commit -m y'),
+    ('BLOCK', 'git status; watch -n 1 git commit --no-verify'),
+    ('ASK', 'git status; watch -n 1 git push --force origin main'),
+    ('BLOCK', 'flag=--no-verify; git commit "$flag" -m test'),
+    ('ASK', 'flag=--force; git push "$flag" origin main'),
+    ('BLOCK', 'flag=--no-verify; git commit ${flag} -m test'),
+    ('BLOCK', 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git commit -m test'),
+    ('PASS', 'msg=hello; git commit -m "$msg"'),
+    ('PASS', 'git status; ls -la'),
 ]
 
 

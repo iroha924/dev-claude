@@ -42,107 +42,72 @@ REASONS=()
 # (git -C '/tmp/repo(foo)' commit のようなパスでセグメントが割れないように)。
 # バックスラッシュ+改行は行継続なので空白に潰す (区切りにしない)。
 split_segments() {
-  local s="$1" out="" c nxt i n q="" qtop=""
-  local -a qstack=()
-  n=${#s}
-  for ((i = 0; i < n; i++)); do
-    c="${s:i:1}"
-    nxt="${s:i+1:1}"
-
-    # 単一引用符の内側は完全に literal (置換も展開もされない)
-    if [ "$q" = "'" ]; then
-      out+="$c"
-      [ "$c" = "'" ] && q=""
-      continue
-    fi
-
-    # 二重引用符の内側でもバックスラッシュエスケープは効く
-    if [ "$q" = '"' ] && [ "$c" = "\\" ]; then
-      out+="$c$nxt"; i=$((i + 1)); continue
-    fi
-
-    # コマンド置換 $( ... ) と ` ... ` の中身は、引用の内外を問わず独立した
-    # シェル文脈になる。外側の引用状態を退避して未引用として解析し、閉じで復帰する。
-    # こうしないと "$(echo x; git commit --no-verify)" の中の ; が区切りとして
-    # 認識されず、git のセグメントが取り出せない。
-    # スタックの要素は "P<外側の引用状態>" ($( ... ) 用) と "B<同>" (バッククォート用)。
-    # 負の添字は bash 3.2 (macOS の system bash) で使えないので末尾は計算で求める。
-    if [ "$c" = '$' ] && [ "$nxt" = '(' ]; then
-      qstack+=("P$q"); q=""; out+=$'\n'; i=$((i + 1)); continue
-    fi
-    if [ "$c" = '`' ]; then
-      qtop=""
-      [ "${#qstack[@]}" -gt 0 ] && qtop="${qstack[$((${#qstack[@]} - 1))]}"
-      if [ "${qtop:0:1}" = "B" ]; then
-        q="${qtop:1}"; unset "qstack[$((${#qstack[@]} - 1))]"
-      else
-        qstack+=("B$q"); q=""
-      fi
-      out+=$'\n'; continue
-    fi
-    if [ "$c" = ')' ] && [ "${#qstack[@]}" -gt 0 ]; then
-      qtop="${qstack[$((${#qstack[@]} - 1))]}"
-      if [ "${qtop:0:1}" = "P" ]; then
-        q="${qtop:1}"; unset "qstack[$((${#qstack[@]} - 1))]"
-      fi
-      out+=$'\n'; continue
-    fi
-
-    if [ -n "$q" ]; then
-      out+="$c"
-      [ "$c" = "$q" ] && q=""
-      continue
-    fi
-
-    case "$c" in
-      \\)
-        if [ "$nxt" = $'\n' ]; then out+=" "; else out+="$c$nxt"; fi
-        i=$((i + 1)) ;;
-      \'|\") q="$c"; out+="$c" ;;
-      ';' | '|' | '&' | '(' | ')' | '`' | $'\n') out+=$'\n' ;;
-      *) out+="$c" ;;
-    esac
-  done
-  # 末尾に改行を付ける。付けないと読み手の while read が最終セグメントを取りこぼす。
-  printf '%s\n' "$out"
+  # 文字単位のループは bash だと文字列連結・スライスが重く、長いコマンドで
+  # フックのタイムアウト (10 秒) を超える。超えるとフェイルオープンで
+  # 全チェックが素通りするため、解析は awk で線形時間で行う。
+  # コマンドは ENVIRON 経由で渡す (awk -v は値内のエスケープを解釈してしまう)。
+  TS_INPUT="$1" awk '
+  BEGIN {
+    s = ENVIRON["TS_INPUT"]; n = length(s); q = ""; ntop = 0;
+    SQ = sprintf("%c", 39); DQ = sprintf("%c", 34); BS = sprintf("%c", 92); BQ = sprintf("%c", 96);
+    for (i = 1; i <= n; i++) {
+      c = substr(s, i, 1); nx = substr(s, i + 1, 1);
+      # 単一引用符の内側は完全に literal
+      if (q == SQ) { printf "%s", c; if (c == SQ) q = ""; continue }
+      # 二重引用符の内側でもバックスラッシュエスケープは効く
+      if (q == DQ && c == BS) { printf "%s%s", c, nx; i++; continue }
+      # コマンド置換 $( ) と ` ` は独立したシェル文脈。外側の引用状態を退避する
+      if (c == "$" && nx == "(") { ntop++; stack[ntop] = "P" q; q = ""; printf "\n"; i++; continue }
+      if (c == BQ) {
+        if (ntop > 0 && substr(stack[ntop], 1, 1) == "B") { q = substr(stack[ntop], 2); ntop-- }
+        else { ntop++; stack[ntop] = "B" q; q = "" }
+        printf "\n"; continue
+      }
+      if (c == ")" && ntop > 0) {
+        if (substr(stack[ntop], 1, 1) == "P") { q = substr(stack[ntop], 2); ntop-- }
+        printf "\n"; continue
+      }
+      if (q != "") { printf "%s", c; if (c == q) q = ""; continue }
+      if (c == BS) { if (nx == "\n") printf " "; else printf "%s%s", c, nx; i++; continue }
+      if (c == SQ || c == DQ) { q = c; printf "%s", c; continue }
+      if (c == ";" || c == "|" || c == "&" || c == "(" || c == ")" || c == "\n") { printf "\n"; continue }
+      printf "%s", c;
+    }
+    printf "\n";
+  }'
 }
 
 # 引用符を尊重してトークンに分割し、NUL 区切りで出力する。
 # 引用符は取り除くが、引用された空白でトークンを割らない。
-# 二重引用符の内側のエスケープ (\" \\ \$ \`) はシェル規則どおり次の 1 文字を literal にする。
+# 二重引用符の内側のエスケープと ANSI-C クォート $'...' もシェル規則どおり扱う。
 tokenize() {
-  local s="$1" tok="" q="" c nxt i n started=0
-  local -a out=()
-  n=${#s}
-  for ((i = 0; i < n; i++)); do
-    c="${s:i:1}"
-    nxt="${s:i+1:1}"
-    if [ -n "$q" ]; then
-      # ANSI-C クォート $'...' はバックスラッシュエスケープを解釈する
-      if [ "$q" = "A" ]; then
-        if [ "$c" = "\\" ]; then tok+="$nxt"; i=$((i + 1)); continue; fi
-        if [ "$c" = "'" ]; then q=""; else tok+="$c"; fi
+  TS_INPUT="$1" awk '
+  BEGIN {
+    s = ENVIRON["TS_INPUT"]; n = length(s); q = ""; tok = ""; started = 0;
+    SQ = sprintf("%c", 39); DQ = sprintf("%c", 34); BS = sprintf("%c", 92); NUL = sprintf("%c", 0);
+    for (i = 1; i <= n; i++) {
+      c = substr(s, i, 1); nx = substr(s, i + 1, 1);
+      if (q != "") {
+        if (q == "A") {
+          if (c == BS) { tok = tok nx; i++; continue }
+          if (c == SQ) { q = "" } else { tok = tok c }
+          continue
+        }
+        if (c == BS && q == DQ) { tok = tok nx; i++; continue }
+        if (c == q) { q = "" } else { tok = tok c }
         continue
-      fi
-      if [ "$c" = "\\" ] && [ "$q" = '"' ]; then
-        tok+="$nxt"; i=$((i + 1)); continue
-      fi
-      if [ "$c" = "$q" ]; then q=""; else tok+="$c"; fi
-      continue
-    fi
-    case "$c" in
-      \\) tok+="$nxt"; started=1; i=$((i + 1)) ;;
-      \$)
-        # $'...' は展開後リテラルになる。$ を落として中身をトークンにする
-        if [ "$nxt" = "'" ]; then q="A"; started=1; i=$((i + 1)); else tok+="$c"; started=1; fi ;;
-      \'|\") q="$c"; started=1 ;;
-      ' ' | $'\t' | $'\n')
-        if [ "$started" = 1 ]; then out+=("$tok"); tok=""; started=0; fi ;;
-      *) tok+="$c"; started=1 ;;
-    esac
-  done
-  [ "$started" = 1 ] && out+=("$tok")
-  printf '%s\0' ${out[@]+"${out[@]}"}
+      }
+      if (c == BS) { tok = tok nx; started = 1; i++; continue }
+      if (c == "$" && nx == SQ) { q = "A"; started = 1; i++; continue }
+      if (c == SQ || c == DQ) { q = c; started = 1; continue }
+      if (c == " " || c == "\t" || c == "\n") {
+        if (started == 1) { printf "%s%s", tok, NUL; tok = ""; started = 0 }
+        continue
+      }
+      tok = tok c; started = 1;
+    }
+    if (started == 1) printf "%s%s", tok, NUL;
+  }'
 }
 
 read_tokens() { # $1: 文字列 -> 配列 TOKENS
@@ -266,6 +231,31 @@ glob_may_hit() {
 
 GIT_SEEN=0
 SECRET_HITS=""
+# コマンド内で見た単純なリテラル代入 (VAR=--force)。"|VAR=値|" 形式で持つ
+ASSIGNS="|"
+
+remember_assign() { # $1: VAR=value 形式のトークン
+  case "$1" in
+    *=*) ASSIGNS="${ASSIGNS}${1}|" ;;
+  esac
+}
+
+# $VAR / ${VAR} を、同じコマンド内で代入されたリテラルに置き換える。
+# flag=--no-verify; git commit "$flag" のような形を素通りさせないため。
+resolve_expansion() {
+  local a="$1" name rest
+  case "$a" in
+    '$'{*}) name="${a#\$\{}"; name="${name%\}}" ;;
+    '$'*)   name="${a#\$}" ;;
+    *) printf '%s' "$a"; return 0 ;;
+  esac
+  case "$name" in
+    *[!A-Za-z0-9_]*|"") printf '%s' "$a"; return 0 ;;
+  esac
+  rest="${ASSIGNS#*|${name}=}"
+  if [ "$rest" = "$ASSIGNS" ]; then printf '%s' "$a"; return 0; fi
+  printf '%s' "${rest%%|*}"
+}
 note_secret() {
   local h="$1"
   [ -z "$h" ] && return 0
@@ -337,7 +327,7 @@ analyze() {
     read_tokens "$RAW_SEG"
     [ "${#TOKENS[@]}" -eq 0 ] && continue
     local -a ARGS=()
-    while IFS= read -r -d '' t; do ARGS+=("$t"); done \
+    while IFS= read -r -d '' t; do ARGS+=("$(resolve_expansion "$t")"); done \
       < <(strip_message_args flags ${TOKENS[@]+"${TOKENS[@]}"})
     [ "${#ARGS[@]}" -eq 0 ] && continue
 
@@ -358,8 +348,10 @@ analyze() {
       if [[ "$tok" =~ ^[A-Za-z_][A-Za-z0-9_]*\(\)$ ]]; then
         i=$((i + 1)); continue
       fi
-      if [[ "$CONTROL_WORDS" == *" $tok "* ]] \
-        || [[ "$tok" =~ ^[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?= ]]; then
+      if [[ "$tok" =~ ^[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?= ]]; then
+        remember_assign "$tok"; i=$((i + 1)); continue
+      fi
+      if [[ "$CONTROL_WORDS" == *" $tok "* ]]; then
         i=$((i + 1)); continue
       fi
       # /usr/bin/env のようなパス指定でも認識できるよう basename で引く
@@ -417,7 +409,14 @@ analyze() {
     # git 本体か (パス指定での起動 /usr/bin/git や ./git も認識する)
     case "${ARGS[$i]:-}" in
       git|*/git) GIT_SEEN=1 ;;
-      *) scan_segment other ${TOKENS[@]+"${TOKENS[@]}"}; continue ;;
+      *)
+        scan_segment other ${TOKENS[@]+"${TOKENS[@]}"}
+        # このセグメントは git の起動として解釈できなかった。
+        # 未知のラッパー (watch / strace ...) の可能性があるので粗い判定を当てる。
+        # コマンド全体で 1 回にすると、先行セグメントが git だった時点で
+        # 後続の未解析セグメントが素通りする (git status; watch -n 1 git commit --no-verify)
+        backstop_block "$RAW_SEG"
+        continue ;;
     esac
     i=$((i + 1))
 
@@ -472,9 +471,11 @@ analyze() {
     #    (git log -n 5 の -n は max-count、git push -n は dry-run で無関係)。
     # core.hooksPath の上書きは hook を丸ごと無効化する。--no-verify と同じ扱いにする。
     # (-c は値ごと読み飛ばしているので、サブコマンド判定とは別に全 ARGS を見る)
-    for a in ${ARGS[@]+"${ARGS[@]}"}; do
+    for a in ${TOKENS[@]+"${TOKENS[@]}"}; do
       case "$(printf '%s' "$a" | tr 'A-Z' 'a-z')" in
         core.hookspath=*|*=core.hookspath=*) block_hooks_path ;;
+        # git は GIT_CONFIG_KEY_n / GIT_CONFIG_VALUE_n 経由の設定も受け付ける
+        git_config_key_*=core.hookspath) block_hooks_path ;;
       esac
     done
 
@@ -559,6 +560,8 @@ case "$TOOL" in
     # 場合はその判断を信じ、理解できなかった場合だけ保守的に倒す
     # (git status && npm test -- --no-verify のような正当な組合せは、パーサが
     #  git を認識するのでここに来ない)。
+    # セグメント単位の判定は analyze の中で済んでいる。
+    # ここはセグメントに分解できなかった場合の保険
     if [ "$GIT_SEEN" -eq 0 ]; then backstop_block "$COMMAND"; fi
 
     if [ -n "$SECRET_HITS" ]; then
