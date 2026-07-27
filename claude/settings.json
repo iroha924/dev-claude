@@ -126,8 +126,9 @@
     },
     "local": {
       "source": {
-        "source": "directory",
-        "path": "/Users/shunichi/.claude/local-marketplace"
+        "source": "github",
+        "repo": "iroha924/hir4ta-developer",
+        "path": "claude/local-marketplace/.claude-plugin/marketplace.json"
       }
     }
   },
