@@ -52,7 +52,7 @@ description: 週次ディープ監査。rules/skills/hooks/agents/CLAUDE.md 全�
 
 ### 6. 修正 PR
 
-価値ゲートとリジェクト記憶、敵対的セルフレビューは claude-docs-watch の手順 5 と同一基準。生き残った修正をブランチ `claude/deep-audit-YYYYMMDD` にまとめ、PR を 1 本作成する。指摘ゼロなら PR は作らず、freshness.json と scorecard の更新だけ main へ commit & push する。
+価値ゲートとリジェクト記憶、敵対的セルフレビュー、PR 作成ツールが使えない場合のフォールバックは claude-docs-watch の手順 5 と同一基準。生き残った修正をブランチ `claude/deep-audit-YYYYMMDD` にまとめ、PR を 1 本作成する。指摘ゼロなら PR は作らず、freshness.json と scorecard の更新だけ main へ commit & push する。
 
 ### 7. 通知
 
