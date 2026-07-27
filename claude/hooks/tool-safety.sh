@@ -151,7 +151,7 @@ wrapper_spec() {
     sudo|doas) printf '%s|%s' " -u -g -p -C -D -R -T --user --group --prompt " 0 ;;
     env)       printf '%s|%s' " -u -C -S --unset --chdir --split-string " 0 ;;
     xargs)     printf '%s|%s' " -n -P -I -d -E -L -s --max-args --max-procs --replace --delimiter --max-lines --max-chars " 0 ;;
-    command|nohup|setsid|time) printf '%s|%s' " " 0 ;;
+    command|nohup|setsid|time|exec) printf '%s|%s' " " 0 ;;
     *) return 1 ;;
   esac
 }
@@ -169,6 +169,57 @@ EOF
   exit 2
 }
 
+# シークレットの代表パス。glob がこれらに展開され得るかの判定に使う。
+SECRET_REPS=(.env .env.local .ssh/id_rsa id_rsa id_ed25519 id_ecdsa id_dsa
+  server.pem client.p12 server.pfx config/server.key
+  .aws/credentials .gnupg/secring.gpg)
+
+# glob を含むトークンがシークレットのパスに展開され得るか。
+# 展開はシェルが行うのでフック時点では確定できない。保守的に「一致し得る」なら確認に落とす。
+# メタ文字を除いた literal が 2 文字未満のもの (ls * 等) は誤検知が多すぎるので対象外。
+glob_may_hit() {
+  local g="$1" re lit rep
+  case "$g" in *'*'*|*'?'*|*'['*) ;; *) return 1 ;; esac
+  lit="$(tr -d '*?[]' <<<"$g")"
+  [ "${#lit}" -lt 2 ] && return 1
+  re="$(sed -E 's/[.+(){}^$|\\]/\\&/g; s/\*/.*/g; s/\?/./g' <<<"$g")"
+  for rep in "${SECRET_REPS[@]}"; do
+    [[ "$rep" =~ ^${re}$ ]] && return 0
+  done
+  return 1
+}
+
+SECRET_HITS=""
+note_secret() {
+  local h="$1"
+  [ -z "$h" ] && return 0
+  [[ "$SECRET_HITS" == *"$h"* ]] && return 0
+  SECRET_HITS="${SECRET_HITS:+$SECRET_HITS, }$h"
+}
+
+# セグメントのトークンをシークレット走査する。
+# $1 = git かどうか (yes/no)。git のときだけ -m の値を落とす。
+# git 以外のコマンドの -m はメッセージ引数とは限らない
+# (tar の -m は --touch で値を取らない)。一律に落とすと次の引数を見逃す。
+scan_segment() {
+  local is_git="$1"; shift
+  local -a toks=("$@") scan=()
+  local x
+  if [ "$is_git" = yes ]; then
+    while IFS= read -r -d '' x; do scan+=("$x"); done \
+      < <(strip_message_args scan ${toks[@]+"${toks[@]}"})
+  else
+    scan=(${toks[@]+"${toks[@]}"})
+  fi
+  for x in ${scan[@]+"${scan[@]}"}; do
+    note_secret "$(classify_secret "$x")"
+    if glob_may_hit "$x"; then
+      note_secret "glob 展開でシークレットに一致し得るパターン (${x})"
+    fi
+  done
+}
+
+# コマンド文字列を解析する。入れ子シェル (bash -c '''...''') は再帰で追う。
 # コマンド文字列を解析する。入れ子シェル (bash -c '...') は再帰で追う。
 analyze() {
   local cmd="$1" depth="${2:-0}"
@@ -192,7 +243,8 @@ analyze() {
         || [[ "$tok" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
         i=$((i + 1)); continue
       fi
-      spec="$(wrapper_spec "$tok")" || break
+      # /usr/bin/env のようなパス指定でも認識できるよう basename で引く
+    spec="$(wrapper_spec "${tok##*/}")" || break
       valopts="${spec%|*}"; npos="${spec#*|}"
       i=$((i + 1))
       while [ $i -lt "${#ARGS[@]}" ]; do
@@ -211,20 +263,24 @@ analyze() {
       bash|sh|zsh|dash|ksh|*/bash|*/sh|*/zsh|*/dash|*/ksh)
         local j=$((i + 1))
         while [ $j -lt "${#ARGS[@]}" ]; do
-          if [ "${ARGS[$j]}" = "-c" ]; then
+          # -c 単体だけでなく -lc / -ic のような短縮バンドルも受ける
+          if [[ "${ARGS[$j]}" =~ ^-[a-zA-Z]*c$ ]]; then
             analyze "${ARGS[$((j + 1))]:-}" $((depth + 1)); break
           fi
           j=$((j + 1))
         done
+        scan_segment no ${TOKENS[@]+"${TOKENS[@]}"}
         continue ;;
       eval)
-        analyze "${ARGS[*]:$((i + 1))}" $((depth + 1)); continue ;;
+        analyze "${ARGS[*]:$((i + 1))}" $((depth + 1))
+        scan_segment no ${TOKENS[@]+"${TOKENS[@]}"}
+        continue ;;
     esac
 
     # git 本体か (パス指定での起動 /usr/bin/git や ./git も認識する)
     case "${ARGS[$i]:-}" in
-      git|*/git) ;;
-      *) continue ;;
+      git|*/git) scan_segment yes ${TOKENS[@]+"${TOKENS[@]}"} ;;
+      *) scan_segment no ${TOKENS[@]+"${TOKENS[@]}"}; continue ;;
     esac
     i=$((i + 1))
 
@@ -298,26 +354,11 @@ case "$TOOL" in
       && REASONS+=("シークレット (${hit}) をファイル操作の対象にしています。内容を出力・送信しないか確認してください。")
     ;;
   *)
+    # git の判定とシークレット走査は analyze の中でセグメント単位に行う
+    # (入れ子シェルの中身も同じ経路で走査される)。
     analyze "$COMMAND" 0
-
-    # 3. シークレットファイルへの言及を検出する。
-    #    読み取りコマンドを列挙する方式は原理的に漏れる (python -c open(...) / dd if=... /
-    #    curl --data-binary @... など、ファイルを読める経路はいくらでもある)。
-    #    そこでコマンド名は問わず「シークレットのパスが引数に現れたら確認する」方針にする。
-    read_tokens "$COMMAND"
-    SCAN=()
-    while IFS= read -r -d '' t; do SCAN+=("$t"); done \
-      < <(strip_message_args scan ${TOKENS[@]+"${TOKENS[@]}"})
-
-    secret_hits=""
-    for TOKEN in ${SCAN[@]+"${SCAN[@]}"}; do
-      hit="$(classify_secret "$TOKEN")"
-      if [ -n "$hit" ] && [[ "$secret_hits" != *"$hit"* ]]; then
-        secret_hits="${secret_hits:+$secret_hits, }$hit"
-      fi
-    done
-    [ -n "$secret_hits" ] \
-      && REASONS+=("シークレット (${secret_hits}) がコマンドの引数に含まれています。内容を出力・送信しないか確認してください。")
+    [ -n "$SECRET_HITS" ] \
+      && REASONS+=("シークレット (${SECRET_HITS}) がコマンドの引数に含まれています。内容を出力・送信しないか確認してください。")
     ;;
 esac
 
