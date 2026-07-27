@@ -13,12 +13,28 @@ git clone git@github.com:iroha924/hir4ta-developer.git ~/Projects/hir4ta-develop
 
 ## 更新の流れ
 
-`~/.claude/rules/foo.md` を編集すると symlink 経由で本リポジトリの実体が変わる。そのままここで commit して push すれば、他の PC では `git pull` だけで反映される（symlink なので再コピーは不要）。
+**編集はリポジトリ側のパスで行う。**`~/.claude/rules/foo.md`（symlink）を編集しても symlink 経由で同じ実体が変わるので結果は同じだが、**`/rewind` が効かなくなる**（理由は下記）。
 
 ```bash
 cd ~/Projects/hir4ta-developer
+$EDITOR claude/rules/foo.md
 git add -A && git commit -m "docs: ルールを更新" && git push
 ```
+
+他の PC では `git pull` だけで反映される（symlink なので再コピーは不要）。
+
+### なぜ symlink 側で編集しないのか
+
+Claude Code のチェックポイント機能は、**symlink とハードリンクのパスを復元しない**。
+
+> Checkpointing doesn't rewind symlinked or hard-linked files. … Claude Code skips any tracked path that is a symlink or hard link and shows a `Restored the code, but skipped N files` warning.
+> — [Checkpointing](https://code.claude.com/docs/en/checkpointing)
+
+このリポジトリは配布方式が丸ごと symlink なので、`~/.claude/` 側のパスで編集すると **`/rewind` の「コードを復元」がそのファイルだけ黙って素通りする**。警告は出るがスキップ件数だけで、どのファイルかは表示されない（`/debug` を有効にすれば `~/.claude/debug/<session-id>.txt` に記録される）。
+
+リポジトリ側の実体ファイルを編集していれば通常どおり復元される。
+
+なお subagent が行った編集も復元されない。ただし `context: fork` を**フォアグラウンド**で走らせた場合（`background: false`）は呼び出したターン内の編集なので復元対象になる。
 
 ## 構成
 
