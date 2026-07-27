@@ -104,12 +104,16 @@ knowledge/             公式情報ウォッチが蓄積するベストプラク
     ]
   },
   "filesystem": {
-    "allowWrite": ["~/Library/pnpm", "~/.local/share/pnpm", "~/.cache/pnpm", "~/.npm"]
+    "allowWrite": [
+      "~/Library/pnpm/store", "~/Library/Caches/pnpm",
+      "~/.local/share/pnpm/store", "~/.cache/pnpm",
+      "~/.npm"
+    ]
   },
   "network": {
     "allowedDomains": ["registry.npmjs.org", "*.npmjs.org"]
   },
-  "excludedCommands": ["docker *", "gh *", "gcloud *", "terraform *", "git *"]
+  "excludedCommands": ["docker", "gh", "gcloud", "terraform", "git"]
 }
 ```
 
@@ -131,7 +135,7 @@ knowledge/             公式情報ウォッチが蓄積するベストプラク
 
 ### ルーティンとの相互作用
 
-日次・週次のルーティンは無人セッションで `git push` を実行する。当初これがサンドボックスのネットワーク層と衝突する懸念があったが、**`git *` を `excludedCommands` に入れたことで解消**した（git はサンドボックス外で従来どおり動く）。
+日次・週次のルーティンは無人セッションで `git push` を実行する。当初これがサンドボックスのネットワーク層と衝突する懸念があったが、**`git` を `excludedCommands` に入れたことで解消**した（git はサンドボックス外で従来どおり動く）。
 
 万一それでも失敗した場合は**通知に出る**（`claude-docs-watch` の手順 8 が「できなかったこと」を必ず報告する）。静かに壊れる経路ではないので、通知を読んでいれば気づける。
 
@@ -147,7 +151,7 @@ knowledge/             公式情報ウォッチが蓄積するベストプラク
 
 ### 相性の悪いコマンド（実地で確認したもの）
 
-導入初日に踏んだものを反映してある。原因が 2 種類あり、対処が違う。
+導入初日に踏んだものを反映してある。原因が 3 種類あり、それぞれ対処が違う。
 
 **TLS 検証に失敗する（Go 製 CLI）— `excludedCommands` で外す**
 
@@ -167,18 +171,40 @@ Post "https://api.github.com/graphql": tls: failed to verify certificate
 nc: authentication method negotiation failed
 ```
 
-このリポジトリは SSH で clone する前提なので、`git *` を除外しないと `push` `fetch` が軒並み落ちる。**`git` を除外している理由はこれ**（公式ドキュメントに明記はなく、上のログからの推測）。
+このリポジトリは SSH で clone する前提なので、`git` を除外しないと `push` `fetch` が軒並み落ちる。**`git` を除外している理由はこれ**（公式ドキュメントに明記はなく、上のログからの推測）。
 
 **書き込み先が作業ディレクトリの外 — `filesystem.allowWrite` で許可する**
 
 `pnpm install` はグローバルストアに書いて `node_modules` へハードリンクするので、作業ディレクトリしか書けないサンドボックスでは失敗する。公式はこのケースについて、`excludedCommands` で丸ごと外すより **`allowWrite` でパスを許可する方を推奨**している。
 
-ストアの実際の場所は `pnpm store path` で確認できる。上の設定に無ければ足す。
+**許可するのはストアとキャッシュだけにする。** pnpm のデータディレクトリを丸ごと許可してはいけない。ストアとグローバルパッケージは同じ親ディレクトリの別サブディレクトリにある。
+
+```
+pnpm store path  ->  ~/.local/share/pnpm/store/v10
+pnpm root -g     ->  ~/.local/share/pnpm/global/5/node_modules
+```
+
+親（`~/.local/share/pnpm`、macOS では `~/Library/pnpm`）ごと許可すると、**global 側に置かれる PATH 上の実行シムが書き込み可能になる**。依存パッケージの postinstall がそこにバイナリを植えれば、次回以降サンドボックスの外で実行される。pnpm を箱に入れる目的そのものが無効になるので、`store` まで含めたパスを指定する。
+
+キャッシュの既定位置は OS で違う（macOS `~/Library/Caches/pnpm` / Linux `~/.cache/pnpm`）。両方入れてある。
+
+自分の環境の実際の位置は `pnpm store path` で確認できる。上の設定に無ければ足す。
 
 **その他の既知**
 
 - `jest` — `watchman` が非互換。`jest --no-watchman` で回避
 - `open` `osascript` — Apple Events が既定で塞がれる（`-600` エラー）
+
+**`excludedCommands` は実行ファイル名で書く。**glob は使わない。
+
+```json
+"excludedCommands": ["git", "docker"]     ← 正しい
+"excludedCommands": ["git *", "docker *"] ← 効かない
+```
+
+公式ドキュメントの散文側には `Add \`docker *\` to excludedCommands` という記述があるが、[設定スキーマ](https://json.schemastore.org/claude-code-settings.json)の定義は `Commands that should never run in the sandbox (e.g., ["git", "docker"])` で、**両者が食い違っている**。裸の名前ならどちらの解釈でも一致するので、そちらを採る。
+
+間違った形式で書いても**エラーは出ない**。除外したつもりのコマンドが箱の中で動き続けるだけなので、設定後に実際に `gh` などを叩いて確認すること。
 
 **除外の代償**: `excludedCommands` に入れたコマンドは**サンドボックスの保護を一切受けない**。`git` を外したことで、`credentials.files` による `~/.ssh` の読み取り拒否も git には適用されない（SSH 認証に必要なので、これは意図した動作）。
 
