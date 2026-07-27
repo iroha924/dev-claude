@@ -107,8 +107,7 @@
     "serena@claude-plugins-official": true,
     "context7-plugin@context7-marketplace": true,
     "code-review@claude-plugins-official": true,
-    "iroha@iroha": true,
-    "typescript-native-lsp@local": true
+    "iroha@iroha": true
   },
   "extraKnownMarketplaces": {
     "claude-community": {
@@ -122,13 +121,6 @@
       "source": {
         "source": "github",
         "repo": "iroha924/iroha"
-      }
-    },
-    "local": {
-      "source": {
-        "source": "github",
-        "repo": "iroha924/hir4ta-developer",
-        "path": "claude/local-marketplace/.claude-plugin/marketplace.json"
       }
     }
   },
