@@ -39,7 +39,7 @@ model: sonnet
 
 | # | チェック | ルール |
 |---|---------|-------|
-| EV1 | イベント名が有効 | 有効値: SessionStart, InstructionsLoaded, UserPromptSubmit, PreToolUse, PermissionRequest, PermissionDenied, PostToolUse, PostToolUseFailure, Notification, SubagentStart, SubagentStop, Stop, StopFailure, TeammateIdle, TaskCreated, TaskCompleted, ConfigChange, CwdChanged, FileChanged, WorktreeCreate, WorktreeRemove, PreCompact, PostCompact, Elicitation, ElicitationResult, SessionEnd |
+| EV1 | イベント名が有効 | 有効値: SessionStart, InstructionsLoaded, UserPromptSubmit, PreToolUse, PermissionRequest, PermissionDenied, PostToolUse, PostToolUseFailure, Notification, SubagentStart, SubagentStop, Stop, StopFailure, TeammateIdle, TaskCreated, TaskCompleted, ConfigChange, CwdChanged, DirectoryAdded, FileChanged, WorktreeCreate, WorktreeRemove, PreCompact, PostCompact, Elicitation, ElicitationResult, SessionEnd |
 | EV2 | イベント名にタイポなし | 大文字小文字区別チェック |
 
 ### ハンドラー準拠（CRITICAL）
@@ -120,4 +120,4 @@ model: sonnet
 
 - **JSON パースエラー**: まず `jq . < hooks.json` で JSON 構文を検証
 - **イベント名が見つからない**: 大文字小文字を確認 — イベントは PascalCase
-- **WebFetch 失敗**: 埋め込みイベントリスト（EV1）を正とする
+- **WebFetch 失敗**: 埋め込みイベントリスト（EV1）にフォールバックする。ただし EV1 は**書いた時点のスナップショット**であって公式の現行仕様ではない。イベントは追加され続けるので、EV1 に載っていない名前を **INVALID と断定しない** — 「EV1 に無いが一次ソース未確認」として報告し、判断をユーザーに委ねる。断定してよいのは公式ドキュメントを取得できたときだけ
