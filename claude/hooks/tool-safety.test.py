@@ -220,6 +220,17 @@ CASES = [
     ('ASK', 'FOO+=bar git push -f origin main'),
     ('PASS', 'git commit -am x'),
     ('PASS', 'git commit -m x'),
+    ('ASK', 'git push origin -- +main'),
+    ('BLOCK', "git commit $'--no-verify' -m x"),
+    ('ASK', "git push origin $'+main'"),
+    ('BLOCK', 'git -c core.hooksPath=/dev/null commit -m x'),
+    ('BLOCK', 'git -c core.hookspath=/dev/null commit -m x'),
+    ('BLOCK', 'git --config-env=core.hooksPath=X commit -m x'),
+    ('ASK', 'watch -n 1 git push --force origin main'),
+    ('ASK', 'strace git push --force origin main'),
+    ('ASK', "script -c 'git push --force origin main' /dev/null"),
+    ('PASS', 'git push origin -- main'),
+    ('PASS', 'git -c user.name=x commit -m y'),
 ]
 
 

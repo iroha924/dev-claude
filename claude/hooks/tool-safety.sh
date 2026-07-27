@@ -118,6 +118,12 @@ tokenize() {
     c="${s:i:1}"
     nxt="${s:i+1:1}"
     if [ -n "$q" ]; then
+      # ANSI-C クォート $'...' はバックスラッシュエスケープを解釈する
+      if [ "$q" = "A" ]; then
+        if [ "$c" = "\\" ]; then tok+="$nxt"; i=$((i + 1)); continue; fi
+        if [ "$c" = "'" ]; then q=""; else tok+="$c"; fi
+        continue
+      fi
       if [ "$c" = "\\" ] && [ "$q" = '"' ]; then
         tok+="$nxt"; i=$((i + 1)); continue
       fi
@@ -126,6 +132,9 @@ tokenize() {
     fi
     case "$c" in
       \\) tok+="$nxt"; started=1; i=$((i + 1)) ;;
+      \$)
+        # $'...' は展開後リテラルになる。$ を落として中身をトークンにする
+        if [ "$nxt" = "'" ]; then q="A"; started=1; i=$((i + 1)); else tok+="$c"; started=1; fi ;;
       \'|\") q="$c"; started=1 ;;
       ' ' | $'\t' | $'\n')
         if [ "$started" = 1 ]; then out+=("$tok"); tok=""; started=0; fi ;;
@@ -217,6 +226,15 @@ is_hook_skip_flag() {
   return 1
 }
 
+block_hooks_path() {
+  cat >&2 <<EOF
+ブロックしました: core.hooksPath の上書きは禁止です。
+理由: ~/.claude/rules/git-commit.md (hook を無効化する経路は --no-verify と同じ)
+回避: hook が落ちる根本原因を直してから再実行してください。
+EOF
+  exit 2
+}
+
 block_no_verify() {
   cat >&2 <<EOF
 ブロックしました: git の hook スキップ (--no-verify / -n / --no-gpg-sign) は禁止です。
@@ -283,15 +301,27 @@ scan_segment() {
 # トークン列に git と hook スキップフラグが両方あればブロックする粗い判定。
 # パーサが構造を理解できなかったときの最後の砦。
 backstop_block() {
-  local has_git=0 has_skip=0 x
+  local has_git=0 has_skip=0 has_push=0 force_hit="" x
   read_tokens "$1"
   for x in ${TOKENS[@]+"${TOKENS[@]}"}; do
     case "$x" in
       git|*/git) has_git=1 ;;
+      push) has_push=1 ;;
+      --force-with-lease|--force-with-lease=*|--force-if-includes) ;;
+      --force|--forc) force_hit="--force" ;;
+      --m|--mi|--mir|--mirr|--mirro|--mirror) force_hit="--mirror" ;;
+      +*) force_hit="+refspec" ;;
+      -[a-zA-Z]*) [[ "$x" == *f* ]] && force_hit="-f" ;;
     esac
     if is_hook_skip_flag "$x"; then has_skip=1; fi
   done
   if [ "$has_git" -eq 1 ] && [ "$has_skip" -eq 1 ]; then block_no_verify; fi
+
+  # force push にもバックストップを置く。ラッパーは列挙しきれず
+  # (watch / strace / script -c ...)、hook スキップと違って他の網がない。
+  if [ "$has_git" -eq 1 ] && [ "$has_push" -eq 1 ] && [ -n "$force_hit" ]; then
+    REASONS+=("force push の可能性を検出しました (${force_hit})。解析できない形のコマンドなので、対象ブランチと影響を必ず確認してください。")
+  fi
   return 0
 }
 
@@ -359,7 +389,7 @@ analyze() {
     done
     # 入れ子シェルへ here-string で渡されたスクリプト (sh <<< '...')
     case "${ARGS[$i]:-}" in
-      bash|sh|zsh|dash|ksh|*/bash|*/sh|*/zsh|*/dash|*/ksh)
+      bash|sh|zsh|dash|ksh|script|*/bash|*/sh|*/zsh|*/dash|*/ksh|*/script)
         for ((k = i + 1; k < ${#ARGS[@]}; k++)); do
           [ "${ARGS[$k]}" = "<<<" ] && analyze "${ARGS[$((k + 1))]:-}" $((depth + 1))
         done ;;
@@ -367,7 +397,7 @@ analyze() {
 
     # 入れ子シェル: bash -c '...' / sh -c '...' / eval '...' の中身を再帰的に解析する
     case "${ARGS[$i]:-}" in
-      bash|sh|zsh|dash|ksh|*/bash|*/sh|*/zsh|*/dash|*/ksh)
+      bash|sh|zsh|dash|ksh|script|*/bash|*/sh|*/zsh|*/dash|*/ksh|*/script)
         local j=$((i + 1))
         while [ $j -lt "${#ARGS[@]}" ]; do
           # -c 単体だけでなく -lc / -ic のような短縮バンドルも受ける
@@ -404,6 +434,23 @@ analyze() {
     if [ -z "$SUB" ]; then scan_segment other ${TOKENS[@]+"${TOKENS[@]}"}; continue; fi
     scan_segment "$SUB" ${TOKENS[@]+"${TOKENS[@]}"}
 
+    # 設定済み alias (git config alias.X) の展開。
+    # 危険なフラグが alias の定義側に隠れていると ARGS には現れないため、
+    # git の設定を引いて中身を解析する。読み取りのみ・失敗は無視。
+    # (cwd の設定を見るので git -C で別リポジトリを指した場合は取りこぼす)
+    if [ "$depth" -lt 3 ]; then
+      av="$(git config --get "alias.$SUB" 2>/dev/null || true)"
+      if [ -n "$av" ]; then
+        rest=""
+        for ((m = i + 1; m < ${#ARGS[@]}; m++)); do rest="$rest ${ARGS[$m]}"; done
+        if [ "${av:0:1}" = "!" ]; then
+          analyze "${av:1}$rest" $((depth + 1))
+        else
+          analyze "git $av$rest" $((depth + 1))
+        fi
+      fi
+    fi
+
     # インライン alias の展開。呼び出し時の追加引数も一緒に解析する
     # (git -c alias.yolo=push yolo --force origin main の --force を見逃さないため)
     for ((k = 0; k < ${#ARGS[@]}; k++)); do
@@ -423,6 +470,14 @@ analyze() {
     # 1. hook スキップの禁止。長形式はサブコマンドを問わず、
     #    短縮形 -n は「commit でのみ --no-verify を意味する」ため commit 限定で見る
     #    (git log -n 5 の -n は max-count、git push -n は dry-run で無関係)。
+    # core.hooksPath の上書きは hook を丸ごと無効化する。--no-verify と同じ扱いにする。
+    # (-c は値ごと読み飛ばしているので、サブコマンド判定とは別に全 ARGS を見る)
+    for a in ${ARGS[@]+"${ARGS[@]}"}; do
+      case "$(printf '%s' "$a" | tr 'A-Z' 'a-z')" in
+        core.hookspath=*|*=core.hookspath=*) block_hooks_path ;;
+      esac
+    done
+
     for ((k = i; k < ${#ARGS[@]}; k++)); do
       a="${ARGS[$k]}"
       # -- 以降は pathspec なのでフラグとして解釈しない (git commit -- -n は正当)。
@@ -442,9 +497,11 @@ analyze() {
     #    対象外: --force-with-lease (git-commit.md で許可)
     if [ "$SUB" = push ]; then
       force_reason=""
+      # push では -- の後ろも repository / refspec なので、走査を打ち切らない
+      # (git push origin -- +main は実際に force update する)
       for ((k = i; k < ${#ARGS[@]}; k++)); do
         a="${ARGS[$k]}"
-        [ "$a" = "--" ] && break
+        [ "$a" = "--" ] && continue
         case "$a" in
           --force-with-lease|--force-with-lease=*|--force-if-includes) ;;
           --force|--forc) force_reason="--force" ;;
