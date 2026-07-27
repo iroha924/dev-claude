@@ -122,7 +122,7 @@ if [ -f "$HANDOVER_DIR/04-next-actions.md" ]; then
   check "04-next-actions.md が存在する" "ok"
   NEXT="$HANDOVER_DIR/04-next-actions.md"
 
-  grep -qE '(優先度|Priority|優先順位)\s*[1-9]|P[0-9]' "$NEXT" \
+  grep -qE '(優先度|Priority|優先順位)[[:space:]]*[1-9]|P[0-9]' "$NEXT" \
     && check "優先度が付いている" "ok" \
     || check "優先度が付いている" "warn" warn
 

@@ -207,6 +207,19 @@ CASES = [
     ('BLOCK', 'echo "`echo x; git commit --no-verify -m x`"'),
     ('PASS', "jq -r '.key' config.json"),
     ('PASS', "rg '\\.key' src"),
+    ('BLOCK', 'env -- git commit --no-verify -m x'),
+    ('ASK', 'env -- git push --force origin main'),
+    ('BLOCK', 'sudo -- git commit --no-verify -m x'),
+    ('BLOCK', 'git commit -anm x --allow-empty'),
+    ('BLOCK', 'git commit -nam x --allow-empty'),
+    ('ASK', 'git diff -m .env'),
+    ('ASK', 'git show -m .env'),
+    ('ASK', 'git -c alias.yolo=push yolo --force origin main'),
+    ('BLOCK', 'git -c alias.c=commit c -n -m x'),
+    ('BLOCK', 'FOO+=bar git commit -n -m x'),
+    ('ASK', 'FOO+=bar git push -f origin main'),
+    ('PASS', 'git commit -am x'),
+    ('PASS', 'git commit -m x'),
 ]
 
 

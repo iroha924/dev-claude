@@ -157,6 +157,11 @@ strip_message_args() {
     keep=""
     case "$t" in
       -m|--message|-[a-zA-Z]*m)
+        # -anm のような束ねは -an を残す。まるごと捨てると -n (--no-verify) を見失う
+        case "$t" in
+          -m|--message) ;;
+          *) out+=("${t%m}") ;;
+        esac
         if [ "$mode" = scan ] && [[ "${in[$((j + 1))]:-}" == *'$('* || "${in[$((j + 1))]:-}" == *'`'* ]]; then
           keep="${in[$((j + 1))]}"
         fi
@@ -255,10 +260,12 @@ note_secret() {
 # git 以外のコマンドの -m はメッセージ引数とは限らない
 # (tar の -m は --touch で値を取らない)。一律に落とすと次の引数を見逃す。
 scan_segment() {
+  # $1 = commit なら -m の値を落とす。それ以外の git サブコマンド (git diff -m 等) や
+  # git 以外のコマンドでは -m が値を取らないので、次の引数を捨ててはいけない
   local is_git="$1"; shift
   local -a toks=("$@") scan=()
   local x
-  if [ "$is_git" = yes ]; then
+  if [ "$is_git" = commit ]; then
     while IFS= read -r -d '' x; do scan+=("$x"); done \
       < <(strip_message_args scan ${toks[@]+"${toks[@]}"})
   else
@@ -294,7 +301,7 @@ analyze() {
   # (打ち切りが hook スキップ禁止の抜け穴になってはいけない)。
   if [ "$depth" -gt 3 ]; then backstop_block "$cmd"; return 0; fi
 
-  local RAW_SEG t i k tok spec valopts npos o SUB a av force_reason
+  local RAW_SEG t i k m tok spec valopts npos o SUB a av rest force_reason
   while IFS= read -r RAW_SEG; do
     [ -z "${RAW_SEG// }" ] && continue
     read_tokens "$RAW_SEG"
@@ -322,7 +329,7 @@ analyze() {
         i=$((i + 1)); continue
       fi
       if [[ "$CONTROL_WORDS" == *" $tok "* ]] \
-        || [[ "$tok" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
+        || [[ "$tok" =~ ^[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?= ]]; then
         i=$((i + 1)); continue
       fi
       # /usr/bin/env のようなパス指定でも認識できるよう basename で引く
@@ -348,14 +355,6 @@ analyze() {
       case "${ARGS[$k]}" in
         -S|--split-string) analyze "${ARGS[$((k + 1))]:-}" $((depth + 1)) ;;
         --split-string=*) analyze "${ARGS[$k]#*=}" $((depth + 1)) ;;
-        alias.*=*)
-          av="${ARGS[$k]#*=}"
-          # 値が ! で始まる alias はシェルが実行するので、git を前置してはいけない
-          if [ "${av:0:1}" = "!" ]; then
-            analyze "${av:1}" $((depth + 1))
-          else
-            analyze "git $av" $((depth + 1))
-          fi ;;
       esac
     done
     # 入れ子シェルへ here-string で渡されたスクリプト (sh <<< '...')
@@ -387,8 +386,8 @@ analyze() {
 
     # git 本体か (パス指定での起動 /usr/bin/git や ./git も認識する)
     case "${ARGS[$i]:-}" in
-      git|*/git) GIT_SEEN=1; scan_segment yes ${TOKENS[@]+"${TOKENS[@]}"} ;;
-      *) scan_segment no ${TOKENS[@]+"${TOKENS[@]}"}; continue ;;
+      git|*/git) GIT_SEEN=1 ;;
+      *) scan_segment other ${TOKENS[@]+"${TOKENS[@]}"}; continue ;;
     esac
     i=$((i + 1))
 
@@ -402,14 +401,33 @@ analyze() {
       esac
     done
     SUB="${ARGS[$i]:-}"
-    [ -z "$SUB" ] && continue
+    if [ -z "$SUB" ]; then scan_segment other ${TOKENS[@]+"${TOKENS[@]}"}; continue; fi
+    scan_segment "$SUB" ${TOKENS[@]+"${TOKENS[@]}"}
+
+    # インライン alias の展開。呼び出し時の追加引数も一緒に解析する
+    # (git -c alias.yolo=push yolo --force origin main の --force を見逃さないため)
+    for ((k = 0; k < ${#ARGS[@]}; k++)); do
+      case "${ARGS[$k]}" in
+        "alias.$SUB="*)
+          av="${ARGS[$k]#*=}"
+          rest=""
+          for ((m = i + 1; m < ${#ARGS[@]}; m++)); do rest="$rest ${ARGS[$m]}"; done
+          if [ "${av:0:1}" = "!" ]; then
+            analyze "${av:1}$rest" $((depth + 1))
+          else
+            analyze "git $av$rest" $((depth + 1))
+          fi ;;
+      esac
+    done
 
     # 1. hook スキップの禁止。長形式はサブコマンドを問わず、
     #    短縮形 -n は「commit でのみ --no-verify を意味する」ため commit 限定で見る
     #    (git log -n 5 の -n は max-count、git push -n は dry-run で無関係)。
-    for ((k = 0; k < ${#ARGS[@]}; k++)); do
+    for ((k = i; k < ${#ARGS[@]}; k++)); do
       a="${ARGS[$k]}"
-      # -- 以降は pathspec なのでフラグとして解釈しない (git commit -- -n は正当)
+      # -- 以降は pathspec なのでフラグとして解釈しない (git commit -- -n は正当)。
+      # 走査は git のサブコマンド位置から始める。先頭から見ると
+      # env -- git commit --no-verify のようにラッパーの -- で止まってしまう
       [ "$a" = "--" ] && break
       if is_hook_skip_flag "$a"; then block_no_verify; fi
       # -n は commit のオプションとして現れたときだけ --no-verify を意味する。
@@ -424,7 +442,8 @@ analyze() {
     #    対象外: --force-with-lease (git-commit.md で許可)
     if [ "$SUB" = push ]; then
       force_reason=""
-      for a in ${ARGS[@]+"${ARGS[@]}"}; do
+      for ((k = i; k < ${#ARGS[@]}; k++)); do
+        a="${ARGS[$k]}"
         [ "$a" = "--" ] && break
         case "$a" in
           --force-with-lease|--force-with-lease=*|--force-if-includes) ;;

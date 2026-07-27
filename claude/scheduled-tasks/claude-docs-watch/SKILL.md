@@ -66,7 +66,7 @@ description: Claude 公式情報の日次ウォッチ。新着を検出し、要
 
 - `status: "open"` — マージ済みなら `"merged"`、マージされず close されたなら `"rejected"` に更新する。rejected には close 時のコメントから理由を一行で `"reason"` に記録する(これがリジェクト記憶の実体になる)
 - `status: "pending"` — PR 未作成のままブランチだけがある状態。`branch` の名前で PR を検索し、見つかったら `pr_url` を埋めて `"open"` に昇格させる。見つからなければ `pending` のまま据え置く。ブランチ自体が消えていれば `"rejected"`(理由: ブランチ削除)にして決着させる
-- `status: "planned"` — S 判定を登録したがブランチも PR も作れないまま終わった状態(前回の実行が途中で落ちた)。`source_url` から本文を取り直し、**今回の手順 6 の対象に加える**。既に `state.seen` に入っていて新着としては再検出されないので、ここで拾い直さないと永久に失われる。3 回連続で `planned` のままなら `"rejected"`(理由: 再試行 3 回失敗)にして決着させ、通知の要点に載せる
+- `status: "planned"` — S 判定を登録したがブランチも PR も作れないまま終わった状態(前回の実行が途中で落ちた)。`source_url` から本文を取り直し、**今回の手順 6 の対象に加える**。既に `state.seen` に入っていて新着としては再検出されないので、ここで拾い直さないと永久に失われる。拾い直すたびに `attempts` を 1 増やして帳簿に書き戻す(backlog と同じ方式)。`attempts` が 3 に達したら `"rejected"`(理由: 再試行 3 回失敗)にして決着させ、通知の要点に載せる。カウンタを持たないと、新規セッションには何回目の試行か知る手段がなく「3 回」を判定できない
 
 新着の有無に関わらず毎回実行する。新着がない日に PR がマージ・close されてもステータスが追従するようにするため。
 
@@ -99,7 +99,7 @@ backlog からエントリを外す変更と、それに対応する `knowledge/
 
 **タイムラインの追記もここで行う**: 今回処理した全アイテム(S/A/B とバックログ消化分)のエントリを `history.timeline` に追記する。`state.seen` の更新と同じコミットに入れるため。既読マークだけが先に push され、その後セッションが落ちると、そのアイテムは二度と新着として現れずタイムラインからも永久に欠落する(history.json は追記専用で後から復元する手段がない)。
 
-**S 判定は先に `history.proposals` へ予約する**: S 判定したアイテムは、PR を作る前にこの時点で `{"date", "title", "source_url", "status": "planned"}` として `history.proposals` に登録する。理由は既読マークと同じで、`state.seen` を push した後・PR を作る前にセッションが落ちると、そのアイテムは新着として再検出されないまま提案も残らず、rules に反映すべき知見が永久に失われるため。`planned` が残っていれば手順 2 が拾い直せる。
+**S 判定は先に `history.proposals` へ予約する**: S 判定したアイテムは、PR を作る前にこの時点で `{"date", "title", "source_url", "status": "planned", "attempts": 0}` として `history.proposals` に登録する。理由は既読マークと同じで、`state.seen` を push した後・PR を作る前にセッションが落ちると、そのアイテムは新着として再検出されないまま提案も残らず、rules に反映すべき知見が永久に失われるため。`planned` が残っていれば手順 2 が拾い直せる。
 
 ### 5. 帳簿を main に確定させる
 
@@ -136,7 +136,7 @@ git push origin main
 
 7. PR 作成ツール(GitHub MCP 等)が使えない環境なら、ブランチを push した上で PR 作成 URL(`https://github.com/iroha924/hir4ta-developer/pull/new/<ブランチ名>`)を通知の要点に含め、PR 化は人に委ねる
 8. **main に戻る**: `git checkout main`
-9. 手順 4 で `planned` として登録済みのエントリを更新する(新規追記ではない): `{"date", "title", "source_url", "branch", "pr_url", "status"}`。**PR を実際に作成できた場合のみ `"open"`**。手順 7 のフォールバック(ブランチを push しただけで PR 化を人に委ねた場合)は `"pending"` とし、`pr_url` は空にして `branch` を必ず記録する。存在しない PR を `open` として置くと、手順 2 が永久に照会し続けて解決しない(main 側の帳簿なので手順 8 でコミットされる)
+9. 手順 4 で `planned` として登録済みのエントリを更新する(新規追記ではない): `{"date", "title", "source_url", "branch", "pr_url", "status", "attempts"}`。**PR を実際に作成できた場合のみ `"open"`**。手順 7 のフォールバック(ブランチを push しただけで PR 化を人に委ねた場合)は `"pending"` とし、`pr_url` は空にして `branch` を必ず記録する。存在しない PR を `open` として置くと、手順 2 が永久に照会し続けて解決しない(main 側の帳簿なので手順 8 でコミットされる)
 
 ### 7. ダッシュボード更新
 

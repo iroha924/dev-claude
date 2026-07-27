@@ -81,7 +81,7 @@ git push origin main
 
 価値ゲートとリジェクト記憶、敵対的セルフレビュー、PR 作成ツールが使えない場合のフォールバック、**ブランチ名の衝突回避**は claude-docs-watch の手順 6 と同一基準(ベース名は `claude/deep-audit-${TODAY//-/}`。手順 0 で決めた JST の日付を使い、個別に `date` を呼ばない)。クリーンな main からブランチを切り、修正だけをコミットして PR を 1 本作成し、作成後は `git checkout main` で戻る。指摘ゼロなら PR は作らず、手順 5.5 の commit & push だけで終わる。
 
-**PR を作る前に予約する**: 手順 5.5 の帳簿コミットに、今回提案する修正を `{"date", "title", "status": "planned"}` として `history.proposals` に含めておく。PR 作成後・帳簿コミット前にセッションが落ちると、PR が存在するのに帳簿に記録がなく、ダッシュボードにも載らず次回の監査が同じ変更を再提出してしまう(claude-docs-watch の手順 4 と同じ失敗窓)。
+**PR を作る前に予約する**: 手順 5.5 の帳簿コミットに、今回提案する修正を `{"date", "title", "status": "planned", "attempts": 0}` として `history.proposals` に含めておく。PR 作成後・帳簿コミット前にセッションが落ちると、PR が存在するのに帳簿に記録がなく、ダッシュボードにも載らず次回の監査が同じ変更を再提出してしまう(claude-docs-watch の手順 4 と同じ失敗窓)。
 
 PR を作ったら **予約したエントリを更新する**: `{"date", "title", "branch", "pr_url", "status"}`。PR を実際に作成できた場合のみ `"open"`、ブランチ push だけで PR 化を人に委ねた場合は `"pending"`(claude-docs-watch の手順 6 と同一基準)。日次ウォッチの手順 2 がこの配列の未解決エントリを見てステータスを追従させるので、ここに載せないと deep-audit の PR はダッシュボードのパイプラインに現れず、close されてもリジェクト記憶に残らない(同じ提案を再提出してしまう)。更新後に main で commit & push する。提案を作らないと決めた場合も `planned` を放置せず `"rejected"`(理由: 価値ゲートで棄却)にして決着させる。
 
