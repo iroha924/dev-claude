@@ -106,7 +106,8 @@
     "context7@claude-plugins-official": true,
     "context7-plugin@context7-marketplace": true,
     "code-review@claude-plugins-official": true,
-    "iroha@iroha": true
+    "iroha@iroha": true,
+    "typescript-native-lsp@local": true
   },
   "extraKnownMarketplaces": {
     "claude-community": {
@@ -121,11 +122,31 @@
         "source": "github",
         "repo": "iroha924/iroha"
       }
+    },
+    "local": {
+      "source": {
+        "source": "directory",
+        "path": "/Users/shunichi/.claude/local-marketplace"
+      }
     }
   },
   "language": "Japanese",
   "sandbox": {
     "enabled": true,
+    "network": {
+      "allowedDomains": [
+        "registry.npmjs.org",
+        "*.npmjs.org"
+      ]
+    },
+    "filesystem": {
+      "allowWrite": [
+        "~/Library/pnpm",
+        "~/.local/share/pnpm",
+        "~/.cache/pnpm",
+        "~/.npm"
+      ]
+    },
     "credentials": {
       "files": [
         {
@@ -140,20 +161,6 @@
           "path": "~/.gnupg",
           "mode": "deny"
         }
-      ]
-    },
-    "filesystem": {
-      "allowWrite": [
-        "~/Library/pnpm",
-        "~/.local/share/pnpm",
-        "~/.cache/pnpm",
-        "~/.npm"
-      ]
-    },
-    "network": {
-      "allowedDomains": [
-        "registry.npmjs.org",
-        "*.npmjs.org"
       ]
     },
     "excludedCommands": [
