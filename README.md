@@ -33,6 +33,7 @@ claude/
 ├── local-marketplace/ 自作プラグイン（~/.claude/local-marketplace へ symlink）
 ├── scheduled-tasks/   定期実行タスク
 └── skills/            スキル
+knowledge/             公式情報ウォッチが蓄積するベストプラクティス集（symlink 対象外）
 ```
 
 `~/.claude` 側での対応:
@@ -44,6 +45,22 @@ claude/
 | `claude/skills/<name>/` | `~/.claude/skills/<name>` として**スキル個別に** symlink |
 
 `skills` だけディレクトリ単位で張らないのは、`~/.claude/skills` に外部インストールのスキルが同居するため。`hallmark`（`nutlope/hallmark` を `~/.agents/skills/` へインストールしたもの）は `.skill-lock.json` の hash 管理下にあり、ディレクトリごと置き換えると巻き込んでしまう。
+
+## 公式情報ウォッチ（Routine による自動運用）
+
+Claude Code on the web の Routine が 2 本、このリポジトリを最新のベストプラクティスに追従させる:
+
+| Routine | 実行 | 役割 |
+| --- | --- | --- |
+| `claude-docs-watch` | 毎朝 8:00 JST | 公式ドキュメント・ブログ・リリースの新着を検出し、要約・トリアージ。rules/skills/hooks に影響する知見は PR で提案 |
+| `claude-docs-deep-audit` | 毎週日曜 9:00 JST | リポジトリ全体を `knowledge/` と突き合わせて監査。陳腐化検出・スコアカード更新・修正 PR |
+
+手順書は `claude/scheduled-tasks/claude-docs-watch/SKILL.md` と `claude/scheduled-tasks/claude-docs-deep-audit/SKILL.md`。実行結果は固定 URL の Artifact ダッシュボード（URL は `claude/scheduled-tasks/claude-docs-watch/state.json` の `dashboard_url`）に集約される。
+
+運用ルール:
+
+- ルーティンが main へ直接 push するのは帳簿（`state.json`・`freshness.json`）と `knowledge/` のみ。rules/skills/hooks/agents/CLAUDE.md の変更は必ず PR 経由
+- 提案 PR を**マージせず close した場合、その提案は再提出されない**（リジェクト記憶）。理由を PR コメントに残しておくと次回以降の判断材料になる
 
 ## このリポジトリに入れていないもの
 

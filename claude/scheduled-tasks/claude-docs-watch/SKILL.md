@@ -1,0 +1,85 @@
+---
+name: claude-docs-watch
+description: Claude 公式情報の日次ウォッチ。新着を検出し、要約・トリアージし、rules/skills/hooks への反映を PR で提案する
+---
+
+# claude-docs-watch — 日次ウォッチ
+
+毎朝 8:00 JST に新規セッションで実行される。目的は 2 つ:
+
+1. Claude 関連の公式情報の新着を検出し、要約してダッシュボードとナレッジベースに反映する
+2. 新着が本リポジトリの rules/skills/hooks/agents/CLAUDE.md に影響するなら、具体的な変更を PR で提案する
+
+新着ゼロの日は静かに終わること。無理に提案をひねり出さない。「本当に価値のある提案だけ」が絶対条件。
+
+## 書き込み権限の区分
+
+| 対象 | 方法 |
+| --- | --- |
+| `claude/scheduled-tasks/claude-docs-watch/state.json`、`knowledge/` | main へ直接 commit & push(帳簿・蓄積) |
+| `claude/rules/` `skills/` `hooks/` `agents/` `CLAUDE.md` `settings.json` | 必ず PR。直接 push 禁止 |
+
+## 手順
+
+### 0. 準備
+
+1. `git checkout main && git pull origin main`
+2. `claude/scheduled-tasks/claude-docs-watch/state.json` を読む(`seen`、`rejected_proposals`、`dashboard_url`、`timeline`、`source_health`)
+
+### 1. ソース巡回
+
+各ソースの新着一覧を取得し、`state.seen` に記録がないものを新着とする。判定キーは URL(単一ページで更新されるリリースノートは日付、Claude Code はバージョン)。個別記事の本文はこの段階では取らない。
+
+※ この実行環境のプロキシは **anthropic.com / claude.com / youtube.com への直接アクセスを 403 で拒否する**(2026-07-27 確認)。それらのソースは最初から WebSearch を使うこと。platform.claude.com と github.com は WebFetch 可能。
+
+| ソース | 取得方法 |
+| --- | --- |
+| Platform リリースノート | WebFetch: <https://platform.claude.com/docs/en/release-notes/overview>(このページ自体が日付付きリリースノート) |
+| Claude Code リリース | `mcp__github__list_releases`(anthropics/claude-code)。使えなければ raw の CHANGELOG.md を WebFetch |
+| Anthropic News | WebSearch(例: `site:anthropic.com/news` を今週日付で) |
+| Anthropic Engineering | WebSearch(`site:anthropic.com/engineering`) |
+| Claude Blog | WebSearch(`site:claude.com/blog`) |
+| YouTube(Anthropic 公式) | WebSearch(`Anthropic YouTube` + 週内日付。ベストエフォート) |
+
+取得の成否を `source_health` に記録する(`last_success` / `last_error`)。失敗したソースはリトライ 1 回、それでも失敗なら諦めて先へ進む。WebSearch 経由の情報は一次ソースを直接確認できていないため、日付・URL が未確認の場合はその旨を要約に付記する。
+
+### 2. 新着ゼロの場合
+
+`state.last_checked` と `source_health` を更新して main に commit & push し、ダッシュボードの健全性欄だけ更新して終了する。PR なし、通知に載せる内容も「新着なし」の一行だけでよい。5 分以内に終えること。
+
+### 3. 新着ありの場合: 要約とトリアージ
+
+各新着の本文を WebFetch で取得し(YouTube はトランスクリプトが取れる範囲で。取れなければタイトルと説明文のみで B 扱い)、要約した上でトリアージする:
+
+- **S: 直接影響** — rules/skills/hooks/agents/CLAUDE.md の記述と矛盾する、または明確な欠落を埋める知見。例: 新モデルの推奨プロンプト形式、hooks の新イベント、skills の新仕様、deprecated 告知
+- **A: 蓄積価値** — 今すぐ反映するものはないが、開発プラクティスとして重要な知見
+- **B: 記録のみ** — タイムラインに載せるだけ(製品発表、事例紹介、自リポジトリに関係しない話題)
+
+判断に迷ったら低い方に倒す。S を乱発しない。
+
+### 4. A 判定: ナレッジベース更新
+
+`knowledge/README.md` のフォーマットに従い、該当トピックのファイルに追記する。出典リンクのない要点を書かない。既存項目と重複する場合は追記ではなく既存項目を更新する。
+
+**バックログ消化**: `state.backlog` に未処理の記事があれば、新着処理とは別に毎日 1〜2 件を取得・要約して knowledge/ に反映し、backlog から外す。取得できなかったものは `attempts` を増やし、3 回失敗したら「取得不能」として backlog から外して timeline に記録する。
+
+### 5. S 判定: 提案の作成と PR
+
+1. **具体化**: 「どのファイルのどの記述が、出典のどの記述を根拠に、どう変わるべきか」を書き出す。これが言えない提案は捨てる
+2. **リジェクト記憶**: `state.rejected_proposals` と、`claude/docs-watch-` で始まる過去の closed(unmerged)PR のタイトルを確認する。同種の提案は再提出しない
+3. **敵対的セルフレビュー**: 提案ごとに subagent に「この変更は不要・有害・時期尚早である」と反論させる(観点: KISS/YAGNI 違反でないか、出典の読み違えでないか、既存ルールで既にカバーされていないか)。反論に耐えた提案だけ残す
+4. 残った提案がなければ PR は作らない。それも正しい結果
+5. 残った提案があれば、ブランチ `claude/docs-watch-YYYYMMDD` に変更をコミットし、PR を 1 本作成する。PR 本文には提案ごとに「出典リンク / 変更理由 / セルフレビューで出た反論とその棄却理由」を書く
+
+### 6. ダッシュボード更新
+
+`state.timeline` に今日のエントリを追加し(90 日より古いエントリは削除)、`references/dashboard.md` の仕様に従って HTML を再生成して、`state.dashboard_url` の Artifact を更新する。更新に失敗したら `source_health.dashboard` にエラーを記録して続行する。
+
+### 7. 後始末
+
+1. `state.json` と `knowledge/` の変更を main に commit & push(コミットメッセージ例: `chore(docs-watch): 2026-07-27 の巡回結果`)
+2. 最後の応答に要点をまとめる(これが通知の本文になる): 新着件数、トリアージ内訳、PR を作った場合はその URL と一行説明
+
+## 自己更新
+
+このルーティン自身も改善対象。巡回中に「監視すべき新ソース」「Claude Code の新機能でこのルーティンが簡潔になるもの」を見つけたら、この SKILL.md の変更も S 判定として同じ PR プロセスに載せてよい。
