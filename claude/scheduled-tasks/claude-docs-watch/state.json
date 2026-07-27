@@ -69,19 +69,6 @@
       "note": "Opus 5 の指示の出し方の動画(ユーザー指定)。トランスクリプト・メタデータとも取得失敗(2026-07-27)。WebSearch で解説記事を探す手もある"
     }
   ],
-  "rejected_proposals": [],
-  "proposals": [],
-  "scorecard": null,
-  "timeline": [
-    {
-      "date": "2026-07-27",
-      "items": [
-        { "title": "初期セットアップ: 6 ソースのベースライン記録、knowledge/ を 4 項目でシード、バックログ 4 件登録", "url": "", "source": "setup", "triage": "B", "note": "これ以前の記事は既読扱い" },
-        { "title": "Claude Opus 5 のプロンプティング", "url": "https://platform.claude.com/docs/ja/build-with-claude/prompt-engineering/prompting-claude-opus-5", "source": "platform-docs", "triage": "A", "note": "knowledge/prompting.md に反映" },
-        { "title": "Claude 5 世代のコンテキストエンジニアリング新ルール", "url": "https://claude.com/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models", "source": "claude-blog", "triage": "A", "note": "knowledge/context-engineering.md に反映" }
-      ]
-    }
-  ],
   "source_health": {
     "platform-release-notes": { "last_success": "2026-07-27", "last_error": null },
     "claude-code-releases": { "last_success": "2026-07-27", "last_error": null },

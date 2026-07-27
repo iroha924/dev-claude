@@ -16,15 +16,17 @@ description: Claude 公式情報の日次ウォッチ。新着を検出し、要
 
 | 対象 | 方法 |
 | --- | --- |
-| `claude/scheduled-tasks/claude-docs-watch/state.json`、`knowledge/` | main へ直接 commit & push(帳簿・蓄積) |
+| `claude/scheduled-tasks/claude-docs-watch/state.json`・`history.json`、`knowledge/` | main へ直接 commit & push(帳簿・蓄積) |
 | `claude/rules/` `skills/` `hooks/` `agents/` `CLAUDE.md` `settings.json` | 必ず PR。直接 push 禁止 |
+
+`history.json` は**追記専用の全履歴**(timeline / proposals / scorecards)。エントリの削除・要約圧縮は禁止。過去の結果を後から見返せることが目的なので、古いからという理由で消さない。
 
 ## 手順
 
 ### 0. 準備
 
 1. `git checkout main && git pull origin main`
-2. `claude/scheduled-tasks/claude-docs-watch/state.json` を読む(`seen`、`rejected_proposals`、`dashboard_url`、`timeline`、`source_health`)
+2. `claude/scheduled-tasks/claude-docs-watch/state.json`(`seen`、`backlog`、`dashboard_url`、`source_health`)と `history.json`(`timeline`、`proposals`、`scorecards`)を読む
 
 ### 1. ソース巡回
 
@@ -66,19 +68,24 @@ description: Claude 公式情報の日次ウォッチ。新着を検出し、要
 ### 5. S 判定: 提案の作成と PR
 
 1. **具体化**: 「どのファイルのどの記述が、出典のどの記述を根拠に、どう変わるべきか」を書き出す。これが言えない提案は捨てる
-2. **リジェクト記憶**: `state.rejected_proposals` と、`claude/docs-watch-` で始まる過去の closed(unmerged)PR のタイトルを確認する。同種の提案は再提出しない
+2. **リジェクト記憶**: `history.proposals` のうち `status: "rejected"` のものと、`claude/docs-watch-` で始まる過去の closed(unmerged)PR のタイトルを確認する。同種の提案は再提出しない
 3. **敵対的セルフレビュー**: 提案ごとに subagent に「この変更は不要・有害・時期尚早である」と反論させる(観点: KISS/YAGNI 違反でないか、出典の読み違えでないか、既存ルールで既にカバーされていないか)。反論に耐えた提案だけ残す
 4. 残った提案がなければ PR は作らない。それも正しい結果
 5. 残った提案があれば、ブランチ `claude/docs-watch-YYYYMMDD` に変更をコミットし、PR を 1 本作成する。PR 本文には提案ごとに「出典リンク / 変更理由 / セルフレビューで出た反論とその棄却理由」を書く
 6. PR 作成ツール(GitHub MCP 等)が使えない環境なら、ブランチを push した上で PR 作成 URL(`https://github.com/iroha924/hir4ta-developer/pull/new/<ブランチ名>`)を通知の要点に含め、PR 化は人に委ねる
+7. 作成した提案を `history.proposals` に追記する: `{"date", "title", "branch", "pr_url", "status": "open"}`
+
+### 5.5. 提案ステータスの更新
+
+`history.proposals` の `status: "open"` の各エントリについて GitHub で現状を確認し、マージ済みなら `"merged"`、マージされず close されたなら `"rejected"` に更新する。rejected には close 時のコメントから理由を一行で `"reason"` に記録する(これがリジェクト記憶の実体になる)。
 
 ### 6. ダッシュボード更新
 
-`state.timeline` に今日のエントリを追加し(90 日より古いエントリは削除)、`references/dashboard.md` の仕様に従って HTML を再生成して、`state.dashboard_url` の Artifact を更新する。更新に失敗したら `source_health.dashboard` にエラーを記録して続行する。
+`history.timeline` に今日のエントリを追記し(削除・圧縮はしない)、`references/dashboard.md` の仕様に従って**全履歴**から HTML を再生成して、`state.dashboard_url` の Artifact を更新する。更新に失敗したら `source_health.dashboard` にエラーを記録して続行する。
 
 ### 7. 後始末
 
-1. `state.json` と `knowledge/` の変更を main に commit & push(コミットメッセージ例: `chore(docs-watch): 2026-07-27 の巡回結果`)
+1. `state.json`・`history.json` と `knowledge/` の変更を main に commit & push(コミットメッセージ例: `chore(docs-watch): 2026-07-27 の巡回結果`)
 2. 最後の応答に要点をまとめる(これが通知の本文になる): 新着件数、トリアージ内訳、PR を作った場合はその URL と一行説明
 
 ## 自己更新

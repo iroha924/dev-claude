@@ -48,7 +48,7 @@ description: 週次ディープ監査。rules/skills/hooks/agents/CLAUDE.md 全�
 
 ### 5. スコアカードとダッシュボード
 
-監査結果を 100 点満点でスコア化し(構造監査の各スコアの平均を基礎点に、ナレッジ不整合と陳腐化の件数で減点)、`claude-docs-watch/state.json` の `scorecard` に書き込む: `{"date", "score", "prev_score", "open_findings", "highlights": [一行 x 最大3]}`。その後 claude-docs-watch の `references/dashboard.md` の仕様でダッシュボードを再生成・更新する。
+監査結果を 100 点満点でスコア化し(構造監査の各スコアの平均を基礎点に、ナレッジ不整合と陳腐化の件数で減点)、`claude-docs-watch/history.json` の `scorecards` 配列に**追記**する(置き換え禁止。スコア推移を蓄積するため): `{"date", "score", "prev_score", "open_findings", "highlights": [一行 x 最大3]}`。`prev_score` は直前エントリの `score`。その後 claude-docs-watch の `references/dashboard.md` の仕様でダッシュボードを再生成・更新する。
 
 ### 6. 修正 PR
 

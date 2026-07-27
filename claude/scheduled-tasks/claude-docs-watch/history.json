@@ -1,0 +1,15 @@
+{
+  "_comment": "追記専用の全履歴。エントリの削除・要約圧縮は禁止。timeline: 日次の巡回結果 / proposals: 提案 PR とその結末 / scorecards: 週次監査のスコア推移",
+  "timeline": [
+    {
+      "date": "2026-07-27",
+      "items": [
+        { "title": "初期セットアップ: 6 ソースのベースライン記録、knowledge/ を 4 項目でシード、バックログ 4 件登録", "url": "", "source": "setup", "triage": "B", "note": "これ以前の記事は既読扱い" },
+        { "title": "Claude Opus 5 のプロンプティング", "url": "https://platform.claude.com/docs/ja/build-with-claude/prompt-engineering/prompting-claude-opus-5", "source": "platform-docs", "triage": "A", "note": "knowledge/prompting.md に反映" },
+        { "title": "Claude 5 世代のコンテキストエンジニアリング新ルール", "url": "https://claude.com/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models", "source": "claude-blog", "triage": "A", "note": "knowledge/context-engineering.md に反映" }
+      ]
+    }
+  ],
+  "proposals": [],
+  "scorecards": []
+}
