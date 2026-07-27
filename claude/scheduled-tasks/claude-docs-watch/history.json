@@ -11,5 +11,18 @@
     }
   ],
   "proposals": [],
-  "scorecards": []
+  "scorecards": [
+    {
+      "date": "2026-07-27",
+      "score": 73,
+      "prev_score": null,
+      "open_findings": 67,
+      "highlights": [
+        "rules/CLAUDE.md の重複統合と条件ロード化で常時ロード約 411 行を半減できる",
+        "permissions.allow の curl/wget/cat の組合せが無確認の情報流出チェーンを許す",
+        "skills のスクリプト参照を ${CLAUDE_SKILL_DIR} に置換して cwd 依存を解消"
+      ],
+      "note": "初回・セッション内手動実行(4 分割並列監査の統合)。内訳: rules+CLAUDE.md 62 / hooks+settings 70 / agents+scheduled-tasks+knowledge 76 / skills 83。HIGH 6 / MEDIUM 28 / LOW 33"
+    }
+  ]
 }
