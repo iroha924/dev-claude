@@ -98,6 +98,32 @@
     ],
     "defaultMode": "auto"
   },
+  "statusLine": {
+    "type": "command",
+    "command": "bash ~/.claude/statusline.sh"
+  },
+  "enabledPlugins": {
+    "context7@claude-plugins-official": true,
+    "context7-plugin@context7-marketplace": true,
+    "code-review@claude-plugins-official": true,
+    "iroha@iroha": true
+  },
+  "extraKnownMarketplaces": {
+    "claude-community": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-plugins-community"
+      },
+      "autoUpdate": true
+    },
+    "iroha": {
+      "source": {
+        "source": "github",
+        "repo": "iroha924/iroha"
+      }
+    }
+  },
+  "language": "Japanese",
   "sandbox": {
     "enabled": true,
     "credentials": {
@@ -138,33 +164,6 @@
       "git *"
     ]
   },
-  "statusLine": {
-    "type": "command",
-    "command": "bash ~/.claude/statusline.sh"
-  },
-  "enabledPlugins": {
-    "context7@claude-plugins-official": true,
-    "serena@claude-plugins-official": true,
-    "context7-plugin@context7-marketplace": true,
-    "code-review@claude-plugins-official": true,
-    "iroha@iroha": true
-  },
-  "extraKnownMarketplaces": {
-    "claude-community": {
-      "source": {
-        "source": "github",
-        "repo": "anthropics/claude-plugins-community"
-      },
-      "autoUpdate": true
-    },
-    "iroha": {
-      "source": {
-        "source": "github",
-        "repo": "iroha924/iroha"
-      }
-    }
-  },
-  "language": "Japanese",
   "alwaysThinkingEnabled": true,
   "effortLevel": "xhigh",
   "tui": "fullscreen",
