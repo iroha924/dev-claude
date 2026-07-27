@@ -95,6 +95,29 @@ PR を作ったら **予約したエントリを更新する**: `{"date", "title
 
 `history.json` の全履歴(スコアカードと proposals の両方が最新の状態)から、claude-docs-watch の `references/dashboard.md` の仕様で HTML を再生成し、`state.dashboard_url` の Artifact を更新する。手順 5 ではなくここで生成するのは、手順 6 で追加した PR をパイプライン欄に反映させるため。
 
+更新に失敗したら `claude/scheduled-tasks/claude-docs-watch/state.json` の `source_health.dashboard` にエラーを記録して続行する(claude-docs-watch の手順 7 と同じ)。**ただし記録だけで終わらせず、手順 7 の通知に必ず出す。**
+
+**この手順で `state.json` を書き換えたら、main で commit & push して締める。** 帳簿を確定させる手順 5.5 と手順 6 はどちらもこれより前にあり、この後に commit する手順が無い。放置すると記録が作業ツリーに残ったまま失われ(次回の実行は手順 0 で `git checkout main && git pull` から始まる)、ダッシュボードが壊れたまま帳簿上は健全に見える。成功して何も書き換えていなければ commit は不要。
+
+```bash
+git add claude/scheduled-tasks/claude-docs-watch/state.json
+git commit -m "chore(deep-audit): ${TODAY} のダッシュボード健全性を記録"
+git push origin main
+```
+
+`git status` がクリーンになったことを確認してから手順 7 へ進む。
+
 ### 7. 通知
 
 最後の応答に要点をまとめる: スコアと前回比、指摘件数の内訳、PR の URL(作った場合)、90 日以上未検証のファイル。
+
+**できなかったことを必ず書く**(claude-docs-watch の手順 8 と同じ理由。成功だけを並べた通知は、静かに壊れたルーティンと正常なルーティンを見分けられなくする):
+
+- **ダッシュボードを更新できなかった**(手順 6.5 が失敗した)。Artifact ツールが使えない環境で走った場合を含む
+- 実行できなかった監査スキルと、その理由(スキルが呼べずチェックリストを手で当てた場合も含む)
+- 公式ドキュメントを取得できず、記憶や埋め込み一覧で代用した判断
+- PR 化を人に委ねた場合の PR 作成 URL
+
+これらがゼロなら「すべて正常」と明記する。**書かないことで正常を表現しない。**
+
+`method` を変えた回(領域定義の変更時)は、`prev_score` が `null` になりスコア推移が途切れることを通知に明記する。ダッシュボードのグラフが切れて見えるのは仕様であって障害ではない。
