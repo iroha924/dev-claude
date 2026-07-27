@@ -1,7 +1,7 @@
 ---
 name: appstore-readiness
 description: App Store 申請前の最終チェック
-allowed-tools: Read, Glob, Grep, Bash(curl:*), Bash(fly:*), Bash(git:*)
+allowed-tools: Read, Glob, Grep, Bash(curl:*), Bash(fly:*), Bash(git:*), Bash(npm run build:extension), Bash(gzip:*), Bash(wc:*), Bash(du:*), Bash(ls:*), Bash(stat:*), Bash(file:*)
 ---
 
 Mumei App Store 申請の完了条件チェック。以下をすべて検証して、pass/fail で出力

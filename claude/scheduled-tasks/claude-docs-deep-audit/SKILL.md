@@ -48,11 +48,22 @@ description: 週次ディープ監査。rules/skills/hooks/agents/CLAUDE.md 全�
 
 ### 5. スコアカードとダッシュボード
 
-監査結果を 100 点満点でスコア化し(構造監査・ナレッジ不整合・陳腐化の全指摘を対象に、基礎点 100 から HIGH 1 件 -4、MEDIUM 1 件 -1.5、LOW 1 件 -0.5 を減点。下限 0)、`claude-docs-watch/history.json` の `scorecards` 配列に**追記**する(置き換え禁止。スコア推移を蓄積するため): `{"date", "score", "prev_score", "open_findings", "highlights": [一行 x 最大3]}`。`prev_score` は直前エントリの `score`。その後 claude-docs-watch の `references/dashboard.md` の仕様でダッシュボードを再生成・更新する。
+**算出方法 (method: `area-avg-v1`)**: 領域ごとにスコアを出し、その単純平均を総合スコアとする。領域は rules+CLAUDE.md / hooks+settings / agents+scheduled-tasks+knowledge / skills の 4 つ。
+
+- 領域スコア = `max(0, 100 - HIGH 件数 x 4 - MEDIUM 件数 x 1.5 - LOW 件数 x 0.5)`
+- 総合スコア = 4 領域スコアの平均(小数第 1 位を四捨五入)
+
+全指摘を一括で減点しないのは、指摘は領域内に偏って出るため一括だと領域の広さで機械的に低スコアになるから。領域平均なら「どの領域が弱いか」も同時に見える。算出方法を変えるときは `method` の値も変え、過去エントリを遡って書き換えない(推移の比較可能性は `method` が同じエントリ同士でのみ成立する)。
+
+結果を `claude-docs-watch/history.json` の `scorecards` 配列に**追記**する(置き換え禁止): `{"date", "method", "score", "prev_score", "open_findings", "area_scores": {...}, "highlights": [一行 x 最大3]}`。`prev_score` は `method` が同じ直前エントリの `score`(なければ null)。その後 claude-docs-watch の `references/dashboard.md` の仕様でダッシュボードを再生成・更新する。
+
+### 5.5. 帳簿を main に確定させる
+
+修正 PR のブランチを切る前に、`freshness.json` と `history.json` の更新を main で commit & push する(claude-docs-watch の手順 4.5 と同じ理由: 帳簿と提案を同じコミットに混ぜない、提案ブランチに帳簿を置き去りにしない)。この時点で作業ツリーはクリーンになる。
 
 ### 6. 修正 PR
 
-価値ゲートとリジェクト記憶、敵対的セルフレビュー、PR 作成ツールが使えない場合のフォールバックは claude-docs-watch の手順 5 と同一基準。生き残った修正をブランチ `claude/deep-audit-YYYYMMDD` にまとめ、PR を 1 本作成する。指摘ゼロなら PR は作らず、freshness.json と scorecard の更新だけ main へ commit & push する。
+価値ゲートとリジェクト記憶、敵対的セルフレビュー、PR 作成ツールが使えない場合のフォールバックは claude-docs-watch の手順 5 と同一基準。クリーンな main から `git checkout -b claude/deep-audit-YYYYMMDD` してブランチを切り、修正だけをコミットして PR を 1 本作成する。作成後は `git checkout main` で戻る。指摘ゼロなら PR は作らず、手順 5.5 の commit & push だけで終わる。
 
 ### 7. 通知
 
