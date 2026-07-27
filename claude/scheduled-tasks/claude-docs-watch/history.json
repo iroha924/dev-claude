@@ -23,6 +23,18 @@
         "skills のスクリプト参照を ${CLAUDE_SKILL_DIR} に置換して cwd 依存を解消"
       ],
       "note": "初回・セッション内手動実行(4 分割並列監査の統合)。内訳: rules+CLAUDE.md 62 / hooks+settings 70 / agents+scheduled-tasks+knowledge 76 / skills 83。HIGH 6 / MEDIUM 28 / LOW 33"
+    },
+    {
+      "date": "2026-07-27",
+      "score": 91,
+      "prev_score": 73,
+      "open_findings": 0,
+      "highlights": [
+        "67 件の指摘をすべて修正し、敵対的検証で見つかった 19 件の回帰も解消",
+        "常時ロードを 411 行から 320 行に削減(重複統合と条件ロード化)",
+        "bash-safety.sh を 21 ケースの回帰テストで検証(サブシェル検出・引用符除外・force 表記ゆれ対応)"
+      ],
+      "note": "修正後の再評価。CRITICAL だった docs-review の実行不能 (context: fork に background: false 欠落) を含む回帰を修正済み。残課題: WebFetch のドメイン許可はプロキシ 403 のソースを含むため実効性未確認、Bash deny は前方一致ゆえ敵対的迂回には非対応 (ai-agent-security.md に限界を明記)"
     }
   ]
 }
