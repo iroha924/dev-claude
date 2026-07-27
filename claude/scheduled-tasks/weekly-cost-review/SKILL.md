@@ -24,7 +24,8 @@ GROUP BY 1 ORDER BY 2 DESC LIMIT 10;
 3. `fly logs -a mumei --no-tail | grep -vE "healthz" | wc -l` で直近リクエスト数概算
 
 4. 前週比で異常増 (2 倍超) があれば原因調査 (特定ショップ / 特定 user の burst / webhook 再送ループ等)
+- 前週値は前回の docs/benchmarks/weekly-cost-*.md (日付が最新のもの) を読んで取得する。初回や欠損時は比較をスキップし、その旨をサマリに明記
 
-5. 結果を docs/benchmarks/weekly-cost-YYYY-MM-DD.md に保存 (YYYY-MM-DD は今日の日付、JST)
+5. 結果を docs/benchmarks/weekly-cost-YYYY-MM-DD.md に保存 (YYYY-MM-DD は今日の日付、JST) し、commit する
 
 出力は 15 行以内のサマリで十分。週次トレンドが分かる簡潔な表 + 異常点だけ。

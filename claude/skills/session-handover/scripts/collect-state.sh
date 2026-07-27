@@ -3,8 +3,8 @@
 # 引き継ぎドキュメント生成時に冒頭で実行し、結果を各ファイルに埋め込む。
 #
 # 使い方:
-#   bash ~/.claude/skills/session-handover/scripts/collect-state.sh
-#   bash ~/.claude/skills/session-handover/scripts/collect-state.sh /path/to/repo
+#   bash "${CLAUDE_SKILL_DIR}/scripts/collect-state.sh"
+#   bash "${CLAUDE_SKILL_DIR}/scripts/collect-state.sh" /path/to/repo
 #
 # 出力: JSON（機械処理可能）+ 人間可読サマリ（stderr）
 

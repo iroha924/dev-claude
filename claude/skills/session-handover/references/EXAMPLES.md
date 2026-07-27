@@ -2,9 +2,7 @@
 
 各規模で「入力（セッション概要）→ 出力（handover ドキュメント）」の具体例を示す。
 
----
-
-## 🟢 Small 例: バグ修正 1 件
+## ○ Small 例: バグ修正 1 件
 
 ### 入力
 
@@ -43,9 +41,7 @@ CSV エクスポート API にタイムゾーンパラメータを追加し、UT
 - PR: #5678
 ```
 
----
-
-## 🟡 Medium 例: フィルタ UI リファクタ
+## △ Medium 例: フィルタ UI リファクタ
 
 ### 入力
 
@@ -72,7 +68,7 @@ CSV エクスポート API にタイムゾーンパラメータを追加し、UT
 ## 現状
 - composable `useFilterItems.ts` の書き換え完了
 - E2E テスト 2 件 passing
-- ⚠️ Storybook の snapshot 更新が未完了
+- ⚠ Storybook の snapshot 更新が未完了
 
 ## 関連
 - PR: #6245
@@ -109,20 +105,18 @@ CSV エクスポート API にタイムゾーンパラメータを追加し、UT
 ```markdown
 # 次にやること
 
-## 🔴 優先度 1
+## 優先度 1
 - [ ] Storybook snapshot 更新: `yarn sb:test -u` 実行し差分を確認
   - 対象: `FilterV2.stories.ts`
   - 完了条件: CI green
 
-## 🟠 優先度 2
+## 優先度 2
 - [ ] モバイル版 QuickFilter の同等リファクタ
   - 対象: `components/product/QuickFilterV2.vue:178`
   - `categoryFilterMapping` の import を削除
 ```
 
----
-
-## 🔴 Large 例: 検索基盤移行
+## × Large 例: 検索基盤移行
 
 ### 入力
 
@@ -155,8 +149,6 @@ CSV エクスポート API にタイムゾーンパラメータを追加し、UT
   - 04-next-actions.md: DB 設計タスクを削除
 - 2026-04-20: Phase 3 PR #6245 マージ、Phase 4 の next-actions 更新
 ```
-
----
 
 ## 選び方のヒント
 

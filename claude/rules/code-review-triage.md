@@ -7,7 +7,7 @@
 - レビュー結果に `<details>` 折り畳み / `Individual observations (N)` / `Show more` のような **隠れたセクション**がある場合、必ず展開して全部読む
 - 「Critical / High だけ見る」「最初の数件で判断する」「Consensus だけ対応する」は禁止
 - 件数 (N) を確認 → 全件読み終えるまで triage 完了とみなさない
-- status comment + inline comment + 個別 thread の **すべて** を fetch して横断確認 (1 chanel だけ見ない)
+- status comment + inline comment + 個別 thread の **すべて** を fetch して横断確認 (1 channel だけ見ない)
 
 ## INVALID 判定は再現で実証
 
@@ -24,5 +24,5 @@
 
 ## 関連
 
-- 検証手段に関する深堀は [[ci-discipline]] (CI 検証可能性 / retry budget)
+- 検証手段に関する深堀は `rules/ci-discipline.md` (CI 検証可能性 / retry budget)
 - 評価の誠実性は `~/.claude/CLAUDE.md` 「評価・分析の誠実性」

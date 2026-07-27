@@ -59,7 +59,7 @@
 詳細は `references/review-scaling.md`。
 
 ## 集約（本体 = Phase 5→6 の間）
-- 全 findings を重複排除。各主張を本体で file:line 実証（`rules/subagent-verification.md`・`code-review-triage.md`）。誤検知は棄却理由を記録。
+- 全 findings を重複排除。各主張を本体で file:line 実証（`.claude/rules/subagent-verification.md`・`~/.claude/rules/code-review-triage.md`）。誤検知は棄却理由を記録。
 - **HIGH/MEDIUM の未解決がゼロになるまで**修正 → 変更箇所を再レビュー、をループ。cyclic false positive は実証で再判定。
 - 残 LOW は PR 本文か issue に「既知の残論点」として明記。
 - あわせて bug 検出は `/code-review`（別途）で補完。

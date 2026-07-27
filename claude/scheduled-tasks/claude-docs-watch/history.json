@@ -1,0 +1,72 @@
+{
+  "_comment": "追記専用の全履歴。エントリの削除・要約圧縮は禁止。timeline: 日次の巡回結果 / proposals: 提案 PR とその結末 / scorecards: 週次監査のスコア推移",
+  "timeline": [
+    {
+      "date": "2026-07-27",
+      "items": [
+        {
+          "title": "初期セットアップ: 6 ソースのベースライン記録、knowledge/ を 4 項目でシード、バックログ 4 件登録",
+          "url": "",
+          "source": "setup",
+          "triage": "B",
+          "note": "これ以前の記事は既読扱い"
+        },
+        {
+          "title": "Claude Opus 5 のプロンプティング",
+          "url": "https://platform.claude.com/docs/ja/build-with-claude/prompt-engineering/prompting-claude-opus-5",
+          "source": "platform-docs",
+          "triage": "A",
+          "note": "knowledge/prompting.md に反映"
+        },
+        {
+          "title": "Claude 5 世代のコンテキストエンジニアリング新ルール",
+          "url": "https://claude.com/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models",
+          "source": "claude-blog",
+          "triage": "A",
+          "note": "knowledge/context-engineering.md に反映"
+        }
+      ]
+    }
+  ],
+  "proposals": [],
+  "scorecards": [
+    {
+      "date": "2026-07-27",
+      "method": "area-avg-v1",
+      "score": 79,
+      "prev_score": null,
+      "open_findings": 67,
+      "area_scores": {
+        "rules+CLAUDE.md": 61.5,
+        "hooks+settings": 88.5,
+        "agents+scheduled-tasks+knowledge": 81.0,
+        "skills": 86.5
+      },
+      "highlights": [
+        "rules/CLAUDE.md の重複統合と条件ロード化で常時ロード約 411 行を半減できる",
+        "permissions.allow の curl/wget/cat の組合せが無確認の情報流出チェーンを許す",
+        "skills のスクリプト参照を ${CLAUDE_SKILL_DIR} に置換して cwd 依存を解消"
+      ],
+      "note": "初回・セッション内手動実行(4 分割並列監査の統合)。指摘の内訳: HIGH 6 / MEDIUM 28 / LOW 33。領域スコアは area-avg-v1 の式で算出(領域別内訳: rules H4/M12/L9、hooks H1/M3/L6、agents+tasks+knowledge H1/M6/L12、skills H0/M7/L6)"
+    },
+    {
+      "date": "2026-07-27",
+      "method": "area-avg-v1",
+      "score": 99,
+      "prev_score": 79,
+      "open_findings": 2,
+      "area_scores": {
+        "rules+CLAUDE.md": 100,
+        "hooks+settings": 97,
+        "agents+scheduled-tasks+knowledge": 100,
+        "skills": 100
+      },
+      "highlights": [
+        "初回 67 件・敵対的検証 19 件・Codex レビュー 8 件をすべて解消",
+        "常時ロードを 411 行から 320 行に削減(重複統合と条件ロード化)",
+        "bash-safety.sh を 37 ケースの回帰テストで検証(git グローバルオプション・セグメント分割・シークレット読み取り検出)"
+      ],
+      "note": "修正後の再評価。残る 2 件はいずれも MEDIUM の既知の限界: (1) WebFetch のドメイン許可にプロキシ 403 のソースを含み実効性未確認、(2) Bash の deny/allow は前方一致ゆえ敵対的迂回に非対応(hook 側で位置非依存に補完しつつ、限界を ai-agent-security.md に明記)"
+    }
+  ]
+}

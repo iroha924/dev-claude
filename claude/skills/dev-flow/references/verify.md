@@ -1,6 +1,6 @@
 # 検証（Phase 3）— ローカル + staging
 
-「動く」でなく**観測可能な条件**で確認する（`rules/goal-driven-execution.md`）。
+「動く」でなく**観測可能な条件**で確認する（`~/.claude/rules/goal-driven-execution.md`）。
 
 ## ローカル自動検証
 

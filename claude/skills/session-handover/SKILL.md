@@ -55,9 +55,9 @@ User: 引き継ぎ作って
 
 | 規模 | 目安 | 構成 |
 |---|---|---|
-| 🟢 Small | 1 日以内・変更 3 ファイル以下・決定 1-2 件 | `README.md` 1 枚 |
-| 🟡 Medium | 数日・変更 5-20 ファイル・決定 3-5 件 | `README.md` + `decisions.md` + `next-actions.md` の 3 枚 |
-| 🔴 Large | 1 週間以上・設計変更あり・複数ステークホルダー | 6 ファイル構成（下記） |
+| ○ Small | 1 日以内・変更 3 ファイル以下・決定 1-2 件 | `README.md` 1 枚 |
+| △ Medium | 数日・変更 5-20 ファイル・決定 3-5 件 | `README.md` + `decisions.md` + `next-actions.md` の 3 枚 |
+| × Large | 1 週間以上・設計変更あり・複数ステークホルダー | 6 ファイル構成（下記） |
 
 **6 ファイル構成（Large 案件）**:
 ```
@@ -89,7 +89,7 @@ ls <project-root>/docs/handover/ 2>/dev/null
 ### Step 2: プロジェクト状態の自動収集
 
 ```bash
-bash ~/.claude/skills/session-handover/scripts/collect-state.sh <target-dir>
+bash "${CLAUDE_SKILL_DIR}/scripts/collect-state.sh" <target-dir>
 ```
 
 収集される情報:
@@ -137,7 +137,7 @@ bash ~/.claude/skills/session-handover/scripts/collect-state.sh <target-dir>
 ### Step 6: 自己検証
 
 ```bash
-bash ~/.claude/skills/session-handover/scripts/validate.sh <handover-dir>
+bash "${CLAUDE_SKILL_DIR}/scripts/validate.sh" <handover-dir>
 ```
 
 自動チェック項目（詳細は `references/VALIDATION.md`）:
@@ -180,14 +180,14 @@ bash ~/.claude/skills/session-handover/scripts/validate.sh <handover-dir>
 
 ## アンチパターン
 
-- ❌ 会話ログをそのままコピー（要点抽出なし）
-- ❌ 「詳細は Slack 参照」で本文空（リンク切れリスク、情報ソースを内包すべき）
-- ❌ 決定だけ書いて Why を省略
-- ❌ 失敗した試みを削除（次が繰り返す）
-- ❌ 機密情報（API key, token, 個人情報）を書く
-- ❌ 出力先をユーザー確認なしで独断決定
-- ❌ 更新時に上書き（過去の判断経緯を削除）
-- ❌ 曖昧動詞（「改善する」「調査する」）で Next Actions を書く
+- ✗ 会話ログをそのままコピー（要点抽出なし）
+- ✗ 「詳細は Slack 参照」で本文空（リンク切れリスク、情報ソースを内包すべき）
+- ✗ 決定だけ書いて Why を省略
+- ✗ 失敗した試みを削除（次が繰り返す）
+- ✗ 機密情報（API key, token, 個人情報）を書く
+- ✗ 出力先をユーザー確認なしで独断決定
+- ✗ 更新時に上書き（過去の判断経緯を削除）
+- ✗ 曖昧動詞（「改善する」「調査する」）で Next Actions を書く
 
 ## 参考ファイル
 

@@ -11,6 +11,8 @@ OneTag の feature 実装を、公式の開発フロー（Notion「開発の進�
 
 対象 issue: **$ARGUMENTS**（空ならブランチ名の `ot-xxxx` から推定、無ければ確認）。
 
+**前提**: monopoly-source リポジトリ内（cwd）での実行を前提とする（本文で参照する `rules/*.md` は monopoly-source 側の project rules）。
+
 ## リポジトリ / アーキテクチャ前提
 
 詳細は `references/architecture.md`。要点のみ:
@@ -18,7 +20,7 @@ OneTag の feature 実装を、公式の開発フロー（Notion「開発の進�
 | repo | パス | 役割 |
 |------|------|------|
 | monopoly-source | cwd | app / trpc / cube / db（pnpm + Turbo monorepo） |
-| dbt-onetag-project | `/Users/shunichi/Projects/dbt-onetag-project` | データ変換層（Cube が読むマート生成） |
+| dbt-onetag-project | `~/Projects/dbt-onetag-project` | データ変換層（Cube が読むマート生成） |
 | monopoly-manifests | （未 clone なら都度） | Terraform / K8s |
 | asta / ALLADiN | `~/Projects/asta` `~/Projects/ALLADiN` | 移行元・要件の一次資料 |
 
@@ -36,12 +38,12 @@ OneTag の feature 実装を、公式の開発フロー（Notion「開発の進�
 
 ### Phase 1 — 設計
 - 設計書が無い / 不十分なら **`/design-doc` を使う**（Asta/Alladin 参照・ADR・設計書・Linear 反映）。既に設計が確定していれば要点を再読。
-- SEV-1/2（migration・tracker・SDK・RLS 等）は設計が Ready（未解決項目ゼロ）になるまで実装に入らない（`rules/release.md`）。
+- SEV-1/2（migration・tracker・SDK・RLS 等）は設計が Ready（未解決項目ゼロ）になるまで実装に入らない（`.claude/rules/release.md`）。
 
 ### Phase 2 — 設計レビュー（複数エージェント・並列）
-**まず規模決定 + 消費者洗い出し**（`references/review-scaling.md`）: `scripts/review-scale.sh --files "<想定変更>"` で SEV を見積もり観点セットを決め、消費者マップを1回だけ作って各観点に配布する（勘で観点数を決めない・重複探索しない）。
+**まず規模決定 + 消費者洗い出し**（`references/review-scaling.md`）: `${CLAUDE_SKILL_DIR}/scripts/review-scale.sh --files "<想定変更>"` で SEV を見積もり観点セットを決め、消費者マップを1回だけ作って各観点に配布する（勘で観点数を決めない・重複探索しない）。
 その上で `references/design-review.md` の観点を **1メッセージで並列 spawn** してレビュー（SEV-1=全6 / SEV-2=1,2,5,6 / SEV-3=1,6 / SEV-4-5=スキップ）。設計段階で漏れを潰す方が実装後より安い。
-- 指摘は本体で実証（`rules/subagent-verification.md`）→ HIGH/MEDIUM を設計書に反映 → 必要なら `/design-doc` / `/linear-issue` に戻る。
+- 指摘は本体で実証（`.claude/rules/subagent-verification.md`）→ HIGH/MEDIUM を設計書に反映 → 必要なら `/design-doc` / `/linear-issue` に戻る。
 - 設計が trivial（表示のみ・分岐なし等）なら軽く回す。要件定義（issue）が `/linear-issue` で既にレビュー済みでも、設計書は別の HOW レベル成果物なので改めて見る。
 
 ### Phase 3 — 実装
@@ -51,12 +53,12 @@ OneTag の feature 実装を、公式の開発フロー（Notion「開発の進�
 - **サブエージェントの越権を禁止**（実装 spawn 時にプロンプトへ明記）: 指示された範囲だけ実装する。**頼んでいない「ついで修正」「latent bug 修正」「スコープ拡大」をしない**（OT-4544 で dbt エージェントが custom_only の JOIN 条件を勝手に足し、外部出力に波及するリグレッションを招いた）。無関係な改善に気づいたら実装せず報告に留める。
 
 ### Phase 4 — ローカル検証
-`references/verify.md` に従う。変更範囲の `typecheck` / `lint` / `test`（`pnpm --filter ...`）を通す。E2E は factory 使用。必要なら staging でテストデータ準備（テナント別手順）まで実施。「動く」でなく**観測可能な条件**で確認（`rules/goal-driven-execution.md`）。
+`references/verify.md` に従う。変更範囲の `typecheck` / `lint` / `test`（`pnpm --filter ...`）を通す。E2E は factory 使用。必要なら staging でテストデータ準備（テナント別手順）まで実施。「動く」でなく**観測可能な条件**で確認（`~/.claude/rules/goal-driven-execution.md`）。
 
 ### Phase 5 — 実装レビュー（複数エージェント・並列）★本 skill の要
-**まず規模決定 + 消費者洗い出し**（`references/review-scaling.md`）: `scripts/review-scale.sh origin/main` で SEV を確定し観点セットを決め、消費者マップを1回作って各観点に配布。
+**まず規模決定 + 消費者洗い出し**（`references/review-scaling.md`）: `${CLAUDE_SKILL_DIR}/scripts/review-scale.sh origin/main` で SEV を確定し観点セットを決め、消費者マップを1回作って各観点に配布。
 その上で `references/implementation-review.md` の観点でレビューアを **1メッセージで並列 spawn**（SEV-1=全6 / SEV-2=1,2,3,5,6 / SEV-3=1,4,5 / SEV-4-5=`/code-review` のみ）。各エージェントは変更 diff とコードを突合し、指摘を `{severity, 種別, 主張, 根拠(file:line), 修正案}` で返す。
-- 集約 → 各主張を本体で file:line 実証（`rules/subagent-verification.md`・`code-review-triage.md`）→ **HIGH/MEDIUM がゼロになるまで**修正 → 再レビュー。
+- 集約 → 各主張を本体で file:line 実証（`.claude/rules/subagent-verification.md`・`~/.claude/rules/code-review-triage.md`）→ **HIGH/MEDIUM がゼロになるまで**修正 → 再レビュー。
 - あわせて `/code-review`（bug 検出）と、影響範囲は `/affected-screens` を活用。
 
 ### Phase 6 — PR 作成
@@ -68,10 +70,10 @@ PR 作成後、**`/test-case` を実行**（feature PR の変更からテスト�
 - 検証実行まで進める場合は `/staging-test`（`viewpoints.json` を自動検出してチェーン）。
 
 ### Phase 8 — レビュー依頼（提示のみ）
-`references/workflow.md` の Slack テンプレでレビュー依頼文を**下書き提示**。CI 緑・PR 説明・AI レビュー対応の3点を満たしてから。**投稿・PR 作成後の外部発信は勝手にしない**（`rules/autonomy-boundary.md`）。
+`references/workflow.md` の Slack テンプレでレビュー依頼文を**下書き提示**。CI 緑・PR 説明・AI レビュー対応の3点を満たしてから。**投稿・PR 作成後の外部発信は勝手にしない**（`.claude/rules/autonomy-boundary.md`）。
 
 ### Phase 9 — マージ後の staging 検証案内（ゴール）
-PR は Approve → **人間がマージ**（マージは勝手にしない）。main へマージ後は staging に自動デプロイされる（`rules/release.md`）。**マージ完了を確認できたら、main ブランチで `/staging-test` を実行するよう案内**する（Phase 7 で生成した `viewpoints.json` を自動検出し、API/Playwright/手動で検証 → 結果を HTML レポートに反映）。ここまでが dev-flow のゴール。
+PR は Approve → **人間がマージ**（マージは勝手にしない）。main へマージ後は staging に自動デプロイされる（`.claude/rules/release.md`）。**マージ完了を確認できたら、main ブランチで `/staging-test` を実行するよう案内**する（Phase 7 で生成した `viewpoints.json` を自動検出し、API/Playwright/手動で検証 → 結果を HTML レポートに反映）。ここまでが dev-flow のゴール。
 - まだマージされていなければ「マージ後に main で `/staging-test` を」と案内して待機。
 
 ## 参照ファイル
@@ -110,7 +112,7 @@ PR は Approve → **人間がマージ**（マージは勝手にしない）。
 
 - **公式フロー準拠**: Notion「開発の進め方」＋既存スキル（design-doc / affected-screens / test-case / staging-test / pr-create）を再利用し、本 skill はそれらを束ねる。車輪の再発明をしない。
 - **実装レビューは新視点で徹底**: spec レビュー（/linear-issue）と別に、実装の適合・事故・リグレッションを複数観点で。HIGH/MEDIUM ゼロまで完了としない。
-- **レビューは SEV で機構的にスケール**: 勘で観点数を決めず、`scripts/review-scale.sh` の出力に従う（SEV-4/5 は fleet を起動せず `/code-review` のみ、SEV-1/2 は全観点）。消費者洗い出しは1回だけ行い全観点に配布（`references/review-scaling.md`）。
+- **レビューは SEV で機構的にスケール**: 勘で観点数を決めず、`${CLAUDE_SKILL_DIR}/scripts/review-scale.sh` の出力に従う（SEV-4/5 は fleet を起動せず `/code-review` のみ、SEV-1/2 は全観点）。消費者洗い出しは1回だけ行い全観点に配布（`references/review-scaling.md`）。
 - **サブエージェントに越権させない**: 実装は指示範囲のみ。ついで修正・スコープ拡大は禁止（気づきは報告に留める）。
 - **実証主義**: サブエージェントの主張も推測も file:line / 実行結果で裏取り。未検証は明記。
 - **テナント/金額の事故を最優先で防ぐ**: RLS・グロス/ネット漏洩・CUJ-1(tracker) への波及は毎回チェック。

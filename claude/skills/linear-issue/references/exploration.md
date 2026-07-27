@@ -6,7 +6,7 @@
 
 1. issue 本文から「対象エンティティ / 機能名 / 対象 rowid / 参照している legacy 挙動」を抽出。
 2. 下記エージェントを **1メッセージ内でまとめて spawn**（並列）。read-only の横断調査は `Explore`、legacy repo の実装追跡は `general-purpose`。
-3. 各エージェントの戻り値を本体で受け、`rules/subagent-verification.md` に従い主要な主張を file:line で再確認。
+3. 各エージェントの戻り値を本体で受け、`.claude/rules/subagent-verification.md` に従い主要な主張を file:line で再確認。
 4. 層ごとに「対象 / 対象外 + 根拠」を一覧化 → Phase 3 の成果物へ。
 
 ## 各エージェントへ渡す共通指示
@@ -39,7 +39,7 @@
 
 ### onetag-cube
 - 該当 cube/view の SQL・dimension・`shown` 設定・refresh_key。
-- Playground と SDK/API の挙動差（`shown: false` の hidden member 等、`rules/testing.md`）。
+- Playground と SDK/API の挙動差（`shown: false` の hidden member 等、`.claude/rules/testing.md`）。
 
 ### asta（Java/Spring）
 - 対象機能の Controller / Service / Entity / Repository / バッチ / 画面(jsp/テンプレ)。

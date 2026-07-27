@@ -55,7 +55,7 @@
 - 検証手段が実行可能な形で書かれているか（EXTERNAL_QUERY 等の制約明記）。
 
 ## 集約（本体側 = Phase 5）
-- 全 findings を重複排除。各主張を本体で file:line 実証（`rules/subagent-verification.md`・`code-review-triage.md`）。誤検知は棄却理由を記録。
+- 全 findings を重複排除。各主張を本体で file:line 実証（`.claude/rules/subagent-verification.md`・`~/.claude/rules/code-review-triage.md`）。誤検知は棄却理由を記録。
 - **HIGH/MEDIUM の未解決がゼロになるまで**、issue 反映 → 変更箇所を再レビュー、をループ。
 - 残った LOW は issue の「残論点」に明記するか修正。
 - 完了報告に「潰した漏れ」を列挙（このskillの価値の証跡）。

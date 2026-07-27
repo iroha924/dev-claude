@@ -1,0 +1,116 @@
+{
+  "dashboard_url": "https://claude.ai/code/artifact/9a789025-46b8-40f3-8942-a33d88fbcd58",
+  "last_checked": "2026-07-27",
+  "seen": {
+    "platform-release-notes": {
+      "latest_date": "2026-07-24",
+      "seen_on_latest_date": [
+        "Claude Opus 5 launched (claude-opus-5, 1M context, 128k output)",
+        "effort ladder low..max; fast-mode removed for Opus 4.7",
+        "mid-conversation tool changes beta; server-side fallback default mode beta"
+      ]
+    },
+    "claude-code-releases": {
+      "latest_version": "v2.1.220"
+    },
+    "anthropic-news": {
+      "urls": [
+        "https://www.anthropic.com/news/claude-opus-5",
+        "https://www.anthropic.com/news/economic-futures-research-fund-agenda",
+        "https://www.anthropic.com/news/anthropic-economic-index-connector",
+        "https://www.anthropic.com/news/rare-disease-research-grants",
+        "https://www.anthropic.com/news/claude-for-teachers"
+      ],
+      "titles": [
+        "Anthropic donates another $20 million to Public First Action"
+      ]
+    },
+    "anthropic-engineering": {
+      "urls": [
+        "https://www.anthropic.com/engineering/how-we-contain-claude",
+        "https://www.anthropic.com/engineering/building-c-compiler",
+        "https://www.anthropic.com/engineering/april-23-postmortem",
+        "https://www.anthropic.com/engineering/managed-agents",
+        "https://www.anthropic.com/engineering/claude-code-auto-mode",
+        "https://www.anthropic.com/engineering/harness-design-long-running-apps"
+      ]
+    },
+    "claude-blog": {
+      "urls": [
+        "https://claude.com/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models",
+        "https://claude.com/blog/think-through-hard-problems-in-voice-mode"
+      ],
+      "titles": [
+        "Claude models explained: choosing the best model for your use case",
+        "Building verification loops in Claude Code with skills",
+        "How Outtake built a cyber investigator on Claude",
+        "Working at the frontier: Why Base44 trusts Claude Fable 5"
+      ]
+    },
+    "youtube-anthropic": {
+      "urls": [
+        "https://www.youtube.com/watch?v=N4efO8viXXo",
+        "https://www.youtube.com/watch?v=6amLO7I9xdg",
+        "https://www.youtube.com/watch?v=GMIWm5y90xA",
+        "https://www.youtube.com/watch?v=2g8A53SIv3w"
+      ]
+    }
+  },
+  "backlog": [
+    {
+      "url": "https://claude.com/blog/a-field-guide-to-claude-fable-finding-your-unknowns",
+      "topic": "models / agent-design",
+      "attempts": 0,
+      "note": "ユーザー指定のシード記事。claude.com は WebSearch 経由で"
+    },
+    {
+      "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+      "topic": "context-engineering / agent-design",
+      "attempts": 0,
+      "note": "ユーザー指定のシード記事。anthropic.com は WebSearch 経由で"
+    },
+    {
+      "url": "https://claude.com/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code",
+      "topic": "agent-design / claude-code-features",
+      "attempts": 0,
+      "note": "ユーザー指定のシード記事"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=PWfKyxK3-8c",
+      "topic": "prompting",
+      "attempts": 1,
+      "note": "Opus 5 の指示の出し方の動画(ユーザー指定)。トランスクリプト・メタデータとも取得失敗(2026-07-27)。WebSearch で解説記事を探す手もある"
+    }
+  ],
+  "source_health": {
+    "platform-release-notes": {
+      "last_success": "2026-07-27",
+      "last_error": null
+    },
+    "claude-code-releases": {
+      "last_success": "2026-07-27",
+      "last_error": null
+    },
+    "anthropic-news": {
+      "last_success": "2026-07-27",
+      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替"
+    },
+    "anthropic-engineering": {
+      "last_success": "2026-07-27",
+      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替"
+    },
+    "claude-blog": {
+      "last_success": "2026-07-27",
+      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替"
+    },
+    "youtube-anthropic": {
+      "last_success": "2026-07-27",
+      "last_error": "直接取得・RSS とも 403(プロキシ)。WebSearch 経由で代替"
+    },
+    "dashboard": {
+      "last_success": "2026-07-27",
+      "last_error": null
+    }
+  },
+  "_seen_note": "既読判定は urls の完全一致、または titles の正規化一致(小文字化し記号と空白を除去した上での一致)のいずれか。URL が未確認のまま記録した記事は titles 側に入る"
+}
