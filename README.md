@@ -47,6 +47,14 @@ knowledge/             公式情報ウォッチが蓄積するベストプラク
 
 `skills` だけディレクトリ単位で張らないのは、`~/.claude/skills` に外部インストールのスキルが同居するため。`hallmark`（`nutlope/hallmark` を `~/.agents/skills/` へインストールしたもの）は `.skill-lock.json` の hash 管理下にあり、ディレクトリごと置き換えると巻き込んでしまう。
 
+## フックのテスト
+
+`claude/hooks/bash-safety.sh` を変更したら回帰テストを実行する。実際に見つかったバイパス・誤検知のケースを 65 件収めてある。
+
+```bash
+python3 claude/hooks/bash-safety.test.py
+```
+
 ## 公式情報ウォッチ（Routine による自動運用）
 
 Claude Code on the web の Routine が 2 本、このリポジトリを最新のベストプラクティスに追従させる:

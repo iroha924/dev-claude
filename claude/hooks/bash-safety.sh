@@ -2,11 +2,15 @@
 # Bash 実行前の安全フック (PreToolUse)。
 # 1. git の --no-verify / --no-gpg-sign をブロック
 #    (~/.claude/rules/git-commit.md「hook をスキップしない」を物理的に強制)
-# 2. main/master への force push を位置非依存で検出して確認 (ask) に落とす
+# 2. force push を位置非依存で検出して確認 (ask) に落とす
 #    (settings.json の ask は前方一致のため引数順で素通りする穴を塞ぐ)
 #    --force-with-lease は git-commit.md で許可されているため対象外。
-# 3. シークレットファイルのシェル経由の読み取りを確認 (ask) に落とす
-#    (permissions の Read deny は Bash 経由を塞がないため、ここで位置非依存に拾う)
+# 3. シークレットファイルへの言及を検出して確認 (ask) に落とす
+#    (permissions の Read deny は Bash 経由を塞がないため、ここで補う)
+#
+# 設計方針: git の識別はトークン単位の走査で行う。正規表現でシェルを解析すると
+# 環境変数代入・ラッパーのオプション・グローバルオプションの値といった形の違いを
+# 取りこぼすため。シークレット検出はコマンド名を限定しない (後述)。
 #
 # 入出力仕様: https://code.claude.com/docs/en/hooks
 # - stdin: tool_use の JSON
@@ -50,19 +54,51 @@ ask() {
 # こうしないと "git status && npm test -- --no-verify" で npm 側のフラグを git のものと誤認する。
 SEGMENTS="$(sed -E 's/(\|\||&&|[;|&]|\$\(|`|\(|\))/\n/g' <<<"$NORMALIZED")"
 
-# git の前に置かれる環境変数代入とラッパー (GIT_EDITOR=true git ... / env git ... / sudo git ...)。
-# これを読み飛ばさないと GIT_TRACE=0 git push -f のような形で全ガードを迂回できる。
-PREFIX='([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+|(env|command|nohup|time|stdbuf|sudo|xargs)[[:space:]]+(-[^[:space:]]+[[:space:]]+)*)*'
-# git サブコマンドの前に置かれるグローバルオプション (-C path / -c k=v / --git-dir=... 等)。
-# (git -C /repo commit --no-verify のような形を取りこぼさないため)
-GLOBAL_OPT='(-[cC][[:space:]]+[^[:space:]]+|--(git-dir|work-tree|namespace|exec-path|config-env|super-prefix)(=[^[:space:]]+)?|--(no-pager|paginate|bare|literal-pathspecs|no-replace-objects|glob-pathspecs|noglob-pathspecs|icase-pathspecs))'
-
 while IFS= read -r SEG; do
   [ -z "${SEG// }" ] && continue
+  read -ra TOKENS <<<"$SEG" || true
+  [ "${#TOKENS[@]}" -eq 0 ] && continue
 
-  # このセグメントが git コマンドか。そうならサブコマンドを取り出す
-  SUB="$(grep -oE "^[[:space:]]*${PREFIX}git([[:space:]]+${GLOBAL_OPT})*[[:space:]]+[a-z][a-z-]*" <<<"$SEG" \
-    | grep -oE '[a-z][a-z-]*$' || true)"
+  i=0
+  # 環境変数代入 (GIT_EDITOR=true) とラッパー (env / sudo / nohup ...) を読み飛ばす。
+  # ラッパーの値を取るオプション (env -u NAME / sudo -u USER) は値ごと飛ばす。
+  while [ $i -lt "${#TOKENS[@]}" ]; do
+    tok="${TOKENS[$i]}"
+    if [[ "$tok" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
+      i=$((i + 1)); continue
+    fi
+    case "$tok" in
+      env|command|nohup|time|stdbuf|sudo|doas|nice|setsid|ionice|xargs|timeout)
+        i=$((i + 1))
+        while [ $i -lt "${#TOKENS[@]}" ]; do
+          case "${TOKENS[$i]}" in
+            -u|-C|-D|-g|-p|-U|-n|--unset|--chdir|--user|--group|--prompt)
+              i=$((i + 2)) ;;
+            --*=*) i=$((i + 1)) ;;
+            -*)    i=$((i + 1)) ;;
+            *)     break ;;
+          esac
+        done
+        continue ;;
+      *) break ;;
+    esac
+  done
+
+  [ "${TOKENS[$i]:-}" = "git" ] || continue
+  i=$((i + 1))
+
+  # git のグローバルオプションを読み飛ばす。値を取るものは値ごと飛ばす
+  # (git --work-tree /tmp push -f のような分離形を取りこぼさないため)。
+  while [ $i -lt "${#TOKENS[@]}" ]; do
+    case "${TOKENS[$i]}" in
+      --*=*) i=$((i + 1)) ;;
+      -C|-c|--git-dir|--work-tree|--namespace|--exec-path|--config-env|--super-prefix)
+        i=$((i + 2)) ;;
+      -*) i=$((i + 1)) ;;
+      *)  break ;;
+    esac
+  done
+  SUB="${TOKENS[$i]:-}"
   [ -z "$SUB" ] && continue
 
   # 1. git の --no-verify / --no-gpg-sign を禁止。
@@ -94,30 +130,28 @@ EOF
   fi
 done <<<"$SEGMENTS"
 
-# 3. シークレットファイルをシェル経由で読もうとしていないか。
-#    permissions の Read deny は Bash を塞がないため、読み取り系コマンド全般をここで拾う。
-#    判定は引数 1 個ずつ独立に行う。コマンド全体で見ると
-#    `sed -n 1p .env .env.example` のようにテンプレートが実ファイルを免除してしまう。
-READER_RE='(^|[^a-zA-Z0-9_./-])(cat|head|tail|less|more|bat|strings|xxd|od|base64|cp|scp|rsync|grep|rg|awk|sed)([[:space:]]|$)'
-if [[ "$NORMALIZED" =~ $READER_RE ]]; then
+# 3. シークレットファイルへの言及を検出する。
+#    読み取りコマンドを列挙する方式は原理的に漏れる (python -c open(...) / dd if=... /
+#    curl --data-binary @... など、ファイルを読める経路はいくらでもある)。
+#    そこでコマンド名は問わず「シークレットのパスが引数に現れたら確認する」方針にする。
+#    ブロックではなく ask なので、正当な用途は都度承認すればよい。
+#    公開前提のテンプレート (.env.example 等) はトークンごとに個別除外する。
+for TOKEN in $NORMALIZED; do
+  # テンプレートの出現をトークンから取り除いてから判定する。
+  # こうしないと `sed -n 1p .env .env.example` のように 1 トークンでもテンプレートが
+  # 混ざると実ファイルまで免除されてしまう。
+  PROBE="$(sed -E 's/\.env\.(example|sample|template|dist)([^A-Za-z0-9]|$)/\2/g; s/\.env\.(example|sample|template|dist)$//g' <<<"$TOKEN")"
+
   secret_hit=""
-  for TOKEN in $NORMALIZED; do
-    # フラグは対象外 (-n / --color 等)
-    [[ "$TOKEN" == -* ]] && continue
-    case "$TOKEN" in
-      # 公開前提のテンプレートはこのトークンに限って除外する
-      *.env.example|*.env.sample|*.env.template|*.env.dist|*.env.*.example) continue ;;
-    esac
-    if [[ "$TOKEN" =~ (^|/)\.ssh/ ]]; then secret_hit="~/.ssh"
-    elif [[ "$TOKEN" =~ (^|/)\.(aws|gnupg)/ ]]; then secret_hit="認証情報ディレクトリ"
-    elif [[ "$TOKEN" =~ (^|/)\.env($|\.) ]]; then secret_hit=".env 系"
-    elif [[ "$TOKEN" =~ (id_rsa|id_ed25519|id_ecdsa|id_dsa) ]]; then secret_hit="秘密鍵"
-    elif [[ "$TOKEN" =~ \.(pem|p12|pfx|key)$ ]]; then secret_hit="鍵ファイル"
-    fi
-    [ -n "$secret_hit" ] && break
-  done
+  if [[ "$PROBE" =~ (^|[^A-Za-z0-9])\.ssh/ ]]; then secret_hit="~/.ssh"
+  elif [[ "$PROBE" =~ (^|[^A-Za-z0-9])\.(aws|gnupg)/ ]]; then secret_hit="認証情報ディレクトリ"
+  elif [[ "$PROBE" =~ \.env($|[^A-Za-z0-9]) ]]; then secret_hit=".env 系"
+  elif [[ "$PROBE" =~ (id_rsa|id_ed25519|id_ecdsa|id_dsa) ]]; then secret_hit="秘密鍵"
+  elif [[ "$PROBE" =~ \.(pem|p12|pfx|key)($|[^A-Za-z0-9]) ]]; then secret_hit="鍵ファイル"
+  fi
+
   [ -n "$secret_hit" ] \
-    && ask "シークレット (${secret_hit}) をシェル経由で読もうとしています。内容を出力・送信しないか確認してください。"
-fi
+    && ask "シークレット (${secret_hit}) がコマンドの引数に含まれています。内容を出力・送信しないか確認してください。"
+done
 
 exit 0
