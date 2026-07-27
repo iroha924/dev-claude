@@ -4,7 +4,7 @@
 
 - 出典: [Prompting Claude Opus 5](https://platform.claude.com/docs/ja/build-with-claude/prompt-engineering/prompting-claude-opus-5)(公式ドキュメント、2026-07-27 参照時点)
 - 追加日: 2026-07-27
-- 適用状況: 検討中
+- 適用状況: 反映済み (`claude/CLAUDE.md`「出力の量」「委任」、`claude/rules/code-review-triage.md`「直す基準を先に決める」、`claude/rules/goal-driven-execution.md`「完了報告に添える証拠」。2026-07-28 の週次監査で 3 箇所とも実在を確認)
 
 - 完全なタスク仕様を最初に与えて実行を任せるのが最良。スタブやプレースホルダーを残さず完遂する性質がある
 - コードレビューでは「重大な問題のみ報告」と指示すると文字通り報告が減る。**全件報告させて別パスでフィルタリング**する 2 パス構成が推奨

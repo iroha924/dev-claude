@@ -4,7 +4,7 @@
 
 - 出典: [claude-code v2.1.219 release](https://github.com/anthropics/claude-code/releases/tag/v2.1.219)(2026-07-24)
 - 追加日: 2026-07-27
-- 適用状況: 検討中(`settings.json` と hooks への影響は週次監査で判断)
+- 適用状況: 見送り(2026-07-28 の週次監査で判断。`sandbox.network.strictAllowlist` は sandbox 未設定のため対象なし、`workflowSizeGuideline` は既定で足りており YAGNI。新フックイベント `DirectoryAdded` はフック廃止方針の対象外)
 
 - Claude Opus 5 がデフォルトの Opus モデルに
 - 新設定: `sandbox.network.strictAllowlist`、`workflowSizeGuideline`
@@ -48,11 +48,13 @@
 - `paths`: glob に一致するファイルを扱っているときだけ自動ロードする。rules の `paths` と同形式
 - `agent`: `context: fork` 時に使うサブエージェント種別
 - `${CLAUDE_SKILL_DIR}` / `${CLAUDE_PROJECT_DIR}` が展開されるのは **SKILL.md 本文と `allowed-tools` の Bash ルールのみ**。reference ファイル内では展開されない
-- ※ `disable-model-invocation: true` と `paths` は、スケジュールされたルーティンがスキルを呼び出す構成では使えない。前者は Claude からスキルを不可視にし、後者は自動ロード条件を絞るため。空振りしてもエラーにならず静かに指摘ゼロになる
+- `background`: `context: fork` 時のみ有効。`false` で起動ターン内に結果を待つ(既定 `true` = バックグラウンド)
+- ※ `disable-model-invocation: true` と `paths` は、スケジュールされたルーティンがスキルを呼び出す構成では使えない。前者は公式に「**スケジュールされたタスクがそのスキルをプロンプトとして発火したときも実行を止める**」と明記されている(v2.1.196 以降)。後者は自動ロード条件を絞る。空振りしてもエラーにならず静かに指摘ゼロになる
+- ※ `allowed-tools` は**アクセス制限ではない**。公式に "It does not restrict which tools are available: every tool remains callable" と明記。起動ターン中の事前承認を与えるだけで、次のユーザーメッセージで解除される。ツールを実際に取り上げるのは `disallowed-tools` の側
 
 ## skillOverrides で他人のスキルを触らずに可視性を制御できる(2026-07-27)
 
-- 出典: [Claude Code settings JSON schema](https://www.schemastore.org/claude-code-settings.json)(取得日 2026-07-27)
+- 出典: [Claude Code settings JSON schema](https://json.schemastore.org/claude-code-settings.json)(取得日 2026-07-27。2026-07-28 に `www.schemastore.org` からの 301 リダイレクト先へ更新)
 - 追加日: 2026-07-27
 - 適用状況: 反映済み (`claude/scheduled-tasks/claude-docs-deep-audit/SKILL.md` の陳腐化スキャンに確認項目として追加)
 

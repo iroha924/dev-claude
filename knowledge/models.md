@@ -4,7 +4,7 @@
 
 - 出典: [Claude Platform release notes](https://platform.claude.com/docs/en/release-notes/overview)(2026-07-24) / [What's new in Claude Opus 5](https://platform.claude.com/docs/en/about-claude/models/whats-new-opus-5)(2026-07-24)
 - 追加日: 2026-07-27(2026-07-28 に破壊的変更とモデル挙動差を追記)
-- 適用状況: 検討中(リポジトリ内のモデル名参照の陳腐化確認は週次監査の対象)
+- 適用状況: 見送り(モデル固有情報は knowledge に隔離する方針。2026-07-28 の週次監査で `claude/rules/` `skills/` `agents/` `CLAUDE.md` を走査し、モデル名・モデル ID の参照はゼロ、skills フロントマターの `model:` はティア別名のみと確認済み。リポジトリ側に反映すべき記述はない)
 
 - `claude-opus-5`: 1M コンテキスト(既定かつ最大。小容量バリアントなし)、128k 出力、$5/$25 per MTok
 - thinking が既定でオン。Opus 4.8 では `thinking: {"type": "adaptive"}` を明示しない限りオフだった。thinking も `max_tokens` を食うので、4.8 で thinking なしに回していたワークロードは `max_tokens` を見直す

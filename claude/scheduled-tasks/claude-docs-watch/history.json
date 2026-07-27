@@ -180,7 +180,21 @@
       ]
     }
   ],
-  "proposals": [],
+  "proposals": [
+    {
+      "date": "2026-07-28",
+      "title": "週次監査 2026-07-28: skill-audit を公式仕様に合わせ、常駐ルールの重複を削る",
+      "status": "planned",
+      "attempts": 0,
+      "source_url": "",
+      "findings": [
+        "skill-audit の F1「allowed-tools でアクセス制限 / 最小権限の原則」は公式仕様と逆。公式(code.claude.com/docs/en/skills)は allowed-tools を『起動ターン中の事前承認。It does not restrict which tools are available: every tool remains callable』と定義し、ツールをプールから外すのは disallowed-tools 側。誤りは 3 箇所にある: SKILL.md フェーズ2 の F1 表、SKILL.md の description 本文『セキュリティ（allowed-tools 制限、埋め込みシークレット禁止）』、checklist.md の『allowed-tools で最小権限』。3 箇所とも直す(1 箇所だけ直すと、実行時に権威を持つ checklist.md に誤りが残る)",
+        "skill-audit の A1 が name の存在とフォルダ名一致を CRITICAL ゲートにしている。公式フロントマターリファレンスは name を Required=No、『Display name shown in skill listings. Defaults to the directory name』とし、personal/project skill では name は表示ラベルにしか効かない(コマンド名はディレクトリ名から決まる)と明記。同スキルの checklist.md は既に正しく書き分けているので、SKILL.md 側の CRITICAL 指定を落とし『フォルダ名と一致』の要求を削る。Agent Skills 仕様では必須という二層構造は checklist.md の記述を残して保つ",
+        "claude/rules/goal-driven-execution.md の「弱いゴール vs 強いゴール」節(38-46 行)が、冒頭「ゴール変換」表(14-16 行)の 3 行と逐語重複('make it work' / 'fix the test' / 'improve performance' とその右列)。46 行も 7 行の言い換え。このファイルは paths を持たず毎セッション常駐ロードされるので、重複節を削除する",
+        "README.md の公式情報ウォッチ表で claude-docs-watch の役割が『rules/skills/hooks に影響する知見は PR で提案』となっている。PreToolUse フックは 2f16e80 で廃止済みで、claude-docs-watch SKILL.md 手順 6-3 はフック追加提案を明確に禁じている。hooks を agents に直す"
+      ]
+    }
+  ],
   "scorecards": [
     {
       "date": "2026-07-27",
@@ -219,6 +233,25 @@
         "bash-safety.sh を 37 ケースの回帰テストで検証(git グローバルオプション・セグメント分割・シークレット読み取り検出)"
       ],
       "note": "修正後の再評価。残る 2 件はいずれも MEDIUM の既知の限界: (1) WebFetch のドメイン許可にプロキシ 403 のソースを含み実効性未確認、(2) Bash の deny/allow は前方一致ゆえ敵対的迂回に非対応(hook 側で位置非依存に補完しつつ、限界を ai-agent-security.md に明記)"
+    },
+    {
+      "date": "2026-07-28",
+      "method": "area-avg-v2",
+      "score": 96,
+      "prev_score": null,
+      "open_findings": 19,
+      "area_scores": {
+        "rules+CLAUDE.md": 97.5,
+        "settings": 97.5,
+        "agents+scheduled-tasks+knowledge": 94.0,
+        "skills": 95.5
+      },
+      "highlights": [
+        "skill-audit の F1「allowed-tools でアクセス制限」が公式仕様と逆(制限するのは disallowed-tools)。同じ誤りが SKILL.md の 2 箇所と checklist.md に残っていた",
+        "self-review が規定するレビュアー別 effort は agents 側に effort フィールドが無く一度も発生していない(修正方向が 2 通りあるため判断を保留)",
+        "settings.json の local マーケットプレイスが /Users/shunichi/... を直書きしており、別 OS / 別ユーザー名の PC では解決しない"
+      ],
+      "note": "初回の週次ディープ監査(手動検証実行)。指摘の内訳: HIGH 0 / MEDIUM 6 / LOW 13。領域別内訳: rules+CLAUDE.md H0/M1/L2、settings H0/M1/L2、agents+tasks+knowledge H0/M2/L6、skills H0/M2/L3。method を area-avg-v1 から v2 に変更(フック廃止で第 2 領域が hooks+settings → settings)したため prev_score は null。v1 のエントリとはスコアを比較しない。監査スキル 5 種(rules-audit / claude-md-audit / skill-audit / permissions-audit / agents-audit)はいずれも Skill ツールから呼べず、各 SKILL.md のチェックリストを手で適用した。敵対的セルフレビューで提案 6 件のうち 3 件を棄却: (1) skill-audit の description が B3 の 1024 字上限超という指摘は測定ミス(locale 未設定の wc -m がバイト数を返していた。実測 468 文字で違反なし)、(2) ai-agent-security.md のフック参照は同ファイルが他プロジェクト向けの汎用ガイダンス(paths で .claude/hooks/** 等にスコープ)であり本リポジトリのフック廃止方針とは別問題、(3) agents への effort 追加は review-adversarial では no-op・review-conventions では無出典の品質格下げになり、かつ SKILL.md の「3 体とも」との不一致も解消しない。リンク切れ検査はプロキシが anthropic.com / claude.com / youtube.com / github.com を 403 で拒否するため code.claude.com・platform.claude.com・schemastore の 3 系統しか実検証できていない"
     }
   ]
 }
