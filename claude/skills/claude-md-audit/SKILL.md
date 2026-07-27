@@ -8,6 +8,8 @@ description: >
   .claude/rules/ との矛盾なし。CLAUDE.md 編集時、プロジェクト指示の品質チェック、
   Claude のルール遵守率向上に使用。rules/ ファイルには使わない（/rules-audit を
   使用）。コードレビューには使わない。
+when_to_use: >
+  「CLAUDE.md を見直して」「メモリファイルが長すぎる」と言われたとき。CLAUDE.md を編集した直後や、**CLAUDE.md に書いた**指示が守られないとき。`.claude/rules/` 配下のルールが効かない場合はこれではなく /rules-audit を使う。
 argument-hint: "[path] [--all]"
 allowed-tools: Read, Glob, Grep, WebFetch
 context: fork

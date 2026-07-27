@@ -11,6 +11,8 @@ description: >
   出力、--fix で修正案を提示。スキル公開前の監査、プラグイン品質チェック、ガイドライン
   更新後の確認に使用。コードレビューには使わない（コードレビューツールを使用）。
   CLAUDE.md レビューには使わない（/claude-md-audit を使用）。
+when_to_use: >
+  「スキルをレビューして」「SKILL.md をチェック」「スキルが発火しない」と言われたとき。SKILL.md を書いた直後、スキルを配布・公開する前。
 argument-hint: "[skill-path or --all] [--fix]"
 allowed-tools: Read, Glob, Grep, WebFetch
 context: fork

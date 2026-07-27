@@ -7,6 +7,8 @@ description: >
   新しいルール追加時、ルール再編成時、Claude が指示を無視する場合のルール品質
   チェックに使用。CLAUDE.md 自体には使わない（/claude-md-audit を使用）。
   フック設定には使わない（/hooks-audit を使用）。
+when_to_use: >
+  「rules を見直して」「ルールが重複している」「paths が効いていない」と言われたとき。.claude/rules/ にファイルを追加・分割した直後や、**rules/ に書いた**ルールを Claude が守らないとき。CLAUDE.md 本体の指示が守られない場合はこれではなく /claude-md-audit を使う。
 argument-hint: "[rules-dir or file] [--all]"
 allowed-tools: Read, Glob, Grep, WebFetch
 context: fork

@@ -7,6 +7,8 @@ description: >
   ドキュメントのレビュー、品質評価、リリース前のドキュメント監査、包括的な
   ドキュメントレビューに使用。コードレビューには使わない（コードレビューツールを
   使用）。ドキュメント作成には使わない（直接依頼）。
+when_to_use: >
+  「ドキュメントをレビューして」「この README どう」「リリース前にドキュメントを確認」と言われたとき。仕様書・設計書・README・技術記事が対象。コードは対象外。
 argument-hint: "[docs-directory-path or file] [--focus category]"
 context: fork
 background: false

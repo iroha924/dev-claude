@@ -69,3 +69,16 @@ Claude Code / Claude API について答えるときは**記憶から答えな�
   （prompting / context-engineering / agent-design / claude-code-features / models）。
   プロンプト設計・エージェント設計・Claude Code 活用の判断で迷ったら該当トピックを開く。
   これも**常駐させない**。必要になった時だけ読む
+
+## 知見をどこに書くか
+
+auto memory（Claude が自動保存するメモ）は**そのマシンにしか残らない**。複数 PC で同じ設定を使っているので、置き場所を意識的に選ぶ:
+
+| 内容 | 置き場所 |
+|---|---|
+| 全プロジェクトに効く恒久的な規範 | `~/.claude/rules/` または `~/.claude/CLAUDE.md`（git 管理） |
+| 出典付きの一般的ベストプラクティス | `~/.claude/knowledge/`（git 管理） |
+| そのリポジトリ固有の事実（ビルドコマンド、環境の癖、デバッグの勘所） | auto memory または そのプロジェクトの `CLAUDE.md` |
+| そのマシン固有の事情 | auto memory または `CLAUDE.local.md` |
+
+**「他の PC でも成り立ってほしい」と思ったものを auto memory に保存しない。**そこに書くと同期されず、後から探せない。git 管理下のどれかに書く。
