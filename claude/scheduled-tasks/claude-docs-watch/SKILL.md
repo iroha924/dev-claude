@@ -1,6 +1,6 @@
 ---
 name: claude-docs-watch
-description: Claude 公式情報の日次ウォッチ。新着を検出し、要約・トリアージし、rules/skills/hooks への反映を PR で提案する
+description: Claude 公式情報の日次ウォッチ。新着を検出し、要約・トリアージし、rules/skills/agents への反映を PR で提案する
 ---
 
 # claude-docs-watch — 日次ウォッチ
@@ -8,7 +8,7 @@ description: Claude 公式情報の日次ウォッチ。新着を検出し、要
 毎朝 8:00 JST に新規セッションで実行される。目的は 2 つ:
 
 1. Claude 関連の公式情報の新着を検出し、要約してダッシュボードとナレッジベースに反映する
-2. 新着が本リポジトリの rules/skills/hooks/agents/CLAUDE.md に影響するなら、具体的な変更を PR で提案する
+2. 新着が本リポジトリの rules/skills/agents/CLAUDE.md に影響するなら、具体的な変更を PR で提案する
 
 新着ゼロの日は静かに終わること。無理に提案をひねり出さない。「本当に価値のある提案だけ」が絶対条件。
 
@@ -17,7 +17,7 @@ description: Claude 公式情報の日次ウォッチ。新着を検出し、要
 | 対象 | 方法 |
 | --- | --- |
 | `claude/scheduled-tasks/claude-docs-watch/state.json`・`history.json`、`knowledge/` | main へ直接 commit & push(帳簿・蓄積) |
-| `claude/rules/` `skills/` `hooks/` `agents/` `CLAUDE.md` `settings.json` | 必ず PR。直接 push 禁止 |
+| `claude/rules/` `skills/` `agents/` `CLAUDE.md` `settings.json` | 必ず PR。直接 push 禁止 |
 
 `history.json` は**追記専用の全履歴**(timeline / proposals / scorecards)。エントリの削除・要約圧縮は禁止。過去の結果を後から見返せることが目的なので、古いからという理由で消さない。
 
@@ -95,7 +95,7 @@ description: Claude 公式情報の日次ウォッチ。新着を検出し、要
 
 トリアージ:
 
-- **S: 直接影響** — rules/skills/hooks/agents/CLAUDE.md の記述と矛盾する、または明確な欠落を埋める知見。例: 新モデルの推奨プロンプト形式、hooks の新イベント、skills の新仕様、deprecated 告知
+- **S: 直接影響** — rules/skills/agents/CLAUDE.md の記述と矛盾する、または明確な欠落を埋める知見。例: 新モデルの推奨プロンプト形式、skills の新仕様、deprecated 告知
 - **A: 蓄積価値** — 今すぐ反映するものはないが、開発プラクティスとして重要な知見
 - **B: 記録のみ** — タイムラインに載せるだけ(製品発表、事例紹介、自リポジトリに関係しない話題)
 
@@ -130,10 +130,11 @@ git push origin main
 今回の S 判定と、手順 2 で拾い直した `planned` の提案を対象にする。どちらも無ければこの手順は何もしない。
 
 1. **具体化**: 「どのファイルのどの記述が、出典のどの記述を根拠に、どう変わるべきか」を書き出す。これが言えない提案は捨てる
-2. **モデル非依存の維持**: rules/skills/hooks/agents/CLAUDE.md にモデル名・モデル固有挙動を書き込む提案はしない(このリポジトリはモデル依存を意図的に排除している)。モデル固有の知見は knowledge/ に隔離し、rules へ反映する場合はモデルが変わっても成立する原則に翻訳する。翻訳できないならナレッジ止まりが正解。skills フロントマターの `model:` はティア別名(sonnet 等)のみ可、フルモデル ID の固定は不可
-3. **リジェクト記憶**: `history.proposals` のうち `status: "rejected"` のものと、`claude/docs-watch-` で始まる過去の closed(unmerged)PR のタイトルを確認する。同種の提案は再提出しない
-4. **敵対的セルフレビュー**: 提案ごとに subagent に「この変更は不要・有害・時期尚早である」と反論させる(観点: KISS/YAGNI 違反でないか、出典の読み違えでないか、既存ルールで既にカバーされていないか、モデル依存を持ち込んでいないか)。反論に耐えた提案だけ残す
-5. 残った提案がなければ PR は作らない。それも正しい結果。ただし手順 4 で `planned` として登録済みのエントリは放置せず、`"rejected"`(理由: 価値ゲートまたはセルフレビューで棄却)にして決着させる
+2. **モデル非依存の維持**: rules/skills/agents/CLAUDE.md にモデル名・モデル固有挙動を書き込む提案はしない(このリポジトリはモデル依存を意図的に排除している)。モデル固有の知見は knowledge/ に隔離し、rules へ反映する場合はモデルが変わっても成立する原則に翻訳する。翻訳できないならナレッジ止まりが正解。skills フロントマターの `model:` はティア別名(sonnet 等)のみ可、フルモデル ID の固定は不可
+3. **フックを追加しない**: このリポジトリは `PreToolUse` フックを意図的に廃止している(理由は README「フックを置かない方針」)。公式に新しいフックイベントが増えても、それ自体はフック導入の根拠にならない。フック関連の知見は `knowledge/claude-code-features.md` に記録するだけに留める。判断を覆すには「ルールのテキストと `permissions` では防げない実害が実際に起きた」という具体的な事実が要る
+4. **リジェクト記憶**: `history.proposals` のうち `status: "rejected"` のものと、`claude/docs-watch-` で始まる過去の closed(unmerged)PR のタイトルを確認する。同種の提案は再提出しない
+5. **敵対的セルフレビュー**: 提案ごとに subagent に「この変更は不要・有害・時期尚早である」と反論させる(観点: KISS/YAGNI 違反でないか、出典の読み違えでないか、既存ルールで既にカバーされていないか、モデル依存を持ち込んでいないか)。反論に耐えた提案だけ残す
+6. 残った提案がなければ PR は作らない。それも正しい結果。ただし手順 4 で `planned` として登録済みのエントリは放置せず、`"rejected"`(理由: 価値ゲートまたはセルフレビューで棄却)にして決着させる
 6. 残った提案があれば、手順 5 でクリーンになった main からブランチを切り、提案の変更だけをコミットして push し、PR を 1 本作成する。ブランチ名は `claude/docs-watch-${TODAY//-/}`(手順 0 で決めた JST の日付)を基本とするが、**同名がすでに存在する場合は `-2`、`-3` と連番を足して衝突を避ける**(同じ日に 2 回目の実行があっても止まらないようにするため)。PR 本文には提案ごとに「出典リンク / 変更理由 / セルフレビューで出た反論とその棄却理由」を書く
 
     ```bash

@@ -24,7 +24,7 @@ link() {
 
 echo "リンク先: $SRC"
 
-for name in CLAUDE.md REFERENCE.md settings.json statusline.sh agents rules hooks scheduled-tasks; do
+for name in CLAUDE.md settings.json statusline.sh agents rules scheduled-tasks; do
   link "$SRC/$name" "$DST/$name"
 done
 
@@ -39,6 +39,17 @@ for d in "$SRC"/skills/*/; do
   link "${d%/}" "$DST/skills/$(basename "$d")"
 done
 
-chmod +x "$SRC/statusline.sh" "$SRC"/hooks/*.sh 2>/dev/null || true
+chmod +x "$SRC/statusline.sh" 2>/dev/null || true
+
+# リポジトリから消えたものを指す壊れた symlink を掃除する。
+# git は ~/.claude を触らないので、リポジトリ側でファイルを消しても矢印だけが残る。
+# リンク先が $REPO 配下のものだけを対象にする（hallmark など外部インストールの
+# リンクを巻き込まないため）。
+for l in "$DST"/* "$DST"/skills/*; do
+  [ -L "$l" ] && [ ! -e "$l" ] || continue
+  case "$(readlink "$l")" in
+    "$REPO"/*) rm "$l"; echo "  削除 : ${l#"$HOME"/} (リンク先が存在しない)" ;;
+  esac
+done
 
 echo "完了。Claude Code を再起動すると反映される。"

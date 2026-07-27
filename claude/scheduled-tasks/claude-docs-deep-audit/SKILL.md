@@ -1,13 +1,13 @@
 ---
 name: claude-docs-deep-audit
-description: 週次ディープ監査。rules/skills/hooks/agents/CLAUDE.md 全体を knowledge/ の最新プラクティスと突き合わせ、修正を 1 本の PR にまとめる
+description: 週次ディープ監査。rules/skills/agents/CLAUDE.md 全体を knowledge/ の最新プラクティスと突き合わせ、修正を 1 本の PR にまとめる
 ---
 
 # claude-docs-deep-audit — 週次ディープ監査
 
 毎週日曜 9:00 JST に新規セッションで実行される。日次の `claude-docs-watch` が「新着への追従」を担うのに対し、こちらは「リポジトリ全体の網羅的な突き合わせ」を担う。
 
-書き込み権限の区分は claude-docs-watch と同じ: `claude/scheduled-tasks/claude-docs-deep-audit/freshness.json` と `claude/scheduled-tasks/claude-docs-watch/history.json` は main へ直接、rules/skills/hooks/agents/CLAUDE.md/settings.json の変更は必ず PR。
+書き込み権限の区分は claude-docs-watch と同じ: `claude/scheduled-tasks/claude-docs-deep-audit/freshness.json` と `claude/scheduled-tasks/claude-docs-watch/history.json` は main へ直接、rules/skills/agents/CLAUDE.md/settings.json の変更は必ず PR。
 
 ## 手順
 
@@ -25,7 +25,7 @@ description: 週次ディープ監査。rules/skills/hooks/agents/CLAUDE.md 全�
 - `claude-md-audit`(~/.claude/CLAUDE.md 相当として claude/CLAUDE.md)
 - `skill-audit`(claude/skills/ 配下)
 - `skill-audit`(claude/scheduled-tasks/ 配下の SKILL.md。スコアカードで採点する領域なので、監査対象から外さない)
-- `hooks-audit`(claude/hooks/ と settings.json のフック設定)
+- `permissions-audit`(settings.json の permissions)
 - `agents-audit`(claude/agents/ 配下)
 
 スキルが直接呼べない環境なら、各 SKILL.md を読んでチェックリストを自分で適用する。
@@ -50,12 +50,14 @@ description: 週次ディープ監査。rules/skills/hooks/agents/CLAUDE.md 全�
 
 ### 5. スコアカード
 
-**算出方法 (method: `area-avg-v1`)**: 領域ごとにスコアを出し、その単純平均を総合スコアとする。領域は rules+CLAUDE.md / hooks+settings / agents+scheduled-tasks+knowledge / skills の 4 つ。
+**算出方法 (method: `area-avg-v2`)**: 領域ごとにスコアを出し、その単純平均を総合スコアとする。領域は rules+CLAUDE.md / settings / agents+scheduled-tasks+knowledge / skills の 4 つ。
 
 - 領域スコア = `max(0, 100 - HIGH 件数 x 4 - MEDIUM 件数 x 1.5 - LOW 件数 x 0.5)`
 - 総合スコア = 4 領域スコアの平均(小数第 1 位を四捨五入)
 
 全指摘を一括で減点しないのは、指摘は領域内に偏って出るため一括だと領域の広さで機械的に低スコアになるから。領域平均なら「どの領域が弱いか」も同時に見える。算出方法を変えるときは `method` の値も変え、過去エントリを遡って書き換えない(推移の比較可能性は `method` が同じエントリ同士でのみ成立する)。
+
+`area-avg-v1` は第 2 領域が `hooks+settings` だった。フック廃止に伴い `settings` 単独になったため `v2` に上げてある。v1 のエントリとはスコアを比較しない。
 
 結果を `claude/scheduled-tasks/claude-docs-watch/history.json`(リポジトリルートからの相対パス)の `scorecards` 配列に**追記**する(置き換え禁止): `{"date", "method", "score", "prev_score", "open_findings", "area_scores": {...}, "highlights": [一行 x 最大3]}`。`prev_score` は `method` が同じ直前エントリの `score`(なければ null)。
 

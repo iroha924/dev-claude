@@ -25,11 +25,10 @@ git add -A && git commit -m "docs: ルールを更新" && git push
 ```
 claude/
 ├── CLAUDE.md          グローバル指示（全プロジェクト共通）
-├── settings.json      権限・プラグイン・フック・言語設定
+├── settings.json      権限・プラグイン・言語設定
 ├── statusline.sh      ステータスライン（レート制限とコンテキスト使用量を表示）
 ├── agents/            サブエージェント定義
 ├── rules/             パス条件付きでロードされるルール
-├── hooks/             フックスクリプト
 ├── local-marketplace/ 自作プラグイン（~/.claude/local-marketplace へ symlink）
 ├── scheduled-tasks/   定期実行タスク
 └── skills/            スキル
@@ -41,19 +40,24 @@ knowledge/             公式情報ウォッチが蓄積するベストプラク
 | リポジトリ側 | `~/.claude` 側 |
 | --- | --- |
 | `claude/CLAUDE.md` 他のファイル | 同名の symlink |
-| `claude/agents/` `rules/` `hooks/` `scheduled-tasks/` | ディレクトリごと symlink |
+| `claude/agents/` `rules/` `scheduled-tasks/` | ディレクトリごと symlink |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>` として**スキル個別に** symlink |
 | `knowledge/`（リポジトリ直下） | `~/.claude/knowledge` として symlink。常駐ロードはされず、必要時に参照される |
 
 `skills` だけディレクトリ単位で張らないのは、`~/.claude/skills` に外部インストールのスキルが同居するため。`hallmark`（`nutlope/hallmark` を `~/.agents/skills/` へインストールしたもの）は `.skill-lock.json` の hash 管理下にあり、ディレクトリごと置き換えると巻き込んでしまう。
 
-## フックのテスト
+## フックを置かない方針
 
-`claude/hooks/tool-safety.sh` を変更したら回帰テストを実行する。実際に見つかったバイパス・誤検知のケースを 232 件収めてある(Bash に加え Read/Edit/Write の判定も含む)。
+`PreToolUse` フックは廃止した。個人用のルールセットに対して割に合わなかった。
 
-```bash
-python3 claude/hooks/tool-safety.test.py
-```
+- 元は `--no-verify` を弾く 27 行だった。「`bash -c` 経由なら抜ける」「`eval` なら抜ける」を塞ぐうちに 669 行のシェルパーサになり、回帰テストが 232 件まで膨らんだ
+- **シェル構文は実質無限なので、この方向に終端がない**。1 つ塞ぐと隣の面が開く
+- そして実際に危険だったバグは全部、その複雑さ自体が原因だった。終了ステータスの取りこぼしで全チェックが無効化、文字ループが二次オーダーでタイムアウト → fail-open、`bash` 3.2 非対応で macOS では無検査。素朴な実装なら起きない
+- 脅威モデルが違う。ここでコマンドを書くのは Claude であって、フックを騙そうとする攻撃者ではない。現実の失敗は「うっかり `--no-verify`」であり、それは `rules/git-commit.md` と `settings.json` の `permissions` で足りる
+
+`CLAUDE.md` の最上位に「KISS は他のすべてのルールに優先する」と書いてある以上、その隣に 669 行のパーサを置いておくのは筋が通らない。**ウォッチ／監査ルーティンがフックの追加を提案してきた場合も、この判断を覆す新しい根拠がない限り採用しない。**
+
+既にセットアップ済みの PC では `git pull` 後に `~/.claude/hooks` がリンク切れとして残る。`install.sh` を再実行すれば掃除される（リンク先が本リポジトリ配下の壊れた symlink のみを削除するので、外部インストールのスキルは巻き込まない）。
 
 ## 公式情報ウォッチ（Routine による自動運用）
 
@@ -68,7 +72,7 @@ Claude Code on the web の Routine が 2 本、このリポジトリを最新の
 
 運用ルール:
 
-- ルーティンが main へ直接 push するのは帳簿（`state.json`・`history.json`・`freshness.json`）と `knowledge/` のみ。rules/skills/hooks/agents/CLAUDE.md の変更は必ず PR 経由
+- ルーティンが main へ直接 push するのは帳簿（`state.json`・`history.json`・`freshness.json`）と `knowledge/` のみ。rules/skills/agents/CLAUDE.md の変更は必ず PR 経由
 - 提案 PR を**マージせず close した場合、その提案は再提出されない**（リジェクト記憶）。理由を PR コメントに残しておくと次回以降の判断材料になる
 
 ## このリポジトリに入れていないもの

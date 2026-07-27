@@ -36,6 +36,5 @@
   "claude/scheduled-tasks/appstore-readiness/": null,
   "claude/scheduled-tasks/prod-morning-check/": null,
   "claude/scheduled-tasks/retrieval-check/": null,
-  "claude/scheduled-tasks/weekly-cost-review/": null,
-  "claude/hooks/tool-safety.sh": null
+  "claude/scheduled-tasks/weekly-cost-review/": null
 }
