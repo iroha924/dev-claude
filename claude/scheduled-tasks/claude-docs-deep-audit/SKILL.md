@@ -7,7 +7,7 @@ description: 週次ディープ監査。rules/skills/hooks/agents/CLAUDE.md 全�
 
 毎週日曜 9:00 JST に新規セッションで実行される。日次の `claude-docs-watch` が「新着への追従」を担うのに対し、こちらは「リポジトリ全体の網羅的な突き合わせ」を担う。
 
-書き込み権限の区分は claude-docs-watch と同じ: `freshness.json` と `claude-docs-watch/state.json` は main へ直接、rules/skills/hooks/agents/CLAUDE.md/settings.json の変更は必ず PR。
+書き込み権限の区分は claude-docs-watch と同じ: `claude/scheduled-tasks/claude-docs-deep-audit/freshness.json` と `claude/scheduled-tasks/claude-docs-watch/history.json` は main へ直接、rules/skills/hooks/agents/CLAUDE.md/settings.json の変更は必ず PR。
 
 ## 手順
 
@@ -55,15 +55,15 @@ description: 週次ディープ監査。rules/skills/hooks/agents/CLAUDE.md 全�
 
 全指摘を一括で減点しないのは、指摘は領域内に偏って出るため一括だと領域の広さで機械的に低スコアになるから。領域平均なら「どの領域が弱いか」も同時に見える。算出方法を変えるときは `method` の値も変え、過去エントリを遡って書き換えない(推移の比較可能性は `method` が同じエントリ同士でのみ成立する)。
 
-結果を `claude-docs-watch/history.json` の `scorecards` 配列に**追記**する(置き換え禁止): `{"date", "method", "score", "prev_score", "open_findings", "area_scores": {...}, "highlights": [一行 x 最大3]}`。`prev_score` は `method` が同じ直前エントリの `score`(なければ null)。その後 claude-docs-watch の `references/dashboard.md` の仕様でダッシュボードを再生成・更新する。
+結果を `claude/scheduled-tasks/claude-docs-watch/history.json`(リポジトリルートからの相対パス)の `scorecards` 配列に**追記**する(置き換え禁止): `{"date", "method", "score", "prev_score", "open_findings", "area_scores": {...}, "highlights": [一行 x 最大3]}`。`prev_score` は `method` が同じ直前エントリの `score`(なければ null)。その後 claude-docs-watch の `references/dashboard.md` の仕様でダッシュボードを再生成・更新する。
 
 ### 5.5. 帳簿を main に確定させる
 
-修正 PR のブランチを切る前に、`freshness.json` と `history.json` の更新を main で commit & push する(claude-docs-watch の手順 4.5 と同じ理由: 帳簿と提案を同じコミットに混ぜない、提案ブランチに帳簿を置き去りにしない)。この時点で作業ツリーはクリーンになる。
+修正 PR のブランチを切る前に、`claude/scheduled-tasks/claude-docs-deep-audit/freshness.json` と `claude/scheduled-tasks/claude-docs-watch/history.json` の更新を main で commit & push する(claude-docs-watch の手順 5 と同じ理由: 帳簿と提案を同じコミットに混ぜない、提案ブランチに帳簿を置き去りにしない)。この時点で作業ツリーはクリーンになる。
 
 ### 6. 修正 PR
 
-価値ゲートとリジェクト記憶、敵対的セルフレビュー、PR 作成ツールが使えない場合のフォールバック、**ブランチ名の衝突回避**は claude-docs-watch の手順 5 と同一基準(ベース名は `claude/deep-audit-YYYYMMDD`)。クリーンな main からブランチを切り、修正だけをコミットして PR を 1 本作成し、作成後は `git checkout main` で戻る。指摘ゼロなら PR は作らず、手順 5.5 の commit & push だけで終わる。
+価値ゲートとリジェクト記憶、敵対的セルフレビュー、PR 作成ツールが使えない場合のフォールバック、**ブランチ名の衝突回避**は claude-docs-watch の手順 6 と同一基準(ベース名は `claude/deep-audit-YYYYMMDD`)。クリーンな main からブランチを切り、修正だけをコミットして PR を 1 本作成し、作成後は `git checkout main` で戻る。指摘ゼロなら PR は作らず、手順 5.5 の commit & push だけで終わる。
 
 ### 7. 通知
 

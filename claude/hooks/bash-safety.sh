@@ -38,6 +38,16 @@ NORMALIZED="$(sed -E "
   s/(^|[[:space:]])(-m|-F)=?[^[:space:]-][^[:space:]]*/\1/g;
 " <<<"$COMMAND" | tr -d "\"'")"
 
+# シークレット走査用の別の正規化。
+# メッセージ本文 (-m / --message) だけを取り除き、**ファイルパスは残す**。
+# -F / --file の値はパスなので、これを消すと git commit --file=.env を見逃す
+# (シークレットを git 履歴へコピーする経路になる)。
+SCANTEXT="$(sed -E "
+  s/(^|[[:space:]])(-m|--message)([[:space:]]*=?[[:space:]]*)(\"[^\"]*\"|'[^']*')/\1/g;
+  s/(^|[[:space:]])--message=[^[:space:]]+/\1/g;
+  s/(^|[[:space:]])-m=?[^[:space:]-][^[:space:]]*/\1/g;
+" <<<"$COMMAND" | tr -d "\"'")"
+
 ask() {
   jq -n --arg r "$1" '{
     hookSpecificOutput: {
@@ -84,7 +94,11 @@ while IFS= read -r SEG; do
     esac
   done
 
-  [ "${TOKENS[$i]:-}" = "git" ] || continue
+  # git 本体か (パス指定での起動 /usr/bin/git や ./git も認識する)
+  case "${TOKENS[$i]:-}" in
+    git|*/git) ;;
+    *) continue ;;
+  esac
   i=$((i + 1))
 
   # git のグローバルオプションを読み飛ばす。値を取るものは値ごと飛ばす
@@ -136,7 +150,7 @@ done <<<"$SEGMENTS"
 #    そこでコマンド名は問わず「シークレットのパスが引数に現れたら確認する」方針にする。
 #    ブロックではなく ask なので、正当な用途は都度承認すればよい。
 #    公開前提のテンプレート (.env.example 等) はトークンごとに個別除外する。
-for TOKEN in $NORMALIZED; do
+for TOKEN in $SCANTEXT; do
   # テンプレートの出現をトークンから取り除いてから判定する。
   # こうしないと `sed -n 1p .env .env.example` のように 1 トークンでもテンプレートが
   # 混ざると実ファイルまで免除されてしまう。
@@ -147,7 +161,11 @@ for TOKEN in $NORMALIZED; do
   elif [[ "$PROBE" =~ (^|[^A-Za-z0-9])\.(aws|gnupg)/ ]]; then secret_hit="認証情報ディレクトリ"
   elif [[ "$PROBE" =~ \.env($|[^A-Za-z0-9]) ]]; then secret_hit=".env 系"
   elif [[ "$PROBE" =~ (id_rsa|id_ed25519|id_ecdsa|id_dsa) ]]; then secret_hit="秘密鍵"
-  elif [[ "$PROBE" =~ \.(pem|p12|pfx|key)($|[^A-Za-z0-9]) ]]; then secret_hit="鍵ファイル"
+  elif [[ "$PROBE" =~ \.(pem|p12|pfx)($|[^A-Za-z0-9]) ]]; then secret_hit="鍵ファイル"
+  # .key は jq の '.key' や JS の object.key と紛らわしいので、パス区切りを含む
+  # トークンに限る。カレントディレクトリ直下の server.key 等は取りこぼすが、
+  # 鍵の配布形式は .pem が主流であり、誤検知を減らす方を優先する。
+  elif [[ "$PROBE" =~ /[^/[:space:]]*\.key($|[^A-Za-z0-9]) ]]; then secret_hit="鍵ファイル"
   fi
 
   [ -n "$secret_hit" ] \

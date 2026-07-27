@@ -57,13 +57,15 @@ description: Claude 公式情報の日次ウォッチ。新着を検出し、要
 
 取得の成否を `source_health` に記録する(`last_success` / `last_error`)。失敗したソースはリトライ 1 回、それでも失敗なら諦めて先へ進む。WebSearch 経由の情報は一次ソースを直接確認できていないため、日付・URL が未確認の場合はその旨を要約に付記する。
 
-### 2. 新着ゼロの場合
+### 2. 提案ステータスの更新
 
-`state.backlog` が空なら、`state.last_checked` と `source_health` を更新して main に commit & push し、ダッシュボードの健全性欄だけ更新して終了する。PR なし、通知に載せる内容も「新着なし」の一行だけでよい。5 分以内に終えること。
+`history.proposals` の `status: "open"` の各エントリについて GitHub で現状を確認し、マージ済みなら `"merged"`、マージされず close されたなら `"rejected"` に更新する。rejected には close 時のコメントから理由を一行で `"reason"` に記録する(これがリジェクト記憶の実体になる)。
 
-`state.backlog` に残件があるなら終了せず、手順 4 のバックログ消化だけを実行してから手順 6 以降に進む(新着がない日こそバックログが進む)。
+新着の有無に関わらず毎回実行する。新着がない日に PR がマージ・close されてもステータスが追従するようにするため。
 
-### 3. 新着ありの場合: 要約とトリアージ
+### 3. 新着の要約とトリアージ
+
+新着がなければこの手順は何もしない(飛ばすのではなく、対象ゼロとして進む)。
 
 各新着の本文を WebFetch で取得し(YouTube はトランスクリプトが取れる範囲で。取れなければタイトルと説明文のみで B 扱い)、要約した上でトリアージする:
 
@@ -73,15 +75,17 @@ description: Claude 公式情報の日次ウォッチ。新着を検出し、要
 
 判断に迷ったら低い方に倒す。S を乱発しない。
 
-### 4. A 判定: ナレッジベース更新
+### 4. ナレッジベース更新とバックログ消化
 
-`knowledge/README.md` のフォーマットに従い、該当トピックのファイルに追記する。出典リンクのない要点を書かない。既存項目と重複する場合は追記ではなく既存項目を更新する。
+A 判定のものを `knowledge/README.md` のフォーマットに従って該当トピックのファイルに追記する。出典リンクのない要点を書かない。既存項目と重複する場合は追記ではなく既存項目を更新する。
 
 **バックログ消化**: `state.backlog` に未処理の記事があれば、新着処理とは別に毎日 1〜2 件を取得・要約して knowledge/ に反映し、backlog から外す。取得できなかったものは `attempts` を増やし、3 回失敗したら「取得不能」として backlog から外して timeline に記録する。
 
-### 4.5. 帳簿を main に確定させる
+backlog からエントリを外す変更と、それに対応する `knowledge/` への追記は**必ず同じコミットに入れる**(手順 5 でまとめて commit される)。片方だけが残ると、消化済み扱いなのに知見が残っていない状態になる。
 
-提案ブランチを切る前に、ここまでの `knowledge/`・`state.json`・`history.json` の変更を **main で commit & push してしまう**。帳簿と提案を同じコミットに混ぜない、提案ブランチに帳簿を置き去りにしない、を機構で担保するため。
+### 5. 帳簿を main に確定させる
+
+ここまでの `knowledge/`・`state.json`・`history.json` の変更を **main で commit & push する**。新着の有無に関わらず毎回通る手順。提案ブランチを切る前にここを通すことで、帳簿と提案が同じコミットに混ざらない、提案ブランチに帳簿が置き去りにならない、を機構で担保する。
 
 ```bash
 git add knowledge/ claude/scheduled-tasks/claude-docs-watch/
@@ -89,16 +93,18 @@ git commit -m "chore(docs-watch): YYYY-MM-DD の巡回結果"
 git push origin main
 ```
 
-この時点で作業ツリーはクリーンになっている。以降の手順 5 は、この状態から新しいブランチを切る。
+変更がなければ commit は不要(`git status` がクリーンなら次へ)。この時点で作業ツリーはクリーンになっている。
 
-### 5. S 判定: 提案の作成と PR
+### 6. S 判定: 提案の作成と PR
+
+S 判定がなければこの手順は何もしない。
 
 1. **具体化**: 「どのファイルのどの記述が、出典のどの記述を根拠に、どう変わるべきか」を書き出す。これが言えない提案は捨てる
 2. **モデル非依存の維持**: rules/skills/hooks/agents/CLAUDE.md にモデル名・モデル固有挙動を書き込む提案はしない(このリポジトリはモデル依存を意図的に排除している)。モデル固有の知見は knowledge/ に隔離し、rules へ反映する場合はモデルが変わっても成立する原則に翻訳する。翻訳できないならナレッジ止まりが正解。skills フロントマターの `model:` はティア別名(sonnet 等)のみ可、フルモデル ID の固定は不可
 3. **リジェクト記憶**: `history.proposals` のうち `status: "rejected"` のものと、`claude/docs-watch-` で始まる過去の closed(unmerged)PR のタイトルを確認する。同種の提案は再提出しない
 4. **敵対的セルフレビュー**: 提案ごとに subagent に「この変更は不要・有害・時期尚早である」と反論させる(観点: KISS/YAGNI 違反でないか、出典の読み違えでないか、既存ルールで既にカバーされていないか、モデル依存を持ち込んでいないか)。反論に耐えた提案だけ残す
 5. 残った提案がなければ PR は作らない。それも正しい結果
-6. 残った提案があれば、手順 4.5 でクリーンになった main からブランチを切り、提案の変更だけをコミットして push し、PR を 1 本作成する。ブランチ名は `claude/docs-watch-YYYYMMDD` を基本とするが、**同名がすでに存在する場合は `-2`、`-3` と連番を足して衝突を避ける**(同じ日に 2 回目の実行があっても止まらないようにするため)。PR 本文には提案ごとに「出典リンク / 変更理由 / セルフレビューで出た反論とその棄却理由」を書く
+6. 残った提案があれば、手順 5 でクリーンになった main からブランチを切り、提案の変更だけをコミットして push し、PR を 1 本作成する。ブランチ名は `claude/docs-watch-YYYYMMDD` を基本とするが、**同名がすでに存在する場合は `-2`、`-3` と連番を足して衝突を避ける**(同じ日に 2 回目の実行があっても止まらないようにするため)。PR 本文には提案ごとに「出典リンク / 変更理由 / セルフレビューで出た反論とその棄却理由」を書く
 
     ```bash
     base="claude/docs-watch-$(date +%Y%m%d)"; branch="$base"; n=2
@@ -108,23 +114,24 @@ git push origin main
     done
     git checkout -b "$branch"
     ```
+
 7. PR 作成ツール(GitHub MCP 等)が使えない環境なら、ブランチを push した上で PR 作成 URL(`https://github.com/iroha924/hir4ta-developer/pull/new/<ブランチ名>`)を通知の要点に含め、PR 化は人に委ねる
-8. **main に戻る**: `git checkout main`。以降の手順 6・7 は main 上で行う
-9. 作成した提案を `history.proposals` に追記する: `{"date", "title", "branch", "pr_url", "status": "open"}`(この追記は main 側の帳簿なので手順 7 でコミットされる)
+8. **main に戻る**: `git checkout main`
+9. 作成した提案を `history.proposals` に追記する: `{"date", "title", "branch", "pr_url", "status": "open"}`(main 側の帳簿なので手順 8 でコミットされる)
 
-### 5.5. 提案ステータスの更新
-
-`history.proposals` の `status: "open"` の各エントリについて GitHub で現状を確認し、マージ済みなら `"merged"`、マージされず close されたなら `"rejected"` に更新する。rejected には close 時のコメントから理由を一行で `"reason"` に記録する(これがリジェクト記憶の実体になる)。
-
-### 6. ダッシュボード更新
+### 7. ダッシュボード更新
 
 `history.timeline` に今日のエントリを追記し(削除・圧縮はしない)、`references/dashboard.md` の仕様に従って**全履歴**から HTML を再生成して、`state.dashboard_url` の Artifact を更新する。更新に失敗したら `source_health.dashboard` にエラーを記録して続行する。
 
-### 7. 後始末
+新着ゼロの日も `last_checked` と `source_health` は更新するので、健全性欄が最新になるようダッシュボードは毎回再生成する。
+
+### 8. 後始末
 
 1. `git branch --show-current` が `main` であることを確認する。違えば `git checkout main`
-2. 手順 5.5・6 で生じた `history.json`(proposals のステータス、timeline)と `state.json` の変更を main に commit & push(コミットメッセージ例: `chore(docs-watch): 提案ステータスとダッシュボードを更新`)
+2. 手順 2・6・7 で生じた `history.json` と `state.json` の変更を main に commit & push(コミットメッセージ例: `chore(docs-watch): 提案ステータスとダッシュボードを更新`)
 3. 最後の応答に要点をまとめる(これが通知の本文になる): 新着件数、トリアージ内訳、PR を作った場合はその URL と一行説明
+
+新着ゼロ・バックログ空・提案ステータス変化なしの日は、手順 2〜6 が実質空振りになり 5 分以内で終わる。通知も「新着なし」の一行でよい。
 
 ## 自己更新
 

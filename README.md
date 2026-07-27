@@ -49,7 +49,7 @@ knowledge/             公式情報ウォッチが蓄積するベストプラク
 
 ## フックのテスト
 
-`claude/hooks/bash-safety.sh` を変更したら回帰テストを実行する。実際に見つかったバイパス・誤検知のケースを 65 件収めてある。
+`claude/hooks/bash-safety.sh` を変更したら回帰テストを実行する。実際に見つかったバイパス・誤検知のケースを 77 件収めてある。
 
 ```bash
 python3 claude/hooks/bash-safety.test.py
@@ -68,7 +68,7 @@ Claude Code on the web の Routine が 2 本、このリポジトリを最新の
 
 運用ルール:
 
-- ルーティンが main へ直接 push するのは帳簿（`state.json`・`freshness.json`）と `knowledge/` のみ。rules/skills/hooks/agents/CLAUDE.md の変更は必ず PR 経由
+- ルーティンが main へ直接 push するのは帳簿（`state.json`・`history.json`・`freshness.json`）と `knowledge/` のみ。rules/skills/hooks/agents/CLAUDE.md の変更は必ず PR 経由
 - 提案 PR を**マージせず close した場合、その提案は再提出されない**（リジェクト記憶）。理由を PR コメントに残しておくと次回以降の判断材料になる
 
 ## このリポジトリに入れていないもの
