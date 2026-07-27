@@ -25,12 +25,12 @@ git add -A && git commit -m "docs: ルールを更新" && git push
 ```
 claude/
 ├── CLAUDE.md          グローバル指示（全プロジェクト共通）
-├── REFERENCE.md       Claude Code 公式ドキュメントのクイックリファレンス
 ├── settings.json      権限・プラグイン・フック・言語設定
 ├── statusline.sh      ステータスライン（レート制限とコンテキスト使用量を表示）
 ├── agents/            サブエージェント定義
 ├── rules/             パス条件付きでロードされるルール
 ├── hooks/             フックスクリプト
+├── local-marketplace/ 自作プラグイン（~/.claude/local-marketplace へ symlink）
 ├── scheduled-tasks/   定期実行タスク
 └── skills/            スキル
 ```

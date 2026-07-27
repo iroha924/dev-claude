@@ -87,8 +87,9 @@
     "context7@claude-plugins-official": true,
     "serena@claude-plugins-official": true,
     "context7-plugin@context7-marketplace": true,
-    "typescript-lsp@claude-plugins-official": true,
-    "code-review@claude-plugins-official": true
+    "code-review@claude-plugins-official": true,
+    "iroha@iroha": true,
+    "typescript-native-lsp@local": true
   },
   "extraKnownMarketplaces": {
     "claude-community": {
@@ -97,6 +98,18 @@
         "repo": "anthropics/claude-plugins-community"
       },
       "autoUpdate": true
+    },
+    "iroha": {
+      "source": {
+        "source": "github",
+        "repo": "iroha924/iroha"
+      }
+    },
+    "local": {
+      "source": {
+        "source": "directory",
+        "path": "/Users/shunichi/.claude/local-marketplace"
+      }
     }
   },
   "language": "Japanese",
