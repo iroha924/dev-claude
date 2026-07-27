@@ -1,5 +1,18 @@
 # context-engineering — コンテキスト管理
 
+## コンテキストは希少資源: コンパクション・構造化メモリ・ジャストインタイム取得・subagent
+
+- 出典: [Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)
+- 追加日: 2026-07-28
+- 適用状況: 検討中
+- 未検証注記: anthropic.com はプロキシ 403 で本文を直接取得できず、WebSearch の結果と要約記事に基づく。公開日も未確認。本文入手後に再検証すること
+
+- モデルに渡せるトークンを**希少な戦略資源**として扱い、エージェントの作業セットを小さく高信号に保つ。パターンは 4 つ: コンパクション、構造化メモリ、ジャストインタイム取得、subagent
+- **コンパクション**: メッセージ履歴をモデル自身に要約・圧縮させる。Claude Code では、アーキテクチャ上の決定・未解決のバグ・実装の詳細を残し、冗長なツール出力や過去メッセージを捨てる。圧縮後のコンテキストと直近アクセスした 5 ファイルで継続する
+- コンパクションの勘所は**何を残し何を捨てるかの選択**にある。攻めすぎた圧縮は、微妙だが決定的なコンテキストを失わせる
+- **ジャストインタイム取得**: 事前に全部積まず、望む結果の確率を最大化する「最小の高信号トークン集合」を探索的に見つける
+- **subagent**: 詳細な探索コンテキストを subagent の中に閉じ込め、リードエージェントは結果の統合と分析に集中する。この関心の分離により、複雑なリサーチタスクで単一エージェント構成を大きく上回った
+
 ## Claude 5 世代のコンテキストエンジニアリング: 6 つのシフト
 
 - 出典: [The new rules of context engineering for Claude 5 generation models](https://claude.com/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models)(2026-07-24)

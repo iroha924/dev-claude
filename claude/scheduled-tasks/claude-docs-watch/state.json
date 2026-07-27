@@ -1,11 +1,12 @@
 {
   "dashboard_url": "https://claude.ai/code/artifact/9a789025-46b8-40f3-8942-a33d88fbcd58",
-  "last_checked": "2026-07-27",
+  "last_checked": "2026-07-28",
   "seen": {
     "platform-release-notes": {
       "latest_date": "2026-07-24",
       "seen_on_latest_date": [
         "Claude Opus 5 launched (claude-opus-5, 1M context, 128k output)",
+        "Disabling thinking requires effort high or below (400 at xhigh/max; breaking change from Opus 4.8)",
         "effort ladder low..max; fast-mode removed for Opus 4.7",
         "mid-conversation tool changes beta; server-side fallback default mode beta"
       ]
@@ -19,10 +20,19 @@
         "https://www.anthropic.com/news/economic-futures-research-fund-agenda",
         "https://www.anthropic.com/news/anthropic-economic-index-connector",
         "https://www.anthropic.com/news/rare-disease-research-grants",
-        "https://www.anthropic.com/news/claude-for-teachers"
+        "https://www.anthropic.com/news/claude-for-teachers",
+        "https://www.anthropic.com/news/claude-science-ai-workbench",
+        "https://www.anthropic.com/news/mariano-florentino-long-term-benefit-trust",
+        "https://www.anthropic.com/news/ben-bernanke",
+        "https://www.anthropic.com/news/hard-questions",
+        "https://www.anthropic.com/news/alberta-government-claude-cybersecurity",
+        "https://www.anthropic.com/news/redeploying-fable-5",
+        "https://www.anthropic.com/news/fable-safeguards-jailbreak-framework"
       ],
       "titles": [
-        "Anthropic donates another $20 million to Public First Action"
+        "Anthropic donates another $20 million to Public First Action",
+        "Anthropic commits $10 million to Canadian AI research",
+        "UST brings Claude to physical AI"
       ]
     },
     "anthropic-engineering": {
@@ -32,13 +42,23 @@
         "https://www.anthropic.com/engineering/april-23-postmortem",
         "https://www.anthropic.com/engineering/managed-agents",
         "https://www.anthropic.com/engineering/claude-code-auto-mode",
-        "https://www.anthropic.com/engineering/harness-design-long-running-apps"
+        "https://www.anthropic.com/engineering/harness-design-long-running-apps",
+        "https://www.anthropic.com/engineering/AI-resistant-technical-evaluations",
+        "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
+        "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
       ]
     },
     "claude-blog": {
       "urls": [
         "https://claude.com/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models",
-        "https://claude.com/blog/think-through-hard-problems-in-voice-mode"
+        "https://claude.com/blog/think-through-hard-problems-in-voice-mode",
+        "https://claude.com/blog/a-field-guide-to-claude-fable-finding-your-unknowns",
+        "https://claude.com/blog/claude-model-and-effort-level-in-claude-code",
+        "https://claude.com/blog/cowork-web-mobile",
+        "https://claude.com/blog/bringing-claude-code-and-claude-cowork-to-government",
+        "https://claude.com/blog/working-at-the-frontier-rakuten",
+        "https://claude.com/blog/how-datadog-built-a-universal-machine-tool-for-claude-code",
+        "https://claude.com/blog/code-w-claude-sf-2026-sf"
       ],
       "titles": [
         "Claude models explained: choosing the best model for your use case",
@@ -52,23 +72,12 @@
         "https://www.youtube.com/watch?v=N4efO8viXXo",
         "https://www.youtube.com/watch?v=6amLO7I9xdg",
         "https://www.youtube.com/watch?v=GMIWm5y90xA",
-        "https://www.youtube.com/watch?v=2g8A53SIv3w"
+        "https://www.youtube.com/watch?v=2g8A53SIv3w",
+        "https://www.youtube.com/watch?v=IlqJqcl8ONE"
       ]
     }
   },
   "backlog": [
-    {
-      "url": "https://claude.com/blog/a-field-guide-to-claude-fable-finding-your-unknowns",
-      "topic": "models / agent-design",
-      "attempts": 0,
-      "note": "ユーザー指定のシード記事。claude.com は WebSearch 経由で"
-    },
-    {
-      "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
-      "topic": "context-engineering / agent-design",
-      "attempts": 0,
-      "note": "ユーザー指定のシード記事。anthropic.com は WebSearch 経由で"
-    },
     {
       "url": "https://claude.com/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code",
       "topic": "agent-design / claude-code-features",
@@ -80,32 +89,44 @@
       "topic": "prompting",
       "attempts": 1,
       "note": "Opus 5 の指示の出し方の動画(ユーザー指定)。トランスクリプト・メタデータとも取得失敗(2026-07-27)。WebSearch で解説記事を探す手もある"
+    },
+    {
+      "url": "https://claude.com/blog/how-datadog-built-a-universal-machine-tool-for-claude-code",
+      "topic": "agent-design",
+      "attempts": 0,
+      "note": "2026-07-28 の新着。A 相当だが WebSearch の一行説明しか取れず、knowledge に書ける実体がなかったため backlog に回した"
+    },
+    {
+      "url": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
+      "topic": "agent-design",
+      "attempts": 0,
+      "note": "2026-01-09。2026-07-28 の巡回で未既読と判明。A 相当だがタイトル以上の情報が取れず backlog に回した"
     }
   ],
   "source_health": {
     "platform-release-notes": {
-      "last_success": "2026-07-27",
+      "last_success": "2026-07-28",
       "last_error": null
     },
     "claude-code-releases": {
-      "last_success": "2026-07-27",
-      "last_error": null
+      "last_success": "2026-07-28",
+      "last_error": "mcp__github__list_releases は anthropics/claude-code がセッションのリポジトリスコープ外で拒否。raw の CHANGELOG.md を WebFetch する規定のフォールバックで取得"
     },
     "anthropic-news": {
-      "last_success": "2026-07-27",
+      "last_success": "2026-07-28",
       "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替"
     },
     "anthropic-engineering": {
-      "last_success": "2026-07-27",
+      "last_success": "2026-07-28",
       "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替"
     },
     "claude-blog": {
-      "last_success": "2026-07-27",
+      "last_success": "2026-07-28",
       "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替"
     },
     "youtube-anthropic": {
-      "last_success": "2026-07-27",
-      "last_error": "直接取得・RSS とも 403(プロキシ)。WebSearch 経由で代替"
+      "last_success": "2026-07-28",
+      "last_error": "直接取得・RSS とも 403(プロキシ)。WebSearch 経由で代替。検索結果に第三者チャンネルの動画が多く混ざるため、公式チャンネルのものだけを採る"
     },
     "dashboard": {
       "last_success": "2026-07-27",

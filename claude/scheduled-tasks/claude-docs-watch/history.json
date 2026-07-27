@@ -26,6 +26,158 @@
           "note": "knowledge/context-engineering.md に反映"
         }
       ]
+    },
+    {
+      "date": "2026-07-28",
+      "items": [
+        {
+          "title": "Opus 5: thinking の無効化はエフォート high 以下でのみ可(xhigh / max では 400)",
+          "url": "https://platform.claude.com/docs/en/about-claude/models/whats-new-opus-5",
+          "source": "platform-release-notes",
+          "triage": "A",
+          "note": "2026-07-24 付エントリのうち前回未処理だった 1 件。Opus 4.8 からの破壊的変更。knowledge/models.md の既存項目を更新(プロンプトキャッシュ最小長 512、fast mode の提供面、モデル挙動差も同時に追記)"
+        },
+        {
+          "title": "Claude Code effort level and model selection",
+          "url": "https://claude.com/blog/claude-model-and-effort-level-in-claude-code",
+          "source": "claude-blog",
+          "triage": "A",
+          "note": "2026-07-07。モデル(重みの切替)とエフォート(働く量)の分離。knowledge/models.md に新項目。本文未取得のため未検証注記あり"
+        },
+        {
+          "title": "Effective context engineering for AI agents",
+          "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+          "source": "backlog",
+          "triage": "A",
+          "note": "バックログ消化。コンパクション/構造化メモリ/ジャストインタイム取得/subagent の 4 パターン。knowledge/context-engineering.md に追記。本文未取得のため未検証注記あり"
+        },
+        {
+          "title": "A field guide to Claude Fable 5: Finding your unknowns",
+          "url": "https://claude.com/blog/a-field-guide-to-claude-fable-finding-your-unknowns",
+          "source": "backlog",
+          "triage": "A",
+          "note": "バックログ消化。未知の明確化がボトルネック、モデルに面接させる、参照物はソースコードが最良。knowledge/prompting.md に追記。本文未取得のため未検証注記あり"
+        },
+        {
+          "title": "How Datadog built a universal machine tool for Claude Code",
+          "url": "https://claude.com/blog/how-datadog-built-a-universal-machine-tool-for-claude-code",
+          "source": "claude-blog",
+          "triage": "A",
+          "note": "2026-07-21。A 相当だが WebSearch の一行説明しか取れず、出典に書かれていないことを書かないため knowledge には落とさず backlog に登録した"
+        },
+        {
+          "title": "Demystifying evals for AI agents",
+          "url": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
+          "source": "anthropic-engineering",
+          "triage": "A",
+          "note": "2026-01-09。初期ベースラインが取りこぼしていた既存記事。タイトル以上の情報が取れず backlog に登録した"
+        },
+        {
+          "title": "Designing AI resistant technical evaluations",
+          "url": "https://www.anthropic.com/engineering/AI-resistant-technical-evaluations",
+          "source": "anthropic-engineering",
+          "triage": "B",
+          "note": "2026-01-21。技術面接の設計であり本リポジトリの開発プラクティスには関係しない"
+        },
+        {
+          "title": "Claude Science, an AI workbench for scientists",
+          "url": "https://www.anthropic.com/news/claude-science-ai-workbench",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-06-30 頃(日付は二次情報で未確認)。製品発表"
+        },
+        {
+          "title": "Redeploying Claude Fable 5",
+          "url": "https://www.anthropic.com/news/redeploying-fable-5",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "日付未確認。モデル提供状況の告知"
+        },
+        {
+          "title": "More details on Fable 5's cyber safeguards and our jailbreak framework",
+          "url": "https://www.anthropic.com/news/fable-safeguards-jailbreak-framework",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "日付未確認。安全性フレームワークの説明"
+        },
+        {
+          "title": "Government of Alberta uses Claude to find and fix cybersecurity vulnerabilities",
+          "url": "https://www.anthropic.com/news/alberta-government-claude-cybersecurity",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "日付未確認。導入事例"
+        },
+        {
+          "title": "Ben Bernanke appointed to Anthropic's Long-Term Benefit Trust",
+          "url": "https://www.anthropic.com/news/ben-bernanke",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-07-09。ガバナンス"
+        },
+        {
+          "title": "Mariano-Florentino Cuellar appointed to Anthropic's Long-Term Benefit Trust",
+          "url": "https://www.anthropic.com/news/mariano-florentino-long-term-benefit-trust",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "日付未確認。ガバナンス"
+        },
+        {
+          "title": "Inviting hard questions",
+          "url": "https://www.anthropic.com/news/hard-questions",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-07-09"
+        },
+        {
+          "title": "Anthropic commits $10 million to Canadian AI research",
+          "url": "",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-07-14。URL が確認できず titles 側に記録"
+        },
+        {
+          "title": "UST brings Claude to physical AI",
+          "url": "",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-07-09。導入事例。URL が確認できず titles 側に記録"
+        },
+        {
+          "title": "Claude Cowork on web and mobile: hand off work anywhere",
+          "url": "https://claude.com/blog/cowork-web-mobile",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "2026-07-07。製品発表"
+        },
+        {
+          "title": "Bringing Claude Code and Claude Cowork to government",
+          "url": "https://claude.com/blog/bringing-claude-code-and-claude-cowork-to-government",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "2026-07-07。提供範囲の告知"
+        },
+        {
+          "title": "How Rakuten builds agents overnight with Claude Fable 5",
+          "url": "https://claude.com/blog/working-at-the-frontier-rakuten",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "2026-07-20。導入事例"
+        },
+        {
+          "title": "Code w/ Claude SF 2026: Building on the AI exponential",
+          "url": "https://claude.com/blog/code-w-claude-sf-2026-sf",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "日付未確認。イベントレポート"
+        },
+        {
+          "title": "How we Claude Code",
+          "url": "https://www.youtube.com/watch?v=IlqJqcl8ONE",
+          "source": "youtube-anthropic",
+          "triage": "B",
+          "note": "2026-05-23。公式チャンネル。トランスクリプト未取得のためタイトルのみで B"
+        }
+      ]
     }
   ],
   "proposals": [],

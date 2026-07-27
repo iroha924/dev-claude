@@ -2,12 +2,30 @@
 
 ## Claude Opus 5 リリース(2026-07-24)
 
-- 出典: [Claude Platform release notes](https://platform.claude.com/docs/en/release-notes/overview)(2026-07-24)
-- 追加日: 2026-07-27
+- 出典: [Claude Platform release notes](https://platform.claude.com/docs/en/release-notes/overview)(2026-07-24) / [What's new in Claude Opus 5](https://platform.claude.com/docs/en/about-claude/models/whats-new-opus-5)(2026-07-24)
+- 追加日: 2026-07-27(2026-07-28 に破壊的変更とモデル挙動差を追記)
 - 適用状況: 検討中(リポジトリ内のモデル名参照の陳腐化確認は週次監査の対象)
 
-- `claude-opus-5`: 1M コンテキスト、128k 出力、$5/$25 per MTok
-- エフォートラダーは low〜max
-- fast mode は Opus 4.7 から削除され、Opus 5 / 4.8 が対象($10/$50 per MTok)
+- `claude-opus-5`: 1M コンテキスト(既定かつ最大。小容量バリアントなし)、128k 出力、$5/$25 per MTok
+- thinking が既定でオン。Opus 4.8 では `thinking: {"type": "adaptive"}` を明示しない限りオフだった。thinking も `max_tokens` を食うので、4.8 で thinking なしに回していたワークロードは `max_tokens` を見直す
+- **破壊的変更**: `thinking: {"type": "disabled"}` はエフォート `high` 以下でのみ受理される。`xhigh` / `max` と併用すると 400 エラー。Opus 4.8 ではエフォートと独立だった。移行時は「thinking を切って effort を high 以下にする」か「effort を保って `thinking` フィールドを外す」かのどちらかを選ぶ
+- thinking を切ると、`tool_use` ブロックの代わりにツール呼び出しをテキスト出力に書く・内部 XML タグが可視応答に混じる、といった劣化が時折起きる。公式の推奨は「thinking は入れたまま、コストはエフォートで下げる」
+- エフォートラダーは low〜max、既定は `high`。Opus 5 は追加エフォートを結果に変換する効率が過去の Opus より高い。`xhigh` / `max` で回すときは思考とツール呼び出しの余地を残すため `max_tokens` を大きく取る
+- プロンプトキャッシュの最小長が 1,024 → 512 トークンに低下(Opus 4.8 比)
+- fast mode は Opus 4.7 から削除され、Opus 5 / 4.8 が対象($10/$50 per MTok)。Opus 5 の fast mode は Claude API のみで、Bedrock / Google Cloud / Foundry では未提供
 - 会話途中のツール変更(mid-conversation tool changes)がベータ
+- モデル挙動の差: 既定の応答と成果物が長め、エージェントセッションで進捗を頻繁に述べる、subagent への委任が積極的、**指示しなくても自己検証する**。旧モデル向けに書いた「最後に検証ステップを入れよ」「subagent で検証させよ」の類は過剰検証を招くので外す
 - Legacy Workbench は 2026-08-17 でアクセス終了。実験的 prompt tools API も同日廃止
+
+## Claude Code でのモデルとエフォートの選び分け
+
+- 出典: [Claude Code effort level and model selection](https://claude.com/blog/claude-model-and-effort-level-in-claude-code)(2026-07-07)
+- 追加日: 2026-07-28
+- 適用状況: 見送り(モデル固有の運用勘所であり、モデル非依存に翻訳できない。rules には落とさずここに留める)
+- 未検証注記: claude.com はプロキシ 403 で本文を直接取得できず、WebSearch の結果と要約記事に基づく。本文入手後に再検証すること
+
+- モデルとエフォートは別の軸。**モデル**はどの重みが答えるかを切り替え、**エフォート**はその重みが応答を返すまでにどれだけ働くか(読むファイル数、走らせるテスト、検証、ツールループ)を制御する
+- 大半のタスクは既定のエフォートでよい。既定は「多くの人がそのタスクに使いたいと思う量」にスケールする設計で、エフォートは徹底さか速さに強い選好があるときの手動オーバーライドとして意図的に選ぶもの
+- 下げるのは「自分の評価セットで品質が落ちないと実測できたとき」だけ。勘で下げない
+- Claude が誤った答えを返したとき、最初に触るべきはつまみではなく**渡したコンテキスト**
+- ※ 記事中の具体的な推奨エフォート値は Opus 4.8 / 4.7 世代を対象にしている。Opus 5 は既定 `high` で、追加エフォートを結果に変換する効率自体が変わっているため、そのまま持ち越さない
