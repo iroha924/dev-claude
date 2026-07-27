@@ -48,10 +48,11 @@ split_segments() {
   # コマンドは ENVIRON 経由で渡す (awk -v は値内のエスケープを解釈してしまう)。
   TS_INPUT="$1" awk '
   BEGIN {
-    s = ENVIRON["TS_INPUT"]; n = length(s); q = ""; ntop = 0;
+    s = ENVIRON["TS_INPUT"]; n = length(s); q = ""; ntop = 0; prev = "";
     SQ = sprintf("%c", 39); DQ = sprintf("%c", 34); BS = sprintf("%c", 92); BQ = sprintf("%c", 96);
     for (i = 1; i <= n; i++) {
       c = substr(s, i, 1); nx = substr(s, i + 1, 1);
+      pv = prev; prev = c;
       # 単一引用符の内側は完全に literal
       if (q == SQ) { printf "%s", c; if (c == SQ) q = ""; continue }
       # 二重引用符の内側でもバックスラッシュエスケープは効く
@@ -70,6 +71,33 @@ split_segments() {
       if (q != "") { printf "%s", c; if (c == q) q = ""; continue }
       if (c == BS) { if (nx == "\n") printf " "; else printf "%s%s", c, nx; i++; continue }
       if (c == SQ || c == DQ) { q = c; printf "%s", c; continue }
+      # シェルコメント。# が語頭にあるときだけ (foo#bar は語の一部)
+      if (c == "#" && (i == 1 || pv == " " || pv == "\t" || pv == "\n" || pv == ";" || pv == "|" || pv == "&")) {
+        while (i <= n && substr(s, i, 1) != "\n") i++;
+        printf "\n"; prev = "\n"; continue
+      }
+      # ヒアドキュメント本体は実行されるコマンドではないので丸ごと読み飛ばす。
+      # <<< (here-string) は引数なので対象外。
+      if (c == "<" && nx == "<" && substr(s, i + 2, 1) != "<" && pv != "<") {
+        j = i + 2;
+        if (substr(s, j, 1) == "-") j++;
+        while (j <= n && (substr(s, j, 1) == " " || substr(s, j, 1) == "\t")) j++;
+        dq = substr(s, j, 1); delim = "";
+        if (dq == SQ || dq == DQ) {
+          j++;
+          while (j <= n && substr(s, j, 1) != dq) { delim = delim substr(s, j, 1); j++ }
+          j++;
+        } else {
+          while (j <= n && substr(s, j, 1) ~ /[A-Za-z0-9_]/) { delim = delim substr(s, j, 1); j++ }
+        }
+        if (delim != "") {
+          # 区切り行の次までスキップする
+          rest = substr(s, j);
+          pos = index(rest, "\n" delim);
+          if (pos > 0) { i = j + pos + length(delim) - 1 } else { i = n }
+          printf "\n"; prev = "\n"; continue
+        }
+      }
       if (c == ";" || c == "|" || c == "&" || c == "(" || c == ")" || c == "\n") { printf "\n"; continue }
       printf "%s", c;
     }
@@ -191,6 +219,24 @@ is_hook_skip_flag() {
   return 1
 }
 
+# 短縮フラグの束ね (-an) に commit の -n (--no-verify) が含まれるか。
+# -u / -m / -F / -c / -C は値を取り、以降の文字は値なので走査を打ち切る
+# (git commit -uno の "no" は --untracked-files=no の値であって -n ではない)。
+short_bundle_has_n() {
+  local a="$1" k ch
+  case "$a" in -[a-zA-Z]*) ;; *) return 1 ;; esac
+  for ((k = 1; k < ${#a}; k++)); do
+    ch="${a:k:1}"
+    case "$ch" in
+      n) return 0 ;;
+      u|m|F|c|C) return 1 ;;
+      [a-zA-Z]) ;;
+      *) return 1 ;;
+    esac
+  done
+  return 1
+}
+
 block_hooks_path() {
   cat >&2 <<EOF
 ブロックしました: core.hooksPath の上書きは禁止です。
@@ -291,8 +337,18 @@ scan_segment() {
 # トークン列に git と hook スキップフラグが両方あればブロックする粗い判定。
 # パーサが構造を理解できなかったときの最後の砦。
 backstop_block() {
-  local has_git=0 has_skip=0 has_push=0 force_hit="" x
+  local has_git=0 has_skip=0 has_push=0 force_hit="" x k after_commit=0
   read_tokens "$1"
+  # git commit より後ろに短縮形の -n があれば hook スキップ。
+  # ラッパー自身の -n (watch -n 1 / xargs -n 1) を拾わないよう位置で判定する
+  for ((k = 0; k < ${#TOKENS[@]}; k++)); do
+    if [ "$after_commit" -eq 1 ] && short_bundle_has_n "${TOKENS[$k]}"; then has_skip=1; fi
+    case "${TOKENS[$k]}" in
+      commit) [ "$has_git" -eq 1 ] && after_commit=1 ;;
+      git|*/git) has_git=1 ;;
+    esac
+  done
+  has_git=0
   for x in ${TOKENS[@]+"${TOKENS[@]}"}; do
     case "$x" in
       git|*/git) has_git=1 ;;
@@ -321,7 +377,7 @@ analyze() {
   # (打ち切りが hook スキップ禁止の抜け穴になってはいけない)。
   if [ "$depth" -gt 3 ]; then backstop_block "$cmd"; return 0; fi
 
-  local RAW_SEG t i k m tok spec valopts npos o SUB a av rest force_reason
+  local RAW_SEG t i k m idx tok spec valopts npos o SUB a av rest env_alias force_reason
   while IFS= read -r RAW_SEG; do
     [ -z "${RAW_SEG// }" ] && continue
     read_tokens "$RAW_SEG"
@@ -437,6 +493,32 @@ analyze() {
     # 危険なフラグが alias の定義側に隠れていると ARGS には現れないため、
     # git の設定を引いて中身を解析する。読み取りのみ・失敗は無視。
     # (cwd の設定を見るので git -C で別リポジトリを指した場合は取りこぼす)
+    # 環境変数で注入された alias 定義 (GIT_CONFIG_KEY_n / GIT_CONFIG_VALUE_n)。
+    # フック自身の環境には無いので git config では引けない。トークンから組み立てる
+    if [ -z "${av:-}" ]; then
+      for ((k = 0; k < ${#TOKENS[@]}; k++)); do
+        case "${TOKENS[$k]}" in
+          GIT_CONFIG_KEY_*=alias."$SUB")
+            idx="${TOKENS[$k]#GIT_CONFIG_KEY_}"; idx="${idx%%=*}"
+            for ((m = 0; m < ${#TOKENS[@]}; m++)); do
+              case "${TOKENS[$m]}" in
+                "GIT_CONFIG_VALUE_${idx}="*) env_alias="${TOKENS[$m]#*=}" ;;
+              esac
+            done ;;
+        esac
+      done
+    fi
+    if [ -n "${env_alias:-}" ]; then
+      rest=""
+      for ((m = i + 1; m < ${#ARGS[@]}; m++)); do rest="$rest ${ARGS[$m]}"; done
+      if [ "${env_alias:0:1}" = "!" ]; then
+        analyze "${env_alias:1}$rest" $((depth + 1))
+      else
+        analyze "git $env_alias$rest" $((depth + 1))
+      fi
+      env_alias=""
+    fi
+
     if [ "$depth" -lt 3 ]; then
       av="$(git config --get "alias.$SUB" 2>/dev/null || true)"
       if [ -n "$av" ]; then
@@ -488,7 +570,7 @@ analyze() {
       if is_hook_skip_flag "$a"; then block_no_verify; fi
       # -n は commit のオプションとして現れたときだけ --no-verify を意味する。
       # サブコマンドより前 (nice -n 10 / xargs -n 1 のようなラッパーの引数) は対象外
-      if [ "$SUB" = commit ] && [ "$k" -gt "$i" ] && [[ "$a" =~ ^-[a-zA-Z]*n[a-zA-Z]*$ ]]; then
+      if [ "$SUB" = commit ] && [ "$k" -gt "$i" ] && short_bundle_has_n "$a"; then
         block_no_verify
       fi
     done
@@ -561,8 +643,10 @@ case "$TOOL" in
     # (git status && npm test -- --no-verify のような正当な組合せは、パーサが
     #  git を認識するのでここに来ない)。
     # セグメント単位の判定は analyze の中で済んでいる。
-    # ここはセグメントに分解できなかった場合の保険
-    if [ "$GIT_SEEN" -eq 0 ]; then backstop_block "$COMMAND"; fi
+    # ここはセグメントに分解できなかった場合の保険。
+    # 生のコマンドではなく分割後のテキストを見る (コメントやヒアドキュメント本体は
+    # 実行されないので、そこに書かれた文字列でブロックしてはいけない)
+    if [ "$GIT_SEEN" -eq 0 ]; then backstop_block "$(split_segments "$COMMAND")"; fi
 
     if [ -n "$SECRET_HITS" ]; then
       REASONS+=("シークレット (${SECRET_HITS}) がコマンドの引数に含まれています。内容を出力・送信しないか確認してください。")

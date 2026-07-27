@@ -239,6 +239,18 @@ CASES = [
     ('BLOCK', 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git commit -m test'),
     ('PASS', 'msg=hello; git commit -m "$msg"'),
     ('PASS', 'git status; ls -la'),
+    ('BLOCK', 'watch -n 1 git commit -n -m x'),
+    ('BLOCK', 'strace git commit -n -m x'),
+    ('PASS', 'git status # --no-verify'),
+    ('PASS', "cat <<'EOF'\ngit commit --no-verify\nEOF"),
+    ('PASS', 'cat <<EOF\ngit push --force origin main\nEOF'),
+    ('PASS', 'cat <<-EOF\ngit commit --no-verify\nEOF'),
+    ('PASS', 'git commit -uno --dry-run'),
+    ('PASS', 'git commit -unormal --dry-run'),
+    ('ASK', "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=alias.yolo GIT_CONFIG_VALUE_0='push --force origin main' git yolo"),
+    ('BLOCK', "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=alias.nv GIT_CONFIG_VALUE_0='commit --no-verify' git nv"),
+    ('BLOCK', 'git commit -an -m x'),
+    ('PASS', "echo '# --no-verify is bad'"),
 ]
 
 
