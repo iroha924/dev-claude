@@ -19,11 +19,10 @@
 ## 未知(unknowns)を潰すのがプロンプトの主戦場になった
 
 - 出典: [A field guide to Claude Fable 5: Finding your unknowns](https://claude.com/blog/a-field-guide-to-claude-fable-finding-your-unknowns)(2026-07-06)
-- 追加日: 2026-07-28
+- 追加日: 2026-07-28(同日に一次ソースで再検証。unknowns の 4 分類とプロンプト例の原文を追記)
 - 適用状況: 検討中
-- 未検証注記: claude.com はプロキシ 403 で本文を直接取得できず、WebSearch の結果に基づく。本文入手後に再検証すること
 
 - Fable は「成果物の質を縛るボトルネックが、モデルの能力ではなく**利用者が未知を明確化できるかどうか**になった最初のモデル」と位置づけられている
-- 「未知(unknowns)」とは、依頼者の頭の中(地図)と実際に必要なもの(現地)の差分。未知に当たったモデルは、依頼者が何を望むかの最善の推測に基づいて決めるしかない
-- **モデルに面接させる**: 問題のコンテキストを与えたうえで質問を誘導する。プロンプト例「曖昧な点について一問ずつ私に面接せよ。私の答えがアーキテクチャを変えるような質問を優先せよ」
-- **参照物を渡す**: 最良の参照物はソースコード。ある実装方式のライブラリや気に入ったデザインコンポーネントがあるなら、**言語が違っていても**そのフォルダを指して「何を見るか」を伝える
+- 「未知(unknowns)」は 4 つに分類される: **Known Knowns**(プロンプトで伝えた内容) / **Known Unknowns**(未解決だが認識している) / **Unknown Knowns**(自明すぎて書かないが、見れば分かる) / **Unknown Unknowns**(まったく考慮していない)。未知に当たったモデルは、依頼者が何を望むかの最善の推測で決めるしかない
+- **モデルに面接させる**: 問題のコンテキストを与えたうえで質問を誘導する。原文のプロンプト例は "Interview me one question at a time about anything ambiguous, prioritize questions where my answer would change the architecture"
+- **参照物を渡す**: 最良の参照物はソースコード。**言語が違っていても**フォルダを指して何を見るかを伝える。原文の例は "This Rust crate in vendor/rate-limiter implements the exact backoff behavior I want. Read it and reimplement the same semantics in our TypeScript API client"。スクリーンショットより情報量が多い
