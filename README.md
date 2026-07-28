@@ -62,14 +62,15 @@ knowledge/             公式情報ウォッチが蓄積するベストプラク
 
 `skills` だけディレクトリ単位で張らないのは、`~/.claude/skills` に外部インストールのスキルが同居するため。`hallmark`（`nutlope/hallmark` を `~/.agents/skills/` へインストールしたもの）は `.skill-lock.json` の hash 管理下にあり、ディレクトリごと置き換えると巻き込んでしまう。
 
-`local-marketplace/` は symlink しない。`settings.json` の `extraKnownMarketplaces.local` が `source: github` でこのリポジトリ自体を指しており、Claude Code が clone して読むのでローカルのパスに依存しない。
+`local-marketplace/` は symlink しない。`settings.json` の `extraKnownMarketplaces.ts7` が `source: github` でこのリポジトリ自体を指しており、Claude Code が clone して読むのでローカルのパスに依存しない。
+
+カタログ本体は**リポジトリ直下の `.claude-plugin/marketplace.json`** に置く。`github` の marketplace ソースはそこしか見ないため（`path` は `git-subdir` プラグインソース用のフィールドで、marketplace ソースには効かない）、別の場所に置くと clone は成功するのに cache-miss になる。`claude/local-marketplace/` にはプラグインの実体だけを置き、カタログからは `./claude/local-marketplace/plugins/<name>` とリポジトリルート基準で参照する。
 
 ```json
-"local": {
+"ts7": {
   "source": {
     "source": "github",
-    "repo": "iroha924/hir4ta-developer",
-    "path": "claude/local-marketplace/.claude-plugin/marketplace.json"
+    "repo": "iroha924/hir4ta-developer"
   }
 }
 ```

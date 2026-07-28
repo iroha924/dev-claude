@@ -107,8 +107,7 @@
     "context7-plugin@context7-marketplace": true,
     "code-review@claude-plugins-official": true,
     "iroha@iroha": true,
-    "typescript-native-lsp@local": true,
-    "typescript-lsp@claude-plugins-official": false
+    "typescript-native-lsp@ts7": true
   },
   "extraKnownMarketplaces": {
     "claude-community": {
@@ -124,7 +123,7 @@
         "repo": "iroha924/iroha"
       }
     },
-    "local": {
+    "ts7": {
       "source": {
         "source": "github",
         "repo": "iroha924/hir4ta-developer"

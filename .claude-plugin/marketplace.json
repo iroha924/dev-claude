@@ -1,6 +1,6 @@
 {
-  "name": "local",
-  "description": "Locally authored plugins for this machine.",
+  "name": "ts7",
+  "description": "TypeScript 7 tooling for Claude Code.",
   "owner": {
     "name": "shunichi"
   },
