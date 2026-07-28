@@ -227,6 +227,60 @@
           "note": "日付未確認の常設ページ。初期ベースラインが取りこぼしていたガバナンス説明"
         }
       ]
+    },
+    {
+      "date": "2026-07-29",
+      "items": [
+        {
+          "title": "MCP 2026-07-28 仕様: ステートレスな request/response へ",
+          "url": "https://claude.com/blog/bringing-mcp-2026-07-28-to-claude",
+          "source": "claude-blog",
+          "triage": "A",
+          "note": "2026-07-28。ハンドシェイクと Mcp-Session-Id を廃止、MRTR・ヘッダルーティング・キャッシュ可能な list、拡張フレームワーク正式化(Apps / Tasks / EMA)、DCR 非推奨→CIMD。knowledge/agent-design.md に追記。claude.com 側は 403 で未取得だが、一次ソース blog.modelcontextprotocol.io の本文は WebFetch で取得済み"
+        },
+        {
+          "title": "Loop engineering: Getting started with loops",
+          "url": "https://claude.com/blog/getting-started-with-loops",
+          "source": "claude-blog",
+          "triage": "A",
+          "note": "2026-07-07。/goal・/loop・Stop フックの使い分け、7 日失効、ジッタ、スケジュール発火が呼べるスキルの制限。knowledge/claude-code-features.md に追記。ブログ本文は 403 で未取得のため、要点は code.claude.com の goal.md / scheduled-tasks.md(WebFetch 済み)から書いた"
+        },
+        {
+          "title": "Claude Code now supports artifacts",
+          "url": "https://claude.com/blog/artifacts-in-claude-code",
+          "source": "claude-blog",
+          "triage": "A",
+          "note": "2026-06-21(日付は二次情報)。初期ベースラインの取りこぼし。CSP・バックエンドなし・単一ページ・16 MiB、別セッションからの更新には URL が必須、MCP コネクタは閲覧者アカウントで実行。knowledge/claude-code-features.md に追記。要点は code.claude.com/docs/en/artifacts(WebFetch 済み)から"
+        },
+        {
+          "title": "Preparing your security program for AI-accelerated offense",
+          "url": "https://claude.com/blog/preparing-your-security-program-for-ai-accelerated-offense",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "2026-04-10。初期ベースラインの取りこぼし。Project Glasswing などセキュリティ組織向けの話で、本リポジトリの開発プラクティスには関係しない"
+        },
+        {
+          "title": "How Anthropic enables self-service data analytics with Claude",
+          "url": "https://claude.com/blog/how-anthropic-enables-self-service-data-analytics-with-claude",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "2026-06-03。初期ベースラインの取りこぼし。社内データ分析の事例"
+        },
+        {
+          "title": "Demystifying evals for AI agents",
+          "url": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
+          "source": "backlog",
+          "triage": "A",
+          "note": "バックログ消化(2026-01-09)。結果を採点し経路は採点しない、transcript を必ず読む、肯定・否定の両方を問題集合に入れる、task/trial/harness/grader/suite の分解。knowledge/agent-design.md に追記。本文未取得のため未検証注記あり"
+        },
+        {
+          "title": "UST is bringing Claude to physical AI の URL を確定",
+          "url": "https://www.anthropic.com/news/ust-claude",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "新着ではなく帳簿の補正。2026-07-28 に URL 未確認で titles 側に記録した記事の URL が今回判明したため urls に追加した(titles 側の記録は保険として残す)。同様に claude-models-explained も URL を確定して追加"
+        }
+      ]
     }
   ],
   "proposals": [

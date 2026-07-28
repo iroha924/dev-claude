@@ -85,3 +85,34 @@
 - コードブロック内のコメントは保持される。Read ツールで直接開けば人間には見える
 - ルール本文を短く保ったまま、由来・出典・過去の失敗を残せる
 - auto memory の `MEMORY.md` でも、frontmatter と HTML コメントは 200 行 / 25KB の上限計算から除外される(v2.1.211 以降)
+
+## セッションを回し続ける 3 機構(`/goal` / `/loop` / Stop フック)は「次のターンを何が起動するか」で選ぶ(2026-07-29)
+
+- 出典: [Loop engineering: Getting started with loops](https://claude.com/blog/getting-started-with-loops)(2026-07-07)、[Keep Claude working toward a goal](https://code.claude.com/docs/en/goal)(取得日 2026-07-29)、[Run prompts on a schedule](https://code.claude.com/docs/en/scheduled-tasks)(取得日 2026-07-29)
+- 追加日: 2026-07-29
+- 適用状況: 見送り(いずれもセッション内の対話機構で、本リポジトリが持つ cloud Routines 由来の日次/週次タスクとは別レイヤー。反映先となるルール・設定がない)
+- 未検証注記: ブログ本文は claude.com がプロキシ 403 のため未取得。以下の要点は WebFetch できた code.claude.com の一次ドキュメントから書いている。ブログ側にしかない主張は含めていない
+
+- 3 機構の違いは**次のターンの起動条件**にある。`/goal` は前のターンが終わったとき、`/loop` は時間間隔が経過したとき、Stop フックは前のターンが終わったとき。停止条件は順に「評価モデルが条件成立と判定」「人が止めるか Claude が完了と判断」「自前のスクリプトまたはプロンプトの判断」
+- `/goal` はセッションスコープのプロンプトベース Stop フックのラッパー。毎ターン後に **small fast model(既定 Haiku)**が条件成立を yes/no と一行理由で返す。評価器は**ツールを呼ばない**ので、会話に現れていない事実は判定できない。条件は「Claude 自身の出力で証明できる形」で書く必要がある(例: `npm test` が exit 0)
+- 良い完了条件の要素は「測定可能な終状態が 1 つ」「証明方法の明記」「途中で変えてはいけない制約」。条件は 4,000 文字まで。暴走を止めるには `or stop after 20 turns` のようにターン/時間の節を条件に含める
+- `/goal` は権限を変えない。無人で回すなら auto mode と組み合わせる。`disableAllHooks` / `allowManagedHooksOnly` の環境では使えない(理由が表示される)
+- `/loop` は間隔を省くと Claude が毎回 1 分〜1 時間の範囲で次の遅延を選ぶ。`.claude/loop.md`(プロジェクト)または `~/.claude/loop.md`(ユーザー)で既定プロンプトを差し替えられる。上限 25,000 バイト
+- セッションスコープのスケジュールタスクは**作成から 7 日で自動失効**し、新しい会話を始めると消える。取りこぼした発火の catch-up はない。永続的な自動実行が要るなら Routines(Anthropic 管理基盤、最小間隔 1 時間、ローカルファイルなし)/ Desktop scheduled tasks(自マシン、最小 1 分)/ GitHub Actions を使う
+- 発火時刻には**ジッタ**が入る。定期タスクは最大 30 分遅れ(1 時間未満の間隔なら間隔の半分まで)、`:00` `:30` の単発は最大 90 秒早い。オフセットはタスク ID から決まるので同じタスクは常に同じずれ方をする。正確さが要るなら `:00` `:30` を避けた分を選ぶ
+- v2.1.196 以降、スケジュール発火が実行できるのは **Claude が自分で呼べるスキルだけ**。`disable-model-invocation: true` のスキル(`/verify` `/code-review` を含む)、組み込みコマンド、`skillOverrides` や deny ルールで隠されたスキル、MCP プロンプトはプレーンテキストとして届くだけで実行されない
+
+## Artifacts はバックエンドを持たない 1 ページで、CSP と 16 MiB の制約下で全再生成する(2026-07-29)
+
+- 出典: [Claude Code now supports artifacts](https://claude.com/blog/artifacts-in-claude-code)(2026-06-21)、[Share session output as artifacts](https://code.claude.com/docs/en/artifacts)(取得日 2026-07-29)
+- 追加日: 2026-07-29
+- 適用状況: 反映済み (`claude/scheduled-tasks/claude-docs-watch/references/dashboard.md` のダッシュボード仕様)
+- 未検証注記: ブログ本文は claude.com がプロキシ 403 のため未取得。公開日 2026-06-21 は二次情報(WinBuzzer / VentureBeat)による。要点は WebFetch できた code.claude.com の一次ドキュメントから書いている
+
+- Artifact は claude.ai 上のプライベート URL に公開される**自己完結した 1 ページ**。同じ URL に再 publish すると版が積まれ、開いている人の画面がその場で更新される
+- 制約は 4 つ: (1) 厳格な CSP により**外部ホストへの一切のリクエストが不可**(スクリプト・CSS・フォント・画像・fetch/XHR/WebSocket)。CSS と JS はインライン、画像は data URI にする、(2) バックエンドなし。フォーム入力を保存できず、閲覧者を認証できない、(3) 単一ページ。相対リンクは解決しないのでページ内アンカーを使う、(4) レンダリング後 **16 MiB 以下**。publish がサイズで失敗する原因はたいてい埋め込みラスタ画像
+- 別セッションから既存 Artifact を更新するには **URL を渡す必要がある**。URL なしだと必ず新しい Artifact が作られる
+- 例外的に外部データを取れるのは **MCP コネクタ呼び出し**のみ(v2.1.209 以降)。呼び出しは**閲覧者のアカウント**で走るため、同じページでも人によって見えるデータが違う。コネクタを使う Artifact は**どのプランでも公開リンクにできない**。ローカル MCP サーバー(`.mcp.json` 等)はページ構築時にしか使えない
+- トークン費用は通常の応答と同じく出力トークン。インライン CSS / 対話用 JS / data URI 画像が主因なので、図は SVG か HTML+CSS を優先し、不要な対話性を省き、大きなデータは要約する
+- 利用条件は Pro/Max/Team/Enterprise かつ `/login` 済みの claude.ai アカウント接続かつ Anthropic API プロバイダ。API キー・ゲートウェイトークン・クラウドプロバイダ資格情報のセッションでは publish できない。**Agent SDK / GitHub Action / MCP サーバー文脈では既定で無効**
+- v2.1.182 以降、Artifact 生成時には組み込みのデザインスキルが適用され、プロジェクトに既存のデザインシステム(CLAUDE.md 等に書かれた色・タイポグラフィ・スペーシング)があればそちらが優先される

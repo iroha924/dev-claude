@@ -54,3 +54,32 @@
 - Courier(2024、分散キューイング。1 年かけて手作業。課題は相互作用の検証可能性) → BitsEvolve(2025-09、進化的最適化。ボトルネックはフィードバックループ) → Helix(Kafka 互換ストリーミング。Claude Code が大部分を数日で構築したが本番化には追加工数) を経て到達している。最初から 1 つの汎用ツールを設計したわけではない
 - 採用率: **Datadog のエンジニア全員**が本番コードに AI コーディングツールを使っており、Claude Code が少なくとも 3 分の 2 を占める
 - 使い方の分類: 標的変更(バグ修正・最適化)、大規模リファクタリング(protobuf パーサ再実装など)、大部分の置き換え(シーディングアルゴリズムの新実装)、システム全体の構築(MongoDB から Postgres への移行など)
+
+## MCP 2026-07-28 仕様: セッションを捨ててステートレスな request/response になる(2026-07-29)
+
+- 出典: [The 2026-07-28 Specification](https://blog.modelcontextprotocol.io/posts/2026-07-28/)(2026-07-28)、[MCP 2026-07-28 spec: stateless core, coming to Claude](https://claude.com/blog/bringing-mcp-2026-07-28-to-claude)
+- 追加日: 2026-07-29
+- 適用状況: 見送り(本リポジトリは MCP サーバーを実装しておらず、GitHub MCP を利用する側。仕様移行はクライアントと SDK 側で吸収される。`claude/rules/ai-agent-security.md` の MCP 節は「出力を untrusted として扱う」「`.mcp.json` に secret を直書きしない」という仕様非依存の規律なので影響を受けない)
+- 未検証注記: 一次ソースである blog.modelcontextprotocol.io は WebFetch で本文取得済み。claude.com 側の告知記事はプロキシ 403 のため未取得で、Claude への適用時期など claude.com にしかない記述は含めていない
+
+- 双方向ステートフルから **request/response のステートレス**へ。`initialize` / `initialized` のハンドシェイクと `Mcp-Session-Id` ヘッダが廃止され、各リクエストがプロトコルバージョン・クライアント識別・capabilities を自分で名乗る。結果としてサーバーを serverless / edge に置ける
+- `Mcp-Method` / `Mcp-Name` ヘッダによる**ヘッダベースのルーティング**。ゲートウェイやロードバランサが JSON 本体を解析せずに振り分けられる
+- サーバー起点のリクエスト(常時オープンなストリームが前提だった)は **Multi Round-Trip Requests (MRTR)** に置き換わる。サーバーが `resultType: "input_required"` と必要な入力を返し、クライアントが答えを添えて再試行する。呼び出し途中の確認ダイアログなどがこれで実現される
+- `tools/list` `prompts/list` `resources/list` の応答が `ttlMs` と `cacheScope` を持ち、**キャッシュ可能**になった
+- **拡張フレームワーク**が正式化。reverse-DNS の ID で識別し、extensions マップでネゴシエートし、仕様本体とは独立にバージョニングする。公式拡張は MCP Apps(対話 HTML UI)、Tasks(長時間処理。experimental から昇格し `tasks/get` のポーリングと `tasks/update` を持つ)、Enterprise Managed Authorization
+- 認可の強化: コード交換前の **RFC 9207 issuer 検証**を必須化、デスクトップ/CLI の OAuth 向けに `application_type`、クライアント資格情報を発行元の認可サーバーに束縛。**Dynamic Client Registration (DCR) は非推奨**となり Client ID Metadata Documents (CIMD) に置き換わる
+- 破壊的変更あり。特にセッション識別子に依存していた実装は移行コストが要る。削除される機能(Roots / Sampling / Logging / 旧 HTTP+SSE トランスポート)には**最低 12 か月の非推奨期間**が設けられる。仕様は 2026-05-21 に RC として凍結され、10 週間の検証を経て公開された
+
+## エージェントの eval は経路ではなく結果を採点し、transcript を必ず読む(2026-07-29)
+
+- 出典: [Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)(2026-01-09)
+- 追加日: 2026-07-29(backlog 消化)
+- 適用状況: 見送り(本リポジトリに独自のモデル評価基盤がなく、反映先がない。評価を作る段になったら「エージェントの評価は『モデルが評価だと気づく』前提で設計する」と併せて開く)
+- 未検証注記: anthropic.com はプロキシ 403 のため**本文を直接取得できていない**。以下は WebSearch のスニペットと二次まとめから拾った要点で、原文の言い回しや数値は確認していない。本文が取れたら再検証が必要
+
+- エージェントを有用にしている性質(自律性・知能・柔軟性)が、そのまま評価を難しくしている。エージェントは多ターンにわたりツールを呼び、外部状態を書き換える
+- 単ターンのチャット評価との決定的な違いは**最終メッセージの採点では足りない**こと。タスクが環境・DB・ブラウザ・ファイル上で実際に成功したかは、最後の発話を見ても分からない
+- 評価は task / trial / agent harness / eval harness / transcript(trace)/ outcome / grader / suite に分解して設計する
+- 採点は**取った経路ではなく結果**に対して行う。そのうえで grader が公正かを確かめるために transcript を必ず読む
+- 問題集合は**肯定・否定の両方**を入れる。片側だけの評価は片側だけの最適化を生む(「検索すべきか」だけを試すと、何にでも検索するエージェントになる)
+- 評価がないチームは本番でしか問題に気づけない反応的なループに陥る。評価は問題と挙動変化をユーザーに届く前に可視化する
