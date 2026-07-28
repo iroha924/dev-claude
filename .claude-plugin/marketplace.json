@@ -12,7 +12,7 @@
       "author": {
         "name": "shunichi"
       },
-      "source": "./plugins/typescript-native-lsp",
+      "source": "./claude/local-marketplace/plugins/typescript-native-lsp",
       "category": "development",
       "strict": false
     }

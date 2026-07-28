@@ -108,7 +108,7 @@
     "code-review@claude-plugins-official": true,
     "iroha@iroha": true,
     "typescript-native-lsp@local": true,
-    "typescript-lsp@claude-plugins-official": true
+    "typescript-lsp@claude-plugins-official": false
   },
   "extraKnownMarketplaces": {
     "claude-community": {
@@ -127,8 +127,7 @@
     "local": {
       "source": {
         "source": "github",
-        "repo": "iroha924/hir4ta-developer",
-        "path": "claude/local-marketplace/.claude-plugin/marketplace.json"
+        "repo": "iroha924/hir4ta-developer"
       }
     }
   },
