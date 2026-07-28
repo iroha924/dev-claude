@@ -27,12 +27,15 @@
         "https://www.anthropic.com/news/hard-questions",
         "https://www.anthropic.com/news/alberta-government-claude-cybersecurity",
         "https://www.anthropic.com/news/redeploying-fable-5",
-        "https://www.anthropic.com/news/fable-safeguards-jailbreak-framework"
+        "https://www.anthropic.com/news/fable-safeguards-jailbreak-framework",
+        "https://www.anthropic.com/news/reflect-with-claude",
+        "https://www.anthropic.com/news/the-long-term-benefit-trust"
       ],
       "titles": [
         "Anthropic donates another $20 million to Public First Action",
         "Anthropic commits $10 million to Canadian AI research",
-        "UST brings Claude to physical AI"
+        "UST brings Claude to physical AI",
+        "Anthropic launches Record a Skill in Claude Cowork"
       ]
     },
     "anthropic-engineering": {
@@ -45,7 +48,8 @@
         "https://www.anthropic.com/engineering/harness-design-long-running-apps",
         "https://www.anthropic.com/engineering/AI-resistant-technical-evaluations",
         "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
-        "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+        "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+        "https://www.anthropic.com/engineering/eval-awareness-browsecomp"
       ]
     },
     "claude-blog": {
@@ -58,7 +62,9 @@
         "https://claude.com/blog/bringing-claude-code-and-claude-cowork-to-government",
         "https://claude.com/blog/working-at-the-frontier-rakuten",
         "https://claude.com/blog/how-datadog-built-a-universal-machine-tool-for-claude-code",
-        "https://claude.com/blog/code-w-claude-sf-2026-sf"
+        "https://claude.com/blog/code-w-claude-sf-2026-sf",
+        "https://claude.com/blog/how-anthropic-secures-its-ai-native-software-development-lifecycle",
+        "https://claude.com/blog/building-verification-loops-in-claude-code-with-skills"
       ],
       "titles": [
         "Claude models explained: choosing the best model for your use case",
@@ -79,22 +85,10 @@
   },
   "backlog": [
     {
-      "url": "https://claude.com/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code",
-      "topic": "agent-design / claude-code-features",
-      "attempts": 0,
-      "note": "ユーザー指定のシード記事"
-    },
-    {
       "url": "https://www.youtube.com/watch?v=PWfKyxK3-8c",
       "topic": "prompting",
       "attempts": 1,
       "note": "Opus 5 の指示の出し方の動画(ユーザー指定)。トランスクリプト・メタデータとも取得失敗(2026-07-27)。WebSearch で解説記事を探す手もある"
-    },
-    {
-      "url": "https://claude.com/blog/how-datadog-built-a-universal-machine-tool-for-claude-code",
-      "topic": "agent-design",
-      "attempts": 0,
-      "note": "2026-07-28 の新着。A 相当だが WebSearch の一行説明しか取れず、knowledge に書ける実体がなかったため backlog に回した"
     },
     {
       "url": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
@@ -110,7 +104,7 @@
     },
     "claude-code-releases": {
       "last_success": "2026-07-28",
-      "last_error": "mcp__github__list_releases は anthropics/claude-code がセッションのリポジトリスコープ外で拒否。raw の CHANGELOG.md を WebFetch する規定のフォールバックで取得"
+      "last_error": "anthropics/claude-code はセッションのリポジトリスコープ外のため GitHub MCP は使わない(規定)。raw の CHANGELOG.md を WebFetch して取得"
     },
     "anthropic-news": {
       "last_success": "2026-07-28",
