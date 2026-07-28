@@ -133,47 +133,6 @@
     }
   },
   "language": "Japanese",
-  "sandbox": {
-    "enabled": true,
-    "network": {
-      "allowedDomains": [
-        "registry.npmjs.org",
-        "*.npmjs.org"
-      ]
-    },
-    "filesystem": {
-      "allowWrite": [
-        "~/Library/pnpm/store",
-        "~/Library/Caches/pnpm",
-        "~/.local/share/pnpm/store",
-        "~/.cache/pnpm",
-        "~/.npm"
-      ]
-    },
-    "credentials": {
-      "files": [
-        {
-          "path": "~/.ssh",
-          "mode": "deny"
-        },
-        {
-          "path": "~/.aws",
-          "mode": "deny"
-        },
-        {
-          "path": "~/.gnupg",
-          "mode": "deny"
-        }
-      ]
-    },
-    "excludedCommands": [
-      "docker",
-      "gh",
-      "gcloud",
-      "terraform",
-      "git"
-    ]
-  },
   "alwaysThinkingEnabled": true,
   "effortLevel": "xhigh",
   "tui": "fullscreen",

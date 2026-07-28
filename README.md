@@ -89,132 +89,17 @@ knowledge/             公式情報ウォッチが蓄積するベストプラク
 
 既にセットアップ済みの PC では `git pull` 後に `~/.claude/hooks` がリンク切れとして残る。`install.sh` を再実行すれば掃除される（リンク先が本リポジトリ配下の壊れた symlink のみを削除するので、外部インストールのスキルは巻き込まない）。
 
-## Bash のサンドボックス
+## Bash のサンドボックス（廃止）
 
-`settings.json` で `sandbox.enabled` を有効にしてある。Bash コマンドとその**子プロセス**の到達範囲を OS が強制する（macOS は Seatbelt、Linux / WSL2 は bubblewrap）。
+`sandbox` は 2026-07-28 に `settings.json` から削除した。捨てたフックの受け皿として「実行後の到達範囲を OS に強制させる」狙いで入れたが、`~/.claude` の更新や `install.sh` の再実行のような日常の書き込みが弾かれ、その都度サンドボックスを解除して回す運用になっていた。
 
-```json
-"sandbox": {
-  "enabled": true,
-  "credentials": {
-    "files": [
-      { "path": "~/.ssh",   "mode": "deny" },
-      { "path": "~/.aws",   "mode": "deny" },
-      { "path": "~/.gnupg", "mode": "deny" }
-    ]
-  },
-  "filesystem": {
-    "allowWrite": [
-      "~/Library/pnpm/store", "~/Library/Caches/pnpm",
-      "~/.local/share/pnpm/store", "~/.cache/pnpm",
-      "~/.npm"
-    ]
-  },
-  "network": {
-    "allowedDomains": ["registry.npmjs.org", "*.npmjs.org"]
-  },
-  "excludedCommands": ["docker", "gh", "gcloud", "terraform", "git"]
-}
+**削除で開いたままになる穴**は `rules/ai-agent-security.md` に書いてあるとおり。`permissions.deny` の `Read(...)` は Bash 経由を塞がず、Bash パターンは前方一致で迂回できる。`~/.ssh` `~/.aws` `~/.gnupg` は `permissions.deny` の `Read(...)` と一部の `Bash(cat ...)` パターンでのみ守られている状態に戻る。`autoAllowBashIfSandboxed` による確認プロンプトの削減も失われる（`permissions.defaultMode` が `auto` なので大半は分類器が処理する）。
+
+導入時の設定内容・OS 別セットアップ・相性の悪いコマンドの調査結果（`gh` の TLS 検証失敗、SSH がプロキシを通らない、pnpm ストアだけを `allowWrite` する理由）は git 履歴に残している。
+
+```bash
+git log -S'excludedCommands' -- README.md
 ```
-
-フックを捨てた後の受け皿がこれになる。フックは「コマンド文字列を読んで意図を当てる」方式だったので、`cat` を `less` や `xxd` や `python -c` に替えられると破れた。サンドボックスは**実行後の到達範囲を縛る**ので、文字列の解析を必要としない。`permissions.deny` の限界（`Read(...)` は Bash 経由を塞がない、Bash パターンは前方一致で迂回される）は `rules/ai-agent-security.md` に書いてあるとおりで、そこを埋める層。
-
-既定の境界は「書き込みは作業ディレクトリとセッションの一時ディレクトリのみ」「ネットワークは事前許可なし、初回に確認」。読み取りは既定で広いので、秘密ファイルは上記の `credentials.files` で明示的に塞いでいる。
-
-### 挙動の変化: 確認プロンプトが減る
-
-サンドボックス内で実行できた Bash コマンドは**確認なしで走る**（`autoAllowBashIfSandboxed` の既定が `true`）。境界そのものが承認の代わりになるという設計で、これが導入の主目的でもある。
-
-ただし次は変わらず効く。
-
-- `permissions.deny` は常に優先される
-- `/` やホームディレクトリを対象にした `rm` は依然として確認を求める
-- `Bash(git push *)` のような**引数まで指定した** ask ルールはサンドボックス下でも確認を求める
-
-毎ターンの承認を減らしたくない場合は `sandbox.autoAllowBashIfSandboxed` を `false` にする（隔離は保ったまま確認だけ戻る）。
-
-### ルーティンとの相互作用
-
-日次・週次のルーティンは無人セッションで `git push` を実行する。当初これがサンドボックスのネットワーク層と衝突する懸念があったが、**`git` を `excludedCommands` に入れたことで解消**した（git はサンドボックス外で従来どおり動く）。
-
-万一それでも失敗した場合は**通知に出る**（`claude-docs-watch` の手順 8 が「できなかったこと」を必ず報告する）。静かに壊れる経路ではないので、通知を読んでいれば気づける。
-
-### 各 OS でのセットアップ
-
-| OS | 必要なもの |
-| --- | --- |
-| macOS | なし（Seatbelt 内蔵） |
-| Linux / WSL2 | `bubblewrap` と `socat`（`apt install bubblewrap socat` 等）。Unix ドメインソケットを塞ぐ seccomp フィルタは任意で `npm i -g @anthropic-ai/sandbox-runtime` |
-| Windows ネイティブ | **非対応**。WSL2 上で動かす |
-
-依存が足りない環境では**警告を出して非サンドボックスで実行する**（起動を止めない）ので、未整備の PC でも壊れない。`/sandbox` を開くと現在のモードと不足している依存が確認できる。
-
-### 相性の悪いコマンド（実地で確認したもの）
-
-導入初日に踏んだものを反映してある。原因が 3 種類あり、それぞれ対処が違う。
-
-**TLS 検証に失敗する（Go 製 CLI）— `excludedCommands` で外す**
-
-`gh` `gcloud` `terraform` は Seatbelt 下で証明書検証に失敗する。公式に名指しで記載がある既知の非互換で、ドメインを許可しても直らない。
-
-```
-Post "https://api.github.com/graphql": tls: failed to verify certificate
-```
-
-`curl` は通るのに `gh` だけ落ちるのが特徴。
-
-**SSH が通らない — `excludedCommands` で外す**
-
-サンドボックスのネットワークは HTTP/SOCKS プロキシ経由なので SSH が通らない。
-
-```
-nc: authentication method negotiation failed
-```
-
-このリポジトリは SSH で clone する前提なので、`git` を除外しないと `push` `fetch` が軒並み落ちる。**`git` を除外している理由はこれ**（公式ドキュメントに明記はなく、上のログからの推測）。
-
-**書き込み先が作業ディレクトリの外 — `filesystem.allowWrite` で許可する**
-
-`pnpm install` はグローバルストアに書いて `node_modules` へハードリンクするので、作業ディレクトリしか書けないサンドボックスでは失敗する。公式はこのケースについて、`excludedCommands` で丸ごと外すより **`allowWrite` でパスを許可する方を推奨**している。
-
-**許可するのはストアとキャッシュだけにする。** pnpm のデータディレクトリを丸ごと許可してはいけない。ストアとグローバルパッケージは同じ親ディレクトリの別サブディレクトリにある。
-
-```
-pnpm store path  ->  ~/.local/share/pnpm/store/v10
-pnpm root -g     ->  ~/.local/share/pnpm/global/5/node_modules
-```
-
-親（`~/.local/share/pnpm`、macOS では `~/Library/pnpm`）ごと許可すると、**global 側に置かれる PATH 上の実行シムが書き込み可能になる**。依存パッケージの postinstall がそこにバイナリを植えれば、次回以降サンドボックスの外で実行される。pnpm を箱に入れる目的そのものが無効になるので、`store` まで含めたパスを指定する。
-
-キャッシュの既定位置は OS で違う（macOS `~/Library/Caches/pnpm` / Linux `~/.cache/pnpm`）。両方入れてある。
-
-自分の環境の実際の位置は `pnpm store path` で確認できる。上の設定に無ければ足す。
-
-**その他の既知**
-
-- `jest` — `watchman` が非互換。`jest --no-watchman` で回避
-- `open` `osascript` — Apple Events が既定で塞がれる（`-600` エラー）
-
-**`excludedCommands` は実行ファイル名で書く。**glob は使わない。
-
-```json
-"excludedCommands": ["git", "docker"]     ← 正しい
-"excludedCommands": ["git *", "docker *"] ← 効かない
-```
-
-公式ドキュメントの散文側には `Add \`docker *\` to excludedCommands` という記述があるが、[設定スキーマ](https://json.schemastore.org/claude-code-settings.json)の定義は `Commands that should never run in the sandbox (e.g., ["git", "docker"])` で、**両者が食い違っている**。裸の名前ならどちらの解釈でも一致するので、そちらを採る。
-
-間違った形式で書いても**エラーは出ない**。除外したつもりのコマンドが箱の中で動き続けるだけなので、設定後に実際に `gh` などを叩いて確認すること。
-
-**除外の代償**: `excludedCommands` に入れたコマンドは**サンドボックスの保護を一切受けない**。`git` を外したことで、`credentials.files` による `~/.ssh` の読み取り拒否も git には適用されない（SSH 認証に必要なので、これは意図した動作）。
-
-残る保護範囲は `npm` `pnpm` `python` などの**他人のコードを実行する経路**で、元々そこが本命の脅威モデルだった。
-
-### 無効化
-
-挙動が合わなければ `settings.json` の `sandbox.enabled` を `false` にするだけで元に戻る。プロジェクト単位で切りたい場合は、そのプロジェクトの `.claude/settings.local.json`（git 管理外）で上書きする。
-
-**完全な隔離境界ではない。**既定では TLS を検査しないのでドメインフロンティングは防げず、広いドメイン許可は情報流出の経路になりうる。「うっかり」と「暴走」を減らす層であって、敵対者を止める壁ではない。
 
 ## 公式情報ウォッチ（Routine による自動運用）
 
