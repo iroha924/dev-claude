@@ -281,6 +281,88 @@
           "note": "新着ではなく帳簿の補正。2026-07-28 に URL 未確認で titles 側に記録した記事の URL が今回判明したため urls に追加した(titles 側の記録は保険として残す)。同様に claude-models-explained も URL を確定して追加"
         }
       ]
+    },
+    {
+      "date": "2026-07-30",
+      "items": [
+        {
+          "title": "長時間稼働エージェントのハーネス: default-FAIL・新鮮なコンテキストの評価者・自前の引き継ぎ",
+          "url": "https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents",
+          "source": "anthropic-engineering",
+          "triage": "A",
+          "note": "2025-11(公開月は二次情報)。初期ベースラインの取りこぼし。既読済みの harness-design-long-running-apps(2026-03)とは別記事。全基準を false で始めて証拠を開くまで pass にできない契約、書き込み権限を持たない評価者が手つかずのコンテキストで採点、PROGRESS.md + git commit による引き継ぎ。knowledge/agent-design.md に追記。記事本文は 403 で未取得のため、要点は公式サンプル anthropics/cwc-long-running-agents の README(raw 経由で取得済み)から書き、未検証注記を付けた"
+        },
+        {
+          "title": "マルチエージェントの本質は並列でトークンを積めること。単体でも効く 3 パターンがある",
+          "url": "https://www.anthropic.com/engineering/multi-agent-research-system",
+          "source": "anthropic-engineering",
+          "triage": "A",
+          "note": "2025-06(公開月は二次情報)。初期ベースラインの取りこぼし。orchestrator-worker で +90.2% だがトークンは約 15 倍、性能分散の約 8 割がトークン量で説明される。単一エージェントに移せる 3 パターン(状態の外出し・worker の隔離・高リスク出力の別パス検証)。knowledge/agent-design.md に追記。本文未取得のため未検証注記あり"
+        },
+        {
+          "title": "スキルは段階的開示だが、一度ロードした本文はターンを越えて残る",
+          "url": "https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills",
+          "source": "anthropic-engineering",
+          "triage": "A",
+          "note": "2025-10(公開月は二次情報)。初期ベースラインの取りこぼし。engineering 記事本文は 403 で未取得だが、ロード後のライフサイクル(ターンを越えて残る/コンパクション後は直近 1 回分の先頭 5,000 トークンのみ・合算 25,000 トークン上限で古いものは丸ごと落ちる/subagent プリロードは起動時に全量注入/ネストした .claude/skills は遅延ロード)は code.claude.com/docs/en/skills を WebFetch して一次確認した。knowledge/claude-code-features.md に追記"
+        },
+        {
+          "title": "When to use multi-agent systems (and when not to)",
+          "url": "https://claude.com/blog/building-multi-agent-systems-when-and-how-to-use-them",
+          "source": "claude-blog",
+          "triage": "A",
+          "note": "初期ベースラインの取りこぼし。A 相当だが検索スニペットがタイトル以上の情報を返さず、出典に書かれていないことを書かないため knowledge には落とさず backlog に登録した(同日追記した multi-agent-research-system の項目を更新する形で反映する予定)"
+        },
+        {
+          "title": "Expanding our partnership with Cognizant",
+          "url": "https://www.anthropic.com/news/cognizant-anthropic",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-07-27。Claude Partner Network の Global Premier Partner 化と 30,000 名超の Claude トレーニング完了。事業提携で本リポジトリの開発プラクティスには関係しない"
+        },
+        {
+          "title": "Our position on open-weights models",
+          "url": "https://www.anthropic.com/news/position-open-weights-models",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-07 下旬(日付は二次情報で未確認)。オープンウェイトモデル規制に関する立場表明。ポリシー文書"
+        },
+        {
+          "title": "New in Claude Managed Agents: dreaming, outcomes, and multiagent orchestration",
+          "url": "https://claude.com/blog/new-in-claude-managed-agents",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "2026-07-28。Managed Agents(API 上のマネージド実行基盤)の機能追加告知。本リポジトリは Claude Code のローカル設定であり Managed Agents を使っていない。関連する API 側の変更は 07-10 / 07-22 の Platform リリースノートで既にベースライン内"
+        },
+        {
+          "title": "New connectors in Claude for everyday life",
+          "url": "https://claude.com/blog/connectors-for-everyday-life",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "日付未確認。Claude アプリ向けコネクタの製品発表。開発プラクティスには関係しない"
+        },
+        {
+          "title": "Claude for the legal industry",
+          "url": "https://claude.com/blog/claude-for-the-legal-industry",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "日付未確認。初期ベースラインの取りこぼし。業種別の製品訴求"
+        },
+        {
+          "title": "Build and share AI-powered apps with Claude",
+          "url": "https://claude.com/blog/claude-powered-artifacts",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "日付未確認。初期ベースラインの取りこぼし。claude.ai 側の Artifacts 機能紹介で、Claude Code の Artifacts については 2026-07-29 に一次ドキュメントから knowledge に反映済み"
+        },
+        {
+          "title": "バックログ棄却: Opus 5・Fable 5 への指示のお手本(YouTube, PWfKyxK3-8c)",
+          "url": "https://www.youtube.com/watch?v=PWfKyxK3-8c",
+          "source": "backlog",
+          "triage": "B",
+          "note": "attempts が 3 に達したため「取得不能」として backlog から外した。今回の WebSearch で初めてタイトルが判明し、Anthropic 公式ではなく日本語の第三者解説動画で、主題は claude.com の『The new rules of context engineering for Claude 5 generation models』(6 つのシフト)であることが分かった。その一次記事は 2026-07-27 に knowledge/context-engineering.md へ反映済みなので、内容面の欠落はない。youtube.com はプロキシ 403 でトランスクリプト・メタデータとも取得できない"
+        }
+      ]
     }
   ],
   "proposals": [
