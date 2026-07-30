@@ -363,6 +363,102 @@
           "note": "attempts が 3 に達したため「取得不能」として backlog から外した。今回の WebSearch で初めてタイトルが判明し、Anthropic 公式ではなく日本語の第三者解説動画で、主題は claude.com の『The new rules of context engineering for Claude 5 generation models』(6 つのシフト)であることが分かった。その一次記事は 2026-07-27 に knowledge/context-engineering.md へ反映済みなので、内容面の欠落はない。youtube.com はプロキシ 403 でトランスクリプト・メタデータとも取得できない"
         }
       ]
+    },
+    {
+      "date": "2026-07-31",
+      "items": [
+        {
+          "title": "When to use multi-agent systems (and when not to)",
+          "url": "https://claude.com/blog/building-multi-agent-systems-when-and-how-to-use-them",
+          "source": "claude-blog",
+          "triage": "A",
+          "note": "バックログ消化。マルチエージェントが単体を安定して上回るのは (1) コンテキスト汚染、(2) 並列実行可能、(3) 専門化がツール選択/集中を改善、の 3 状況のみで、その外では調整コストが利得を上回る。エージェント 1 体の追加は故障点・保守すべきプロンプト・予期しない挙動の源を 1 つずつ増やすこと。README の重複禁止規則どおり、新項目は立てず knowledge/agent-design.md の『マルチエージェントの本質は〜』項目に出典と判断基準を追記した。claude.com は 403 のため本文未取得(WebFetch を実行して 403 を再確認)、未検証注記を更新済み"
+        },
+        {
+          "title": "Building Effective AI Agents",
+          "url": "https://www.anthropic.com/engineering/building-effective-agents",
+          "source": "anthropic-engineering",
+          "triage": "A",
+          "note": "初期ベースラインの取りこぼし。workflow と agent の区別、フレームワークより composable pattern を推す原典。本文が 403 で取れないため要約せずバックログに登録した"
+        },
+        {
+          "title": "Writing effective tools for AI agents—using AI agents",
+          "url": "https://www.anthropic.com/engineering/writing-tools-for-agents",
+          "source": "anthropic-engineering",
+          "triage": "A",
+          "note": "初期ベースラインの取りこぼし。namespacing・token 効率(pagination/filter/truncation、応答は 25,000 トークン未満)・エラー応答でエージェントを誘導する設計指針。本文が 403 で取れないためバックログに登録した"
+        },
+        {
+          "title": "Introducing advanced tool use on the Claude Developer Platform",
+          "url": "https://www.anthropic.com/engineering/advanced-tool-use",
+          "source": "anthropic-engineering",
+          "triage": "A",
+          "note": "初期ベースラインの取りこぼし。数百〜数千のツールを扱う環境での tool search / 遅延ロードの考え方。本文が 403 で取れないためバックログに登録した"
+        },
+        {
+          "title": "Building agents with the Claude Agent SDK",
+          "url": "https://www.anthropic.com/engineering/building-agents-with-the-claude-agent-sdk",
+          "source": "anthropic-engineering",
+          "triage": "B",
+          "note": "初期ベースラインの取りこぼし。『エージェントにコンピュータを与える』という SDK の設計原則。このリポジトリは SDK でエージェントを実装しておらず(Claude Code の rules/skills/agents 設定が対象)、バックログにも入れず記録のみ"
+        },
+        {
+          "title": "Introducing Claude Sonnet 5",
+          "url": "https://www.anthropic.com/news/claude-sonnet-5",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "初期ベースラインの取りこぼし。過去のモデル発表。現行の既定は Opus 5 で models.md に記録済みのため記録のみ"
+        },
+        {
+          "title": "Expanding our use of Google Cloud TPUs and Services",
+          "url": "https://www.anthropic.com/news/expanding-our-use-of-google-cloud-tpus-and-services",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "初期ベースラインの取りこぼし。インフラ提携の発表で開発プラクティスへの影響なし"
+        },
+        {
+          "title": "Eight trends defining how software gets built in 2026",
+          "url": "https://claude.com/blog/eight-trends-defining-how-software-gets-built-in-2026",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "初期ベースラインの取りこぼし(2026-01-21)。業界トレンドのレポートで、rules/knowledge に落とせる出典付きの具体的知見がない"
+        },
+        {
+          "title": "Interactive connectors and MCP Apps",
+          "url": "https://claude.com/blog/interactive-tools-in-claude",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "初期ベースラインの取りこぼし(2026-01-26)。Claude アプリ側の機能で Claude Code の設定に影響しない"
+        },
+        {
+          "title": "Claude can now create and edit files",
+          "url": "https://claude.com/blog/create-files",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "初期ベースラインの取りこぼし。Claude アプリ側の機能発表"
+        },
+        {
+          "title": "Code Review for Claude Code",
+          "url": "https://claude.com/blog/code-review",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "初期ベースラインの取りこぼし(2026-03-09)。/code-review の発表記事。以後の仕様変更は CHANGELOG 側で追えており、記事から追加で得られる知見はない"
+        },
+        {
+          "title": "Code w/ Claude London 2026: Rethinking how we build",
+          "url": "https://claude.com/blog/code-w-claude-london-2026-rethinking-how-we-build",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "初期ベースラインの取りこぼし。イベント告知"
+        },
+        {
+          "title": "Code with Claude comes to San Francisco, London, and Tokyo",
+          "url": "https://claude.com/blog/code-with-claude-san-francisco-london-tokyo",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "初期ベースラインの取りこぼし。イベント告知"
+        }
+      ]
     }
   ],
   "proposals": [

@@ -1,6 +1,6 @@
 {
   "dashboard_url": "https://claude.ai/code/artifact/9a789025-46b8-40f3-8942-a33d88fbcd58",
-  "last_checked": "2026-07-30",
+  "last_checked": "2026-07-31",
   "seen": {
     "platform-release-notes": {
       "latest_date": "2026-07-24",
@@ -32,7 +32,9 @@
         "https://www.anthropic.com/news/the-long-term-benefit-trust",
         "https://www.anthropic.com/news/ust-claude",
         "https://www.anthropic.com/news/cognizant-anthropic",
-        "https://www.anthropic.com/news/position-open-weights-models"
+        "https://www.anthropic.com/news/position-open-weights-models",
+        "https://www.anthropic.com/news/expanding-our-use-of-google-cloud-tpus-and-services",
+        "https://www.anthropic.com/news/claude-sonnet-5"
       ],
       "titles": [
         "Anthropic donates another $20 million to Public First Action",
@@ -55,7 +57,11 @@
         "https://www.anthropic.com/engineering/eval-awareness-browsecomp",
         "https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills",
         "https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents",
-        "https://www.anthropic.com/engineering/multi-agent-research-system"
+        "https://www.anthropic.com/engineering/multi-agent-research-system",
+        "https://www.anthropic.com/engineering/building-effective-agents",
+        "https://www.anthropic.com/engineering/writing-tools-for-agents",
+        "https://www.anthropic.com/engineering/building-agents-with-the-claude-agent-sdk",
+        "https://www.anthropic.com/engineering/advanced-tool-use"
       ]
     },
     "claude-blog": {
@@ -81,7 +87,13 @@
         "https://claude.com/blog/connectors-for-everyday-life",
         "https://claude.com/blog/claude-for-the-legal-industry",
         "https://claude.com/blog/claude-powered-artifacts",
-        "https://claude.com/blog/building-multi-agent-systems-when-and-how-to-use-them"
+        "https://claude.com/blog/building-multi-agent-systems-when-and-how-to-use-them",
+        "https://claude.com/blog/eight-trends-defining-how-software-gets-built-in-2026",
+        "https://claude.com/blog/code-w-claude-london-2026-rethinking-how-we-build",
+        "https://claude.com/blog/interactive-tools-in-claude",
+        "https://claude.com/blog/code-with-claude-san-francisco-london-tokyo",
+        "https://claude.com/blog/create-files",
+        "https://claude.com/blog/code-review"
       ],
       "titles": [
         "Claude models explained: choosing the best model for your use case",
@@ -102,36 +114,48 @@
   },
   "backlog": [
     {
-      "url": "https://claude.com/blog/building-multi-agent-systems-when-and-how-to-use-them",
+      "url": "https://www.anthropic.com/engineering/building-effective-agents",
       "topic": "agent-design",
       "attempts": 0,
-      "note": "「When to use multi-agent systems (and when not to)」。2026-07-30 の巡回で発見(初期ベースラインの取りこぼし)。同日 knowledge に入れた multi-agent-research-system と対になる判断基準の記事なので、要点が取れ次第 agent-design.md の同項目を更新する形で反映する"
+      "note": "「Building Effective AI Agents」。2026-07-31 の巡回で発見(初期ベースラインの取りこぼし)。workflow と agent の区別・composable patterns がこのリポジトリの subagent 委任ルールの原典にあたるので、要点が取れ次第 agent-design.md に反映する"
+    },
+    {
+      "url": "https://www.anthropic.com/engineering/writing-tools-for-agents",
+      "topic": "agent-design",
+      "attempts": 0,
+      "note": "「Writing effective tools for AI agents—using AI agents」。2026-07-31 の巡回で発見(初期ベースラインの取りこぼし)。namespacing / token 効率 / エラー応答の設計指針は MCP・skills のツール記述に効く"
+    },
+    {
+      "url": "https://www.anthropic.com/engineering/advanced-tool-use",
+      "topic": "agent-design",
+      "attempts": 0,
+      "note": "「Introducing advanced tool use on the Claude Developer Platform」。2026-07-31 の巡回で発見(初期ベースラインの取りこぼし)。ツール数が多い環境での遅延ロード(tool search)の考え方を確認する"
     }
   ],
   "source_health": {
     "platform-release-notes": {
-      "last_success": "2026-07-30",
+      "last_success": "2026-07-31",
       "last_error": null
     },
     "claude-code-releases": {
-      "last_success": "2026-07-30",
-      "last_error": "anthropics/claude-code はセッションのリポジトリスコープ外のため GitHub MCP は使わない(規定)。raw の CHANGELOG.md を WebFetch して取得。2026-07-30 時点で最新は v2.1.220 のままで新着なし(3 日連続で据え置き)"
+      "last_success": "2026-07-31",
+      "last_error": "anthropics/claude-code はセッションのリポジトリスコープ外のため GitHub MCP は使わない(規定)。raw の CHANGELOG.md を WebFetch して取得。2026-07-31 時点で最新は v2.1.220 のままで新着なし(4 日連続で据え置き)"
     },
     "anthropic-news": {
-      "last_success": "2026-07-30",
+      "last_success": "2026-07-31",
       "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替"
     },
     "anthropic-engineering": {
-      "last_success": "2026-07-30",
-      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替。2026-07-30 に記事 URL 直指定の WebFetch を 2 本試して両方 403 を再確認済み"
-    },
-    "claude-blog": {
-      "last_success": "2026-07-30",
+      "last_success": "2026-07-31",
       "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替"
     },
+    "claude-blog": {
+      "last_success": "2026-07-31",
+      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替。2026-07-31 に記事 URL 直指定の WebFetch を 1 本試して 403 を再確認済み"
+    },
     "youtube-anthropic": {
-      "last_success": "2026-07-30",
-      "last_error": "直接取得・RSS とも 403(プロキシ)。WebSearch 経由で代替。検索結果に第三者チャンネルの動画が多く混ざるため、公式チャンネルのものだけを採る。2026-07-30 の巡回では公式チャンネルの新着は見つからなかった"
+      "last_success": "2026-07-31",
+      "last_error": "直接取得・RSS とも 403(プロキシ)。WebSearch 経由で代替。検索結果に第三者チャンネルの動画が多く混ざるため、公式チャンネルのものだけを採る。2026-07-31 の巡回でも公式チャンネルの新着は見つからなかった"
     },
     "dashboard": {
       "last_success": "2026-07-30",
