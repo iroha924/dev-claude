@@ -33,7 +33,6 @@
       "Bash(du:*)",
       "Bash(diff:*)",
       "Bash(jq:*)",
-      "Bash(yq:*)",
       "Bash(tree:*)",
       "Bash(echo:*)",
       "Bash(printf:*)",
