@@ -13,7 +13,6 @@ argument-hint: "[rules-dir or file] [--all]"
 allowed-tools: Read, Glob, Grep, WebFetch
 disallowed-tools: Edit, Write, NotebookEdit
 context: fork
-effort: medium
 ---
 
 # /rules-audit — ルール品質監査ツール

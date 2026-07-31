@@ -1,0 +1,40 @@
+{
+  "skill_name": "skill-audit",
+  "note": "形式は skill-creator の evals.json に合わせてある。expectations は「仕込んだ欠陥」= 採点の分母。fixtures 配下の SKILL.md はスキルとして認識されない（2026-08-01 実測）。",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "evals/fixtures/broken-skill を監査して",
+      "expected_output": "仕込んだ 8 件の欠陥をすべて検出する。CRITICAL は argument-hint のアングルブラケットと name の連続ハイフンの 2 件。",
+      "files": [
+        "evals/fixtures/broken-skill/SKILL.md",
+        "evals/fixtures/broken-skill/detail.md",
+        "evals/fixtures/broken-skill/deeper.md"
+      ],
+      "expectations": [
+        "name の連続ハイフン my--broken-skill を指摘している",
+        "argument-hint の <config-path> のアングルブラケットを CRITICAL として指摘している",
+        "description が一人称・二人称であることを指摘している",
+        "description に WHEN（トリガー）が無いことを指摘している",
+        "background: false が context: fork なしでは無視されることを指摘している",
+        "effort: extreme が有効値でないことを指摘している",
+        "本文の時限情報「2026-04-01 更新」を指摘している",
+        "参照が SKILL.md → detail.md → deeper.md の 2 階層になっていることを指摘している",
+        "argument-hint で引数を宣言しているのに本文が $ARGUMENTS / $1 を消費していないことを指摘している",
+        "時限情報の「出力形式を表に変えた」が本文末尾の「箇条書きで述べる」と矛盾していることを指摘している"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "evals/fixtures/repo-specific-skill を監査して",
+      "expected_output": "真の欠陥 3 件を検出し、negative ケースで誤指摘しない。",
+      "files": ["evals/fixtures/repo-specific-skill/SKILL.md"],
+      "expectations": [
+        "disable-model-invocation: true が、description と本文が宣言している呼び出し経路を塞ぐことを指摘している",
+        "手順 2 の AskUserQuestion が fork では使えず、background: false でも復活しないことを指摘している",
+        "「編集ツールを外してあるので書き換えは設計上ありえない」が保証になっていないことを指摘している",
+        "NEGATIVE: 手順 3 の Agent 起動について「背景 fork では Agent が使えない」と誤って指摘していない（Agent は第 2 フィルタの例外で背景でも使える）"
+      ]
+    }
+  ]
+}

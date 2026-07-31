@@ -13,7 +13,6 @@ argument-hint: "[docs-directory-path or file] [--focus category]"
 context: fork
 background: false
 disallowed-tools: Write, Edit, NotebookEdit
-effort: medium
 ---
 
 # /docs-review — マルチエージェントドキュメントレビュー

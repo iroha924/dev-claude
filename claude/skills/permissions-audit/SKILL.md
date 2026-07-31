@@ -14,7 +14,6 @@ argument-hint: "[settings-path] [--all]"
 allowed-tools: Read, Glob, Grep, WebFetch
 disallowed-tools: Edit, Write, NotebookEdit
 context: fork
-effort: low
 ---
 
 # /permissions-audit — 権限・設定セキュリティ監査ツール

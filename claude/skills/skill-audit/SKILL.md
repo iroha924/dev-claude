@@ -18,7 +18,6 @@ argument-hint: "[skill-path or --all] [--fix]"
 allowed-tools: Read, Glob, Grep, WebFetch
 disallowed-tools: Edit, Write, NotebookEdit
 context: fork
-effort: medium
 ---
 
 # /skill-audit — スキル品質監査ツール
@@ -58,6 +57,13 @@ effort: medium
 ## フェーズ 2: 各スキルの評価
 
 [checklist.md](checklist.md) のチェックリストを読み込み、全項目を評価。
+
+**下の表は最低ラインであって、探索の範囲ではない。** 表を埋め終わったら、表に無い観点で欠陥を探すこと。特に次の 2 つは表の形では書けないので、毎回自分で問う:
+
+- **フロントマターの宣言と本文の手順が噛み合っているか。** `argument-hint` で引数を宣言したのに本文が `$ARGUMENTS` / `$1` を消費していない、`allowed-tools` に本文が使うツールが無い、手順が参照するファイルの中身が空、といった類。表の項目には現れない
+- **本文の主張が事実として正しいか。** 「〜は設計上ありえない」「〜が保証される」と書いてあるなら、その保証が実際に成立するか確かめる。成立しない保証は、保証が無いより悪い
+
+表に無い観点で見つけたものは、`G+` のように独自の番号を付けて報告し、レポート末尾の「今回の実行で新たに適用したルール」にも挙げること（次回の checklist.md 更新の材料になる）。
 
 ### A. フロントマター準拠（CRITICAL）
 
@@ -125,7 +131,8 @@ effort: medium
 |---|---------|--------|-------|
 | G1 | `background` / `agent` は `context: fork` とセット | HIGH | どちらも fork 時のみ有効。fork でないスキルに書いても無視される |
 | G2 | `context: fork` のスキルに実行可能な指示がある | HIGH | 公式が Warning として明記。「この API 規約に従え」のような参照系の内容を fork すると、サブエージェントは指針だけ受け取ってタスクがなく、意味のある出力を返さずに終わる |
-| G3 | 自動呼び出し元があるスキルに `disable-model-invocation` / `paths` が付いていない | HIGH | 前者は Claude から不可視にするため、スケジュールされたタスクや他スキルからの呼び出しごと止める（公式に「スケジュールされたタスクがそのスキルをプロンプトとして発火したときも実行を止める」と明記）。後者は自動ロード条件を絞る。どちらも**空振りしてもエラーにならず、静かに指摘ゼロになる**。呼び出し元があるかは実際に grep して確かめる |
+| G3 | 自動呼び出し元があるスキルに `disable-model-invocation` / `paths` が付いていない | HIGH | 前者は Claude から不可視にするため、スケジュールされたタスクや他スキルからの呼び出しごと止める（公式に「スケジュールされたタスクがそのスキルをプロンプトとして発火したときも実行を止める」と明記）。しかも**そのとき description はコンテキストに載らない**ので、トリガーフレーズを書いても文字列として無効になる。後者は自動ロード条件を絞る。どちらも**空振りしてもエラーにならず、静かに指摘ゼロになる**。呼び出し元があるかは実際に grep して確かめる |
+| G7 | 呼び出し元の実行環境でスキルが探索される | HIGH | cloud session（Routines）は**クローンしたリポジトリの `.claude/skills/` しか読まず `~/.claude/skills/` を読まない**。ユーザーレベルにしか置いていないスキルを cloud routine から呼ぶ構成は not found になる（Desktop scheduled task はローカル実行なので読む）。呼び出し元が cloud で走るのかローカルで走るのかを確かめてから判定する |
 | G4 | `model` / `effort` の値が有効 | MEDIUM | `model` は `/model` と同じ値または `inherit`、`effort` は `low`/`medium`/`high`/`xhigh`/`max`（利用可能な段はモデル依存）。`effort` は `context: fork` の fork 先に**伝播する**（実測済み。詳細は [checklist.md](checklist.md)）。`model` の伝播は未検証なので、`model` を fork に効かせる前提の設計は「未検証の仮定」として指摘する |
 | G5 | fork のツールセットで手順が成立する | HIGH | スキルの `context: fork` は**通常の agent type** として走るため、公式が「会話をフォークする subagent」だけに与えているフィルタ免除の対象外。2 段のフィルタがかかる。**(a) 前景・背景を問わず全 subagent から除去**: `AskUserQuestion` `EndConversation` `EnterPlanMode` `ScheduleWakeup` `TaskOutput` `WaitForMcpServers` `Workflow`（`ExitPlanMode` は `permissionMode: plan` のときだけ残る）。これらに依存する手順は **`background: false` にしても復活しない** — fork 自体を諦める。**(b) 背景実行時のみ**、組み込みツールが `Read` `Grep` `Glob` `Bash` `PowerShell` `Edit` `Write` `NotebookEdit` `WebFetch` `WebSearch` `TodoWrite` `Skill` `ToolSearch` `EnterWorktree` `ExitWorktree` `Monitor` `TaskStop` `SendMessage` `Artifact` と MCP ツールに絞られる。`Agent` と `ExitPlanMode` はここでも例外で (a) の条件に従うので、**`Agent` は背景 fork でも使える**（深さ上限内なら）。この一覧に無いツール（`LSP`、`Task*` 系など）に依存するなら `background: false` が必要。除去はエラーを出さず、`tools` が空に解決されたときだけ起動に失敗する |
 | G6 | ツール制限を「保証」と書いていない | MEDIUM | `disallowed-tools` が `context: fork` の fork 先に伝播するかは公式に明記がなく、**本リポジトリでの実測 1 件では伝播していなかった**（`disallowed-tools: Edit, Write, NotebookEdit` を持つ fork スキルのサブエージェントに `Edit` `Write` が渡っていた）。fork スキルの本文が「編集できないことを設計で保証している」と書いていたら指摘する。機構で禁じたいなら `settings.json` の deny ルールが要る。fork でないスキルなら `disallowed-tools` は素直に効く |
@@ -174,7 +181,9 @@ effort: medium
 
 フロントマターと構造の静的検査でしかないので、**スキルが意図どおり働くかは判定していない**。公式は「発火したことは、意図どおり動いた証明にはならない」として、2 つを別々に測ることを求めている: 発火すべきプロンプトで発火するか、発火したときの出力が期待どおりか。
 
-測り方は、現実的なプロンプトを数本用意し、スキルを有効にした新規セッションと [無効にした](https://code.claude.com/docs/en/skills) セッションで走らせて比べること。`skill-creator` プラグイン（`/plugin install skill-creator@claude-plugins-official`）がこの比較・description のトリガー率測定・版間の A/B を自動化する。
+**このスキル自身の eval は [evals/](evals/evals.json) にある。** 既知の欠陥を仕込んだ fixture 2 つと、それに対応する正解セット（negative ケースを含む）が入っている。回し方と過去の測定結果、踏みやすい罠は [evals/how-to-run.md](evals/how-to-run.md) にまとめてある。他のスキルを測るときも同じ手順が使える。
+
+`skill-creator` プラグイン（`/plugin install skill-creator@claude-plugins-official`）は同じ比較ループと、description のトリガー率測定・版間の A/B を自動化する。
 
 レポート末尾に「静的監査のみ。発火率と出力品質は未検証」と明記する。
 

@@ -14,7 +14,6 @@ argument-hint: "[hooks.json path]"
 allowed-tools: Read, Glob, Grep, Bash(jq *), WebFetch
 disallowed-tools: Edit, Write, NotebookEdit
 context: fork
-effort: low
 ---
 
 # /hooks-audit — フック設定監査ツール

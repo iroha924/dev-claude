@@ -14,7 +14,6 @@ argument-hint: "[agents-dir or file] [--all]"
 allowed-tools: Read, Glob, Grep, WebFetch
 disallowed-tools: Edit, Write, NotebookEdit
 context: fork
-effort: low
 ---
 
 # /agents-audit — カスタムエージェント監査ツール

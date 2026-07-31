@@ -14,7 +14,6 @@ argument-hint: "[path] [--all]"
 allowed-tools: Read, Glob, Grep, WebFetch
 disallowed-tools: Edit, Write, NotebookEdit
 context: fork
-effort: medium
 ---
 
 # /claude-md-audit — CLAUDE.md 品質監査ツール

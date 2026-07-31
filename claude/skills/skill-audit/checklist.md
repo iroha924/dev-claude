@@ -92,7 +92,7 @@ description: I can help you process Excel files.
 | `user-invocable` | `false` で `/` メニューから隠す。Skill ツール経由の呼び出しは止まらない |
 | `allowed-tools` | 起動ターン中だけ承認を省く事前承認。次のユーザーメッセージで解除 |
 | `disallowed-tools` | スキル有効中に使用プールから除外するツール。次のユーザーメッセージで解除 |
-| `model` | スキル有効中のモデル。`/model` と同じ値、または `inherit` |
+| `model` | スキル有効中のモデル。`/model` と同じ値、または `inherit`。**有効範囲は現ターンの残りだけ**で settings には保存されず、次のプロンプトでセッションのモデルに戻る。組織の `availableModels` allowlist で除外されている値は無視され、セッションのモデルが維持される |
 | `effort` | スキル有効中の effort (`low`/`medium`/`high`/`xhigh`/`max`)。既定はセッション継承。機械的な処理を安く回せる |
 | `context` | `fork` で独立したサブエージェント文脈として実行 |
 | `agent` | `context: fork` 時のサブエージェント種別。省略時は `general-purpose` |
@@ -121,7 +121,11 @@ Agent Skills 仕様側にあり、Claude Code のフィールド表には出て�
   - **第 1 フィルタ（前景・背景を問わず全 subagent）**: `AskUserQuestion` `EndConversation` `EnterPlanMode` `ScheduleWakeup` `TaskOutput` `WaitForMcpServers` `Workflow` を除去。`ExitPlanMode` は `permissionMode: plan` のときだけ残り、`Agent` は深さ上限に達しているときだけ除去される。**ここで消えるものは `background: false` にしても戻らない** — 特に `AskUserQuestion` に依存する手順は fork にできない
   - **第 2 フィルタ（背景実行時のみ）**: 組み込みツールが `Read` `Grep` `Glob` `Bash` `PowerShell` `Edit` `Write` `NotebookEdit` `WebFetch` `WebSearch` `TodoWrite` `Skill` `ToolSearch` `EnterWorktree` `ExitWorktree` `Monitor` `TaskStop` `SendMessage` `Artifact` と MCP ツールに絞られる。`Agent` と `ExitPlanMode` は例外で第 1 フィルタの条件に従うため、**`Agent` は背景 fork でも使える**。この一覧に無いツール（`LSP`、`Task*` 系など）に依存する手順は `background: false` が要る
   - 除去はエラーを出さない。`tools` が空に解決されたときだけ起動に失敗する
+  - **`background: false` を書かなくても前景で待つケースが 4 つある**: 非対話モード（`-p` / Agent SDK）、`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`（バックグラウンド機能ごと無効化されるため fork も同期実行になる）、同一スキルの多重起動、スケジュールされたタスクがそのスキルをプロンプトとして発火したとき。**これらの経路では第 2 フィルタがかからない**ので、fork のツール成立性を「背景前提」で一律に判定しないこと
+  - `context: fork` のスキルは **CLAUDE.md も読み込む**（`agent` が `Explore` / `Plan` のときを除く）
+  - 会話をフォークする subagent では `Agent` は一覧に残るが、呼ぶとエラーを返す（除去ではない）
 - `disable-model-invocation: true` と `paths` は、スケジュールされたルーティンや他スキルが呼び出す構成では使えない。空振りしてもエラーにならず静かに指摘ゼロになる
+- **スキルの探索場所は実行環境で違う。** cloud session（Routines）は**クローンしたリポジトリの `.claude/skills/` しか読まず、`~/.claude/skills/` を読まない**。ユーザーレベルにしか置いていないスキルは cloud routine から not found になる。Desktop scheduled task はローカル実行なので通常どおり読む。`~/.claude/skills/*` をリポジトリへの symlink で運用していて `.claude/skills/` が無い構成は、cloud routine に載せ替えた瞬間に呼び出しが全滅する
 - 背景 fork の編集はセッションのチェックポイント外で起きるので `/rewind` で戻せない
 - `context: fork` のとき、スキル側の **`effort` は fork 先に伝播する**（2026-08-01 に実測）。同一プロンプトの fork を `effort: low` と未指定（セッション `xhigh`）で各 2 回走らせた結果、low 側は 35,259 / 35,228 トークンでツール呼び出し 1 回に固定、未指定側は 43,834 / 43,342 トークンでツール呼び出し 3 回と 6 回。群内のばらつき 0.09% に対して群間差 23%。`model` の伝播は未検証
 
@@ -130,6 +134,7 @@ Agent Skills 仕様側にあり、Claude Code のフィールド表には出て�
 - 全フィールドに XML アングルブラケット (< >) 禁止（システムプロンプトに注入される）
 - YAML 内でのコード実行禁止
 - `allowed-tools` は**アクセス制限ではない**。公式は "It does not restrict which tools are available: every tool remains callable" と明記しており、スキルを起動したターンの間だけ承認プロンプトを省く事前承認にすぎない。範囲は手順が実際に使うものに絞る
+- `allowed-tools` の区切りは**ホストで違う**。Claude Code は空白・カンマ・YAML リストを受けるが、Agent Skills 仕様は**空白区切りのみ**を規定し、しかも `(Experimental)` 扱い。カンマ区切りは Claude Code では正当だが、他ツールへ持ち出すなら空白区切りにする
 - ツールを実際に使用プールから外すのは `disallowed-tools`。読み取り専用の監査・レビュー系スキルでは編集ツールを外す。ただし **`context: fork` のスキルでは機構としての保証にならない**: fork 先へ伝播するかは公式に明記がなく、実測 1 件では伝播していなかった（`disallowed-tools: Edit, Write, NotebookEdit` を持つ fork スキルのサブエージェントに `Edit` `Write` が渡っていた）。fork スキルで「編集できないことを保証している」と書かないこと。機構で禁じたいなら `settings.json` の deny ルールを使う
 - `disallowed-tools` は deny ルールと同様、**他のツールが残っている限り `EndConversation` を外せない**
 - プロジェクトの `.claude/skills/` に置かれたスキルの `allowed-tools` は、そのフォルダを信頼した時点で有効になる。**スキルは自分自身に広いツール権限を与えられる**ので、リポジトリを信頼する前に読む
