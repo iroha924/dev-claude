@@ -4,7 +4,7 @@
 
 - 出典: [Claude Platform release notes](https://platform.claude.com/docs/en/release-notes/overview)(2026-07-24) / [What's new in Claude Opus 5](https://platform.claude.com/docs/en/about-claude/models/whats-new-opus-5)(2026-07-24)
 - 追加日: 2026-07-27(2026-07-28 に破壊的変更とモデル挙動差を追記)
-- 適用状況: 見送り(モデル固有情報は knowledge に隔離する方針。2026-07-28 の週次監査で `claude/rules/` `skills/` `agents/` `CLAUDE.md` を走査し、モデル名・モデル ID の参照はゼロ、skills フロントマターの `model:` はティア別名のみと確認済み。リポジトリ側に反映すべき記述はない)
+- 適用状況: 一部反映済み(モデル固有情報を knowledge に隔離する方針は維持。2026-08-01 に「コスト制御の第一レバーはモデル格下げではなくエフォート」という**モデル非依存に翻訳できる原則**だけを反映し、audit 6 スキルのフロントマターの `model: sonnet` を `effort: low` / `medium` に置き換えた。`model: sonnet` は初期インポート(`d1639d7`)由来の未検証の持ち越しで、Opus 5 が既定になった後も再評価されていなかった。モデル名・モデル ID の参照は引き続きゼロ)
 
 - `claude-opus-5`: 1M コンテキスト(既定かつ最大。小容量バリアントなし)、128k 出力、$5/$25 per MTok
 - thinking が既定でオン。Opus 4.8 では `thinking: {"type": "adaptive"}` を明示しない限りオフだった。thinking も `max_tokens` を食うので、4.8 で thinking なしに回していたワークロードは `max_tokens` を見直す

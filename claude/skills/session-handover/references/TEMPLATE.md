@@ -4,6 +4,17 @@
 
 小規模案件（1 日で完結・ファイル数少）の場合は `README.md` 1 ファイルで代替可。
 
+## Contents
+
+収録しているテンプレート（この順に並んでいる）:
+
+- README.md — エントリポイント（1 行サマリー / 現在のフェーズ / ファイル構成 / 推奨読み順 / 重要な前提 / 関連リンク / 更新履歴）
+- 01-background.md — 背景・Why・経緯・ステークホルダー・既存システムの理解
+- 02-decisions.md — 意思決定と rationale（★ 最重要。却下案を含む）
+- 03-progress.md — 現状と進捗
+- 04-next-actions.md — 次にやること（優先度付き）
+- 05-open-questions.md — 未確認事項・懸念点
+
 ## README.md
 
 ```markdown

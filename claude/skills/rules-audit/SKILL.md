@@ -11,8 +11,9 @@ when_to_use: >
   「rules を見直して」「ルールが重複している」「paths が効いていない」と言われたとき。.claude/rules/ にファイルを追加・分割した直後や、**rules/ に書いた**ルールを Claude が守らないとき。CLAUDE.md 本体の指示が守られない場合はこれではなく /claude-md-audit を使う。
 argument-hint: "[rules-dir or file] [--all]"
 allowed-tools: Read, Glob, Grep, WebFetch
+disallowed-tools: Edit, Write, NotebookEdit
 context: fork
-model: sonnet
+effort: medium
 ---
 
 # /rules-audit — ルール品質監査ツール
@@ -73,12 +74,19 @@ model: sonnet
 |---|---------|-------|
 | F1 | ルール内容にシークレットなし | API キー、トークン、認証情報のパス |
 
-## フェーズ 3: スコアリングとレポート
+## フェーズ 3: 指摘とレポート
+
+全項目を評価し、不合格を漏れなく出す。深刻度が低いからといって報告を省かない。
+
+指摘は**深刻度別の件数**で出し、独自の合計点は出さない — 点数の重み付けは呼び出し元
+（`claude-docs-deep-audit` のスコアカード）が持っており、ここで別の重みを持つと同じ指摘に
+2 つの点数が付く。出し終えたら `claude/rules/code-review-triage.md` の基準で「直す」と
+「見送り（理由付き）」に分ける。
 
 ```
 ## ルール監査: .claude/rules/
 
-**ファイル数: {N}** | **パス指定: {N}** | **グローバル: {N}** | **スコア: {X}/100**
+**ファイル数: {N}** | **パス指定: {N}** | **グローバル: {N}** | **指摘: CRITICAL {n} / HIGH {n} / MEDIUM {n} / LOW {n}**
 
 | ファイル | 行数 | スコープ | 問題 |
 |---------|------|---------|------|
@@ -93,7 +101,7 @@ model: sonnet
 ```
 ## ルール監査: .claude/rules/
 
-**ファイル数: 5** | **パス指定: 3** | **グローバル: 2** | **スコア: 78/100**
+**ファイル数: 5** | **パス指定: 3** | **グローバル: 2** | **指摘: CRITICAL 0 / HIGH 1 / MEDIUM 2 / LOW 0**
 
 | ファイル | 行数 | 問題 |
 |---------|------|------|

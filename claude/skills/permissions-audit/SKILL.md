@@ -12,8 +12,9 @@ when_to_use: >
   「権限設定を見て」「settings.json のセキュリティチェック」「allow が緩すぎないか」と言われたとき。permissions を編集した直後、設定を他人に配る前。
 argument-hint: "[settings-path] [--all]"
 allowed-tools: Read, Glob, Grep, WebFetch
+disallowed-tools: Edit, Write, NotebookEdit
 context: fork
-model: sonnet
+effort: low
 ---
 
 # /permissions-audit — 権限・設定セキュリティ監査ツール
@@ -68,7 +69,7 @@ model: sonnet
 
 | # | チェック | ルール |
 |---|---------|-------|
-| DF1 | bypassPermissions モード | 全チェックをスキップ — 本番環境で危険 |
+| DF1 | bypassPermissions モード | 全チェックをスキップ — 本番環境で危険。**`defaultMode: auto` と混同しないこと** — auto は分類器モデルがコマンドを審査してスコープ逸脱・未知のインフラ・敵対的コンテンツ由来の操作だけを止める仕組みで、公式が提示する承認削減手段の 1 つである。auto を bypassPermissions 相当として指摘するのは誤り |
 | DF2 | enableAllProjectMcpServers | 信頼されていない MCP サーバーを自動承認 |
 | DF3 | disableAllHooks | セーフティフックの無効化 |
 | DF4 | sandbox 無効 | ファイルシステム/ネットワーク分離なし |
@@ -81,12 +82,19 @@ model: sonnet
 | SB2 | denyRead がシークレットをカバー | ~/.ssh、認証情報ファイル |
 | SB3 | allowedDomains がスコープ付き | 全ドメインに `*` ではない |
 
-## フェーズ 3: スコアリングとレポート
+## フェーズ 3: 指摘とレポート
+
+全項目を評価し、不合格を漏れなく出す。深刻度が低いからといって報告を省かない。
+
+指摘は**深刻度別の件数**で出し、独自の合計点は出さない — 点数の重み付けは呼び出し元
+（`claude-docs-deep-audit` のスコアカード）が持っており、ここで別の重みを持つと同じ指摘に
+2 つの点数が付く。出し終えたら `claude/rules/code-review-triage.md` の基準で「直す」と
+「見送り（理由付き）」に分ける。
 
 ```
 ## 権限監査
 
-**スキャンファイル数: {N}** | **スコア: {X}/100** | **ステータス: {合格|要修正}**
+**スキャンファイル数: {N}** | **指摘: CRITICAL {n} / HIGH {n} / MEDIUM {n} / LOW {n}**
 
 ### 設定優先順序
 | スコープ | ファイル | 存在 |
@@ -107,7 +115,9 @@ model: sonnet
 ```
 ## 権限監査
 
-**ファイル数: 2** | **スコア: 70/100** | **ステータス: 要修正**
+**ファイル数: 2** | **指摘: CRITICAL 2 / HIGH 1 / MEDIUM 1 / LOW 0**
+
+**CRITICAL: `Bash(*)` の allow と `enableAllProjectMcpServers: true`**
 
 ### 検出結果
 - [CRITICAL] OP1: `.claude/settings.json` allow に `Bash(*)` — 全コマンドを許可

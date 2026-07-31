@@ -2,21 +2,23 @@
 name: skill-audit
 description: >
   SKILL.md ファイルを Anthropic 公式ガイドラインと Agent Skills オープン標準に
-  基づいて監査する。21 項目をチェック: フロントマター準拠（name 1-64文字 kebab-case
-  連続ハイフン禁止、description 1-1024文字 WHAT+WHEN 含む、XML ブラケット禁止、
-  予約プレフィックス禁止）、構造（SKILL.md 正確な命名、フォルダ kebab-case、
-  500行以内、README.md 不要）、段階的開示（200行超はサポートファイル活用）、
-  ベストプラクティス（実行可能な指示、エラーハンドリング、例示、否定トリガー）、
-  セキュリティ（事前承認の範囲、埋め込みシークレット禁止）。スコア付きレポート
-  出力、--fix で修正案を提示。スキル公開前の監査、プラグイン品質チェック、ガイドライン
+  基づいて監査する。検査するのは、フロントマター準拠（name 1-64文字 kebab-case
+  連続ハイフン禁止、description 1-1024文字 WHAT+WHEN 含む三人称、XML ブラケット禁止、
+  予約プレフィックス禁止）、フロントマターの整合性（fork 前提フィールドの空振り、
+  自動呼び出し元との衝突、model/effort の値）、構造（SKILL.md 正確な命名、フォルダ
+  kebab-case、500行以内）、段階的開示（参照は 1 階層まで、100行超の参照ファイルに目次）、
+  ベストプラクティス（実行可能な指示、時限情報の排除、用語の一貫性、例示、否定トリガー）、
+  セキュリティ（事前承認の範囲、埋め込みシークレット禁止）。深刻度別の指摘を出し、
+  --fix で修正案を提示。スキル公開前の監査、プラグイン品質チェック、ガイドライン
   更新後の確認に使用。コードレビューには使わない（コードレビューツールを使用）。
   CLAUDE.md レビューには使わない（/claude-md-audit を使用）。
 when_to_use: >
   「スキルをレビューして」「SKILL.md をチェック」「スキルが発火しない」と言われたとき。SKILL.md を書いた直後、スキルを配布・公開する前。
 argument-hint: "[skill-path or --all] [--fix]"
 allowed-tools: Read, Glob, Grep, WebFetch
+disallowed-tools: Edit, Write, NotebookEdit
 context: fork
-model: sonnet
+effort: medium
 ---
 
 # /skill-audit — スキル品質監査ツール
@@ -28,15 +30,23 @@ model: sonnet
 最新のスキルガイドラインを以下の公式ソースから取得:
 
 1. **WebFetch** `https://code.claude.com/docs/en/skills` プロンプト:
-   「全スキルフロントマターフィールド、制約（必須/任意、文字数制限、フォーマットルール）、
-   禁止項目、description のベストプラクティスを抽出」
+   「全スキルフロントマターフィールドの表（必須/任意、既定値、許容値）、フィールド間の
+   依存関係、コマンド名の決まり方、スキル内容のライフサイクル、description が切り詰め
+   られる条件を抽出」
 
-2. **WebFetch** `https://code.claude.com/docs/en/best-practices` プロンプト:
-   「スキル関連のベストプラクティス: description 構造、段階的開示ルール、
-   行数制限、コンテンツガイドラインを抽出」
+2. **WebFetch** `https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices`
+   プロンプト:
+   「description の書き方、命名規約、段階的開示のパターン、参照ファイルの構成ルール、
+   コンテンツガイドライン、アンチパターン、末尾の Checklist for effective Skills を
+   そのまま抽出」
+
+   Claude Code 側の `best-practices` ページ（`code.claude.com/docs/en/best-practices`）には
+   スキルの authoring ルールは載っていない。**そちらで代用しないこと** — 取得できたつもりで
+   中身が空になる。
 
 3. 取得したルールをベースライン [checklist.md](checklist.md) とマージ。
-   取得ドキュメントにチェックリストにない新ルールがあれば**新しい方を使用**。
+   取得ドキュメントにチェックリストにない新ルールがあれば**新しい方を使用**し、レポートに
+   「今回の実行で新たに適用したルール」として列挙する（チェックリストの更新漏れが見える）。
 
 ## フェーズ 1: スキル検出
 
@@ -64,8 +74,9 @@ model: sonnet
 |---|---------|-------|
 | B1 | WHAT を含む | 最初の文がアクションを説明 |
 | B2 | WHEN を含む | トリガーフレーズ: 「〜の時に使用」、ユーザーが言いそうなタスク |
-| B3 | 1024文字以内 | Agent Skills 仕様の上限（Claude Code の listing は description + when_to_use 合算 1,536 文字で切り詰め） |
+| B3 | 1024文字以内 | Agent Skills 仕様の上限（Claude Code の listing は description + when_to_use 合算 1,536 文字で切り詰め）。**主要ユースケースを先頭に置く** — 切り詰めは末尾から起きる |
 | B4 | 具体的かつ実行可能 | 曖昧な表現は不可（「プロジェクトを支援」= 不合格） |
+| B5 | 三人称で書かれている | 公式は Warning として明記（description はシステムプロンプトに注入されるため、視点が混ざると発火判定が狂う）。「〜します」「I can help you...」「You can use this to...」は不合格、「〜する」「Processes Excel files」は合格 |
 
 ### C. 構造（混合）
 
@@ -74,15 +85,17 @@ model: sonnet
 | C1 | SKILL.md 正確なファイル名 | CRITICAL | 大文字小文字区別 |
 | C2 | フォルダ名 kebab-case | CRITICAL | A1 と同形式 |
 | C3 | 500行以内 | MEDIUM | 詳細ドキュメントは references/ へ |
-| C4 | スキルフォルダ内に README.md なし | LOW | ドキュメントは SKILL.md or references/ |
+| C4 | スキルフォルダ内に README.md なし | LOW | ドキュメントは SKILL.md or references/。※ 公式に明文の根拠はない本リポジトリの方針。他人のスキルを監査するときは指摘に添えて「方針差」と明示する |
 
 ### D. 段階的開示（MEDIUM）
 
 | # | チェック | ルール |
 |---|---------|-------|
 | D1 | 200行超のスキルはサポートファイルを使用 | scripts/, references/, examples/ |
-| D2 | サポートファイルが SKILL.md から参照されている | 相対パスのリンク |
+| D2 | サポートファイルが SKILL.md から参照されている | 相対パスのリンク。逆に、**参照されていないバンドルファイル**は不要か、SKILL.md での案内が足りていない |
 | D3 | SKILL.md はコア指示に集中 | リファレンス資料は別ファイル |
+| D4 | 参照は SKILL.md から 1 階層まで | 参照ファイルがさらに別ファイルを参照していると、Claude は `head` などで部分的に読んで不完全な情報で進む。全参照を SKILL.md から直リンクする |
+| D5 | 100行超の参照ファイルに目次 | 部分読みされても全体像が見えるよう、先頭に Contents を置く |
 
 ### E. ベストプラクティス（混合）
 
@@ -92,6 +105,10 @@ model: sonnet
 | E2 | エラーハンドリングの記載 | MEDIUM | トラブルシューティングセクション（2項目以上） |
 | E3 | 例の提供 | LOW | 1つ以上の使用例セクション |
 | E4 | 否定トリガー | LOW | description に「X には使わない — Y を使用」 |
+| E5 | 時限情報なし | MEDIUM | 「YYYY-MM-DD 更新」「N 月以前は旧 API」のような、放置すると誤りになる記述。過去の経緯は「旧パターン」節に隔離する。バージョン番号や更新日をフロントマターに書くのも同じ問題 |
+| E6 | 用語が一貫している | LOW | 同じ対象を複数の語で呼んでいないか（「フィールド」と「項目」、「取得」と「フェッチ」の混在） |
+| E7 | 選択肢を並べていない | LOW | 「A でも B でも C でもよい」ではなく既定を 1 つ示し、逸脱条件を添える |
+| E8 | パス区切りが `/` | LOW | `scripts\helper.py` のような Windows 形式は Unix 環境で壊れる |
 
 ### F. セキュリティ（混合）
 
@@ -100,42 +117,75 @@ model: sonnet
 | F1 | allowed-tools の事前承認が広すぎない | MEDIUM | `allowed-tools` は**制限ではない**（公式: "It does not restrict which tools are available: every tool remains callable"）。起動ターン中だけ承認を省く指定なので、範囲は手順が実際に使うものに絞る。ツールをプールから外したいなら `disallowed-tools` |
 | F2 | コンテンツにシークレットなし | CRITICAL | API キー、トークン、パスワード禁止 |
 
-## フェーズ 3: スコアリングとレポート
+### G. フロントマターの整合性（混合）
 
-スコアリング:
-- CRITICAL: ゲート（1つでも不合格 = 要修正）
-- HIGH: 合格につき 2 ポイント
-- MEDIUM: 合格につき 1 ポイント
-- LOW: 合格につき 0.5 ポイント
-- N/A: 分母から除外
+フィールド単体は妥当でも、組み合わせが噛み合っていないと**エラーを出さずに静かに空振りする**。構文チェックでは捕まらないので独立した観点として見る。
+
+| # | チェック | 重要度 | ルール |
+|---|---------|--------|-------|
+| G1 | `background` / `agent` は `context: fork` とセット | HIGH | どちらも fork 時のみ有効。fork でないスキルに書いても無視される |
+| G2 | `context: fork` のスキルに実行可能な指示がある | HIGH | 公式が Warning として明記。「この API 規約に従え」のような参照系の内容を fork すると、サブエージェントは指針だけ受け取ってタスクがなく、意味のある出力を返さずに終わる |
+| G3 | 自動呼び出し元があるスキルに `disable-model-invocation` / `paths` が付いていない | HIGH | 前者は Claude から不可視にするため、スケジュールされたタスクや他スキルからの呼び出しごと止める（公式に「スケジュールされたタスクがそのスキルをプロンプトとして発火したときも実行を止める」と明記）。後者は自動ロード条件を絞る。どちらも**空振りしてもエラーにならず、静かに指摘ゼロになる**。呼び出し元があるかは実際に grep して確かめる |
+| G4 | `model` / `effort` の値が有効 | MEDIUM | `model` は `/model` と同じ値または `inherit`、`effort` は `low`/`medium`/`high`/`xhigh`/`max`（利用可能な段はモデル依存）。※ `context: fork` のとき、この 2 つが fork 側に伝播するか、`agent` 側の設定が勝つかは公式ドキュメントに明記がない。伝播前提の設計になっていたら「未検証の仮定」として指摘する |
+| G5 | fork のツールセットで手順が成立する | HIGH | スキルの `context: fork` は**通常の agent type** として走るため、公式が「会話をフォークする subagent」だけに与えているフィルタ免除の対象外。2 段のフィルタがかかる。**(a) 前景・背景を問わず全 subagent から除去**: `AskUserQuestion` `EndConversation` `EnterPlanMode` `ScheduleWakeup` `TaskOutput` `WaitForMcpServers` `Workflow`（`ExitPlanMode` は `permissionMode: plan` のときだけ残る）。これらに依存する手順は **`background: false` にしても復活しない** — fork 自体を諦める。**(b) 背景実行時のみ**、組み込みツールが `Read` `Grep` `Glob` `Bash` `PowerShell` `Edit` `Write` `NotebookEdit` `WebFetch` `WebSearch` `TodoWrite` `Skill` `ToolSearch` `EnterWorktree` `ExitWorktree` `Monitor` `TaskStop` `SendMessage` `Artifact` と MCP ツールに絞られる。`Agent` と `ExitPlanMode` はここでも例外で (a) の条件に従うので、**`Agent` は背景 fork でも使える**（深さ上限内なら）。この一覧に無いツール（`LSP`、`Task*` 系など）に依存するなら `background: false` が必要。除去はエラーを出さず、`tools` が空に解決されたときだけ起動に失敗する |
+| G6 | ツール制限を「保証」と書いていない | MEDIUM | `disallowed-tools` が `context: fork` の fork 先に伝播するかは公式に明記がなく、**本リポジトリでの実測 1 件では伝播していなかった**（`disallowed-tools: Edit, Write, NotebookEdit` を持つ fork スキルのサブエージェントに `Edit` `Write` が渡っていた）。fork スキルの本文が「編集できないことを設計で保証している」と書いていたら指摘する。機構で禁じたいなら `settings.json` の deny ルールが要る。fork でないスキルなら `disallowed-tools` は素直に効く |
+
+## フェーズ 3: 指摘とレポート
+
+**全項目を評価し、不合格を漏れなく出す。** 深刻度が低いからといって報告を省かない — 何を直すかの判断は次の節でやる別の仕事であり、ここで抑制すると実在する指摘が消える。
+
+出すのは**深刻度別の件数と指摘そのもの**で、独自の合計点は出さない。点数の重み付けは呼び出し元（`claude-docs-deep-audit` のスコアカード）が持っており、ここで別の重みを持つと同じ指摘に 2 つの点数が付く。該当しない項目は N/A とし、件数に数えない。
+
+※ 呼び出し元のスコアカードの式には CRITICAL の項がない。CRITICAL を出したときは、件数内訳に加えて**レポート冒頭で名指しする**（集計に埋もれさせない）。
+
+指摘を出し終えたら、`claude/rules/code-review-triage.md` の基準で 2 つに分ける:
+
+- **直す** — 発火しない・空振りする・誤った出力になる、明示された仕様に反する、シークレット混入
+- **見送り** — 設計の好み、網羅性の不足、スタイル。**棄却したことと理由を残す**（黙って落とさない）
 
 ### 出力形式
 
 ```
 ## スキル監査: {name}
 
-**スコア: {X}/{max} ({pct}%)**
-**ステータス: {完璧 | 合格 | 要修正}**
+**指摘: CRITICAL {n} / HIGH {n} / MEDIUM {n} / LOW {n}**（N/A {n} 件は対象外）
+{CRITICAL があれば: **CRITICAL: <一行>**}
 
 | # | チェック | 結果 | 根拠 |
 |---|---------|------|------|
-| A1 | name kebab-case | OK/NG | "my-skill" |
+| A1 | name kebab-case | OK/NG/N-A | "my-skill" |
 ...
 
-### 必要な修正
-1. [CRITICAL] description (行 N)
+### 直す
+1. [CRITICAL] description (行 N) — <何が壊れるか>
+
+### 見送り
+1. [LOW] C4 README.md — <棄却理由>
+
+### 今回の実行で新たに適用したルール
+- <取得ドキュメントにあり checklist.md に無かったもの。なければ「なし」>
 
 ### サマリー (--all)
-| スキル | スコア | ステータス | 問題 |
-|--------|--------|----------|------|
+| スキル | CRITICAL | HIGH | MEDIUM | LOW | 直す件数 |
+|--------|----------|------|--------|-----|---------|
 ```
+
+### この監査で測れないこと（レポートに必ず添える）
+
+フロントマターと構造の静的検査でしかないので、**スキルが意図どおり働くかは判定していない**。公式は「発火したことは、意図どおり動いた証明にはならない」として、2 つを別々に測ることを求めている: 発火すべきプロンプトで発火するか、発火したときの出力が期待どおりか。
+
+測り方は、現実的なプロンプトを数本用意し、スキルを有効にした新規セッションと [無効にした](https://code.claude.com/docs/en/skills) セッションで走らせて比べること。`skill-creator` プラグイン（`/plugin install skill-creator@claude-plugins-official`）がこの比較・description のトリガー率測定・版間の A/B を自動化する。
+
+レポート末尾に「静的監査のみ。発火率と出力品質は未検証」と明記する。
 
 ## フェーズ 4: 修正案の提示 (--fix)
 
-フロントマターの問題について**修正案の提示のみ**行う（fork 実行のためこの skill 内では適用しない。適用はユーザーが別途指示）:
+フロントマターの問題について**修正案の提示のみ**行う。適用はユーザーが別途指示する。
+
+このスキルのフロントマターには `disallowed-tools: Edit, Write, NotebookEdit` があるが、**それを機構としての保証と考えないこと** — `context: fork` の fork 先へ伝播するかは公式に明記がなく、実測では伝播していなかった（G6）。提示に留めるのはこの指示によるものである。
 - A3: argument-hint から `<` `>` を除去する案
 - B2: 追加するトリガーフレーズの案
-- C4: README.md の削除を提案
+- G1/G3/G5: 噛み合っていないフィールドの組み合わせと、どちらを直すべきか
 
 指示やセマンティックコンテンツの変更は提案に含めない。
 
@@ -146,18 +196,27 @@ model: sonnet
 ```
 ## スキル監査サマリー
 
-| スキル | スコア | ステータス |
-|--------|--------|----------|
-| deploy | 100% | 完璧 |
-| review | 96% | 合格 |
-| my-tool | 72% | 要修正 |
+| スキル | CRITICAL | HIGH | MEDIUM | LOW | 直す件数 |
+|--------|----------|------|--------|-----|---------|
+| deploy | 0 | 0 | 0 | 1 | 0 |
+| review | 0 | 1 | 1 | 0 | 1 |
+| my-tool | 1 | 1 | 0 | 0 | 2 |
 
-my-tool の問題:
-1. [CRITICAL] A3: argument-hint に "<url>" — アングルブラケットを除去
-2. [HIGH] B2: description に「〜の時に使用」トリガーフレーズなし
+**CRITICAL: my-tool の argument-hint にアングルブラケット**
+
+my-tool — 直す:
+1. [CRITICAL] A3: argument-hint に "<url>" — フロントマターはシステムプロンプトに注入される
+2. [HIGH] G5: 手順が Agent 起動に依存しているが `background: false` がない — 背景 fork では
+   Agent が取り上げられ、エラーも出ずにサブエージェントが起動しない
+
+review — 見送り:
+1. [MEDIUM] E6: 「フィールド」と「項目」の混在 — 読解に支障がなく、correctness に効かない
+
+静的監査のみ。発火率と出力品質は未検証。
 ```
 
 ## トラブルシューティング
 
-- **WebFetch 失敗**: checklist.md ベースラインを使用（全必須ルール含む）
+- **WebFetch 失敗**: [checklist.md](checklist.md) にフォールバックする。ただしこれは**書いた時点のスナップショット**であって公式の現行仕様ではない。フロントマターのフィールドは追加され続けるので、チェックリストに載っていない書き方を **INVALID と断定しない** — 「checklist.md に無いが一次ソース未確認」として報告し、判断をユーザーに委ねる。断定してよいのは公式ドキュメントを取得できたときだけ。レポートには「一次ソースを取得できず、ベースラインで代用した」と明記する
 - **スキルが見つからない**: パスを確認。`--all` でプロジェクトとユーザーの両方をスキャン
+- **フロントマターが読めない / 空に見える**: YAML が壊れていると Claude Code は本文だけをメタデータ空でロードするため、`/skill-name` は動くのに description が効かない。`--debug` でパースエラーが出る

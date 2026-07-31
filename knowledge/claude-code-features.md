@@ -36,11 +36,11 @@
 - サブエージェントは親の auto memory を継承しない(fork は例外)
 - 設定で無効化 (`autoMemoryEnabled: false`) や保存先変更 (`autoMemoryDirectory`) が可能。ただし checked-in な `.claude/settings.json` に書いた `autoMemoryDirectory` はセキュリティ上無視される
 
-## skills フロントマターの未活用フィールド(2026-07-27)
+## skills フロントマターのフィールドと、噛み合わせの落とし穴(2026-07-27)
 
-- 出典: [Extend Claude with skills](https://code.claude.com/docs/en/skills)(取得日 2026-07-27)
-- 追加日: 2026-07-27
-- 適用状況: 反映済み (`when_to_use` を 9 スキルに追加。`paths` は見送り、理由は下記)
+- 出典: [Extend Claude with skills](https://code.claude.com/docs/en/skills)(取得日 2026-08-01)
+- 追加日: 2026-07-27(2026-08-01 に一次ソースを再取得し、背景 fork のツールセット・スキル内容のライフサイクル・description 切り詰めの順序を追記)
+- 適用状況: 反映済み (`when_to_use` を 9 スキルに追加。2026-08-01 に `effort` を audit 6 スキル + docs-review へ、`disallowed-tools` を読み取り専用スキルへ適用。噛み合わせの落とし穴は `claude/skills/skill-audit/` のチェック項目 G と checklist.md に反映。`paths` は見送り、理由は下記)
 
 - `when_to_use`: トリガーフレーズや依頼例を書く欄。`description` に追記される形で扱われ、**両者の合計が 1,536 文字で切られる**
 - `user-invocable: false`: `/` メニューから隠す。ユーザーが直接呼ぶべきでない背景知識向け
@@ -51,6 +51,25 @@
 - `background`: `context: fork` 時のみ有効。`false` で起動ターン内に結果を待つ(既定 `true` = バックグラウンド)
 - ※ `disable-model-invocation: true` と `paths` は、スケジュールされたルーティンがスキルを呼び出す構成では使えない。前者は公式に「**スケジュールされたタスクがそのスキルをプロンプトとして発火したときも実行を止める**」と明記されている(v2.1.196 以降)。後者は自動ロード条件を絞る。空振りしてもエラーにならず静かに指摘ゼロになる
 - ※ `allowed-tools` は**アクセス制限ではない**。公式に "It does not restrict which tools are available: every tool remains callable" と明記。起動ターン中の事前承認を与えるだけで、次のユーザーメッセージで解除される。ツールを実際に取り上げるのは `disallowed-tools` の側
+- ※ **fork のツールセットは 2 段のフィルタで決まる。** スキルの `context: fork` は通常の agent type として走るため、公式が「会話をフォークする subagent」だけに与えているフィルタ免除の対象外である(skills doc に明記)。第 1 フィルタは前景・背景を問わず `AskUserQuestion` `EndConversation` `EnterPlanMode` `ScheduleWakeup` `TaskOutput` `WaitForMcpServers` `Workflow` を除去する(`ExitPlanMode` は `permissionMode: plan` のときだけ残り、`Agent` は深さ上限のときだけ除去)。第 2 フィルタは背景実行時のみ組み込みツールを `Read` `Grep` `Glob` `Bash` `PowerShell` `Edit` `Write` `NotebookEdit` `WebFetch` `WebSearch` `TodoWrite` `Skill` `ToolSearch` `EnterWorktree` `ExitWorktree` `Monitor` `TaskStop` `SendMessage` `Artifact` と MCP ツールに絞る。**`Agent` は第 2 フィルタの例外なので背景 fork でも使えるが、`AskUserQuestion` は第 1 フィルタで消えるため `background: false` にしても戻らない**。除去はエラーを出さず、`tools` が空に解決されたときだけ起動に失敗する。背景 fork の編集はチェックポイント外なので `/rewind` では戻せない
+- ※ **`disallowed-tools` は `context: fork` では機構の保証にならない(未検証)。** 公式は "Tools removed from Claude's available pool while this skill is active" と定義するだけで fork 先への伝播に触れていない。2026-08-01 の実測 1 件では、`disallowed-tools: Edit, Write, NotebookEdit` を持つ fork スキルのサブエージェントに `Edit` `Write` が渡っていた。読み取り専用を機構で担保したいなら `settings.json` の deny ルールが要る
+- ※ 背景 fork でも**前景で待つケースが 4 つある**: 非対話モード(`-p` / Agent SDK)、`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`、同一スキルの多重起動、スケジュールされたタスクがそのスキルをプロンプトとして発火したとき
+- ※ **スキル内容はセッション中ずっと残る。** 起動時にレンダリング済みの SKILL.md が 1 通のメッセージとして入り、Claude Code は後続ターンでファイルを読み直さない。タスク全体に効かせたい指示は「一度きりの手順」ではなく**常設の指示**として書く。同内容の再起動は「既にロード済み」と注記されるだけ。自動コンパクション後は各スキルの最新起動分が先頭 5,000 トークンまで再添付される(合計 25,000 トークンの共有予算、最近起動した順なので古いものは落ちる)
+- ※ description の切り詰めは**呼び出し頻度の低いスキルから**起きる(名前は常に残る)。`description` + `when_to_use` は 1 エントリ 1,536 文字上限で、切り詰めは末尾から。主要ユースケースを先頭に置く。`/doctor` で listing のコンテキストコストと寄与の大きいスキルが分かる
+
+## スキルの authoring ルールは Claude Code の best-practices には載っていない(2026-08-01)
+
+- 出典: [Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)(取得日 2026-08-01)
+- 追加日: 2026-08-01
+- 適用状況: 反映済み (`claude/skills/skill-audit/SKILL.md` のフェーズ 0 の取得先を差し替え、`checklist.md` に公式ルールと公式チェックリストを反映)
+
+- **所在の取り違えが起きやすい。** description の書き方・段階的開示・行数制限・アンチパターン・末尾の "Checklist for effective Skills" は `platform.claude.com` 側のこのページにある。`code.claude.com/docs/en/best-practices` にあるのは「スキルを作れ」という 6 行の紹介だけで、authoring ルールは無い。後者を取得して「ベストプラクティスを取得した」と扱うと、中身が空のまま進む
+- **description は三人称で書く**(公式 Warning)。システムプロンプトに注入されるため、一人称・二人称が混ざると発火判定が狂う
+- **参照は SKILL.md から 1 階層まで。** 参照ファイルがさらに別ファイルを参照すると、Claude は `head` などで部分的に読んで不完全な情報で進む。100 行超の参照ファイルには先頭に目次を置く(部分読みされても全体像が見える)
+- **時限情報を書かない。** 「N 月以前は旧 API」のような記述は放置すると誤りになる。過去の経緯は「旧パターン」節に隔離する
+- 命名は gerund 形(`processing-pdfs`)が推奨。用語は 1 つに固定し、選択肢を並べず既定を 1 つ示して逸脱条件を添える
+- **自由度を対象の壊れやすさに合わせる。** 壊れやすく順序が決まっている手順は正確なコマンドを 1 つだけ渡し、判断が要る手順は方針だけ渡す
+- **eval を先に作る。** 「発火したこと」は「意図どおり動いたこと」の証明にならないと明記されており、発火率と出力品質を**別々に**測ることを求めている。測り方は現実的なプロンプトでの新規セッション with/without 比較。`skill-creator` プラグインがこのループ(テストケース保存・ケースごとの独立 subagent 実行・パス率とトークンの比較・版間 A/B・description のトリガー率測定)を自動化する
 
 ## skillOverrides で他人のスキルを触らずに可視性を制御できる(2026-07-27)
 

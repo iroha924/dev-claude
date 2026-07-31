@@ -2,6 +2,12 @@
 
 各規模で「入力（セッション概要）→ 出力（handover ドキュメント）」の具体例を示す。
 
+## Contents
+
+- ○ Small 例: バグ修正 1 件 — `README.md` 1 枚
+- △ Medium 例: フィルタ UI リファクタ — `README.md` + `decisions.md` + `next-actions.md`
+- × Large 例: 検索基盤移行 — 6 ファイル構成
+
 ## ○ Small 例: バグ修正 1 件
 
 ### 入力

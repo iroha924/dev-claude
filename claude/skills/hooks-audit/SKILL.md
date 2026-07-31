@@ -12,8 +12,9 @@ when_to_use: >
   「フック設定を見て」「フックが動かない」「hooks の設定が正しいか」と言われたとき。settings.json の hooks を編集した直後。
 argument-hint: "[hooks.json path]"
 allowed-tools: Read, Glob, Grep, Bash(jq *), WebFetch
+disallowed-tools: Edit, Write, NotebookEdit
 context: fork
-model: sonnet
+effort: low
 ---
 
 # /hooks-audit — フック設定監査ツール
@@ -32,6 +33,9 @@ model: sonnet
   - `.claude/settings.local.json`（hooks セクション）
   - `~/.claude/settings.json`（hooks セクション）
   - プラグインフック
+  - **スキルとサブエージェントのフロントマター `hooks`** — `.claude/skills/*/SKILL.md` と `.claude/agents/*.md`（およびユーザーレベルの同等パス）。ここに書かれたフックはそのスキル/エージェントが有効な間だけ走り、終了時に片付けられる。settings.json だけを見ると丸ごと見落とす
+
+`settings.json` のフックはサブエージェントの内部でも発火する（`PreToolUse` / `PostToolUse` はサブエージェントのツール呼び出しに対しても走る）。「メイン会話でしか動かない」前提で評価しないこと。
 
 ## フェーズ 2: 評価
 
@@ -86,12 +90,19 @@ model: sonnet
 | BP2 | 重複イベントハンドラーなし | 同じイベント + マッチャーが2回登録 |
 | BP3 | ブロッキングフックの正当性 | Stop/PreToolUse フックは軽量であるべき |
 
-## フェーズ 3: スコアリングとレポート
+## フェーズ 3: 指摘とレポート
+
+全項目を評価し、不合格を漏れなく出す。深刻度が低いからといって報告を省かない。
+
+指摘は**深刻度別の件数**で出し、独自の合計点は出さない — 点数の重み付けは呼び出し元
+（`claude-docs-deep-audit` のスコアカード）が持っており、ここで別の重みを持つと同じ指摘に
+2 つの点数が付く。出し終えたら `claude/rules/code-review-triage.md` の基準で「直す」と
+「見送り（理由付き）」に分ける。
 
 ```
 ## フック監査: {path}
 
-**イベント数: {N}** | **ハンドラー数: {N}** | **スコア: {X}/100** | **ステータス: {合格|要修正}**
+**イベント数: {N}** | **ハンドラー数: {N}** | **指摘: CRITICAL {n} / HIGH {n} / MEDIUM {n} / LOW {n}**
 
 | イベント | タイプ | タイムアウト | マッチャー | 問題 |
 |---------|--------|-----------|----------|------|
@@ -106,7 +117,7 @@ model: sonnet
 ```
 ## フック監査: .claude/settings.json
 
-**イベント数: 4** | **ハンドラー数: 5** | **スコア: 85/100** | **ステータス: 警告あり合格**
+**イベント数: 4** | **ハンドラー数: 5** | **指摘: CRITICAL 0 / HIGH 2 / MEDIUM 1 / LOW 0**
 
 | イベント | タイプ | タイムアウト | 問題 |
 |---------|--------|-----------|------|
