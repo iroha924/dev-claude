@@ -103,7 +103,7 @@
 
 - 出典: [How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system)(2025-06、公開月は二次情報)、[When to use multi-agent systems (and when not to)](https://claude.com/blog/building-multi-agent-systems-when-and-how-to-use-them)(公開日不明。2026-07-31 に追記)
 - 追加日: 2026-07-30(2026-07-31 に判断基準を追記)
-- 適用状況: 検討中(`claude/CLAUDE.md`「委任(subagent)」の『起動数は少なく保つ』『小さいタスクに使わない』と同方向。コスト比の根拠として使えるが、ルールの書き換えを要する差分は今のところ無い)
+- 適用状況: 反映済み (2026-08-01。「ルールの書き換えを要する差分は無い」という前回の判断は誤りだった。旧記述の基準は 3 条件のうち『並列に走れる』だけを挙げており、`self-review` の 3 レビュアーを正当化する『コンテキスト汚染を避ける』『専門化』が欠けていた。さらに「自分の作業の検証のために subagent を使わない」が同節 1 行目の「独立した観点の並列レビュー」と自己矛盾しており、字義どおり読むと `self-review` / `docs-review` を禁止していた。`claude/CLAUDE.md`「委任(subagent)」を 3 条件ベースに書き換え、レビュー目的の委任が対象外であることを明示した)
 - 未検証注記: anthropic.com / claude.com はプロキシ 403 のため**どちらの本文も直接取得できていない**。以下は WebSearch のスニペットと二次まとめから拾った要点。数値と言い回しは原文で未確認で、本文が取れたら再検証が必要
 
 - 構成は **orchestrator-worker**。lead agent がクエリを分解し、専門化した subagent を並列に走らせる

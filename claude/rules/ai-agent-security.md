@@ -10,11 +10,15 @@ paths:
   - ".claude/hooks/**"
   - ".claude/settings.json"
   - ".claude/settings.local.json"
+  - "claude/settings.json"
+  - "claude/settings.local.json"
+  - "claude/agents/**"
+  - "claude/skills/**"
 ---
 
 # AI エージェントのセキュリティ
 
-コーディングエージェント（Claude Code / GitHub Actions 上の AI / MCP 連携 / webhook 常駐）を**運用する側**のセキュリティ規律。アプリコードの脆弱性ではなく「エージェント基盤そのものが攻撃面になる」問題を扱う。CI / MCP / hooks / settings を触るときにロードされる。
+コーディングエージェント（Claude Code / GitHub Actions 上の AI / MCP 連携 / webhook 常駐）を**運用する側**のセキュリティ規律。アプリコードの脆弱性ではなく「エージェント基盤そのものが攻撃面になる」問題を扱う。CI / MCP / settings / エージェント定義 / スキルを触るときにロードされる（スキルは `allowed-tools` で自分自身にツールの事前承認を与えられるため、この範囲に入る）。
 
 <!-- 背景（指示ではない）: 2026 に入り「coding agent = 新しい supply-chain / prompt-injection 面」が
 現実の攻撃として複数報告された。悪意ある issue タイトル 1 個でエージェント経由の npm supply-chain
