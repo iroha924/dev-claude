@@ -93,8 +93,15 @@
 - プラグインの状態は **(1) `settings.json` の `enabledPlugins`、(2) `$CLAUDE_CONFIG_DIR/plugins/installed_plugins.json` の install 記録(scope・projectPath・installPath)、(3) `plugins/cache/` の本体** の 3 箇所に分かれている。3 つが揃っていないと動かない
 - **`enabledPlugins` への直接追記だけでは足りない。** 実測では、本体が cache にあり `enabledPlugins` に書いてあっても、`installed_plugins.json` の記録と食い違うと `/plugin` UI が `Plugin "..." not cached at <installPath>` を出した。さらにその記録が**別プロジェクトの project scope**だったため、UI からの Uninstall が `not installed in project scope. Use --scope to specify the correct scope.` で拒否され、**UI では復旧できない**状態になった
 - 古い install 記録は**別プロジェクトで入れたものが残り続ける**(実測では 4 か月前の別リポジトリの project scope エントリ)。これが衝突源になるので、入れ直す前に `installed_plugins.json` を確認する
-- **プラグインの install は `settings.json` が symlink のとき、それを unlink して通常ファイルで置き換える。** この構成(`~/.ccs/shared/settings.json` → `~/.claude/settings.json` → リポジトリの `claude/settings.json`)では、install した瞬間にリポジトリとの連結が切れる。**`claude plugin install`(CLI)と `/plugin`(UI)の両方で再現**したので、経路を変えても避けられない
-- 1 回目は install 後に `/reload-plugins` を実行したところ symlink が復元され、その際 install が書いた `enabledPlugins` と user scope 記録が**巻き戻った**(本体だけ cache に残り、`installed_plugins.json` には別プロジェクトの古い project scope 記録だけが残って `/plugin` UI が "not cached" かつ uninstall 不能になった)。復元の因果が `/reload-plugins` かは未確定だが、**壊れた状態を放置して `/reload-plugins` すると install が消える**
+- **`enabledPlugins` に無いプラグインを入れると、`settings.json` が symlink であっても通常ファイルに置き換わり、そこに追記される。** この構成(`~/.ccs/shared/settings.json` → `~/.claude/settings.json` → リポジトリの `claude/settings.json`)ではリポジトリとの連結が切れる。2026-08-01 の 3 例:
+
+  | 事前に `enabledPlugins` にあるか | 実行 | `settings.json` |
+  | --- | --- | --- |
+  | なし | `claude plugin install`(CLI、ccs 経由) | 通常ファイル化 + 追記 |
+  | なし | `/plugin` install(ccs 経由) | 通常ファイル化 + 追記 |
+  | **あり** | `/plugin` install(素の `claude`) | **無変更・symlink 健全** |
+
+- **どのコマンドが書いたかは特定できていない。** 各回の間に `/reload-plugins` が挟まっており、1 回目は `/reload-plugins` 後に symlink が復元されて install の内容が巻き戻った(本体だけ cache に残り、`installed_plugins.json` には別プロジェクトの古い project scope 記録だけが残って `/plugin` UI が "not cached" かつ uninstall 不能になった)のに、2 回目は `/reload-plugins` 後に壊れていた。挙動が一貫しないので install 単体を原因と断定できない。3 例すべてに整合する読みは「**`enabledPlugins` に無いときだけ書き込みが起き、そのとき symlink が失われる**」
 - **回避策: `enabledPlugins` を先にリポジトリ側へ追記してから install する。** install は `enabledPlugins` に既にあるプラグインについては `settings.json` を書き込まないので、symlink が壊れない。実測(2026-08-01)では、先に追記した状態で install したところ `installed_plugins.json` と cache だけが更新され、`settings.json` は無変更・symlink 3 段すべて健全のままだった。※ この 1 例では「素の `claude` で install した」ことも同時に変えているため、**症状が出なかった要因が『事前追記』か『config dir の違い』かは切り分けきれていない**。ただし `settings.json` が無変更だった事実は確認済み
 - **壊れてしまったときの修復手順**:
   1. `diff` で通常ファイル化した `settings.json` とリポジトリ側を比べる(差分は追加された `enabledPlugins` の行だけのはず)
