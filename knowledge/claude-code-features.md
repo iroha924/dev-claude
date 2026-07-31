@@ -86,11 +86,26 @@
 
 - 出典: [Discover plugins](https://code.claude.com/docs/en/discover-plugins), [Tools reference](https://code.claude.com/docs/en/tools-reference)(取得日 2026-07-27)
 - 追加日: 2026-07-27
-- 適用状況: 反映済み (`claude/rules/lsp-over-grep.md` に公式プラグイン対応表)
+- 適用状況: 反映済み (`claude/rules/lsp-over-grep.md` が使い分けの規範を持ち、導入手順と対応表はここを参照する。2026-08-01 に表を rules から移設 — 常駐ルールに置く必要がない参照情報で、必要になるのは「サーバーが無い」と判明したときだけ)
 
 - `LSP` ツールは設定項目ではなく、公式マーケットプレイスの言語別プラグインで有効化する
-- 公式提供は 11 言語 (C/C++, C#, Go, Java, Kotlin, Lua, PHP, Python, Rust, Swift, TypeScript)。上表に無い言語は自作可能
-- プラグインとは別に**言語サーバーのバイナリが必要**
+- プラグインとは別に**言語サーバーのバイナリが必要**。公式提供は 11 言語で、下表に無い言語は自作の LSP プラグインで対応できる
+
+  | 言語 | プラグイン | 必要なバイナリ |
+  |---|---|---|
+  | C / C++ | `clangd-lsp` | `clangd` |
+  | C# | `csharp-lsp` | `csharp-ls` |
+  | Go | `gopls-lsp` | `gopls` |
+  | Java | `jdtls-lsp` | `jdtls` |
+  | Kotlin | `kotlin-lsp` | `kotlin-language-server` |
+  | Lua | `lua-lsp` | `lua-language-server` |
+  | PHP | `php-lsp` | `intelephense` |
+  | Python | `pyright-lsp` | `pyright-langserver` |
+  | Rust | `rust-analyzer-lsp` | `rust-analyzer` |
+  | Swift | `swift-lsp` | `sourcekit-lsp` |
+  | TypeScript | `typescript-lsp` | `typescript-language-server` |
+
+- `/plugin install <name>@claude-plugins-official` で入れて `/reload-plugins`
 - ナビゲーション(定義・参照・型・実装・呼び出し階層)に加え、**ファイル編集のたびに型エラーと警告を自動で返す**。ビルドを回さずに検証を 1 段速く回せる
 - `rust-analyzer` と `pyright` は大規模リポジトリでメモリを大量に消費する。重ければ `/plugin disable` で切れる
 

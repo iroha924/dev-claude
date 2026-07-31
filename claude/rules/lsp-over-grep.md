@@ -45,31 +45,13 @@ grep が劣るのは**同名の別物を拾い、別名や再エクスポート�
 ## サーバーが無いと分かったとき
 
 `LSP` ツールは**プラグインを入れるまで存在しない**。単独の設定項目ではないので、
-「設定を有効にする」では有効にならない。公式マーケットプレイス (`claude-plugins-official`)
-に言語ごとのプラグインがあり、**プラグインとは別に言語サーバーのバイナリが要る**。
-
-| 言語 | プラグイン | 必要なバイナリ |
-|---|---|---|
-| C / C++ | `clangd-lsp` | `clangd` |
-| C# | `csharp-lsp` | `csharp-ls` |
-| Go | `gopls-lsp` | `gopls` |
-| Java | `jdtls-lsp` | `jdtls` |
-| Kotlin | `kotlin-lsp` | `kotlin-language-server` |
-| Lua | `lua-lsp` | `lua-language-server` |
-| PHP | `php-lsp` | `intelephense` |
-| Python | `pyright-lsp` | `pyright-langserver` |
-| Rust | `rust-analyzer-lsp` | `rust-analyzer` |
-| Swift | `swift-lsp` | `sourcekit-lsp` |
-| TypeScript | `typescript-lsp` | `typescript-language-server` |
-
-`/plugin install <name>@claude-plugins-official` で入れて `/reload-plugins`。上表に無い言語は
-自作の LSP プラグインで対応できる。
+「設定を有効にする」では有効にならない。言語ごとの公式プラグインと、それとは別に必要な
+言語サーバーのバイナリの対応表は `~/.claude/knowledge/claude-code-features.md` の
+「code intelligence (LSP) はプラグインを入れるまで存在しない」を開く。
 
 導入を提案してよいのは、**そのセッションで実際に grep が力不足だった**とき
 （同名シンボルの取り違え、再エクスポート経由の参照漏れ）。「あると便利そう」では提案しない。
-
-`rust-analyzer` と `pyright` は大規模リポジトリでメモリを大量に食う。重いと感じたら
-`/plugin disable <name>` で切って組み込みの検索に戻せる、と伝える。
+導入するかはユーザーの判断なので、勝手に入れない。
 
 ## 副次的な効果: 編集後の自動診断
 
