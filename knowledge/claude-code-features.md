@@ -110,6 +110,8 @@
   4. `os.path.samefile` でチェーン全段がリポジトリのファイルを指していることを確認する
 - ※ `enabledPlugins` への追記**だけ**では動かない。`installed_plugins.json` の記録と cache が揃っている必要があり、そこに古い記録(別プロジェクトの project scope など)が残っていると `/plugin` UI が "not cached" を出し、scope 不一致で UI からの uninstall も拒否される。記録と cache を作るのは install の仕事なので、**事前追記と install の両方**が必要
 
+**運用方針(2026-08-01 決定)**: プラグインと MCP のインストールは、ccs のセッションではなく**素の `claude` で立ち上げたセッションで行う**。上の切り分け(事前追記か config dir の違いか)は未完だが、症状が出なかったのは素の `claude` で入れた回だけなので、実害を避ける回避策としてこれを採る。ccs セッション内から `claude plugin install` を実行しないこと。
+
 ## code intelligence (LSP) はプラグインを入れるまで存在しない(2026-07-27)
 
 - 出典: [Discover plugins](https://code.claude.com/docs/en/discover-plugins), [Tools reference](https://code.claude.com/docs/en/tools-reference)(取得日 2026-07-27)
