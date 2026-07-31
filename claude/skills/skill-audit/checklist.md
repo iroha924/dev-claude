@@ -21,7 +21,7 @@
 
 - <https://code.claude.com/docs/en/skills> — Claude Code のフロントマター仕様と実行モデル
 - <https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices> — authoring のベストプラクティスと公式チェックリスト
-- <https://agentskills.io/specification> — Agent Skills オープン標準
+- <https://agentskills.io/specification> — Agent Skills オープン標準（`skills-ref validate ./my-skill` が仕様準拠を機械検証する）
 - <https://github.com/anthropics/skills> — 公式サンプル
 
 ※ `code.claude.com/docs/en/best-practices` にスキルの authoring ルールは載っていない。上記 2 番目と混同しない。
@@ -33,7 +33,7 @@
 - 小文字、数字、ハイフンのみ
 - 親ディレクトリ名と一致
 - 先頭/末尾のハイフン禁止
-- 連続ハイフン (`--`) 禁止
+- 連続ハイフン (`--`) 禁止。**`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$` では検出できない** — `my--broken-skill` はこの式にマッチする（`m` + `y--broken-skil` + `l`）。文字種と先頭末尾はこの式で見て、連続ハイフンは `--` の部分一致で別に判定する
 - 予約プレフィックス禁止: "claude", "anthropic"
 
 ### 命名規約
@@ -101,6 +101,16 @@ description: I can help you process Excel files.
 | `paths` | glob に一致するファイルを扱っているときだけ自動ロード。rules の `paths` と同形式 |
 | `shell` | `` !`command` `` に使うシェル。`bash`（既定）か `powershell` |
 
+Agent Skills 仕様側にあり、Claude Code のフィールド表には出てこないが**書いても正当**なもの（Claude Code は無視するだけ）:
+
+| フィールド | 意味 |
+| --- | --- |
+| `license` | ライセンス名、または同梱ライセンスファイルへの参照。短く保つことが推奨されている |
+| `compatibility` | 1-500 文字。想定プロダクト・必要な system パッケージ・ネットワーク要否などの環境要件。ほとんどのスキルには不要 |
+| `metadata` | 任意の文字列キー・値のマップ。仕様の例は `author` と `version`。キー名は衝突を避けて一意寄りにする |
+
+これらを「公式にないフィールド」として指摘しないこと。`metadata.version` は仕様が用意した欄なので、E5（時限情報）の対象にもしない。
+
 ## フロントマターの整合性（噛み合わせ）
 
 単体では妥当でも、組み合わせが噛み合わないと**エラーを出さずに静かに空振りする**:
@@ -113,7 +123,7 @@ description: I can help you process Excel files.
   - 除去はエラーを出さない。`tools` が空に解決されたときだけ起動に失敗する
 - `disable-model-invocation: true` と `paths` は、スケジュールされたルーティンや他スキルが呼び出す構成では使えない。空振りしてもエラーにならず静かに指摘ゼロになる
 - 背景 fork の編集はセッションのチェックポイント外で起きるので `/rewind` で戻せない
-- `context: fork` のとき、スキル側の `model` / `effort` が fork に伝播するか `agent` 側が勝つかは公式ドキュメントに明記がない（未検証）
+- `context: fork` のとき、スキル側の **`effort` は fork 先に伝播する**（2026-08-01 に実測）。同一プロンプトの fork を `effort: low` と未指定（セッション `xhigh`）で各 2 回走らせた結果、low 側は 35,259 / 35,228 トークンでツール呼び出し 1 回に固定、未指定側は 43,834 / 43,342 トークンでツール呼び出し 3 回と 6 回。群内のばらつき 0.09% に対して群間差 23%。`model` の伝播は未検証
 
 ## フロントマターセキュリティ
 

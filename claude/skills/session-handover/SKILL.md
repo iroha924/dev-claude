@@ -4,6 +4,9 @@ description: Create or update structured handover docs (6-file default) so a fre
 when_to_use: >
   「まとめて」「引き継ぎ」「handover」「次のセッション用に残して」と言われたとき。長いセッションの終わり、5 ファイル以上変更したとき、大きな決定をしたとき、別プロジェクトに移る前。
 license: MIT
+metadata:
+  author: hirata
+  version: "2.0"
 ---
 
 # セッション引き継ぎ
