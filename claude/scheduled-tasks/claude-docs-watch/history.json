@@ -459,6 +459,60 @@
           "note": "初期ベースラインの取りこぼし。イベント告知"
         }
       ]
+    },
+    {
+      "date": "2026-08-01",
+      "items": [
+        {
+          "title": "エージェント評価のスコア差は「割り当てたリソース」で数ポイント動く",
+          "url": "https://www.anthropic.com/engineering/infrastructure-noise",
+          "source": "anthropic-engineering",
+          "triage": "A",
+          "note": "2026-02-05。初期ベースラインの取りこぼし。Terminal-Bench 2.0 を GKE 上の 6 構成で走らせ、最上位と最下位の構成で 6 ポイント差。3 倍程度までの余裕は偽の失敗を防ぎ、それ以上は解ける問題自体を増やす。クラスタ健全性・並列度・egress 帯域まで交絡因子になる。knowledge/agent-design.md に追記。anthropic.com は 403 で本文未取得(記事 URL 直指定の WebFetch を実行して 403 を再確認)、要点は Anthropic 公式アカウントの告知文と二次まとめから。未検証注記あり"
+        },
+        {
+          "title": "Building Effective AI Agents",
+          "url": "https://www.anthropic.com/engineering/building-effective-agents",
+          "source": "backlog",
+          "triage": "A",
+          "note": "バックログ消化(2024-12)。workflow(あらかじめ書かれたコード経路)と agent(モデルが次のツールを選ぶ)の区別、自律ターンが増えるごとにレイテンシ・費用・誤り伝播の確率が増える、まず単一 LLM 呼び出し + retrieval で足りないか問う、フレームワークではなく組み合わせ可能なパターンで組む。knowledge/agent-design.md に追記。本文は 403 で未取得のため、パターン一覧は公式 cookbook の patterns/agents README(raw 経由で取得)から、判断基準は二次情報から。未検証注記あり"
+        },
+        {
+          "title": "Writing effective tools for AI agents—using AI agents",
+          "url": "https://www.anthropic.com/engineering/writing-tools-for-agents",
+          "source": "backlog",
+          "triage": "A",
+          "note": "バックログ消化。名前空間をサービス×リソースで切る、pagination/範囲/フィルタと切り詰めメッセージ、応答は 25,000 トークン未満、エラー応答は有効な形式・値の例・次に呼ぶツールを書いてエージェントを誘導する。knowledge/agent-design.md に追記。本文は 403 で未取得のため二次情報のみ。未検証注記あり"
+        },
+        {
+          "title": "Claude Managed Agents: get to production 10x faster",
+          "url": "https://claude.com/blog/claude-managed-agents",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "初期ベースラインの取りこぼし。Managed Agents(API 上のマネージド実行基盤)の発表。本リポジトリは Claude Code のローカル設定であり Managed Agents を使っていない(2026-07-30 の同種記事と同じ判断)"
+        },
+        {
+          "title": "New in Claude Managed Agents: self-hosted sandboxes and MCP tunnels",
+          "url": "https://claude.com/blog/claude-managed-agents-updates",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "2026-05-19 頃(日付は二次情報で未確認)。初期ベースラインの取りこぼし。Managed Agents の機能追加告知"
+        },
+        {
+          "title": "New in Claude Managed Agents: run agents on a schedule and store environment variables in vaults",
+          "url": "https://claude.com/blog/whats-new-in-claude-managed-agents",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "2026-06-09 頃(日付は二次情報で未確認)。初期ベースラインの取りこぼし。Managed Agents の機能追加告知。スケジュール実行は Claude Code 側の scheduled tasks とは別系統"
+        },
+        {
+          "title": "Introducing Agent Skills",
+          "url": "https://claude.com/blog/skills",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "初期ベースラインの取りこぼし。Agent Skills の発表記事。skills の仕様・ライフサイクル(段階的開示、コンパクション後の残り方、subagent プリロード)は 2026-07-30 に一次ソース code.claude.com/docs/en/skills から knowledge/claude-code-features.md へ反映済みで、README の重複禁止規則に従い新項目は立てない。403 で本文も取れておらず、発表記事から追加で得られる知見はない"
+        }
+      ]
     }
   ],
   "proposals": [
