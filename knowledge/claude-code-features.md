@@ -54,7 +54,7 @@
 - ※ **fork のツールセットは 2 段のフィルタで決まる。** スキルの `context: fork` は通常の agent type として走るため、公式が「会話をフォークする subagent」だけに与えているフィルタ免除の対象外である(skills doc に明記)。第 1 フィルタは前景・背景を問わず `AskUserQuestion` `EndConversation` `EnterPlanMode` `ScheduleWakeup` `TaskOutput` `WaitForMcpServers` `Workflow` を除去する(`ExitPlanMode` は `permissionMode: plan` のときだけ残り、`Agent` は深さ上限のときだけ除去)。第 2 フィルタは背景実行時のみ組み込みツールを `Read` `Grep` `Glob` `Bash` `PowerShell` `Edit` `Write` `NotebookEdit` `WebFetch` `WebSearch` `TodoWrite` `Skill` `ToolSearch` `EnterWorktree` `ExitWorktree` `Monitor` `TaskStop` `SendMessage` `Artifact` と MCP ツールに絞る。**`Agent` は第 2 フィルタの例外なので背景 fork でも使えるが、`AskUserQuestion` は第 1 フィルタで消えるため `background: false` にしても戻らない**。除去はエラーを出さず、`tools` が空に解決されたときだけ起動に失敗する。背景 fork の編集はチェックポイント外なので `/rewind` では戻せない
 - ※ **`disallowed-tools` は `context: fork` では機構の保証にならない(未検証)。** 公式は "Tools removed from Claude's available pool while this skill is active" と定義するだけで fork 先への伝播に触れていない。2026-08-01 の実測 1 件では、`disallowed-tools: Edit, Write, NotebookEdit` を持つ fork スキルのサブエージェントに `Edit` `Write` が渡っていた。読み取り専用を機構で担保したいなら `settings.json` の deny ルールが要る
 - ※ 背景 fork でも**前景で待つケースが 4 つある**: 非対話モード(`-p` / Agent SDK)、`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`、同一スキルの多重起動、スケジュールされたタスクがそのスキルをプロンプトとして発火したとき
-- ※ **スキル内容はセッション中ずっと残る。** 起動時にレンダリング済みの SKILL.md が 1 通のメッセージとして入り、Claude Code は後続ターンでファイルを読み直さない。タスク全体に効かせたい指示は「一度きりの手順」ではなく**常設の指示**として書く。同内容の再起動は「既にロード済み」と注記されるだけ。自動コンパクション後は各スキルの最新起動分が先頭 5,000 トークンまで再添付される(合計 25,000 トークンの共有予算、最近起動した順なので古いものは落ちる)
+- ※ スキル内容のライフサイクル(ターンを越えて残る、後続ターンで読み直されない、コンパクション後の再アタッチ上限)は別項目「スキルは段階的開示だが、一度ロードした本文はターンを越えて残る」に集約してある。同内容の再起動時は「既にロード済み」と注記されるだけで全文は再追加されない(引数や動的コンテキストが変われば再追加される)
 - ※ description の切り詰めは**呼び出し頻度の低いスキルから**起きる(名前は常に残る)。`description` + `when_to_use` は 1 エントリ 1,536 文字上限で、切り詰めは末尾から。主要ユースケースを先頭に置く。`/doctor` で listing のコンテキストコストと寄与の大きいスキルが分かる
 
 ## スキルの authoring ルールは Claude Code の best-practices には載っていない(2026-08-01)
@@ -140,7 +140,7 @@
 
 - 出典: [Equipping agents for the real world with Agent Skills](https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills)(2025-10、公開月は二次情報)、[Extend Claude with skills](https://code.claude.com/docs/en/skills)(取得日 2026-07-30)
 - 追加日: 2026-07-30
-- 適用状況: 検討中(`claude/skills/skill-audit/checklist.md` の「段階的開示」節はレベル 1〜3 の目安トークン数だけを書いており、ロード後のライフサイクルとコンパクション時の再アタッチ上限に触れていない)
+- 適用状況: 反映済み (2026-08-01 に `claude/skills/skill-audit/checklist.md` へ「スキル内容のライフサイクル」節を追加し、ターンを越えて残ること・後続ターンで読み直されないこと・コンパクション後の再アタッチ上限 5,000/25,000 トークンを明記。「常設の指示として書く」も同節に含めた)
 - 未検証注記: engineering 記事は anthropic.com がプロキシ 403 のため**本文未取得**。段階的開示を「3 層」と数える整理と公開月は二次まとめによる。以下の数値・挙動はいずれも WebFetch できた code.claude.com の一次ドキュメントで確認したもの
 
 - 通常セッションでロードされるのは **description だけ**。本文は起動(invoke)された時に初めて入る。逆に **subagent にプリロードしたスキルは例外**で、起動時に本文が丸ごと注入される
