@@ -84,16 +84,17 @@
 - **プラグイン由来のスキルには効かない**
 - 関連: `skillListingBudgetFraction` はスキル一覧に割く context window の割合(デフォルト 0.01 = 1%)。超過分は description が短縮される
 
-## プラグインの有効化は settings.json を直接編集する(`claude plugin install` を使わない)(2026-08-01)
+## プラグインの状態は 3 箇所に分散していて、食い違うと UI から復旧できなくなる(2026-08-01)
 
-- 出典: 自リポジトリでの実測(2026-08-01)。`claude plugin install skill-creator@claude-plugins-official` 実行時の挙動
+- 出典: 自リポジトリでの実測(2026-08-01)。`claude plugin install skill-creator@claude-plugins-official` の実行と、その後の復旧作業
 - 追加日: 2026-08-01
-- 適用状況: 反映済み (`claude/settings.json` の `enabledPlugins` に `skill-creator@claude-plugins-official` を直接追記)
+- 適用状況: 反映済み (この経緯を踏まえて `skill-creator` は 3 箇所すべてから除去し、導入は `claude plugin install` に委ねる方針にした)
 
-- **`claude plugin install` は `settings.json` が symlink のとき、それを unlink して通常ファイルで置き換える。** この構成(`~/.claude/settings.json` → リポジトリの `claude/settings.json`、さらに ccs の profile が `~/.ccs/shared/settings.json` → `~/.claude/settings.json`)では、install した瞬間にリポジトリとの連結が切れ、以後の編集が互いに反映されなくなる
-- 実測では `/reload-plugins` の後に symlink が復元され、install が書いた `enabledPlugins` エントリと `installed_plugins.json` の user scope 記録は**巻き戻った**。つまり install は実質ロールバックされ、プラグイン本体だけが cache に残った
-- したがって**有効化は `enabledPlugins` への直接追記で行う**。git 管理下に入るので複数 PC で共有され、symlink を壊さない。marketplace が `extraKnownMarketplaces` か組み込みに登録済みなら本体は解決される
-- ※ `installed_plugins.json` に user scope の記録がない状態で `enabledPlugins` だけを書いた場合に本体が解決されるかは**未検証**。次セッションで listing に現れるかを確認する必要がある
+- プラグインの状態は **(1) `settings.json` の `enabledPlugins`、(2) `$CLAUDE_CONFIG_DIR/plugins/installed_plugins.json` の install 記録(scope・projectPath・installPath)、(3) `plugins/cache/` の本体** の 3 箇所に分かれている。3 つが揃っていないと動かない
+- **`enabledPlugins` への直接追記だけでは足りない。** 実測では、本体が cache にあり `enabledPlugins` に書いてあっても、`installed_plugins.json` の記録と食い違うと `/plugin` UI が `Plugin "..." not cached at <installPath>` を出した。さらにその記録が**別プロジェクトの project scope**だったため、UI からの Uninstall が `not installed in project scope. Use --scope to specify the correct scope.` で拒否され、**UI では復旧できない**状態になった
+- 古い install 記録は**別プロジェクトで入れたものが残り続ける**(実測では 4 か月前の別リポジトリの project scope エントリ)。これが衝突源になるので、入れ直す前に `installed_plugins.json` を確認する
+- **`claude plugin install` は `settings.json` が symlink のとき、それを unlink して通常ファイルで置き換える。** この構成(`~/.claude/settings.json` → リポジトリの `claude/settings.json`、さらに ccs の profile が `~/.ccs/shared/settings.json` → `~/.claude/settings.json`)では、install した瞬間にリポジトリとの連結が切れる。実測では `/reload-plugins` 後に symlink が復元され、その際 install が書いた `enabledPlugins` と user scope 記録は**巻き戻った**(本体だけ cache に残る)
+- したがってこの構成では、install の後に **symlink の状態・`enabledPlugins`・`installed_plugins.json` の 3 つを突き合わせて確認する**必要がある。手で `enabledPlugins` だけ書くのは回避策にならない
 
 ## code intelligence (LSP) はプラグインを入れるまで存在しない(2026-07-27)
 
