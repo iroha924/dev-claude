@@ -95,12 +95,13 @@
 - 古い install 記録は**別プロジェクトで入れたものが残り続ける**(実測では 4 か月前の別リポジトリの project scope エントリ)。これが衝突源になるので、入れ直す前に `installed_plugins.json` を確認する
 - **プラグインの install は `settings.json` が symlink のとき、それを unlink して通常ファイルで置き換える。** この構成(`~/.ccs/shared/settings.json` → `~/.claude/settings.json` → リポジトリの `claude/settings.json`)では、install した瞬間にリポジトリとの連結が切れる。**`claude plugin install`(CLI)と `/plugin`(UI)の両方で再現**したので、経路を変えても避けられない
 - 1 回目は install 後に `/reload-plugins` を実行したところ symlink が復元され、その際 install が書いた `enabledPlugins` と user scope 記録が**巻き戻った**(本体だけ cache に残り、`installed_plugins.json` には別プロジェクトの古い project scope 記録だけが残って `/plugin` UI が "not cached" かつ uninstall 不能になった)。復元の因果が `/reload-plugins` かは未確定だが、**壊れた状態を放置して `/reload-plugins` すると install が消える**
-- **install の直後に修復する**のが唯一の安全な運用。手順:
+- **回避策: `enabledPlugins` を先にリポジトリ側へ追記してから install する。** install は `enabledPlugins` に既にあるプラグインについては `settings.json` を書き込まないので、symlink が壊れない。実測(2026-08-01)では、先に追記した状態で install したところ `installed_plugins.json` と cache だけが更新され、`settings.json` は無変更・symlink 3 段すべて健全のままだった。※ この 1 例では「素の `claude` で install した」ことも同時に変えているため、**症状が出なかった要因が『事前追記』か『config dir の違い』かは切り分けきれていない**。ただし `settings.json` が無変更だった事実は確認済み
+- **壊れてしまったときの修復手順**:
   1. `diff` で通常ファイル化した `settings.json` とリポジトリ側を比べる(差分は追加された `enabledPlugins` の行だけのはず)
   2. その行をリポジトリの `claude/settings.json` に反映する(git 管理下に入り複数 PC で共有される)
   3. 通常ファイルをバックアップして削除し、`ln -s ~/.claude/settings.json ~/.ccs/shared/settings.json` で張り直す
   4. `os.path.samefile` でチェーン全段がリポジトリのファイルを指していることを確認する
-- 手で `enabledPlugins` だけ書くのは回避策にならない。3 箇所の整合が要る
+- ※ `enabledPlugins` への追記**だけ**では動かない。`installed_plugins.json` の記録と cache が揃っている必要があり、そこに古い記録(別プロジェクトの project scope など)が残っていると `/plugin` UI が "not cached" を出し、scope 不一致で UI からの uninstall も拒否される。記録と cache を作るのは install の仕事なので、**事前追記と install の両方**が必要
 
 ## code intelligence (LSP) はプラグインを入れるまで存在しない(2026-07-27)
 
