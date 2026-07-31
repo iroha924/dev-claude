@@ -84,6 +84,17 @@
 - **プラグイン由来のスキルには効かない**
 - 関連: `skillListingBudgetFraction` はスキル一覧に割く context window の割合(デフォルト 0.01 = 1%)。超過分は description が短縮される
 
+## プラグインの有効化は settings.json を直接編集する(`claude plugin install` を使わない)(2026-08-01)
+
+- 出典: 自リポジトリでの実測(2026-08-01)。`claude plugin install skill-creator@claude-plugins-official` 実行時の挙動
+- 追加日: 2026-08-01
+- 適用状況: 反映済み (`claude/settings.json` の `enabledPlugins` に `skill-creator@claude-plugins-official` を直接追記)
+
+- **`claude plugin install` は `settings.json` が symlink のとき、それを unlink して通常ファイルで置き換える。** この構成(`~/.claude/settings.json` → リポジトリの `claude/settings.json`、さらに ccs の profile が `~/.ccs/shared/settings.json` → `~/.claude/settings.json`)では、install した瞬間にリポジトリとの連結が切れ、以後の編集が互いに反映されなくなる
+- 実測では `/reload-plugins` の後に symlink が復元され、install が書いた `enabledPlugins` エントリと `installed_plugins.json` の user scope 記録は**巻き戻った**。つまり install は実質ロールバックされ、プラグイン本体だけが cache に残った
+- したがって**有効化は `enabledPlugins` への直接追記で行う**。git 管理下に入るので複数 PC で共有され、symlink を壊さない。marketplace が `extraKnownMarketplaces` か組み込みに登録済みなら本体は解決される
+- ※ `installed_plugins.json` に user scope の記録がない状態で `enabledPlugins` だけを書いた場合に本体が解決されるかは**未検証**。次セッションで listing に現れるかを確認する必要がある
+
 ## code intelligence (LSP) はプラグインを入れるまで存在しない(2026-07-27)
 
 - 出典: [Discover plugins](https://code.claude.com/docs/en/discover-plugins), [Tools reference](https://code.claude.com/docs/en/tools-reference)(取得日 2026-07-27)
