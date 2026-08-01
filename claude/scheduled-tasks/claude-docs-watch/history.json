@@ -513,6 +513,67 @@
           "note": "初期ベースラインの取りこぼし。Agent Skills の発表記事。skills の仕様・ライフサイクル(段階的開示、コンパクション後の残り方、subagent プリロード)は 2026-07-30 に一次ソース code.claude.com/docs/en/skills から knowledge/claude-code-features.md へ反映済みで、README の重複禁止規則に従い新項目は立てない。403 で本文も取れておらず、発表記事から追加で得られる知見はない"
         }
       ]
+    },
+    {
+      "date": "2026-08-02",
+      "items": [
+        {
+          "title": "Introducing advanced tool use on the Claude Developer Platform",
+          "url": "https://www.anthropic.com/engineering/advanced-tool-use",
+          "source": "backlog",
+          "triage": "A",
+          "note": "バックログ消化(最後の 1 件、backlog は空になった)。Tool Search Tool(定義の遅延ロード)/ Programmatic Tool Calling(コード実行コンテナ経由で中間結果をコンテキストに通さない、75 ツールのベンチで入力トークン約 38% 減)/ Tool Use Examples の 3 機構。knowledge/agent-design.md に新項目。本文未取得のため未検証注記あり"
+        },
+        {
+          "title": "Lessons from Anthropic on building effective human-agent teams",
+          "url": "https://claude.com/blog/building-effective-human-agent-teams",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "公開日不明(検索上は 2026-07 中旬)。Slack 上で多数の人間と同時に働く『multiplayer agent』のチーム運用論(役割の明確化、ドキュメント、品質のバー)。組織のチーム運用の話であり、単一ユーザーの本リポジトリの rules/skills には接点がないため B"
+        },
+        {
+          "title": "Agent identity: a new access model for autonomous, team-wide AI",
+          "url": "https://claude.com/blog/agent-identity-access-model",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "公開日不明(二次記事は 2026-06-24)。Claude Tag にエージェント固有の identity と権限を与え、個人の資格情報に依存させないというエンタープライズ IAM の話。本リポジトリに接点なし"
+        },
+        {
+          "title": "Introducing Claude Design by Anthropic Labs",
+          "url": "https://www.anthropic.com/news/claude-design-anthropic-labs",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-04-17(日付は TechCrunch 経由の二次情報)。初期ベースラインの取りこぼし。製品発表"
+        },
+        {
+          "title": "Introducing The Anthropic Institute",
+          "url": "https://www.anthropic.com/news/the-anthropic-institute",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-07-09(日付は二次情報)。社内研究組織の設立発表"
+        },
+        {
+          "title": "Results from first Anthropic Public Record",
+          "url": "https://www.anthropic.com/news/anthropic-public-record",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "公開日不明。AI に対する世論調査(第 1 波は 2025-11〜12 実施、約 52,000 人)の結果発表"
+        },
+        {
+          "title": "Statement from Dario Amodei on our discussions with the Department of War",
+          "url": "https://www.anthropic.com/news/statement-department-of-war",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "公開日不明。政策・提携に関する声明"
+        },
+        {
+          "title": "The Making of Claude Code",
+          "url": "https://www.anthropic.com/features/making-of-claude-code",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "監視対象 6 ソースのパス外(/features/)だが newsroom のトップから案内されていたため発見。Claude Code の成り立ち(社内 CLI『clide』から)を語る読み物。再処理を避けるため anthropic-news.urls に記録した。新ソースとしての追加は提案していない — anthropic.com はプロキシ 403 で本文が取れず、監視しても二次情報しか得られないため"
+        }
+      ]
     }
   ],
   "proposals": [
