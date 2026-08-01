@@ -107,7 +107,8 @@
     "code-review@claude-plugins-official": true,
     "iroha@iroha": true,
     "typescript-native-lsp@ts7": true,
-    "skill-creator@claude-plugins-official": true
+    "skill-creator@claude-plugins-official": true,
+    "codex@openai-codex": true
   },
   "extraKnownMarketplaces": {
     "claude-community": {
@@ -127,6 +128,12 @@
       "source": {
         "source": "github",
         "repo": "iroha924/hir4ta-developer"
+      }
+    },
+    "openai-codex": {
+      "source": {
+        "source": "github",
+        "repo": "openai/codex-plugin-cc"
       }
     }
   },
