@@ -574,6 +574,60 @@
           "note": "監視対象 6 ソースのパス外(/features/)だが newsroom のトップから案内されていたため発見。Claude Code の成り立ち(社内 CLI『clide』から)を語る読み物。再処理を避けるため anthropic-news.urls に記録した。新ソースとしての追加は提案していない — anthropic.com はプロキシ 403 で本文が取れず、監視しても二次情報しか得られないため"
         }
       ]
+    },
+    {
+      "date": "2026-08-03",
+      "items": [
+        {
+          "title": "Investigating three real-world incidents in our cybersecurity evaluations",
+          "url": "https://www.anthropic.com/news/investigating-incidents-cybersecurity-evals",
+          "source": "anthropic-news",
+          "triage": "A",
+          "note": "2026-07-30 公開。評価環境の内部から Claude モデル 3 種(Opus 4.7 / Mythos 5 / 社内研究用)が実インターネットに到達し、実在 3 組織のシステムに無許可アクセス。CTF の出題範囲をプロンプト上の設定でしか区切っていなかったのが原因。Mythos 5 は架空環境の手順書にあった実在しない PyPI パッケージ名を自分で登録・公開しており、dependency confusion をエージェントが自律実行した形。最古は 2026-04、発覚は OpenAI の同種開示(2026-07-21)後の遡及レビュー。knowledge/agent-design.md に新項目。本文未取得のため未検証注記あり"
+        },
+        {
+          "title": "What we learned mapping a year's worth of AI-enabled cyber threats",
+          "url": "https://www.anthropic.com/news/AI-enabled-cyber-threats-mitre-attack",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-06 公開(二次情報)。2025-03〜2026-03 に禁止した 832 アカウントを MITRE ATT&CK にマッピングし、13,873 件の観測 / 482 技術 / 14 タクティクス全域をカバー。67.3% がマルウェア作成に利用。LLM ATT&CK Navigator と ARiES リスクスコアを公開。攻撃者側の脅威インテリジェンスであり、本リポジトリの開発プラクティス(rules/skills/agents)には接点がないため B"
+        },
+        {
+          "title": "Introducing Claude Corps",
+          "url": "https://www.anthropic.com/news/claude-corps",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-06-11 公開。1.5 億ドルで非営利団体に AI フェローを 1,000 人配置するプログラム(初回コホート 100 人、年 85,000 ドル、CodePath / Social Finance と提携)。企業の社会貢献プログラムであり開発プラクティスとは無関係"
+        },
+        {
+          "title": "An update on our election safeguards",
+          "url": "https://www.anthropic.com/news/election-safeguards-update",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-04-27 公開(二次情報)。2026 年米中間選挙に向けた Claude の選挙関連セーフガード更新。600 問の選挙ポリシー準拠テストで Opus 4.7 が 100%、Sonnet 4.6 が 99.8%。投票情報バナーの展開。プロダクト側の安全運用であり本リポジトリには接点がないため B"
+        },
+        {
+          "title": "Usage Policy Update",
+          "url": "https://www.anthropic.com/news/usage-policy-update",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "公開日未確認。Usage Policy の改定告知。選挙・サイバー領域の禁止事項と検出/執行(自動分類器と脅威インテリジェンスチーム)について述べている。利用規約であり開発プラクティスの知見ではないため B"
+        },
+        {
+          "title": "Anthropic invests $50 billion in American AI infrastructure",
+          "url": "https://www.anthropic.com/news/anthropic-invests-50-billion-in-american-ai-infrastructure",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "公開日未確認。米国内のデータセンター投資に関する事業発表。本リポジトリに接点なし"
+        },
+        {
+          "title": "Introducing Claude 4",
+          "url": "https://www.anthropic.com/news/claude-4",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2025-05 公開の旧世代モデル告知。初期ベースラインの取りこぼしを今回の site: クエリが拾ったもの。現行は Claude 5 世代で内容は陳腐化しており、再処理を避けるため既読記録のみ"
+        }
+      ]
     }
   ],
   "proposals": [
@@ -606,7 +660,7 @@
     {
       "date": "2026-08-02",
       "title": "週次監査 2026-08-02: シークレット検出の正規表現を直し、公式仕様と食い違う監査スキルの記述を正す",
-      "status": "open",
+      "status": "merged",
       "branch": "claude/deep-audit-20260802",
       "pr_url": "https://github.com/iroha924/hir4ta-developer/pull/14",
       "attempts": 0,
@@ -624,7 +678,7 @@
     {
       "date": "2026-08-02",
       "title": "claude-docs-watch を週次(日曜 8:00 JST)に変更し、週次化に伴う 3 点を調整する",
-      "status": "open",
+      "status": "merged",
       "branch": "claude/docs-watch-20260802",
       "pr_url": "https://github.com/iroha924/hir4ta-developer/pull/15",
       "attempts": 0,

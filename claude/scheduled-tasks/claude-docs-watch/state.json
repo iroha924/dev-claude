@@ -1,6 +1,6 @@
 {
   "dashboard_url": "https://claude.ai/code/artifact/9a789025-46b8-40f3-8942-a33d88fbcd58",
-  "last_checked": "2026-08-02",
+  "last_checked": "2026-08-03",
   "seen": {
     "platform-release-notes": {
       "latest_date": "2026-07-24",
@@ -39,7 +39,14 @@
         "https://www.anthropic.com/news/anthropic-public-record",
         "https://www.anthropic.com/news/statement-department-of-war",
         "https://www.anthropic.com/news/the-anthropic-institute",
-        "https://www.anthropic.com/features/making-of-claude-code"
+        "https://www.anthropic.com/features/making-of-claude-code",
+        "https://www.anthropic.com/news/claude-corps",
+        "https://www.anthropic.com/news/election-safeguards-update",
+        "https://www.anthropic.com/news/AI-enabled-cyber-threats-mitre-attack",
+        "https://www.anthropic.com/news/usage-policy-update",
+        "https://www.anthropic.com/news/anthropic-invests-50-billion-in-american-ai-infrastructure",
+        "https://www.anthropic.com/news/investigating-incidents-cybersecurity-evals",
+        "https://www.anthropic.com/news/claude-4"
       ],
       "titles": [
         "Anthropic donates another $20 million to Public First Action",
@@ -127,28 +134,28 @@
   "backlog": [],
   "source_health": {
     "platform-release-notes": {
-      "last_success": "2026-08-02",
-      "last_error": "2026-08-02 時点で最新エントリは 2026-07-24 のままで新着なし(9 日連続で据え置き)。7/24 の 6 項目はいずれも seen_on_latest_date の 4 見出しで既にカバー済み"
+      "last_success": "2026-08-03",
+      "last_error": "2026-08-03 時点で最新エントリは 2026-07-24 のままで新着なし(10 日連続で据え置き)。7/24 の 6 項目はいずれも seen_on_latest_date の 4 見出しでカバー済み。WebFetch は正常"
     },
     "claude-code-releases": {
-      "last_success": "2026-08-02",
-      "last_error": "anthropics/claude-code はセッションのリポジトリスコープ外のため GitHub MCP は使わない(規定)。raw の CHANGELOG.md を WebFetch して取得。2026-08-02 時点で最新は v2.1.220 のままで新着なし(6 日連続で据え置き)"
+      "last_success": "2026-08-03",
+      "last_error": "anthropics/claude-code はセッションのリポジトリスコープ外のため GitHub MCP は使わない(規定)。raw の CHANGELOG.md を WebFetch して取得。2026-08-03 時点で最新は v2.1.220 のままで新着なし(7 日連続で据え置き)"
     },
     "anthropic-news": {
-      "last_success": "2026-08-02",
-      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替。2026-08-02 は 4 件が新着(claude-design-anthropic-labs / anthropic-public-record / statement-department-of-war / the-anthropic-institute)。いずれも初期ベースラインの取りこぼしで、公開日は 2026-04〜07。あわせて newsroom がトップで案内している /features/making-of-claude-code を発見したが、これは監視対象の 6 ソースのパス外。再処理を避けるため anthropic-news.urls に記録だけした"
+      "last_success": "2026-08-03",
+      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。2026-08-03 は 7 件が新着。いずれも初期ベースラインの取りこぼしで公開日は 2025-05〜2026-07 に散らばる(claude-4 は 2025-05 の旧世代告知)。site: クエリと素のトピッククエリの 2 本を投げ、7 件中 6 件は site: 側からのみ拾えた"
     },
     "anthropic-engineering": {
-      "last_success": "2026-08-02",
-      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替。2026-08-02 の検索結果は全件が既読 URL で新着なし"
+      "last_success": "2026-08-03",
+      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。site: クエリとトピッククエリの 2 本とも、返った記事 URL は全件が既読で新着なし"
     },
     "claude-blog": {
-      "last_success": "2026-08-02",
-      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替。2026-08-02 は 2 件が新着(building-effective-human-agent-teams / agent-identity-access-model)。後者は site: 検索の一覧には出ず、別クエリの関連リンクから拾った"
+      "last_success": "2026-08-03",
+      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。site: クエリとトピッククエリの 2 本とも、返った記事 URL は全件が既読で新着なし"
     },
     "youtube-anthropic": {
-      "last_success": "2026-08-02",
-      "last_error": "直接取得・RSS とも 403(プロキシ)。WebSearch 経由で代替。検索結果に第三者チャンネルの動画が多く混ざるため、公式チャンネルのものだけを採る。2026-08-02 の巡回でも公式チャンネルの新着は見つからなかった(2026-07-21 の Cat/Thariq フォーサイドチャットが言及されていたが、公式チャンネルの動画 URL を確認できなかったため記録していない)"
+      "last_success": "2026-08-03",
+      "last_error": "直接取得・RSS とも 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。軸を変えた 2 クエリ(公式チャンネル+月指定 / Opus 5 launch)を投げたが、公式チャンネルの動画は既読 3 件(N4efO8viXXo / GMIWm5y90xA / IlqJqcl8ONE)のみで新着なし。結果の大半は第三者チャンネルの解説動画。2026-07-21 の Cat/Thariq フォーサイドチャットは今回も公式 URL を特定できず、前回から未解決のまま"
     },
     "dashboard": {
       "last_success": "2026-08-02",
