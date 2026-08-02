@@ -88,7 +88,7 @@
 
 - 出典: 自リポジトリでの実測(2026-08-01)。`claude plugin install skill-creator@claude-plugins-official` の実行と、その後の復旧作業
 - 追加日: 2026-08-01
-- 適用状況: 反映済み (この経緯を踏まえて `skill-creator` は 3 箇所すべてから除去し、導入は `claude plugin install` に委ねる方針にした)
+- 適用状況: 反映済み (`claude/settings.json` の `enabledPlugins` に `skill-creator@claude-plugins-official` を**残す**運用にし、install は素の `claude` セッションで行うことにした。2026-08-02 の週次監査で訂正 — 旧記述「3 箇所すべてから除去し、導入は `claude plugin install` に委ねる方針にした」は `3b060b1` 時点の中間判断で、`ad5389f` で覆された後も書き換えられずに残っていた。下の「回避策」「運用方針」が最終判断であり、旧記述はそれとも settings.json の現状とも矛盾していた)
 
 - プラグインの状態は **(1) `settings.json` の `enabledPlugins`、(2) `$CLAUDE_CONFIG_DIR/plugins/installed_plugins.json` の install 記録(scope・projectPath・installPath)、(3) `plugins/cache/` の本体** の 3 箇所に分かれている。3 つが揃っていないと動かない
 - **`enabledPlugins` への直接追記だけでは足りない。** 実測では、本体が cache にあり `enabledPlugins` に書いてあっても、`installed_plugins.json` の記録と食い違うと `/plugin` UI が `Plugin "..." not cached at <installPath>` を出した。さらにその記録が**別プロジェクトの project scope**だったため、UI からの Uninstall が `not installed in project scope. Use --scope to specify the correct scope.` で拒否され、**UI では復旧できない**状態になった

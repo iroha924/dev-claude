@@ -602,6 +602,24 @@
         "claude/rules/goal-driven-execution.md の「弱いゴール vs 強いゴール」節(38-46 行)が、冒頭「ゴール変換」表(14-16 行)の 3 行と逐語重複('make it work' / 'fix the test' / 'improve performance' とその右列)。46 行も 7 行の言い換え。このファイルは paths を持たず毎セッション常駐ロードされるので、重複節を削除する",
         "README.md の公式情報ウォッチ表で claude-docs-watch の役割が『rules/skills/hooks に影響する知見は PR で提案』となっている。PreToolUse フックは 2f16e80 で廃止済みで、claude-docs-watch SKILL.md 手順 6-3 はフック追加提案を明確に禁じている。hooks を agents に直す"
       ]
+    },
+    {
+      "date": "2026-08-02",
+      "title": "週次監査 2026-08-02: シークレット検出の正規表現を直し、公式仕様と食い違う監査スキルの記述を正す",
+      "status": "planned",
+      "branch": "",
+      "pr_url": "",
+      "attempts": 0,
+      "source_url": "",
+      "findings": [
+        "claude/skills/session-handover/scripts/validate.sh:150 の SECRET_PATTERNS が [\"\\x27]? を使っている。grep -E のブラケット式内では \\x27 は「\\ x 2 7 の 4 文字」であってシングルクォートにならないため、api_key: 'AKIA...' のようにシングルクォートで囲んだシークレットを検出できない(実測: ダブルクォート版は検出、シングルクォート版は非検出)。同じ理由で 151/161 行の [^/\\s] [^@\\s] も s を除外文字に含めてしまい、mongodb://sysadmin:pw@host のようにユーザー名に s を含む接続文字列を取り逃がす(実測で非検出を確認)。[[:space:]] と [\\\"'] に直すと両方とも検出される(実測確認済み)。さらに \\s は ERE では GNU 拡張であり、BSD grep(macOS 既定)ではリテラルの s になるため macOS ではより広く空振りする。SKILL.md Step 6 が「FAIL が出たら修正してから報告」と定めている安全網が静かに素通りする",
+        "claude/skills/session-handover/scripts/collect-state.sh:20 の json_field がダブルクォートだけをエスケープしバックスラッシュを扱わない。コミットメッセージやブランチ名に \\ が含まれると出力が JSON として不正になる(実測: 'fix: escape C:\\path' で json.load が Invalid \\escape を出す)。バックスラッシュを先にエスケープする 1 行を足す",
+        "claude/skills/skill-audit/SKILL.md:218-219 の使用例が「手順が Agent 起動に依存しているが background: false がない — 背景 fork では Agent が取り上げられ、エラーも出ずにサブエージェントが起動しない」と書いている。同ファイルの G5(137 行)と checklist.md(122 行)と公式 sub-agents ドキュメントはいずれも「Agent と ExitPlanMode は第 2 フィルタの例外で、Agent は背景 fork でも使える(深さ上限内なら)」としており、使用例だけが逆を教えている。使用例は最もコピーされやすい箇所なので直す",
+        "claude/skills/agents-audit/SKILL.md:129 のトラブルシューティング「エージェントがロードされない: ファイル名が name フィールドと一致するか確認」が公式仕様と矛盾する。公式 sub-agents のフロントマター表は name の説明で The filename doesn't have to match と明記しており、ファイル名一致はロード条件ではない。存在しない原因を疑わせて切り分けを誤らせる",
+        "claude/skills/agents-audit/SKILL.md:123 の使用例が [MEDIUM] DQ2: 使用例が1つのみ（3つ以上推奨） を出力しているが、同ファイルの DQ2(56 行)は「特定の件数を要求しない — 「3 例以上」に一次ソースの裏付けはない」と定めている。例が規則と逆を教えている",
+        "claude/scheduled-tasks/claude-docs-watch/SKILL.md:141 のリジェクト記憶が claude/docs-watch- で始まる closed PR しか見ていない。週次監査の提案ブランチは claude/deep-audit-* なので、帳簿に載る前に close された監査由来の提案がこの経路では拾えない。deep-audit プレフィックスを併記する",
+        "claude/scheduled-tasks/claude-docs-watch/SKILL.md:143-144 の手順 6 の番号が 1〜9 のはずが 6. が 2 回現れる。読み手が 1 ステップ読み飛ばしうる"
+      ]
     }
   ],
   "scorecards": [
@@ -661,6 +679,25 @@
         "settings.json の local マーケットプレイスが /Users/shunichi/... を直書きしており、別 OS / 別ユーザー名の PC では解決しない"
       ],
       "note": "初回の週次ディープ監査(手動検証実行)。指摘の内訳: HIGH 0 / MEDIUM 6 / LOW 13。領域別内訳: rules+CLAUDE.md H0/M1/L2、settings H0/M1/L2、agents+tasks+knowledge H0/M2/L6、skills H0/M2/L3。method を area-avg-v1 から v2 に変更(フック廃止で第 2 領域が hooks+settings → settings)したため prev_score は null。v1 のエントリとはスコアを比較しない。監査スキル 5 種(rules-audit / claude-md-audit / skill-audit / permissions-audit / agents-audit)はいずれも Skill ツールから呼べず、各 SKILL.md のチェックリストを手で適用した。敵対的セルフレビューで提案 6 件のうち 3 件を棄却: (1) skill-audit の description が B3 の 1024 字上限超という指摘は測定ミス(locale 未設定の wc -m がバイト数を返していた。実測 468 文字で違反なし)、(2) ai-agent-security.md のフック参照は同ファイルが他プロジェクト向けの汎用ガイダンス(paths で .claude/hooks/** 等にスコープ)であり本リポジトリのフック廃止方針とは別問題、(3) agents への effort 追加は review-adversarial では no-op・review-conventions では無出典の品質格下げになり、かつ SKILL.md の「3 体とも」との不一致も解消しない。リンク切れ検査はプロキシが anthropic.com / claude.com / youtube.com / github.com を 403 で拒否するため code.claude.com・platform.claude.com・schemastore の 3 系統しか実検証できていない"
+    },
+    {
+      "date": "2026-08-02",
+      "method": "area-avg-v2",
+      "score": 97,
+      "prev_score": 96,
+      "open_findings": 10,
+      "area_scores": {
+        "rules+CLAUDE.md": 100,
+        "settings": 99.5,
+        "agents+scheduled-tasks+knowledge": 95.5,
+        "skills": 94.5
+      },
+      "highlights": [
+        "session-handover の validate.sh のシークレット検出正規表現が壊れており、シングルクォートで囲んだ鍵と s を含む接続文字列を静かに取り逃がす(実測で再現・修正版で検出を確認)",
+        "skill-audit SKILL.md の使用例が「背景 fork では Agent が取り上げられる」と書いているが、同ファイルの G5・checklist.md・公式仕様はいずれも Agent は背景でも使えるとしている",
+        "knowledge/ の適用状況 2 件が撤回・反転済みの中間判断のまま残っていた(skill-creator の除去、audit スキルへの effort 指定)"
+      ],
+      "note": "2 回目の週次ディープ監査。指摘の内訳: HIGH 0 / MEDIUM 5 / LOW 5。領域別内訳: rules+CLAUDE.md H0/M0/L0、settings H0/M0/L1、agents+tasks+knowledge H0/M2/L3、skills H0/M3/L2。監査スキル 5 種(rules-audit / claude-md-audit / skill-audit / permissions-audit / agents-audit)はいずれも Skill ツールから呼べず(このリポジトリは skills を claude/skills/ に置き install.sh で ~/.claude/skills/ へ symlink する構成だが、cloud Routine はクローンしたリポジトリの .claude/skills/ しか読まない = skill-audit G7 が予測している状況)、各 SKILL.md のチェックリストを手で適用した。陳腐化スキャン: rules/skills/agents/CLAUDE.md にモデル名・モデル ID の出現はゼロ(agents-audit の MP1 とサンプル表のティア別名のみで、いずれも仕様の説明として妥当)。常駐ロードは CLAUDE.md 94 行 + paths なし rules 309 行 = 403 行で、2026-07-28 時点の 418 行から減少している(増加していないことを git で実測)。settings.json は JSON Schema(143 プロパティ)と公式 settings ドキュメントの両方に照合し、skipWorkflowUsageWarning と skipAutoPermissionPrompt の 2 キーだけがどちらにも無かった(schema は additionalProperties: true なので無害。CLI が UI の一度きりの確認を消したときに書いたものと推測するが一次ソース未確認)。リンク切れ検査は 57 URL 中 22 URL しか実検証できていない — プロキシが anthropic.com / claude.com / github.com / developers.google.com / diataxis.fr / dora.dev / iso.org / writethedocs.org / securityboulevard.com / cloudsecurityalliance.org を 403 または接続不能で拒否する。到達できた 22 件は全て 200 で、リダイレクトは json.schemastore.org -> www.schemastore.org の 1 件のみ(公式に案内されている $schema URL なので更新しない)。knowledge/ の「検討中」は 8 件で最古が 2026-07-28(5 日)のため 3 週ルールの対象はまだ無い。~/.claude/skills/ の可視性チェックはこの実行環境が使い捨てコンテナでユーザーの実機ではないため実施できていない(skillOverrides の要否は判断保留)。"
     }
   ]
 }
