@@ -147,7 +147,10 @@ echo ""
 
 # ====== G. 安全性（シークレット検出）======
 echo "[G] 安全性（シークレット検出）"
-SECRET_PATTERNS='(api[_-]?key|secret|token|password|passwd|bearer|authorization|aws_access)\s*[=:]\s*["\x27]?[A-Za-z0-9+/=]{10,}'
+# 文字クラスは POSIX の [[:space:]] を使う。ERE の \s は GNU 拡張で、BSD grep(macOS 既定)
+# ではリテラルの s になり検査が丸ごと空振りする。同じ理由でブラケット式に \x27 を書かない
+# ("\x27" は単一引用符ではなく \ x 2 7 の 4 文字として解釈され、'...' で囲んだ値を取り逃がす)。
+SECRET_PATTERNS="(api[_-]?key|secret|token|password|passwd|bearer|authorization|aws_access)[[:space:]]*[=:][[:space:]]*[\"']?[A-Za-z0-9+/=]{10,}"
 
 if grep -rEiq "$SECRET_PATTERNS" "$HANDOVER_DIR" 2>/dev/null; then
   check "シークレットが検出されない" "fail"
@@ -158,7 +161,7 @@ else
 fi
 
 # MongoDB / Redis 接続文字列
-if grep -rEiq 'mongodb(\+srv)?://[^/\s]+:[^@]+@|redis://[^@\s]*:[^@]+@' "$HANDOVER_DIR" 2>/dev/null; then
+if grep -rEiq 'mongodb(\+srv)?://[^/[:space:]]+:[^@]+@|redis://[^@[:space:]]*:[^@]+@' "$HANDOVER_DIR" 2>/dev/null; then
   check "認証情報を含む接続文字列がない" "fail"
 else
   check "認証情報を含む接続文字列がない" "ok"
