@@ -1,5 +1,5 @@
 {
-  "_comment": "追記専用の全履歴。エントリの削除・要約圧縮は禁止。timeline: 日次の巡回結果 / proposals: 提案 PR とその結末 / scorecards: 週次監査のスコア推移",
+  "_comment": "追記専用の全履歴。エントリの削除・要約圧縮は禁止。timeline: 定期巡回の結果 / proposals: 提案 PR とその結末 / scorecards: 週次監査のスコア推移",
   "timeline": [
     {
       "date": "2026-07-27",
@@ -619,6 +619,23 @@
         "claude/skills/agents-audit/SKILL.md:123 の使用例が [MEDIUM] DQ2: 使用例が1つのみ（3つ以上推奨） を出力しているが、同ファイルの DQ2(56 行)は「特定の件数を要求しない — 「3 例以上」に一次ソースの裏付けはない」と定めている。例が規則と逆を教えている",
         "claude/scheduled-tasks/claude-docs-watch/SKILL.md:141 のリジェクト記憶が claude/docs-watch- で始まる closed PR しか見ていない。週次監査の提案ブランチは claude/deep-audit-* なので、帳簿に載る前に close された監査由来の提案がこの経路では拾えない。deep-audit プレフィックスを併記する",
         "claude/scheduled-tasks/claude-docs-watch/SKILL.md:143-144 の手順 6 の番号が 1〜9 のはずが 6. が 2 回現れる。読み手が 1 ステップ読み飛ばしうる"
+      ]
+    },
+    {
+      "date": "2026-08-02",
+      "title": "claude-docs-watch を週次(日曜 8:00 JST)に変更し、週次化に伴う 3 点を調整する",
+      "status": "open",
+      "branch": "claude/docs-watch-20260802",
+      "pr_url": "https://github.com/iroha924/hir4ta-developer/pull/15",
+      "attempts": 0,
+      "source_url": "",
+      "findings": [
+        "利用者の指示による cadence 変更(巡回の S 判定由来ではない)。日次である必然性が実測で確認できない: history.json の全 77 件で S 判定 0 件(A 28 / B 49)、マージ済み提案 PR #4 は deep-audit 由来で watch の巡回由来ではない",
+        "月曜ではなく日曜 8:00 にする。deep-audit(日曜 9:00)は外部を取得せず knowledge/ を突き合わせるだけなので、watch が先に走らないと 1 週間古い蓄積を監査することになる。この前後関係を README と deep-audit/SKILL.md に明文化した",
+        "WebSearch 依存の 3 ソースは複数クエリを必須にした。検索は上位 10 件程度しか返さず、7 日空くと結果窓から押し出された記事が既読にもならず恒久的に失われる。2026-08-02 の巡回で agent-identity-access-model が site: クエリの一覧に出ず別クエリからしか拾えなかった実観測が根拠",
+        "バックログ消化を毎回 1〜2 件から 3〜5 件へ。実行頻度が 1/7 になるため据え置くと消化が 7 倍遅くなる",
+        "全ソース同時に新着ゼロの回は、正常と断ずる前に取得経路の故障を疑うゲートを手順 8 に追加した",
+        "PR #14(同日の週次監査)と claude/scheduled-tasks/claude-docs-watch/SKILL.md で編集箇所が近接する。#14 は手順 6 のリジェクト記憶プレフィックスと重複した番号 6. を直し、#15 は手順 1/4/8 と冒頭を直す。行は重ならないがマージ順によっては競合しうる"
       ]
     }
   ],
