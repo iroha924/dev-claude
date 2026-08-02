@@ -5,7 +5,7 @@ description: 週次ディープ監査。rules/skills/agents/CLAUDE.md 全体を 
 
 # claude-docs-deep-audit — 週次ディープ監査
 
-毎週日曜 9:00 JST に新規セッションで実行される。日次の `claude-docs-watch` が「新着への追従」を担うのに対し、こちらは「リポジトリ全体の網羅的な突き合わせ」を担う。
+毎週日曜 9:00 JST に新規セッションで実行される。同じ日曜 8:00 JST の `claude-docs-watch` が「新着への追従」を担うのに対し、こちらは「リポジトリ全体の網羅的な突き合わせ」を担う。**watch が 1 時間先に走って `knowledge/` を更新している前提**で、その最新の蓄積に対して突き合わせる。
 
 書き込み権限の区分は claude-docs-watch と同じ: `claude/scheduled-tasks/claude-docs-deep-audit/freshness.json` と `claude/scheduled-tasks/claude-docs-watch/history.json` は main へ直接、rules/skills/agents/CLAUDE.md/settings.json の変更は必ず PR。
 
@@ -16,6 +16,14 @@ description: 週次ディープ監査。rules/skills/agents/CLAUDE.md 全体を 
 1. `git checkout main && git pull origin main`
 2. **今日の日付を JST で 1 回だけ決める**: `TODAY="$(TZ=Asia/Tokyo date +%F)"`。実行環境は UTC で、9:00 JST の時点ではまだ前日になっている。`scorecards[].date`、`proposals[].date`、`freshness.json` の日付、コミットメッセージ、ブランチ名はすべてこの値を使う
 3. `knowledge/` 全ファイルと `claude/scheduled-tasks/claude-docs-deep-audit/freshness.json` を読む
+4. **watch の完了を確認する**: `claude/scheduled-tasks/claude-docs-watch/state.json` の `last_checked` を読み、`${TODAY}` と一致するか確かめる
+
+   一致しなければ、その週の watch がまだ終わっていない(遅延した、新着とバックログの処理に 1 時間以上かかっている、失敗した)。**1 時間の時差は開始順を決めるだけで、完了を保証しない。** このまま進むと 1 週間前のスナップショットを監査することになる。
+
+   - `git pull origin main` をもう一度だけ実行して、その間に push されていないか確かめる
+   - それでも `last_checked` が `${TODAY}` でなければ、**待たずに監査を進めてよい**。ただし「今週の新着が `knowledge/` に入っていない状態で監査した」ことを、スコアカードの `note` と手順 7 の通知の両方に必ず書く。書かなければ、今週追加されたはずの知見を「反映漏れ」として指摘し損ねたことが誰にも見えない
+
+   待ち合わせを実装しないのは意図的。無人セッションでのポーリングは失敗モード(watch が落ちた日に監査ごと止まる)を増やすだけで、監査の内容自体は先週分の knowledge に対しても成立する。**問題は監査が古いことではなく、古いと気づけないこと**なので、可視化で足りる。
 
 ### 1. 構造監査(既存スキルの活用)
 
@@ -83,19 +91,23 @@ git push origin main
 
 `git status` がクリーンになったことを確認してから次に進む。
 
+**push が rejected されたら、`git pull --rebase origin main` してから push し直す。** `history.json` は watch と共有の帳簿で、同じ日曜に watch が遅れて push してくることがある(手順 0.4 で `last_checked` が古かった回はまさにそれ)。`--force` は使わない。watch の巡回結果を丸ごと消すことになり、`history.json` は追記専用で復元手段がない。rebase 後は自分の追記が watch のエントリの後ろに乗っているかを目で確かめる。
+
 ### 6. 修正 PR
 
 価値ゲートとリジェクト記憶、敵対的セルフレビュー、PR 作成ツールが使えない場合のフォールバック、**ブランチ名の衝突回避**は claude-docs-watch の手順 6 と同一基準(ベース名は `claude/deep-audit-${TODAY//-/}`。手順 0 で決めた JST の日付を使い、個別に `date` を呼ばない)。クリーンな main からブランチを切り、修正だけをコミットして PR を 1 本作成し、作成後は `git checkout main` で戻る。指摘ゼロなら PR は作らないが、**手順 6.5 は必ず通る**。監査を実行した以上スコアカードは追加されており、ダッシュボードを再生成しないと先週のスコアが表示されたままになる。
 
-**PR を作る前に予約する**: 手順 5.5 の帳簿コミットに、今回提案する修正を `{"date", "title", "status": "planned", "attempts": 0, "source_url": "", "findings": [指摘の要約を一行 x 必要数]}` として `history.proposals` に含めておく。日次ウォッチの手順 2 が `planned` を拾い直すとき、監査由来の提案には出典 URL がないので、代わりに `findings` から内容を復元できるようにしておく(タイトルだけでは何を直す提案だったか再構成できず、再試行が空振りして 3 回で棄却されてしまう)。PR 作成後・帳簿コミット前にセッションが落ちると、PR が存在するのに帳簿に記録がなく、ダッシュボードにも載らず次回の監査が同じ変更を再提出してしまう(claude-docs-watch の手順 4 と同じ失敗窓)。
+**PR を作る前に予約する**: 手順 5.5 の帳簿コミットに、今回提案する修正を `{"date", "title", "status": "planned", "attempts": 0, "source_url": "", "findings": [指摘の要約を一行 x 必要数]}` として `history.proposals` に含めておく。`claude-docs-watch` の手順 2 が `planned` を拾い直すとき、監査由来の提案には出典 URL がないので、代わりに `findings` から内容を復元できるようにしておく(タイトルだけでは何を直す提案だったか再構成できず、再試行が空振りして 3 回で棄却されてしまう)。PR 作成後・帳簿コミット前にセッションが落ちると、PR が存在するのに帳簿に記録がなく、ダッシュボードにも載らず次回の監査が同じ変更を再提出してしまう(claude-docs-watch の手順 4 と同じ失敗窓)。
 
-PR を作ったら **予約したエントリを更新する**: `{"date", "title", "branch", "pr_url", "status"}`。PR を実際に作成できた場合のみ `"open"`、ブランチ push だけで PR 化を人に委ねた場合は `"pending"`(claude-docs-watch の手順 6 と同一基準)。日次ウォッチの手順 2 がこの配列の未解決エントリを見てステータスを追従させるので、ここに載せないと deep-audit の PR はダッシュボードのパイプラインに現れず、close されてもリジェクト記憶に残らない(同じ提案を再提出してしまう)。更新後に main で commit & push する。提案を作らないと決めた場合も `planned` を放置せず `"rejected"`(理由: 価値ゲートで棄却)にして決着させる。
+PR を作ったら **予約したエントリを更新する**: `{"date", "title", "branch", "pr_url", "status"}`。PR を実際に作成できた場合のみ `"open"`、ブランチ push だけで PR 化を人に委ねた場合は `"pending"`(claude-docs-watch の手順 6 と同一基準)。`claude-docs-watch` の手順 2 がこの配列の未解決エントリを見てステータスを追従させるので、ここに載せないと deep-audit の PR はダッシュボードのパイプラインに現れず、close されてもリジェクト記憶に残らない(同じ提案を再提出してしまう)。更新後に main で commit & push する。提案を作らないと決めた場合も `planned` を放置せず `"rejected"`(理由: 価値ゲートで棄却)にして決着させる。
 
 ### 6.5. ダッシュボード更新
 
 `history.json` の全履歴(スコアカードと proposals の両方が最新の状態)から、claude-docs-watch の `references/dashboard.md` の仕様で HTML を再生成し、`state.dashboard_url` の Artifact を更新する。手順 5 ではなくここで生成するのは、手順 6 で追加した PR をパイプライン欄に反映させるため。
 
 更新に失敗したら `claude/scheduled-tasks/claude-docs-watch/state.json` の `source_health.dashboard` にエラーを記録して続行する(claude-docs-watch の手順 7 と同じ)。**ただし記録だけで終わらせず、手順 7 の通知に必ず出す。**
+
+**同じ日曜に watch と 2 回更新するので、後発は「別のセッションが新しい版を公開した」で 1 度弾かれる前提でいる**(2026-08-02 に実際に発生)。これは障害ではないので、`source_health.dashboard` に失敗として書かない。復旧手順は claude-docs-watch の手順 7 と同じ: WebFetch で現ページを読み、`git pull` で帳簿を main と同期してから全再生成して publish し直す。**前ページの記述を手でコピーして継ぎ足さない。`force: true` も使わない**(相手のスコアカードや巡回結果を破棄するため)。
 
 **この手順で `state.json` を書き換えたら、main で commit & push して締める。** 帳簿を確定させる手順 5.5 と手順 6 はどちらもこれより前にあり、この後に commit する手順が無い。放置すると記録が作業ツリーに残ったまま失われ(次回の実行は手順 0 で `git checkout main && git pull` から始まる)、ダッシュボードが壊れたまま帳簿上は健全に見える。成功して何も書き換えていなければ commit は不要。
 
