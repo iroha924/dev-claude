@@ -17,7 +17,9 @@ cd "$TARGET_DIR"
 json_field() {
   local key="$1"
   local value="$2"
-  value=$(printf '%s' "$value" | tr '\n' ' ' | sed 's/"/\\"/g')
+  # バックスラッシュを先に潰さないと、\ を含むコミットメッセージやブランチ名で
+  # 出力が JSON として不正になる（\p のような未定義エスケープになる）。
+  value=$(printf '%s' "$value" | tr '\n' ' ' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')
   printf '  "%s": "%s",\n' "$key" "$value"
 }
 

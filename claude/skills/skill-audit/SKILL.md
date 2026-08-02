@@ -215,8 +215,8 @@ context: fork
 
 my-tool — 直す:
 1. [CRITICAL] A3: argument-hint に "<url>" — フロントマターはシステムプロンプトに注入される
-2. [HIGH] G5: 手順が Agent 起動に依存しているが `background: false` がない — 背景 fork では
-   Agent が取り上げられ、エラーも出ずにサブエージェントが起動しない
+2. [HIGH] G5: 手順が `LSP` に依存しているが `background: false` がない — 背景 fork では
+   第 2 フィルタで `LSP` が取り上げられ、エラーも出ずに手順が空振りする
 
 review — 見送り:
 1. [MEDIUM] E6: 「フィールド」と「項目」の混在 — 読解に支障がなく、correctness に効かない

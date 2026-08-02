@@ -120,12 +120,12 @@ context: fork
 | エージェント | モデル | 問題 |
 |-------------|--------|------|
 | explorer | haiku | OK |
-| reviewer | sonnet | [MEDIUM] DQ2: 使用例が1つのみ（3つ以上推奨） |
+| reviewer | sonnet | [MEDIUM] DQ2: 「コードを見る」だけで、どの状況で呼ぶかが読み取れない |
 | admin | opus | [CRITICAL] S1: bypassPermissions: true |
 ```
 
 ## トラブルシューティング
 
-- **エージェントがロードされない**: ファイル名が name フィールドと一致するか確認。`.claude/agents/` 内の `.md` ファイルであること
+- **エージェントがロードされない**: `.claude/agents/`（またはユーザーレベルの `~/.claude/agents/`）内の `.md` ファイルで、`---` で開閉する YAML フロントマターに `name` と `description` があるか確認。**ファイル名は `name` と一致していなくてよい**（公式は "The filename doesn't have to match" と明記）。同一性は `name` だけで決まるので、`name` に `:` が入っているとプラグイン用の予約構文と衝突してロードされない（デバッグログにエラーが出る）
 - **ツールの継承が多すぎる**: 明示的な `tools` フィールドで制限を追加
 - **WebFetch 失敗**: 埋め込みチェックリスト（フェーズ 2 テーブル）で評価
