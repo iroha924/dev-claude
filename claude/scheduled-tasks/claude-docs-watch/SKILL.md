@@ -58,7 +58,16 @@ description: Claude 公式情報の週次ウォッチ。新着を検出し、要
 | Claude Blog | WebSearch(`site:claude.com/blog`) |
 | YouTube(Anthropic 公式) | WebSearch(`Anthropic YouTube` + 週内日付。ベストエフォート) |
 
-**WebSearch 依存の 3 ソースは 1 クエリで済ませない。** 検索は上位 10 件程度しか返さないため、間隔が 7 日空くと、その週に出た記事が `site:` クエリの結果窓から押し出されて一度も見えないまま既読にもならず、恒久的に取りこぼす。anthropic.com/news・anthropic.com/engineering・claude.com/blog の 3 つは、`site:` の素のクエリに加えて**トピック語か日付を変えたクエリをもう 1 本以上**投げ、結果を突き合わせる(実例: 2026-08-02 の巡回で `agent-identity-access-model` は `site:claude.com/blog` の一覧には出ず、別クエリの関連リンクからしか拾えなかった)。WebFetch できる platform.claude.com と CHANGELOG は累積ページなのでこの問題を持たない。
+**WebSearch 依存の 4 ソースは 1 クエリで済ませない。** 検索は上位 10 件程度しか返さないため、間隔が 7 日空くと、その週に出たものが結果窓から押し出されて一度も見えないまま既読にもならず、恒久的に取りこぼす。anthropic.com/news・anthropic.com/engineering・claude.com/blog・YouTube の 4 つは、素のクエリに加えて**トピック語か日付を変えたクエリをもう 1 本以上**投げ、結果を突き合わせる。
+
+実例はどちらも 2026-08-02 の巡回で観測したもの:
+
+- `claude.com/blog/agent-identity-access-model` は `site:claude.com/blog` の一覧には出ず、別クエリの関連リンクからしか拾えなかった
+- YouTube は結果の大半が第三者チャンネルで埋まり、公式チャンネルの新着が 1 件も確認できなかった。言及のあった 2026-07-21 のフォーサイドチャットも公式動画 URL を特定できず記録できていない
+
+**YouTube は特に効きやすい。** 公式チャンネルに絞る `site:` 相当の指定が使えず、第三者の解説動画が常に結果を占めるため、7 日分の候補が 1 クエリの窓に収まらない。チャンネル名・登壇者名・イベント名など軸を変えて投げる。ベストエフォート扱いは変えないが、「1 クエリが空だった」を「新着なし」と読み替えないこと。
+
+WebFetch できる platform.claude.com と CHANGELOG は累積ページなのでこの問題を持たない。
 
 **Claude Code リリースに GitHub MCP を使わないのは意図的**(`mcp__github__list_releases` の方が構造化データで扱いやすいが、採らない)。このルーティンのセッションのリポジトリスコープは `iroha924/hir4ta-developer` だけで、`anthropics/claude-code` への MCP 呼び出しは**必ず拒否される**。スコープに足せば通るようになるが、**無人で毎週動く自律エージェントに他人のリポジトリへの恒久的な API 権限を与えることになる**ため足さない。欲しいのは CHANGELOG 1 ファイルで、それは認証もスコープも要らない raw 取得で足りる。GitHub MCP は自リポジトリ(手順 2 の PR 照会、手順 6 の PR 作成)にだけ使う。
 
