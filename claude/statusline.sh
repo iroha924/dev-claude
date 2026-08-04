@@ -104,7 +104,90 @@ line3=""
 { [ -n "$seven_d" ] || [ -n "$seven_d_reset" ]; } && line2="$(build_line "$seven_d" "$seven_d_reset" '7d')"
 [ -n "$ctx_pct" ] && line3="$(format_bar "$ctx_pct")"
 
+# git 行。ブランチ・作業ツリーの状態・上流との差・変更行数を 1 行にまとめる
+# 値のないセルは丸ごと省く（build_line と同じ思想）
+build_git() {
+  local reset='\033[0m' bold='\033[1m'
+  local c_label='\033[38;2;168;153;132m'   # fg4
+  local c_sep='\033[38;2;124;111;100m'
+  local c_branch='\033[38;2;142;192;124m'  # aqua
+  local c_staged='\033[38;2;184;187;38m'   # green
+  local c_dirty='\033[38;2;250;189;47m'    # yellow
+  local c_untrack='\033[38;2;146;131;116m' # gray
+  local c_ahead='\033[38;2;142;192;124m'   # aqua
+  local c_behind='\033[38;2;254;128;25m'   # orange
+  local c_add='\033[38;2;184;187;38m'
+  local c_del='\033[38;2;251;73;52m'       # red
+  local c_wt='\033[38;2;131;165;152m'      # blue
+
+  local porcelain
+  porcelain=$(git status --porcelain=v1 --branch 2>/dev/null) || return
+
+  local branch staged=0 dirty=0 untracked=0 ahead=0 behind=0
+  branch=$(git branch --show-current 2>/dev/null)
+  [ -z "$branch" ] && branch=$(git rev-parse --short HEAD 2>/dev/null)
+  [ -z "$branch" ] && return
+
+  local head_line
+  head_line=$(printf '%s\n' "$porcelain" | head -1)
+  [[ "$head_line" == *"ahead "* ]] && ahead=$(sed -E 's/.*ahead ([0-9]+).*/\1/' <<<"$head_line")
+  [[ "$head_line" == *"behind "* ]] && behind=$(sed -E 's/.*behind ([0-9]+).*/\1/' <<<"$head_line")
+
+  local l
+  while IFS= read -r l; do
+    case "$l" in
+      '##'*) ;;
+      '??'*) untracked=$((untracked + 1)) ;;
+      *)
+        [[ "${l:0:1}" != ' ' ]] && staged=$((staged + 1))
+        [[ "${l:1:1}" != ' ' ]] && dirty=$((dirty + 1))
+        ;;
+    esac
+  done <<<"$porcelain"
+
+  local shortstat added=0 deleted=0
+  shortstat=$(git diff --shortstat HEAD 2>/dev/null)
+  [[ "$shortstat" == *insertion* ]] && added=$(sed -E 's/.*[^0-9]([0-9]+) insertion.*/\1/' <<<"$shortstat")
+  [[ "$shortstat" == *deletion* ]] && deleted=$(sed -E 's/.*[^0-9]([0-9]+) deletion.*/\1/' <<<"$shortstat")
+
+  # linked worktree なら git-dir が <repo>/.git/worktrees/<名前> を指す。メインでは一致しない
+  local gitdir wt=""
+  gitdir=$(git rev-parse --absolute-git-dir 2>/dev/null)
+  case "$gitdir" in
+    */worktrees/*) wt="${gitdir##*/}" ;;
+  esac
+
+  local out
+  out=$(printf '%bgit %b' "$c_label" "$reset")
+  [ -n "$wt" ] && out+=$(printf '%bwt %b' "$c_wt" "$reset")
+  out+=$(printf '%b%s%b' "$c_branch" "$branch" "$reset")
+
+  local work=""
+  [ "$staged" -gt 0 ] && work+=$(printf '%bstg %b%d%b  ' "$c_staged" "$bold" "$staged" "$reset")
+  [ "$dirty" -gt 0 ] && work+=$(printf '%bmod %b%d%b  ' "$c_dirty" "$bold" "$dirty" "$reset")
+  [ "$untracked" -gt 0 ] && work+=$(printf '%bnew %b%d%b  ' "$c_untrack" "$bold" "$untracked" "$reset")
+  [ -n "$work" ] && out+=$(printf ' %b│%b %s' "$c_sep" "$reset" "${work%  }")
+
+  local sync=""
+  [ "$ahead" -gt 0 ] && sync+=$(printf '%b↑ %b%d%b  ' "$c_ahead" "$bold" "$ahead" "$reset")
+  [ "$behind" -gt 0 ] && sync+=$(printf '%b↓ %b%d%b  ' "$c_behind" "$bold" "$behind" "$reset")
+  [ -n "$sync" ] && out+=$(printf ' %b│%b %s' "$c_sep" "$reset" "${sync%  }")
+
+  local diffstat=""
+  [ "$added" -gt 0 ] && diffstat+=$(printf '%b+%d%b ' "$c_add" "$added" "$reset")
+  [ "$deleted" -gt 0 ] && diffstat+=$(printf '%b-%d%b ' "$c_del" "$deleted" "$reset")
+  [ -n "$diffstat" ] && out+=$(printf ' %b│%b %s' "$c_sep" "$reset" "${diffstat% }")
+
+  printf '%b' "$out"
+}
+
+# Claude Code が渡す作業ディレクトリで git を評価する（cwd は保証されない）
+cwd=$(echo "$input" | jq -r '.workspace.current_dir // empty')
+[ -n "$cwd" ] && cd "$cwd" 2>/dev/null
+line0=$(build_git)
+
 lines=()
+[ -n "$line0" ] && lines+=("$line0")
 [ -n "$line3" ] && lines+=("$line3")
 [ -n "$line1" ] && lines+=("$line1")
 [ -n "$line2" ] && lines+=("$line2")
