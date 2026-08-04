@@ -158,15 +158,24 @@ typecheckが落ちている場合は迷う余地がない。エラーの出て�
 
 | 言語 | プラグイン | サーバーバイナリ | 状態 |
 |---|---|---|---|
-| TypeScript/JavaScript | なし（`typescript-lsp`を導入予定） | `typescript-language-server` あり | **動かない** |
+| TypeScript/JavaScript | `typescript-lsp` 有効 | workspaceの`node_modules/typescript` | **そのワークスペースにTypeScriptがあるときだけ動く** |
 | Go | `gopls-lsp` 有効 | `gopls` 未インストール | **動かない** |
 | Python | プラグインなし | `pyright` 未インストール | **動かない** |
 
-`typescript-native-lsp@ts7`（`tsc --lsp`をPATHから使う自作プラグイン）は2026-08-04に削除した。PATHのTypeScript 7がプロジェクト側のバージョンと無関係に使われるため、TS 5.x系のプロジェクトで上記2aの症状を起こしていた。`typescript-lsp`はプロジェクトの`node_modules`のtsserverを使うので、この不一致が起きない。
+### TypeScriptは「どこでセッションを開いたか」に依存する
 
-**現時点では3言語すべてLSPが無い。** 導入されるまで、このスキルは常に縮退モードで動く。
+`typescript-language-server`はtsserverを**セッションのワークスペース**から探す。TypeScriptが依存に入っていないディレクトリでセッションを開くと、最初のLSP呼び出しがこう落ちる:
 
-LSPが無ければ`--lsp-hits`を省略して走らせる。このとき:
+```
+Could not find a valid TypeScript installation. Please ensure that the "typescript"
+dependency is installed in the workspace or that a valid `tsserver.path` is specified.
+```
+
+**対象プロジェクトのディレクトリでセッションを開くこと。** 別のディレクトリから他プロジェクトのファイルを指定しても解決しない（ワークスペースはセッション開始時に決まり、`cd`では変わらない）。これはサーバーが壊れているのではなく、探しに行く場所の問題である。
+
+削除した`typescript-native-lsp@ts7`（`tsc --lsp`をPATHから使う自作プラグイン）はこの制約が無く、どのディレクトリからでも他プロジェクトを解決できた。代わりにPATHのTypeScript 7がプロジェクト側のバージョンと無関係に使われ、TS 5.x系のプロジェクトで上記2aの症状を起こしていた。**どちらを取っても片方の制約は残る**ので、2aと2bの確認を省略しないこと。
+
+LSPが無ければ（あるいは上のエラーで起動しなければ）`--lsp-hits`を省略して走らせる。このとき:
 
 - **`semantic-only`は検出できない。** 別名importとre-export経由の参照があれば必ず漏れる
 - 報告の冒頭に「LSPなしで実行した。別名import・re-export経由の参照は検査していない」と書く。黙って縮退しない

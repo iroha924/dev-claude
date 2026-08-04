@@ -109,7 +109,8 @@
     "skill-creator@claude-plugins-official": true,
     "codex@openai-codex": true,
     "gopls-lsp@claude-plugins-official": true,
-    "liquid-lsp@claude-plugins-official": true
+    "liquid-lsp@claude-plugins-official": true,
+    "typescript-lsp@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
     "claude-community": {
