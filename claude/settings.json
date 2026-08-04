@@ -108,7 +108,9 @@
     "iroha@iroha": true,
     "typescript-native-lsp@ts7": true,
     "skill-creator@claude-plugins-official": true,
-    "codex@openai-codex": true
+    "codex@openai-codex": true,
+    "gopls-lsp@claude-plugins-official": true,
+    "liquid-lsp@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
     "claude-community": {
