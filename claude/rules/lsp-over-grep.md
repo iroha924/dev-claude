@@ -51,6 +51,27 @@ grep が劣るのは**同名の別物を拾い、別名や再エクスポート�
 `No LSP server available for file type: .xxx` が返ったら、その言語にはサーバーが無いということ。
 その場での対応は grep への切り替えでよい。導入はユーザーの判断なので、勝手に入れない。
 
+## 背景で走る subagent は LSP を持てない
+
+**調査を subagent へ渡した時点で grep へ落ちる。** 公式の sub-agents ドキュメントが挙げる、
+背景 subagent が保持する built-in ツールの一覧に `LSP` は無い。
+
+> a background subagent keeps every MCP tool but only these built-in tools: `Read`, `Grep`,
+> `Glob`, `Bash`, `PowerShell`, `Edit`, `Write`, `NotebookEdit`, `WebFetch`, `WebSearch`,
+> `TodoWrite`, `Skill`, `ToolSearch`, ... Claude Code removes every other built-in tool from a
+> background subagent, **whether inherited or listed in the `tools` field**
+
+**`tools` へ書いても取り除かれ、エラーも出ない**（`tools` が空集合へ解決しない限り）。
+エージェント定義へ `LSP` を足すと、**書いたのに効かない**状態になる。`Skill` を書き忘れると
+スキルを呼べないのとは向きが逆で、書いても効かない側なので気付けない。
+
+- **シンボルの調査を委譲しない。** 自分で LSP を引く
+- 委譲してよいのは、ファイル横断の grep と読み込みで足りる調査
+- `.claude/agents/*.md` の `tools` へ `LSP` を足さない
+
+`investigate-before-asking.md` は「必要ならサブエージェントに調査を委譲してでも調べ切る」と
+書いているが、**シンボルの調査はその例外**である。委譲すると精度が下がる。
+
 ## サーバーが無いと分かったとき
 
 `LSP` ツールは**プラグインを入れるまで存在しない**。単独の設定項目ではないので、
