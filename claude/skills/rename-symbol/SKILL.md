@@ -158,9 +158,13 @@ typecheckが落ちている場合は迷う余地がない。エラーの出て�
 
 | 言語 | プラグイン | サーバーバイナリ | 状態 |
 |---|---|---|---|
-| TypeScript/JavaScript | `typescript-native-lsp@ts7` | `tsc` 7.0.2 | 動く |
+| TypeScript/JavaScript | なし（`typescript-lsp`を導入予定） | `typescript-language-server` あり | **動かない** |
 | Go | `gopls-lsp` 有効 | `gopls` 未インストール | **動かない** |
 | Python | プラグインなし | `pyright` 未インストール | **動かない** |
+
+`typescript-native-lsp@ts7`（`tsc --lsp`をPATHから使う自作プラグイン）は2026-08-04に削除した。PATHのTypeScript 7がプロジェクト側のバージョンと無関係に使われるため、TS 5.x系のプロジェクトで上記2aの症状を起こしていた。`typescript-lsp`はプロジェクトの`node_modules`のtsserverを使うので、この不一致が起きない。
+
+**現時点では3言語すべてLSPが無い。** 導入されるまで、このスキルは常に縮退モードで動く。
 
 LSPが無ければ`--lsp-hits`を省略して走らせる。このとき:
 

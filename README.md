@@ -45,7 +45,6 @@ claude/
 ├── statusline.sh      ステータスライン（レート制限とコンテキスト使用量を表示）
 ├── agents/            サブエージェント定義
 ├── rules/             パス条件付きでロードされるルール
-├── local-marketplace/ 自作プラグイン（symlink せず、settings.json から GitHub 経由で参照）
 ├── scheduled-tasks/   定期実行タスク
 └── skills/            スキル
 knowledge/             公式情報ウォッチが蓄積するベストプラクティス集（~/.claude/knowledge へ symlink）
@@ -61,21 +60,6 @@ knowledge/             公式情報ウォッチが蓄積するベストプラク
 | `knowledge/`（リポジトリ直下） | `~/.claude/knowledge` として symlink。常駐ロードはされず、必要時に参照される |
 
 `skills` だけディレクトリ単位で張らないのは、`~/.claude/skills` に外部インストールのスキルが同居するため。`hallmark`（`nutlope/hallmark` を `~/.agents/skills/` へインストールしたもの）は `.skill-lock.json` の hash 管理下にあり、ディレクトリごと置き換えると巻き込んでしまう。
-
-`local-marketplace/` は symlink しない。`settings.json` の `extraKnownMarketplaces.ts7` が `source: github` でこのリポジトリ自体を指しており、Claude Code が clone して読むのでローカルのパスに依存しない。
-
-カタログ本体は**リポジトリ直下の `.claude-plugin/marketplace.json`** に置く。`github` の marketplace ソースはそこしか見ないため（`path` は `git-subdir` プラグインソース用のフィールドで、marketplace ソースには効かない）、別の場所に置くと clone は成功するのに cache-miss になる。`claude/local-marketplace/` にはプラグインの実体だけを置き、カタログからは `./claude/local-marketplace/plugins/<name>` とリポジトリルート基準で参照する。
-
-```json
-"ts7": {
-  "source": {
-    "source": "github",
-    "repo": "iroha924/hir4ta-developer"
-  }
-}
-```
-
-以前は `/Users/<ユーザー名>/.claude/local-marketplace` を直書きしていたため、別の OS・別のユーザー名の PC では解決しなかった。**プラグインを編集したら push するまで反映されない**点だけ注意（ローカルのファイルを直接読む方式ではなくなった）。
 
 ## フックを置かない方針
 

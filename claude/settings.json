@@ -106,7 +106,6 @@
     "context7-plugin@context7-marketplace": true,
     "code-review@claude-plugins-official": true,
     "iroha@iroha": true,
-    "typescript-native-lsp@ts7": true,
     "skill-creator@claude-plugins-official": true,
     "codex@openai-codex": true,
     "gopls-lsp@claude-plugins-official": true,
@@ -124,12 +123,6 @@
       "source": {
         "source": "github",
         "repo": "iroha924/iroha"
-      }
-    },
-    "ts7": {
-      "source": {
-        "source": "github",
-        "repo": "iroha924/hir4ta-developer"
       }
     },
     "openai-codex": {
