@@ -100,9 +100,11 @@
   | なし | `claude plugin install`(CLI、ccs 経由) | 通常ファイル化 + 追記 |
   | なし | `/plugin` install(ccs 経由) | 通常ファイル化 + 追記 |
   | **あり** | `/plugin` install(素の `claude`) | **無変更・symlink 健全** |
+  | なし | `/plugin` install(**素の `claude`**、`CLAUDE_CONFIG_DIR` 未設定) | **無変更・symlink 健全**(2026-08-04 実測) |
 
 - **どのコマンドが書いたかは特定できていない。** 各回の間に `/reload-plugins` が挟まっており、1 回目は `/reload-plugins` 後に symlink が復元されて install の内容が巻き戻った(本体だけ cache に残り、`installed_plugins.json` には別プロジェクトの古い project scope 記録だけが残って `/plugin` UI が "not cached" かつ uninstall 不能になった)のに、2 回目は `/reload-plugins` 後に壊れていた。挙動が一貫しないので install 単体を原因と断定できない。3 例すべてに整合する読みは「**`enabledPlugins` に無いときだけ書き込みが起き、そのとき symlink が失われる**」
 - **回避策: `enabledPlugins` を先にリポジトリ側へ追記してから install する。** install は `enabledPlugins` に既にあるプラグインについては `settings.json` を書き込まないので、symlink が壊れない。実測(2026-08-01)では、先に追記した状態で install したところ `installed_plugins.json` と cache だけが更新され、`settings.json` は無変更・symlink 3 段すべて健全のままだった。※ この 1 例では「素の `claude` で install した」ことも同時に変えているため、**症状が出なかった要因が『事前追記』か『config dir の違い』かは切り分けきれていない**。ただし `settings.json` が無変更だった事実は確認済み
+- **※ 2026-08-04 時点で陳腐化: 事前追記は不要だった。** 上で切り分けきれていなかった点に、欠けていた 4 つ目の組み合わせ(事前追記**なし** + `/plugin` install + 素の `claude`)を実測で埋めたところ、symlink 健全のままだった。**「事前追記が要因」説は反証された**(反証は 1 例で成立する)。4 例すべてと整合するのは「**ccs 経由かどうか**」だけになる。機序は未解明で、ccs 側が何をしているかは見ていない。**運用方針「素の `claude` で入れる」はそのまま有効**であり、回避策としての事前追記は落としてよい
 - **壊れてしまったときの修復手順**:
   1. `diff` で通常ファイル化した `settings.json` とリポジトリ側を比べる(差分は追加された `enabledPlugins` の行だけのはず)
   2. その行をリポジトリの `claude/settings.json` に反映する(git 管理下に入り複数 PC で共有される)
@@ -112,11 +114,23 @@
 
 **運用方針(2026-08-01 決定)**: プラグインと MCP のインストールは、ccs のセッションではなく**素の `claude` で立ち上げたセッションで行う**。上の切り分け(事前追記か config dir の違いか)は未完だが、症状が出なかったのは素の `claude` で入れた回だけなので、実害を避ける回避策としてこれを採る。ccs セッション内から `claude plugin install` を実行しないこと。
 
+## 自作プラグインを GitHub マーケットプレイスで配るときのカタログ配置(2026-08-04)
+
+- 出典: 自リポジトリでの実測(2026-07-28 に構築し、2026-08-04 に撤去)
+- 追加日: 2026-08-04
+- 適用状況: 見送り(構成そのものを撤去した。配っていた `typescript-native-lsp@ts7` を公式の `typescript-lsp` に置き換えたため配る対象が無くなった。再び自作プラグインを配るときの参照情報としてここに残す)
+
+- カタログ本体は**リポジトリ直下の `.claude-plugin/marketplace.json`** に置く。`source: github` の marketplace はそこしか見ないので、別の場所に置くと **clone は成功するのに cache-miss になる**
+- `path` は `git-subdir` **プラグインソース用**のフィールドで、**marketplace ソースには効かない**。カタログの場所を移す用途には使えない
+- プラグインの実体は任意のディレクトリでよく、カタログからは `./<dir>/<name>` と**リポジトリルート基準**で参照する
+- `extraKnownMarketplaces` にリポジトリ自体を `source: github` で登録すると、Claude Code が clone して読むのでローカルのパスに依存しない。絶対パス直書き(`/Users/<ユーザー名>/...`)は**別 OS・別ユーザー名の PC で解決しない**
+- **プラグインを編集しても push するまで反映されない**。ローカルのファイルを直接読む方式ではないため、手元の編集とセッションの挙動がずれる
+
 ## code intelligence (LSP) はプラグインを入れるまで存在しない(2026-07-27)
 
-- 出典: [Discover plugins](https://code.claude.com/docs/en/discover-plugins), [Tools reference](https://code.claude.com/docs/en/tools-reference)(取得日 2026-07-27)
+- 出典: [Discover plugins](https://code.claude.com/docs/en/discover-plugins), [Tools reference](https://code.claude.com/docs/en/tools-reference)(取得日 2026-07-27)、自リポジトリでの実測(2026-08-04、下の「サーバーの選択で失敗の仕方が変わる」節)
 - 追加日: 2026-07-27
-- 適用状況: 反映済み (`claude/rules/lsp-over-grep.md` が使い分けの規範を持ち、導入手順と対応表はここを参照する。2026-08-01 に表を rules から移設 — 常駐ルールに置く必要がない参照情報で、必要になるのは「サーバーが無い」と判明したときだけ)
+- 適用状況: 反映済み (`claude/rules/lsp-over-grep.md` が使い分けの規範を持ち、導入手順と対応表はここを参照する。2026-08-01 に表を rules から移設 — 常駐ルールに置く必要がない参照情報で、必要になるのは「サーバーが無い」と判明したときだけ。2026-08-04 にロード手順 `ToolSearch({query: "select:LSP"})` を rules へ追記し、下の失敗パターンは `claude/skills/rename-symbol/SKILL.md` の Step 2 に反映)
 
 - `LSP` ツールは設定項目ではなく、公式マーケットプレイスの言語別プラグインで有効化する
 - プラグインとは別に**言語サーバーのバイナリが必要**。公式提供は 11 言語で、下表に無い言語は自作の LSP プラグインで対応できる
@@ -138,6 +152,14 @@
 - `/plugin install <name>@claude-plugins-official` で入れて `/reload-plugins`
 - ナビゲーション(定義・参照・型・実装・呼び出し階層)に加え、**ファイル編集のたびに型エラーと警告を自動で返す**。ビルドを回さずに検証を 1 段速く回せる
 - `rust-analyzer` と `pyright` は大規模リポジトリでメモリを大量に消費する。重ければ `/plugin disable` で切れる
+
+**サーバーの選択で失敗の仕方が変わる**(2026-08-04 実測、TypeScript で両方を試した):
+
+- **ワークスペースから自分の実体を探すサーバーがある。** `typescript-language-server` は tsserver を**セッションのワークスペース**から探し、TypeScript が依存に入っていないディレクトリでセッションを開くと `Could not find a valid TypeScript installation` で起動に失敗して LSP 操作が全部エラーになる。**`cd` では変わらない**(ワークスペースはセッション開始時に決まる)。対象プロジェクトのディレクトリでセッションを開く必要がある
+- **PATH のグローバル実行ファイルを使うサーバーはどこからでも動くが、プロジェクトのバージョンを無視する。** 自作の `tsc --lsp`(TypeScript 7)は別ワークスペースのファイルも解決できた代わりに、TypeScript 5.7.3 のプロジェクトに対して `Option 'baseUrl' has been removed` `Option 'moduleResolution=node10' has been removed` を出して tsconfig ごと無効化し、**`findReferences` が定義行 1 件しか返さなくなった**(grep では同一パッケージ内だけで 63 箇所あるシンボル)
+- **どちらの失敗もツールは成功として応答する。** 参照 0 件が「参照がない」のか「解析できていない」のかは区別が付かない。**設定ファイル自体の診断を先に見ること**
+- 部分的に動くのが厄介で、上の例では `paths` によるエイリアス解決は正常だった(`@/lib` → `src/lib/tenant.ts`)。動いている操作だけを見ると健全に見える
+- **編集ツール以外の書き換えを言語サーバーは検知しない。** `sed`・フォーマッタ・`git checkout` の後は参照グラフが古いまま残る(実測: `sed` 置換後に `findReferences` が 7 件 → 1 件)。**定義ファイル自身**を `Edit` で触ると更新される(参照側を触っても回復しない)
 
 ## CLAUDE.md のブロックレベル HTML コメントは context に載らない(2026-07-27)
 
