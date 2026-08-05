@@ -16,7 +16,7 @@ description: Claude 公式情報の週次ウォッチ。新着を検出し、要
 
 | 対象 | 方法 |
 | --- | --- |
-| `claude/scheduled-tasks/claude-docs-watch/state.json`・`history.json`、`knowledge/`、`docs/dashboard.html` | main へ直接 commit & push(帳簿・蓄積と、その投影) |
+| `claude/scheduled-tasks/claude-docs-watch/state.json`・`history.json`、`knowledge/`、`docs/watch-<日付>.html` | main へ直接 commit & push(帳簿・蓄積と、その投影) |
 | `claude/rules/` `skills/` `agents/` `CLAUDE.md` `settings.json` | 必ず PR。直接 push 禁止 |
 
 `history.json` は**追記専用の全履歴**(timeline / proposals / scorecards)。エントリの削除・要約圧縮は禁止。過去の結果を後から見返せることが目的なので、古いからという理由で消さない。
@@ -172,7 +172,9 @@ git push origin main
 
 ### 7. ダッシュボード更新
 
-`references/dashboard.md` の仕様に従って、`history.json` の**全履歴**から `docs/dashboard.html` を再生成する(タイムラインへの追記は手順 4 で済んでいる)。単一ファイルを毎回上書きし、過去の版は git 履歴に残す。更新に失敗したら `source_health.dashboard` にエラーを記録して続行する。
+`references/dashboard.md` の仕様に従って、`history.json` の**全履歴**から `docs/watch-${TODAY}.html` を生成する(タイムラインへの追記は手順 4 で済んでいる)。実行ごとに新しいファイルを作り、過去の版は消さない。生成に失敗したら `source_health.dashboard` にエラーを記録して続行する。
+
+**監査のダッシュボードは触らない。** `docs/audit-<日付>.html` は deep-audit が自分の仕様で生成する。2 本が別のファイルを書くので、同じ日曜に走っても衝突しない。
 
 新着ゼロの日も `last_checked` と `source_health` は更新するので、健全性欄が最新になるようダッシュボードは毎回再生成する。
 

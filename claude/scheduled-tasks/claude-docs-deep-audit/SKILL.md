@@ -7,7 +7,7 @@ description: 週次ディープ監査。rules/skills/agents/CLAUDE.md 全体を 
 
 毎週日曜 9:00 JST に新規セッションで実行される。同じ日曜 8:00 JST の `claude-docs-watch` が「新着への追従」を担うのに対し、こちらは「リポジトリ全体の網羅的な突き合わせ」を担う。**watch が 1 時間先に走って `knowledge/` を更新している前提**で、その最新の蓄積に対して突き合わせる。
 
-書き込み権限の区分は claude-docs-watch と同じ: `claude/scheduled-tasks/claude-docs-deep-audit/freshness.json`、`claude/scheduled-tasks/claude-docs-watch/history.json`、`docs/dashboard.html` は main へ直接、rules/skills/agents/CLAUDE.md/settings.json の変更は必ず PR。
+書き込み権限の区分は claude-docs-watch と同じ: `claude/scheduled-tasks/claude-docs-deep-audit/freshness.json`、`claude/scheduled-tasks/claude-docs-watch/history.json`、`docs/audit-<日付>.html` は main へ直接、rules/skills/agents/CLAUDE.md/settings.json の変更は必ず PR。
 
 ## 手順
 
@@ -116,19 +116,19 @@ PR を作ったら **予約したエントリを更新する**: `{"date", "title
 
 ### 6.5. ダッシュボード更新
 
-`history.json` の全履歴(スコアカードと proposals の両方が最新の状態)から、claude-docs-watch の `references/dashboard.md` の仕様で `docs/dashboard.html` を再生成する。手順 5 ではなくここで生成するのは、手順 6 で追加した PR をパイプライン欄に反映させるため。
+**このディレクトリの** `references/dashboard.md` の仕様に従って、`history.json` の `scorecards` と `proposals`、`freshness.json` から `docs/audit-${TODAY}.html` を生成する。手順 5 ではなくここで生成するのは、手順 6 で追加した PR をパイプライン欄に反映させるため。
 
-同じ日曜に watch が先に生成しているが、**前の版は読まずに帳簿から全再生成する**(ダッシュボードは投影なので、手でマージも継ぎ足しもしない)。生成に失敗したら `claude/scheduled-tasks/claude-docs-watch/state.json` の `source_health.dashboard` に記録し、**記録だけで終わらせず手順 7 の通知にも出す**。
+**巡回のダッシュボード(`docs/watch-<日付>.html`)は触らない。** watch が自分の仕様で生成するので、2 本が別のファイルを書くことになり衝突しない。生成に失敗したら手順 7 の通知に出す(`source_health` は watch の帳簿なので、こちらからは書かない)。
 
 **生成したら main で commit & push して締める。** 帳簿を確定させる手順 5.5 と手順 6 はどちらもこれより前にあり、この後に commit する手順が無い。放置すると作業ツリーに残ったまま、次回の `git checkout main && git pull` で失われる。
 
 ```bash
-git add docs/dashboard.html claude/scheduled-tasks/claude-docs-watch/state.json
-git commit -m "chore(deep-audit): ${TODAY} のダッシュボードを更新"
+git add "docs/audit-${TODAY}.html"
+git commit -m "chore(deep-audit): ${TODAY} のダッシュボードを追加"
 git push origin main
 ```
 
-push が rejected されたら手順 5.5 と同じく `git pull --rebase origin main` してから push し直す。`docs/dashboard.html` は watch と共有するので衝突しうるが、**衝突したら相手の版を捨てて帳簿から再生成する**(`--force` は使わない。衝突するのは HTML だけで、帳簿の追記は rebase で保たれる)。
+push が rejected されたら手順 5.5 と同じく `git pull --rebase origin main` してから push し直す(新規ファイルなので内容の衝突は起きない)。
 
 `git status` がクリーンになったことを確認してから手順 7 へ進む。
 
