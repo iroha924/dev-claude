@@ -1,0 +1,65 @@
+name: sync to Supabase
+
+# knowledge/ と帳簿・rules が変わったら Supabase へ同期する。
+# git が SSOT で DB はその投影なので、push を検知して投影を作り直す。
+# ルーティン(claude-docs-watch / deep-audit)が main へ push した分もここで拾われる。
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'knowledge/**'
+      - 'claude/**'
+      - 'README.md'
+      - 'scripts/**' # パーサが変われば結果も変わる
+      - '.github/workflows/sync.yml'
+  workflow_dispatch: # 手動実行(初回や、DB を作り直した後)
+
+# 同時実行を 1 本に絞る。2 本が同じ行を upsert すると競合する。
+# 走っている途中の run はキャンセルせず待たせる: 途中で切ると
+# 埋め込み済みチャンクと未処理チャンクが混ざった状態で止まる。
+concurrency:
+  group: sync-to-supabase
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    # 推論する層を持たない job なので、書き込み権限は要らない。
+    # DB への書き込みは secrets 経由で、リポジトリには何も書かない。
+    permissions:
+      contents: read
+    # voyage の埋め込み(初回 338 チャンク・約 30 秒)と upsert で足りる。
+    # retry を入れていないので、この値に対する retry budget の計算は不要。
+    timeout-minutes: 10
+
+    steps:
+      # third-party action は full commit SHA で pin する(タグは後から中身を差し替えられる)。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # lint を先に通す。同期が失敗した理由が「コードの問題」か「データの問題」かを
+      # 切り分けられるようにするため。
+      - run: pnpm check
+
+      # パースと zod 検証だけを先に走らせる。DB と voyage に触らないので、
+      # 規約違反があればここで分かる(--dry-run は違反があると exit 1)。
+      - name: パースと検証
+        run: node scripts/sync-to-db.mjs --dry-run
+        continue-on-error: true # 違反があっても同期自体は続ける
+
+      - name: Supabase へ同期
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          VOYAGE_API_KEY: ${{ secrets.VOYAGE_API_KEY }}
+        # .env はリポジトリに無いので --env-file-if-exists で読み飛ばし、
+        # 上の env(= secrets)を使う。--env-file だとファイルが無くて落ちる。
+        run: node --env-file-if-exists=.env scripts/sync-to-db.mjs
