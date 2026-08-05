@@ -44,7 +44,8 @@ claude/
 ├── settings.json      権限・プラグイン・言語設定
 ├── statusline.sh      ステータスライン（レート制限とコンテキスト使用量を表示）
 ├── agents/            サブエージェント定義
-├── rules/             パス条件付きでロードされるルール
+├── hooks/             フック本体（下記「フックを置かない方針」の例外 1 つだけ）
+├── rules/             常駐ルールと、`paths` で対象ファイルを絞ったルール
 ├── scheduled-tasks/   定期実行タスク
 └── skills/            スキル
 knowledge/             公式情報ウォッチが蓄積するベストプラクティス集（~/.claude/knowledge へ symlink）
@@ -55,7 +56,7 @@ knowledge/             公式情報ウォッチが蓄積するベストプラク
 | リポジトリ側 | `~/.claude` 側 |
 | --- | --- |
 | `claude/CLAUDE.md` 他のファイル | 同名の symlink |
-| `claude/agents/` `rules/` `scheduled-tasks/` | ディレクトリごと symlink |
+| `claude/agents/` `hooks/` `rules/` `scheduled-tasks/` | ディレクトリごと symlink |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>` として**スキル個別に** symlink |
 | `knowledge/`（リポジトリ直下） | `~/.claude/knowledge` として symlink。常駐ロードはされず、必要時に参照される |
 
@@ -74,7 +75,7 @@ knowledge/             公式情報ウォッチが蓄積するベストプラク
 
 例外は `SessionStart` の `require-lsp.mjs` 1 つだけ。`LSP` ツールは deferred なので、ロードを促さないと存在ごと忘れて grep に落ちる（実測は `rules/lsp-over-grep.md`）。ルールのテキストに書いても守られなかったので、この 1 つに限って機構へ寄せている。コマンドを検査せず出力が固定なので、上に挙げた「終端がない」問題は起きない。
 
-既にセットアップ済みの PC では `git pull` 後に `~/.claude/hooks` がリンク切れとして残る。`install.sh` を再実行すれば掃除される（リンク先が本リポジトリ配下の壊れた symlink のみを削除するので、外部インストールのスキルは巻き込まない）。
+スキルやフックを削除した後は、他の PC で `install.sh` を再実行する。`git pull` はリポジトリ側のファイルを消すだけで `~/.claude` の symlink は残るため、矢印だけがリンク切れとして居座る。`install.sh` はリンク先が本リポジトリ配下の壊れた symlink だけを削除するので、外部インストールのスキルは巻き込まない。
 
 ## Bash のサンドボックス（廃止）
 
