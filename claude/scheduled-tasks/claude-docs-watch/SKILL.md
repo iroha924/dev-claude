@@ -17,7 +17,7 @@ description: Claude 公式情報の週次ウォッチ。新着を検出し、要
 | 対象 | 方法 |
 | --- | --- |
 | `claude/scheduled-tasks/claude-docs-watch/state.json`・`history.json`、`knowledge/`、`docs/watch-<日付>.html` | main へ直接 commit & push(帳簿・蓄積と、その投影) |
-| `claude/rules/` `skills/` `agents/` `CLAUDE.md` `settings.json` | 必ず PR。直接 push 禁止 |
+| `claude/rules/` `skills/` `agents/` `hooks/` `CLAUDE.md` `settings.json` | 必ず PR。直接 push 禁止 |
 
 `history.json` は**追記専用の全履歴**(timeline / proposals / scorecards)。エントリの削除・要約圧縮は禁止。過去の結果を後から見返せることが目的なので、古いからという理由で消さない。
 

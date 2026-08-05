@@ -7,7 +7,7 @@ description: 週次ディープ監査。rules/skills/agents/CLAUDE.md 全体を 
 
 毎週日曜 9:00 JST に新規セッションで実行される。同じ日曜 8:00 JST の `claude-docs-watch` が「新着への追従」を担うのに対し、こちらは「リポジトリ全体の網羅的な突き合わせ」を担う。**watch が 1 時間先に走って `knowledge/` を更新している前提**で、その最新の蓄積に対して突き合わせる。
 
-書き込み権限の区分は claude-docs-watch と同じ: `claude/scheduled-tasks/claude-docs-deep-audit/freshness.json`、`claude/scheduled-tasks/claude-docs-watch/history.json`、`docs/audit-<日付>.html` は main へ直接、rules/skills/agents/CLAUDE.md/settings.json の変更は必ず PR。
+書き込み権限の区分は claude-docs-watch と同じ: `claude/scheduled-tasks/claude-docs-deep-audit/freshness.json`、`claude/scheduled-tasks/claude-docs-watch/history.json`、`docs/audit-<日付>.html` は main へ直接、`claude/rules/` `skills/` `agents/` `hooks/` `CLAUDE.md` `settings.json` の変更は必ず PR。
 
 ## 手順
 
@@ -35,6 +35,7 @@ description: 週次ディープ監査。rules/skills/agents/CLAUDE.md 全体を 
 - `skill-audit`(claude/scheduled-tasks/ 配下の SKILL.md。スコアカードで採点する領域なので、監査対象から外さない)
 - `permissions-audit`(settings.json の permissions)
 - `agents-audit`(claude/agents/ 配下)
+- `hooks-audit`(settings.json の `hooks` と `claude/hooks/` 配下の本体。フック廃止時代にこの一覧から外れており、2026-08-05 に `SessionStart` を 1 つ置いた後も戻っていなかった。フックは 1 つでも設定を誤ると静かに失敗するので外さない)
 
 スキルが直接呼べない環境なら、各 SKILL.md を読んでチェックリストを自分で適用する。
 
