@@ -7,7 +7,7 @@ description: Claude 公式情報の週次ウォッチ。新着を検出し、要
 
 毎週日曜 8:00 JST に新規セッションで実行される。同じ日曜 9:00 JST の `claude-docs-deep-audit` の 1 時間前に走り、その週の新着を `knowledge/` に入れてから監査に渡す。目的は 2 つ:
 
-1. Claude 関連の公式情報の新着を検出し、要約してダッシュボードとナレッジベースに反映する
+1. Claude 関連の公式情報の新着を検出し、要約して `history.json` とナレッジベースに反映する
 2. 新着が本リポジトリの rules/skills/agents/CLAUDE.md に影響するなら、具体的な変更を PR で提案する
 
 新着ゼロの回は静かに終わること。無理に提案をひねり出さない。「本当に価値のある提案だけ」が絶対条件。
@@ -16,7 +16,7 @@ description: Claude 公式情報の週次ウォッチ。新着を検出し、要
 
 | 対象 | 方法 |
 | --- | --- |
-| `claude/scheduled-tasks/claude-docs-watch/state.json`・`history.json`、`knowledge/`、`docs/watch-<日付>.html` | main へ直接 commit & push(帳簿・蓄積と、その投影) |
+| `claude/scheduled-tasks/claude-docs-watch/state.json`・`history.json`、`knowledge/` | main へ直接 commit & push(帳簿・蓄積) |
 | `claude/rules/` `skills/` `agents/` `hooks/` `CLAUDE.md` `settings.json` | 必ず PR。直接 push 禁止 |
 
 `history.json` は**追記専用の全履歴**(timeline / proposals / scorecards)。エントリの削除・要約圧縮は禁止。過去の結果を後から見返せることが目的なので、古いからという理由で消さない。
@@ -26,7 +26,7 @@ description: Claude 公式情報の週次ウォッチ。新着を検出し、要
 ### 0. 準備
 
 1. `git checkout main && git pull origin main`
-2. **今日の日付を JST で 1 回だけ決める**: `TODAY="$(TZ=Asia/Tokyo date +%F)"`。実行環境は UTC で、8:00 JST の時点ではまだ前日になっている。以降に日付を書き込むフィールドは**すべてこの値を使う**(`history.timeline[].date`、`proposals[].date`、`state.last_checked`、`source_health[].last_success`、`knowledge/` の「追加日」、コミットメッセージ、ブランチ名)。個別に `date` を呼ぶと UTC の前日が混ざり、ダッシュボードの「今日の新着」が空に見える
+2. **今日の日付を JST で 1 回だけ決める**: `TODAY="$(TZ=Asia/Tokyo date +%F)"`。実行環境は UTC で、8:00 JST の時点ではまだ前日になっている。以降に日付を書き込むフィールドは**すべてこの値を使う**(`history.timeline[].date`、`proposals[].date`、`state.last_checked`、`source_health[].last_success`、`knowledge/` の「追加日」、コミットメッセージ、ブランチ名)。個別に `date` を呼ぶと UTC の前日が混ざり、その日の新着が前日の日付で記録される
 3. `claude/scheduled-tasks/claude-docs-watch/state.json`(`seen`、`backlog`、`source_health`)と `history.json`(`timeline`、`proposals`、`scorecards`)を読む
 
 ### 1. ソース巡回
@@ -170,25 +170,14 @@ git push origin main
 9. **main に戻る**: `git checkout main`
 10. 手順 4 で `planned` として登録済みのエントリを更新する(新規追記ではない): `{"date", "title", "source_url", "branch", "pr_url", "status", "attempts"}`。**PR を実際に作成できた場合のみ `"open"`**。この手順の 8(ブランチを push しただけで PR 化を人に委ねた場合)は `"pending"` とし、`pr_url` は空にして `branch` を必ず記録する。存在しない PR を `open` として置くと、手順 2 が永久に照会し続けて解決しない(main 側の帳簿なので手順 8 でコミットされる)
 
-### 7. ダッシュボード更新
-
-`references/dashboard.md` の仕様に従って、`history.json` の**全履歴**から `docs/watch-${TODAY}.html` を生成する(タイムラインへの追記は手順 4 で済んでいる)。実行ごとに新しいファイルを作り、過去の版は消さない。生成に失敗したら `source_health.dashboard` にエラーを記録して続行する。
-
-**監査のダッシュボードは触らない。** `docs/audit-<日付>.html` は deep-audit が自分の仕様で生成する。2 本が別のファイルを書くので、同じ日曜に走っても衝突しない。
-
-新着ゼロの日も `last_checked` と `source_health` は更新するので、健全性欄が最新になるようダッシュボードは毎回再生成する。
-
-**帳簿に無い記述を手で足さないこと。** ダッシュボードは帳簿の投影であって独立した情報源ではないので、帳簿から再現できない内容を載せても次の全再生成で消える。前の版にあって帳簿から再現できない内容を見つけたら、それは**ダッシュボード仕様のフィールド取りこぼし**なので、`references/dashboard.md` に描画先を足す変更を手順 6 の PR として提案する。手で埋めて終わらせない。
-
-### 8. 後始末
+### 7. 後始末
 
 1. `git branch --show-current` が `main` であることを確認する。違えば `git checkout main`
-2. 手順 2・6・7 で生じた `history.json` と `state.json` の変更を main に commit & push(コミットメッセージ例: `chore(docs-watch): 提案ステータスとダッシュボードを更新`)
+2. 手順 2・6 で生じた `history.json` と `state.json` の変更を main に commit & push(コミットメッセージ例: `chore(docs-watch): 提案ステータスを更新`)
 3. 最後の応答に要点をまとめる(これが通知の本文になる): 新着件数、トリアージ内訳、PR を作った場合はその URL と一行説明
 
 **できなかったことを必ず書く。** 成功した作業だけを並べた通知は、静かに壊れたルーティンと正常なルーティンを見分けられなくする。次のものは 1 行でも触れる:
 
-- **ダッシュボードを更新できなかった**(手順 7 が失敗した)。帳簿の `source_health.dashboard` に記録するだけでは誰も気づかない
 - **今回の実行で `last_success` を `${TODAY}` に更新できなかったソース**。判定は `last_success` で行う
 - PR 化を人に委ねた提案(手順 6 のフォールバック)と、その PR 作成 URL
 - `attempts` が 3 に達して棄却した backlog / 提案

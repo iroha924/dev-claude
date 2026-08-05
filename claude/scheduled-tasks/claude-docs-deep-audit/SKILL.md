@@ -7,7 +7,7 @@ description: 週次ディープ監査。rules/skills/agents/CLAUDE.md 全体を 
 
 毎週日曜 9:00 JST に新規セッションで実行される。同じ日曜 8:00 JST の `claude-docs-watch` が「新着への追従」を担うのに対し、こちらは「リポジトリ全体の網羅的な突き合わせ」を担う。**watch が 1 時間先に走って `knowledge/` を更新している前提**で、その最新の蓄積に対して突き合わせる。
 
-書き込み権限の区分は claude-docs-watch と同じ: `claude/scheduled-tasks/claude-docs-deep-audit/freshness.json`、`claude/scheduled-tasks/claude-docs-watch/history.json`、`docs/audit-<日付>.html` は main へ直接、`claude/rules/` `skills/` `agents/` `hooks/` `CLAUDE.md` `settings.json` の変更は必ず PR。
+書き込み権限の区分は claude-docs-watch と同じ: `claude/scheduled-tasks/claude-docs-deep-audit/freshness.json`、`claude/scheduled-tasks/claude-docs-watch/history.json` は main へ直接、`claude/rules/` `skills/` `agents/` `hooks/` `CLAUDE.md` `settings.json` の変更は必ず PR。
 
 ## 手順
 
@@ -87,7 +87,6 @@ description: 週次ディープ監査。rules/skills/agents/CLAUDE.md 全体を 
 
 結果を `claude/scheduled-tasks/claude-docs-watch/history.json`(リポジトリルートからの相対パス)の `scorecards` 配列に**追記**する(置き換え禁止): `{"date", "method", "score", "prev_score", "open_findings", "area_scores": {...}, "highlights": [一行 x 最大3]}`。`prev_score` は `method` が同じ直前エントリの `score`(なければ null)。
 
-ダッシュボードの再生成はここでは行わない。手順 6 で PR を作ると `history.proposals` が増えるため、その後(手順 6.5)にまとめて生成する。
 
 ### 5.5. 帳簿を main に確定させる
 
@@ -109,41 +108,22 @@ git push origin main
 
 ### 6. 修正 PR
 
-価値ゲートとリジェクト記憶、敵対的セルフレビュー、PR 作成ツールが使えない場合のフォールバック、**ブランチ名の衝突回避**は claude-docs-watch の手順 6 と同一基準(ベース名は `claude/deep-audit-${TODAY//-/}`。手順 0 で決めた JST の日付を使い、個別に `date` を呼ばない)。クリーンな main からブランチを切り、修正だけをコミットして PR を 1 本作成し、作成後は `git checkout main` で戻る。指摘ゼロなら PR は作らないが、**手順 6.5 は必ず通る**。監査を実行した以上スコアカードは追加されており、ダッシュボードを再生成しないと先週のスコアが表示されたままになる。
+価値ゲートとリジェクト記憶、敵対的セルフレビュー、PR 作成ツールが使えない場合のフォールバック、**ブランチ名の衝突回避**は claude-docs-watch の手順 6 と同一基準(ベース名は `claude/deep-audit-${TODAY//-/}`。手順 0 で決めた JST の日付を使い、個別に `date` を呼ばない)。クリーンな main からブランチを切り、修正だけをコミットして PR を 1 本作成し、作成後は `git checkout main` で戻る。指摘ゼロなら PR は作らない。**ただし手順 5.5 は必ず通っている**こと(監査を実行した以上スコアカードは追加されているので、PR を作らない回でも帳簿は main に確定させる)。
 
-**PR を作る前に予約する**: 手順 5.5 の帳簿コミットに、今回提案する修正を `{"date", "title", "status": "planned", "attempts": 0, "source_url": "", "findings": [指摘の要約を一行 x 必要数]}` として `history.proposals` に含めておく。`claude-docs-watch` の手順 2 が `planned` を拾い直すとき、監査由来の提案には出典 URL がないので、代わりに `findings` から内容を復元できるようにしておく(タイトルだけでは何を直す提案だったか再構成できず、再試行が空振りして 3 回で棄却されてしまう)。PR 作成後・帳簿コミット前にセッションが落ちると、PR が存在するのに帳簿に記録がなく、ダッシュボードにも載らず次回の監査が同じ変更を再提出してしまう(claude-docs-watch の手順 4 と同じ失敗窓)。
+**PR を作る前に予約する**: 手順 5.5 の帳簿コミットに、今回提案する修正を `{"date", "title", "status": "planned", "attempts": 0, "source_url": "", "findings": [指摘の要約を一行 x 必要数]}` として `history.proposals` に含めておく。`claude-docs-watch` の手順 2 が `planned` を拾い直すとき、監査由来の提案には出典 URL がないので、代わりに `findings` から内容を復元できるようにしておく(タイトルだけでは何を直す提案だったか再構成できず、再試行が空振りして 3 回で棄却されてしまう)。PR 作成後・帳簿コミット前にセッションが落ちると、PR が存在するのに帳簿に記録がなく、次回の監査が同じ変更を再提出してしまう(claude-docs-watch の手順 4 と同じ失敗窓)。
 
-PR を作ったら **予約したエントリを更新する**: `{"date", "title", "branch", "pr_url", "status"}`。PR を実際に作成できた場合のみ `"open"`、ブランチ push だけで PR 化を人に委ねた場合は `"pending"`(claude-docs-watch の手順 6 と同一基準)。`claude-docs-watch` の手順 2 がこの配列の未解決エントリを見てステータスを追従させるので、ここに載せないと deep-audit の PR はダッシュボードのパイプラインに現れず、close されてもリジェクト記憶に残らない(同じ提案を再提出してしまう)。更新後に main で commit & push する。提案を作らないと決めた場合も `planned` を放置せず `"rejected"`(理由: 価値ゲートで棄却)にして決着させる。
-
-### 6.5. ダッシュボード更新
-
-**このディレクトリの** `references/dashboard.md` の仕様に従って、`history.json` の `scorecards` と `proposals`、`freshness.json` から `docs/audit-${TODAY}.html` を生成する。手順 5 ではなくここで生成するのは、手順 6 で追加した PR をパイプライン欄に反映させるため。
-
-**巡回のダッシュボード(`docs/watch-<日付>.html`)は触らない。** watch が自分の仕様で生成するので、2 本が別のファイルを書くことになり衝突しない。生成に失敗したら手順 7 の通知に出す(`source_health` は watch の帳簿なので、こちらからは書かない)。
-
-**生成したら main で commit & push して締める。** 帳簿を確定させる手順 5.5 と手順 6 はどちらもこれより前にあり、この後に commit する手順が無い。放置すると作業ツリーに残ったまま、次回の `git checkout main && git pull` で失われる。
-
-```bash
-git add "docs/audit-${TODAY}.html"
-git commit -m "chore(deep-audit): ${TODAY} のダッシュボードを追加"
-git push origin main
-```
-
-push が rejected されたら手順 5.5 と同じく `git pull --rebase origin main` してから push し直す(新規ファイルなので内容の衝突は起きない)。
-
-`git status` がクリーンになったことを確認してから手順 7 へ進む。
+PR を作ったら **予約したエントリを更新する**: `{"date", "title", "branch", "pr_url", "status"}`。PR を実際に作成できた場合のみ `"open"`、ブランチ push だけで PR 化を人に委ねた場合は `"pending"`(claude-docs-watch の手順 6 と同一基準)。`claude-docs-watch` の手順 2 がこの配列の未解決エントリを見てステータスを追従させるので、ここに載せないと deep-audit の PR は追跡から漏れ、close されてもリジェクト記憶に残らない(同じ提案を再提出してしまう)。更新後に main で commit & push する。提案を作らないと決めた場合も `planned` を放置せず `"rejected"`(理由: 価値ゲートで棄却)にして決着させる。
 
 ### 7. 通知
 
 最後の応答に要点をまとめる: スコアと前回比、指摘件数の内訳、PR の URL(作った場合)、90 日以上未検証のファイル。
 
-**できなかったことを必ず書く**(claude-docs-watch の手順 8 と同じ理由。成功だけを並べた通知は、静かに壊れたルーティンと正常なルーティンを見分けられなくする):
+**できなかったことを必ず書く**(claude-docs-watch の手順 7 と同じ理由。成功だけを並べた通知は、静かに壊れたルーティンと正常なルーティンを見分けられなくする):
 
-- **ダッシュボードを更新できなかった**(手順 6.5 が失敗した)
 - 実行できなかった監査スキルと、その理由(スキルが呼べずチェックリストを手で当てた場合も含む)
 - 公式ドキュメントを取得できず、記憶や埋め込み一覧で代用した判断
 - PR 化を人に委ねた場合の PR 作成 URL
 
 これらがゼロなら「すべて正常」と明記する。**書かないことで正常を表現しない。**
 
-`method` を変えた回(領域定義または算出式の変更時)は、`prev_score` が `null` になりスコア推移が途切れることを通知に明記する。ダッシュボードのグラフが切れて見えるのは仕様であって障害ではない。
+`method` を変えた回(領域定義または算出式の変更時)は、`prev_score` が `null` になりスコア推移が途切れることを通知に明記する。これは仕様であって障害ではない。
