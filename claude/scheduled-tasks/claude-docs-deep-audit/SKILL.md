@@ -60,15 +60,25 @@ description: 週次ディープ監査。rules/skills/agents/CLAUDE.md 全体を 
 
 ### 4. freshness.json 更新
 
-**対象は `git ls-files` の全追跡ファイルから下記を除いたもの。個別列挙を維持しない。** 列挙方式は新規ファイルを取りこぼす — 2026-08-05 時点で `README.md` `install.sh` `claude/statusline.sh` `claude/hooks/` が一度も対象に入っておらず、そこから実害のあるバグが 2 件出た(`install.sh` が `hooks` の symlink を張っておらず他 PC でフックが動かない、README の構成が実態と食い違う)。
+**対象は Claude Code の設定・運用に関わるファイルだけ。** 次の glob に一致するものを `git ls-files` から取る:
+
+| 対象 | 中身 |
+| --- | --- |
+| `claude/**` | CLAUDE.md / settings.json / statusline.sh / rules / agents / skills / hooks / scheduled-tasks |
+| `README.md` | 配布方式と方針の記述 |
+| `install.sh` | symlink を張る本体 |
+
+**`claude/**` をワイルドカードで取るのは、設定側に新規ファイルが増えても自動で対象に入るため。** 個別列挙は取りこぼす — 2026-08-05 時点で `README.md` `install.sh` `claude/statusline.sh` `claude/hooks/` が一度も対象に入っておらず、そこから実害のあるバグが 2 件出た(`install.sh` が `hooks` の symlink を張っておらず他 PC でフックが動かない、README の構成が実態と食い違う)。
+
+対象の中から外すもの:
 
 | 除外 | 理由 |
 | --- | --- |
-| `history.json` `state.json` `freshness.json` | 帳簿。毎回変わるので検証対象ではない |
-| `knowledge/` | 手順 2 で適用状況として別途検証する |
+| `claude/scheduled-tasks/**/*.json` | 帳簿(`history.json` `state.json` `freshness.json`)。毎回変わるので検証対象ではない |
 | `claude/skills/skill-audit/evals/` | **意図的に壊したフィクスチャ**。監査すると毎回大量の指摘が出る |
-| `zenn/` | 外部公開用の記事。このリポジトリの設定ではない |
-| `.gitignore` | 監査の観点を持たない |
+| `knowledge/` | 手順 2 で適用状況として別途検証する |
+
+`claude/**` の外にあるもの(Web アプリの `src/` `scripts/` `package.json`、記事の `zenn/`、`.gitignore` 等)は**そもそも対象に入らない**。Claude Code の設定ではないものを監査対象にすると、毎週意味のない指摘が出続ける。
 
 今回検証した各ファイルについて `{"<repo相対パス>": "YYYY-MM-DD"}` を更新する。監査できなかったファイルは日付を進めない。**`freshness.json` に無いパスは未検証として扱い、追跡から消えたパスはエントリを削除する**(削除しないと存在しないファイルが「検証済み」として残り続ける)。90 日以上検証されていないファイルがあれば通知の要点に含める。
 
