@@ -49,6 +49,7 @@ claude/
 ├── scheduled-tasks/   Routine が cloud から読む手順書と帳簿
 └── skills/            スキル
 knowledge/             公式情報ウォッチが蓄積するベストプラクティス集（~/.claude/knowledge へ symlink）
+docs/dashboard.html    ルーティンの実行結果ダッシュボード（毎回上書き。ブラウザで開く）
 ```
 
 `~/.claude` 側での対応:
@@ -101,7 +102,7 @@ Claude Code on the web の Routine が 2 本、このリポジトリを最新の
 
 **2 本を同じ日曜の 8:00 → 9:00 に並べているのは順序のため。** deep-audit は外部を一切取得せず `knowledge/` を読んで突き合わせるだけなので、その `knowledge/` を埋める watch が先に走っていないと、1 週間古い蓄積を監査することになる。片方の時刻を動かすなら、この前後関係を壊さないこと。
 
-手順書は `claude/scheduled-tasks/claude-docs-watch/SKILL.md` と `claude/scheduled-tasks/claude-docs-deep-audit/SKILL.md`。実行結果は固定 URL の Artifact ダッシュボード（URL は `claude/scheduled-tasks/claude-docs-watch/state.json` の `dashboard_url`）に集約される。巡回結果・提案 PR の結末・監査スコアの全履歴は `claude/scheduled-tasks/claude-docs-watch/history.json` に追記専用で蓄積され、ダッシュボードは月ごとの折りたたみで全履歴を表示する。
+手順書は `claude/scheduled-tasks/claude-docs-watch/SKILL.md` と `claude/scheduled-tasks/claude-docs-deep-audit/SKILL.md`。実行結果は `docs/dashboard.html`（ブラウザで直接開く 1 ファイル完結の HTML）に集約される。帳簿の投影なので毎回上書きし、過去の版は git 履歴に残す。巡回結果・提案 PR の結末・監査スコアの全履歴は `claude/scheduled-tasks/claude-docs-watch/history.json` に追記専用で蓄積され、ダッシュボードは月ごとの折りたたみで全履歴を表示する。
 
 運用ルール:
 

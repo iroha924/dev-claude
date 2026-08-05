@@ -16,7 +16,7 @@ description: Claude 公式情報の週次ウォッチ。新着を検出し、要
 
 | 対象 | 方法 |
 | --- | --- |
-| `claude/scheduled-tasks/claude-docs-watch/state.json`・`history.json`、`knowledge/` | main へ直接 commit & push(帳簿・蓄積) |
+| `claude/scheduled-tasks/claude-docs-watch/state.json`・`history.json`、`knowledge/`、`docs/dashboard.html` | main へ直接 commit & push(帳簿・蓄積と、その投影) |
 | `claude/rules/` `skills/` `agents/` `CLAUDE.md` `settings.json` | 必ず PR。直接 push 禁止 |
 
 `history.json` は**追記専用の全履歴**(timeline / proposals / scorecards)。エントリの削除・要約圧縮は禁止。過去の結果を後から見返せることが目的なので、古いからという理由で消さない。
@@ -27,7 +27,7 @@ description: Claude 公式情報の週次ウォッチ。新着を検出し、要
 
 1. `git checkout main && git pull origin main`
 2. **今日の日付を JST で 1 回だけ決める**: `TODAY="$(TZ=Asia/Tokyo date +%F)"`。実行環境は UTC で、8:00 JST の時点ではまだ前日になっている。以降に日付を書き込むフィールドは**すべてこの値を使う**(`history.timeline[].date`、`proposals[].date`、`state.last_checked`、`source_health[].last_success`、`knowledge/` の「追加日」、コミットメッセージ、ブランチ名)。個別に `date` を呼ぶと UTC の前日が混ざり、ダッシュボードの「今日の新着」が空に見える
-3. `claude/scheduled-tasks/claude-docs-watch/state.json`(`seen`、`backlog`、`dashboard_url`、`source_health`)と `history.json`(`timeline`、`proposals`、`scorecards`)を読む
+3. `claude/scheduled-tasks/claude-docs-watch/state.json`(`seen`、`backlog`、`source_health`)と `history.json`(`timeline`、`proposals`、`scorecards`)を読む
 
 ### 1. ソース巡回
 
@@ -146,6 +146,8 @@ git push origin main
 
 今回の S 判定と、手順 2 で拾い直した `planned` の提案を対象にする。どちらも無ければこの手順は何もしない。
 
+**成果物は PR だけで、Issue は作らない。** PR は「マージか close」で決着してリジェクト記憶に残るが、Issue には決着の機構がなく open のまま溜まる。代償として「問題は明確だが解決策が複数あり、どれを採るか人の判断が要る」型の指摘は下の 1(具体化)を通れず、ここからは出てこない(実例: 監査のスコア算出式に CRITICAL の項が無い欠陥は 2 回の監査を通過し、人が Issue #13 として起票した)。この型を拾いたくなったときは、Issue を作れるようにする前に「解決策を 1 つ選んで提案してよい」と価値ゲートを緩める方を先に検討する。
+
 1. **具体化**: 「どのファイルのどの記述が、出典のどの記述を根拠に、どう変わるべきか」を書き出す。これが言えない提案は捨てる
 2. **モデル非依存の維持**: rules/skills/agents/CLAUDE.md にモデル名・モデル固有挙動を書き込む提案はしない(このリポジトリはモデル依存を意図的に排除している)。モデル固有の知見は knowledge/ に隔離し、rules へ反映する場合はモデルが変わっても成立する原則に翻訳する。翻訳できないならナレッジ止まりが正解。skills フロントマターの `model:` はティア別名(sonnet 等)のみ可、フルモデル ID の固定は不可
 3. **フックを追加しない**: このリポジトリは `PreToolUse` フックを意図的に廃止している(理由は README「フックを置かない方針」)。公式に新しいフックイベントが増えても、それ自体はフック導入の根拠にならない。フック関連の知見は `knowledge/claude-code-features.md` に記録するだけに留める。判断を覆すには「ルールのテキストと `permissions` では防げない実害が実際に起きた」という具体的な事実が要る
@@ -170,15 +172,11 @@ git push origin main
 
 ### 7. ダッシュボード更新
 
-`references/dashboard.md` の仕様に従って、`history.json` の**全履歴**から HTML を再生成して `state.dashboard_url` の Artifact を更新する(タイムラインへの追記は手順 4 で済んでいる)。更新に失敗したら `source_health.dashboard` にエラーを記録して続行する。
+`references/dashboard.md` の仕様に従って、`history.json` の**全履歴**から `docs/dashboard.html` を再生成する(タイムラインへの追記は手順 4 で済んでいる)。単一ファイルを毎回上書きし、過去の版は git 履歴に残す。更新に失敗したら `source_health.dashboard` にエラーを記録して続行する。
 
 新着ゼロの日も `last_checked` と `source_health` は更新するので、健全性欄が最新になるようダッシュボードは毎回再生成する。
 
-**バージョン競合が出たときの復旧**: 別のセッションが先に更新していると `This session hasn't viewed the latest version of the artifact` で拒否される。指示どおり WebFetch で現在のページを読んでから再 publish するが、**読むのは何が載っていたかの確認までにとどめ、内容は帳簿から作り直す**。前のページの記述を手でコピーして継ぎ足さないこと。
-
-継ぎ足しは 2 つの理由で禁止する。ダッシュボードは帳簿の投影であって独立した情報源ではないので、帳簿に無い記述を載せると次の全再生成でまた消え、毎回の拾い直しが必要になる(そして拾い直しに失敗した回で失われる)。もし前のページにあって帳簿から再現できない内容を見つけたら、それは**ダッシュボード仕様のフィールド取りこぼし**なので、`references/dashboard.md` に描画先を足す変更を手順 6 の PR として提案する。手で埋めて終わらせない。
-
-`force: true` は使わない。他セッションの更新を破棄するため、週次監査が直前に書いたスコアカードを消しうる。
+**帳簿に無い記述を手で足さないこと。** ダッシュボードは帳簿の投影であって独立した情報源ではないので、帳簿から再現できない内容を載せても次の全再生成で消える。前の版にあって帳簿から再現できない内容を見つけたら、それは**ダッシュボード仕様のフィールド取りこぼし**なので、`references/dashboard.md` に描画先を足す変更を手順 6 の PR として提案する。手で埋めて終わらせない。
 
 ### 8. 後始末
 
@@ -188,7 +186,7 @@ git push origin main
 
 **できなかったことを必ず書く。** 成功した作業だけを並べた通知は、静かに壊れたルーティンと正常なルーティンを見分けられなくする。次のものは 1 行でも触れる:
 
-- **ダッシュボードを更新できなかった**(手順 7 が失敗した)。Artifact ツールが使えない環境で走った場合を含む。帳簿の `source_health.dashboard` に記録するだけでは誰も気づかない
+- **ダッシュボードを更新できなかった**(手順 7 が失敗した)。帳簿の `source_health.dashboard` に記録するだけでは誰も気づかない
 - **今回の実行で `last_success` を `${TODAY}` に更新できなかったソース**。判定は `last_success` で行う
 - PR 化を人に委ねた提案(手順 6 のフォールバック)と、その PR 作成 URL
 - `attempts` が 3 に達して棄却した backlog / 提案

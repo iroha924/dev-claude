@@ -7,7 +7,7 @@ description: 週次ディープ監査。rules/skills/agents/CLAUDE.md 全体を 
 
 毎週日曜 9:00 JST に新規セッションで実行される。同じ日曜 8:00 JST の `claude-docs-watch` が「新着への追従」を担うのに対し、こちらは「リポジトリ全体の網羅的な突き合わせ」を担う。**watch が 1 時間先に走って `knowledge/` を更新している前提**で、その最新の蓄積に対して突き合わせる。
 
-書き込み権限の区分は claude-docs-watch と同じ: `claude/scheduled-tasks/claude-docs-deep-audit/freshness.json` と `claude/scheduled-tasks/claude-docs-watch/history.json` は main へ直接、rules/skills/agents/CLAUDE.md/settings.json の変更は必ず PR。
+書き込み権限の区分は claude-docs-watch と同じ: `claude/scheduled-tasks/claude-docs-deep-audit/freshness.json`、`claude/scheduled-tasks/claude-docs-watch/history.json`、`docs/dashboard.html` は main へ直接、rules/skills/agents/CLAUDE.md/settings.json の変更は必ず PR。
 
 ## 手順
 
@@ -55,10 +55,21 @@ description: 週次ディープ監査。rules/skills/agents/CLAUDE.md 全体を 
 - **仕様変更**: settings.json のキー、skills のフロントマターが現行仕様か。判断には記憶を使わず公式ドキュメント(<https://code.claude.com/docs/llms.txt> から辿る)を参照する。特にフロントマターは**新しいフィールドが追加されても既存ファイルは何もエラーを出さない**ので、使えるのに使っていないフィールドは能動的に探さないと見つからない
 - **常駐コンテキスト量の実測**: `claude/CLAUDE.md` の語数と、`claude/rules/` のうち `paths` フロントマターを持たないファイルの語数合計を数える。目安は CLAUDE.md が 200 行未満。増えていたら `paths` でスコープするか skills へ移す候補を挙げる。`/doctor` が使える環境なら、その CLAUDE.md trim 提案も突き合わせる(コードから導ける記述を削り、ツール既定と異なる規約や落とし穴は残す方針)
 - **スキル一覧の可視性**: `~/.claude/skills/` には外部インストールのスキルが同居する。使っていないスキルが毎ターン description 分の context を食っていないか確認する。畳みたいものがあれば、相手のファイルを編集せず `settings.json` の `skillOverrides` で制御する(値は `on` / `name-only` / `user-invocable-only` / `off`。プラグイン由来のスキルには効かない)
+- **参照元のないファイル**: スクリプト・SKILL.md・フックが、呼び出し元を失ったまま残っていないか。呼び出し元はそれぞれ、`claude/scheduled-tasks/` はルーティンのプロンプト、`claude/skills/` はスキル機構(`~/.claude/skills/` への symlink)、`claude/hooks/` は `settings.json` の `hooks`、`*.sh` は `install.sh` か手順書。リポジトリ全体を `grep` して呼び出し元が見つからないものを指摘する。**構造監査は個々のファイルの正しさしか見ないので、正しく書かれた死んだファイルは指摘ゼロで通過する** — 2026-08-05 に参照元ゼロの `scheduled-tasks` 4 件が 2 回の監査を通り、`freshness.json` には「検証済み」として記録されていた
 
 ### 4. freshness.json 更新
 
-今回検証した各ファイルについて `{"<repo相対パス>": "YYYY-MM-DD"}` を更新する。監査できなかったファイルは日付を進めない。90 日以上検証されていないファイルがあれば通知の要点に含める。
+**対象は `git ls-files` の全追跡ファイルから下記を除いたもの。個別列挙を維持しない。** 列挙方式は新規ファイルを取りこぼす — 2026-08-05 時点で `README.md` `install.sh` `claude/statusline.sh` `claude/hooks/` が一度も対象に入っておらず、そこから実害のあるバグが 2 件出た(`install.sh` が `hooks` の symlink を張っておらず他 PC でフックが動かない、README の構成が実態と食い違う)。
+
+| 除外 | 理由 |
+| --- | --- |
+| `history.json` `state.json` `freshness.json` | 帳簿。毎回変わるので検証対象ではない |
+| `knowledge/` | 手順 2 で適用状況として別途検証する |
+| `claude/skills/skill-audit/evals/` | **意図的に壊したフィクスチャ**。監査すると毎回大量の指摘が出る |
+| `zenn/` | 外部公開用の記事。このリポジトリの設定ではない |
+| `.gitignore` | 監査の観点を持たない |
+
+今回検証した各ファイルについて `{"<repo相対パス>": "YYYY-MM-DD"}` を更新する。監査できなかったファイルは日付を進めない。**`freshness.json` に無いパスは未検証として扱い、追跡から消えたパスはエントリを削除する**(削除しないと存在しないファイルが「検証済み」として残り続ける)。90 日以上検証されていないファイルがあれば通知の要点に含める。
 
 ### 5. スコアカード
 
@@ -105,19 +116,19 @@ PR を作ったら **予約したエントリを更新する**: `{"date", "title
 
 ### 6.5. ダッシュボード更新
 
-`history.json` の全履歴(スコアカードと proposals の両方が最新の状態)から、claude-docs-watch の `references/dashboard.md` の仕様で HTML を再生成し、`state.dashboard_url` の Artifact を更新する。手順 5 ではなくここで生成するのは、手順 6 で追加した PR をパイプライン欄に反映させるため。
+`history.json` の全履歴(スコアカードと proposals の両方が最新の状態)から、claude-docs-watch の `references/dashboard.md` の仕様で `docs/dashboard.html` を再生成する。手順 5 ではなくここで生成するのは、手順 6 で追加した PR をパイプライン欄に反映させるため。
 
-更新に失敗したら `claude/scheduled-tasks/claude-docs-watch/state.json` の `source_health.dashboard` にエラーを記録して続行する(claude-docs-watch の手順 7 と同じ)。**ただし記録だけで終わらせず、手順 7 の通知に必ず出す。**
+同じ日曜に watch が先に生成しているが、**前の版は読まずに帳簿から全再生成する**(ダッシュボードは投影なので、手でマージも継ぎ足しもしない)。生成に失敗したら `claude/scheduled-tasks/claude-docs-watch/state.json` の `source_health.dashboard` に記録し、**記録だけで終わらせず手順 7 の通知にも出す**。
 
-**同じ日曜に watch と 2 回更新するので、後発は「別のセッションが新しい版を公開した」で 1 度弾かれる前提でいる**(2026-08-02 に実際に発生)。これは障害ではないので、`source_health.dashboard` に失敗として書かない。復旧手順は claude-docs-watch の手順 7 と同じ: WebFetch で現ページを読み、`git pull` で帳簿を main と同期してから全再生成して publish し直す。**前ページの記述を手でコピーして継ぎ足さない。`force: true` も使わない**(相手のスコアカードや巡回結果を破棄するため)。
-
-**この手順で `state.json` を書き換えたら、main で commit & push して締める。** 帳簿を確定させる手順 5.5 と手順 6 はどちらもこれより前にあり、この後に commit する手順が無い。放置すると記録が作業ツリーに残ったまま失われ(次回の実行は手順 0 で `git checkout main && git pull` から始まる)、ダッシュボードが壊れたまま帳簿上は健全に見える。成功して何も書き換えていなければ commit は不要。
+**生成したら main で commit & push して締める。** 帳簿を確定させる手順 5.5 と手順 6 はどちらもこれより前にあり、この後に commit する手順が無い。放置すると作業ツリーに残ったまま、次回の `git checkout main && git pull` で失われる。
 
 ```bash
-git add claude/scheduled-tasks/claude-docs-watch/state.json
-git commit -m "chore(deep-audit): ${TODAY} のダッシュボード健全性を記録"
+git add docs/dashboard.html claude/scheduled-tasks/claude-docs-watch/state.json
+git commit -m "chore(deep-audit): ${TODAY} のダッシュボードを更新"
 git push origin main
 ```
+
+push が rejected されたら手順 5.5 と同じく `git pull --rebase origin main` してから push し直す。`docs/dashboard.html` は watch と共有するので衝突しうるが、**衝突したら相手の版を捨てて帳簿から再生成する**(`--force` は使わない。衝突するのは HTML だけで、帳簿の追記は rebase で保たれる)。
 
 `git status` がクリーンになったことを確認してから手順 7 へ進む。
 
@@ -127,7 +138,7 @@ git push origin main
 
 **できなかったことを必ず書く**(claude-docs-watch の手順 8 と同じ理由。成功だけを並べた通知は、静かに壊れたルーティンと正常なルーティンを見分けられなくする):
 
-- **ダッシュボードを更新できなかった**(手順 6.5 が失敗した)。Artifact ツールが使えない環境で走った場合を含む
+- **ダッシュボードを更新できなかった**(手順 6.5 が失敗した)
 - 実行できなかった監査スキルと、その理由(スキルが呼べずチェックリストを手で当てた場合も含む)
 - 公式ドキュメントを取得できず、記憶や埋め込み一覧で代用した判断
 - PR 化を人に委ねた場合の PR 作成 URL
