@@ -24,7 +24,7 @@ link() {
 
 echo "リンク先: $SRC"
 
-for name in CLAUDE.md settings.json statusline.sh agents rules scheduled-tasks; do
+for name in CLAUDE.md settings.json statusline.sh agents hooks rules scheduled-tasks; do
   link "$SRC/$name" "$DST/$name"
 done
 
