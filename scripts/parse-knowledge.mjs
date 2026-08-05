@@ -55,6 +55,10 @@ export const Proposal = z.object({
 export const Scorecard = z.object({
   scored_on: ymd,
   method: z.string().min(1),
+  // 同じ日に同じ method で複数回監査することがある(2026-07-27 の area-avg-v1 が 2 枚:
+  // 初回 79 点 → 同日に 67 件を直して 99 点)。prev_score がこの順序に依存するため、
+  // history.json の配列の出現順を保持する。
+  seq: z.number().int().min(1),
   score: z.number(),
   prev_score: z.number().nullable(),
   open_findings: z.number().int().nullable(),
@@ -231,10 +235,15 @@ export function parseLedgers() {
   }
 
   const scorecards = []
+  const seqOf = new Map() // (date, method) ごとの連番
   for (const e of history.scorecards ?? []) {
+    const key = `${e.date} ${e.method}`
+    const seq = (seqOf.get(key) ?? 0) + 1
+    seqOf.set(key, seq)
     const p = Scorecard.safeParse({
       scored_on: e.date,
       method: e.method,
+      seq,
       score: e.score,
       prev_score: e.prev_score ?? null,
       open_findings: e.open_findings ?? null,
