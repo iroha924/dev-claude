@@ -112,7 +112,7 @@
   4. `os.path.samefile` でチェーン全段がリポジトリのファイルを指していることを確認する
 - ※ `enabledPlugins` への追記**だけ**では動かない。`installed_plugins.json` の記録と cache が揃っている必要があり、そこに古い記録(別プロジェクトの project scope など)が残っていると `/plugin` UI が "not cached" を出し、scope 不一致で UI からの uninstall も拒否される。記録と cache を作るのは install の仕事なので、**事前追記と install の両方**が必要
 
-**運用方針(2026-08-01 決定)**: プラグインと MCP のインストールは、ccs のセッションではなく**素の `claude` で立ち上げたセッションで行う**。上の切り分け(事前追記か config dir の違いか)は未完だが、症状が出なかったのは素の `claude` で入れた回だけなので、実害を避ける回避策としてこれを採る。ccs セッション内から `claude plugin install` を実行しないこと。
+**運用方針(2026-08-01 決定)**: プラグインと MCP のインストールは、ccs のセッションではなく**素の `claude` で立ち上げたセッションで行う**。「事前追記が要因」説は 2026-08-04 の 4 例目で反証済みで、4 例すべてと整合するのは ccs 経由かどうかだけ。機序は未解明だが、症状が出たのは ccs 経由の回だけなので、実害を避ける回避策としてこれを採る。ccs セッション内から `claude plugin install` を実行しないこと。
 
 ## 自作プラグインを GitHub マーケットプレイスで配るときのカタログ配置(2026-08-04)
 
@@ -130,7 +130,7 @@
 
 - 出典: [Discover plugins](https://code.claude.com/docs/en/discover-plugins), [Tools reference](https://code.claude.com/docs/en/tools-reference)(取得日 2026-07-27)、自リポジトリでの実測(2026-08-04、下の「サーバーの選択で失敗の仕方が変わる」節)
 - 追加日: 2026-07-27
-- 適用状況: 反映済み (`claude/rules/lsp-over-grep.md` が使い分けの規範を持ち、導入手順と対応表はここを参照する。2026-08-01 に表を rules から移設 — 常駐ルールに置く必要がない参照情報で、必要になるのは「サーバーが無い」と判明したときだけ。2026-08-04 にロード手順 `ToolSearch({query: "select:LSP"})` を rules へ追記し、下の失敗パターンは `claude/skills/rename-symbol/SKILL.md` の Step 2 に反映)
+- 適用状況: 反映済み (`claude/rules/lsp-over-grep.md` が使い分けの規範を持ち、導入手順と対応表はここを参照する。2026-08-01 に表を rules から移設 — 常駐ルールに置く必要がない参照情報で、必要になるのは「サーバーが無い」と判明したときだけ。2026-08-04 にロード手順 `ToolSearch({query: "select:LSP"})` を rules へ追記。下の失敗パターンを反映していた `claude/skills/rename-symbol/SKILL.md` は 2026-08-05 に削除した(未使用)ため、現在の反映先は rules のみ)
 
 - `LSP` ツールは設定項目ではなく、公式マーケットプレイスの言語別プラグインで有効化する
 - プラグインとは別に**言語サーバーのバイナリが必要**。公式提供は 11 言語で、下表に無い言語は自作の LSP プラグインで対応できる

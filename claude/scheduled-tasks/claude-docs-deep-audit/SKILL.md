@@ -62,14 +62,16 @@ description: 週次ディープ監査。rules/skills/agents/CLAUDE.md 全体を 
 
 ### 5. スコアカード
 
-**算出方法 (method: `area-avg-v2`)**: 領域ごとにスコアを出し、その単純平均を総合スコアとする。領域は rules+CLAUDE.md / settings / agents+scheduled-tasks+knowledge / skills の 4 つ。
+**算出方法 (method: `area-avg-v3`)**: 領域ごとにスコアを出し、その単純平均を総合スコアとする。領域は rules+CLAUDE.md / settings / agents+scheduled-tasks+knowledge / skills の 4 つ。
 
-- 領域スコア = `max(0, 100 - HIGH 件数 x 4 - MEDIUM 件数 x 1.5 - LOW 件数 x 0.5)`
+- 領域スコア = `max(0, 100 - CRITICAL 件数 x 20 - HIGH 件数 x 4 - MEDIUM 件数 x 1.5 - LOW 件数 x 0.5)`
 - 総合スコア = 4 領域スコアの平均(小数第 1 位を四捨五入)
 
 全指摘を一括で減点しないのは、指摘は領域内に偏って出るため一括だと領域の広さで機械的に低スコアになるから。領域平均なら「どの領域が弱いか」も同時に見える。算出方法を変えるときは `method` の値も変え、過去エントリを遡って書き換えない(推移の比較可能性は `method` が同じエントリ同士でのみ成立する)。
 
-`area-avg-v1` は第 2 領域が `hooks+settings` だった。フック廃止に伴い `settings` 単独になったため `v2` に上げてある。v1 のエントリとはスコアを比較しない。
+`area-avg-v1` は第 2 領域が `hooks+settings` だった。フック廃止に伴い `settings` 単独になったため `v2` に上げた。`v3` は式に CRITICAL の項を足したもの — 手順 1 が呼ぶ監査スキル 6 種はいずれも CRITICAL を出すのに項が無く、**CRITICAL だけが出た領域が満点 100 になっていた**。重みは HIGH の 5 倍で、1 件で 80 点まで落ちる。異なる `method` のエントリ同士でスコアを比較しない。
+
+`SessionStart` を 1 つだけ例外で置いてあるが(README「フックを置かない方針」)、領域は `settings` に含めて扱い `hooks+settings` には戻さない。1 ファイルのために領域定義を変えない。
 
 結果を `claude/scheduled-tasks/claude-docs-watch/history.json`(リポジトリルートからの相対パス)の `scorecards` 配列に**追記**する(置き換え禁止): `{"date", "method", "score", "prev_score", "open_findings", "area_scores": {...}, "highlights": [一行 x 最大3]}`。`prev_score` は `method` が同じ直前エントリの `score`(なければ null)。
 
@@ -132,4 +134,4 @@ git push origin main
 
 これらがゼロなら「すべて正常」と明記する。**書かないことで正常を表現しない。**
 
-`method` を変えた回(領域定義の変更時)は、`prev_score` が `null` になりスコア推移が途切れることを通知に明記する。ダッシュボードのグラフが切れて見えるのは仕様であって障害ではない。
+`method` を変えた回(領域定義または算出式の変更時)は、`prev_score` が `null` になりスコア推移が途切れることを通知に明記する。ダッシュボードのグラフが切れて見えるのは仕様であって障害ではない。

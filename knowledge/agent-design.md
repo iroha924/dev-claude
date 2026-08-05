@@ -88,7 +88,7 @@
 
 - 出典: [Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)(2025-11、公開月は二次情報)、公式サンプル [anthropics/cwc-long-running-agents](https://github.com/anthropics/cwc-long-running-agents)
 - 追加日: 2026-07-30
-- 適用状況: 検討中(`claude/skills/session-handover` が引き継ぎ、`claude/agents/review-validator.md` が独立検証に相当する。default-FAIL 契約に当たる仕組みは本リポジトリにない)
+- 適用状況: 検討中(`claude/agents/review-validator.md` が独立検証に相当する。引き継ぎに相当した `claude/skills/session-handover` は 2026-08-05 に削除した(未使用)。default-FAIL 契約に当たる仕組みは本リポジトリにない)
 - 未検証注記: anthropic.com はプロキシ 403 のため**記事本文を直接取得できていない**。以下の 3 原則と状態ファイルの構成は公式サンプルリポジトリの README(raw.githubusercontent 経由で取得済み)から取った。記事側の言い回し・公開日・記事固有の主張は未確認で、本文が取れたら再検証が必要
 - ※ 既読帳簿には別記事の「Harness Design for Long-Running Application Development」(2026-03、`harness-design-long-running-apps`)が入っていたが、本項目はそれより前の別記事(2025-11)
 
