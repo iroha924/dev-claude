@@ -46,7 +46,7 @@ claude/
 ├── agents/            サブエージェント定義
 ├── hooks/             フック本体（下記「フックを置かない方針」の例外 1 つだけ）
 ├── rules/             常駐ルールと、`paths` で対象ファイルを絞ったルール
-├── scheduled-tasks/   定期実行タスク
+├── scheduled-tasks/   Routine が cloud から読む手順書と帳簿
 └── skills/            スキル
 knowledge/             公式情報ウォッチが蓄積するベストプラクティス集（~/.claude/knowledge へ symlink）
 ```
@@ -56,7 +56,8 @@ knowledge/             公式情報ウォッチが蓄積するベストプラク
 | リポジトリ側 | `~/.claude` 側 |
 | --- | --- |
 | `claude/CLAUDE.md` 他のファイル | 同名の symlink |
-| `claude/agents/` `hooks/` `rules/` `scheduled-tasks/` | ディレクトリごと symlink |
+| `claude/agents/` `hooks/` `rules/` | ディレクトリごと symlink |
+| `claude/scheduled-tasks/` | 張らない。Routine が cloud の git checkout からリポジトリ相対で読むので、`~/.claude` 側は経路に入らない |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>` として**スキル個別に** symlink |
 | `knowledge/`（リポジトリ直下） | `~/.claude/knowledge` として symlink。常駐ロードはされず、必要時に参照される |
 

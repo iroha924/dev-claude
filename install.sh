@@ -24,9 +24,13 @@ link() {
 
 echo "リンク先: $SRC"
 
-for name in CLAUDE.md settings.json statusline.sh agents hooks rules scheduled-tasks; do
+for name in CLAUDE.md settings.json statusline.sh agents hooks rules; do
   link "$SRC/$name" "$DST/$name"
 done
+
+# scheduled-tasks/ は張らない。Routine は cloud の git checkout から
+# claude/scheduled-tasks/<name>/SKILL.md をリポジトリ相対で読むので、
+# ローカルの ~/.claude 側は経路に入らない（Claude Code もここをスキルとして読まない）。
 
 # knowledge/ はリポジトリ直下（claude/ の外）。公式情報ウォッチが蓄積する
 # ベストプラクティス集を、どの PC のセッションからも参照できるようにする。
