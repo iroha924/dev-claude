@@ -1,2 +1,13 @@
 .DS_Store
 *.bak-*
+
+# hir4ta-knowledge (Web アプリ)
+node_modules/
+dist/
+.vercel/
+*.tsbuildinfo
+
+# secret は常にリポジトリの外 (rules/security.md)。キー名だけ .env.example に置く
+.env
+.env.*
+!.env.example

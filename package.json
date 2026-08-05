@@ -1,0 +1,23 @@
+{
+  "name": "hir4ta-developer-sync",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "knowledge/ と帳簿を Supabase に同期する。Web アプリは別リポジトリ (hir4ta-knowledge)。",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "sync": "node scripts/sync-to-db.mjs",
+    "sync:dry": "node scripts/sync-to-db.mjs --dry-run",
+    "check": "biome check scripts",
+    "fix": "biome check --write scripts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.112.1",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.7"
+  }
+}
