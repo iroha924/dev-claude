@@ -1,0 +1,11 @@
+{
+  "files": [],
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }],
+  // paths は tsconfig.app.json にもあるが、ここにも要る。shadcn の CLI は
+  // tsconfig.json だけを見て alias を解決するので、無いと `@` を実ディレクトリとして
+  // 扱い web/@/components/ui/ にファイルを作る(2026-08-06 に実際そうなった)。
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": { "@/*": ["./src/*"] }
+  }
+}
