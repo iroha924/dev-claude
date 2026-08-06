@@ -4,7 +4,7 @@
 
 - 出典: [Claude Platform release notes](https://platform.claude.com/docs/en/release-notes/overview)(2026-07-24) / [What's new in Claude Opus 5](https://platform.claude.com/docs/en/about-claude/models/whats-new-opus-5)(2026-07-24)
 - 追加日: 2026-07-27(2026-07-28 に破壊的変更とモデル挙動差を追記)
-- 適用状況: 一部反映済み(モデル固有情報を knowledge に隔離する方針は維持。2026-08-01 に audit 6 スキルのフロントマターから `model: sonnet` を**除去**した。これは初期インポート(`d1639d7`)由来の未検証の持ち越しで、既定モデルが替わった後も再評価されていなかった。モデル名・モデル ID の参照は引き続きゼロ。※ 2026-08-02 の週次監査で訂正 — 旧記述は反映の実体を「`effort: low` / `medium` への置き換え」としていたが、その `effort` 指定は eval の実測に基づき同日中に撤回されており(`7e68646`)、audit 6 スキルは現在 `model` も `effort` も持たない。「コスト制御の第一レバーはモデル格下げではなくエフォート」という**モデル非依存に翻訳できる原則**は、rules へは落とさずここに留まっている)
+- 適用状況: 見送り(モデル固有情報を knowledge に隔離する方針は維持。2026-08-01 に audit 6 スキルのフロントマターから `model: sonnet` を**除去**した。これは初期インポート(`d1639d7`)由来の未検証の持ち越しで、既定モデルが替わった後も再評価されていなかった。モデル名・モデル ID の参照は引き続きゼロ。※ 2026-08-02 の週次監査で訂正 — 旧記述は反映の実体を「`effort: low` / `medium` への置き換え」としていたが、その `effort` 指定は eval の実測に基づき同日中に撤回されており(`7e68646`)、audit 6 スキルは現在 `model` も `effort` も持たない。「コスト制御の第一レバーはモデル格下げではなくエフォート」という**モデル非依存に翻訳できる原則**は、rules へは落とさずここに留まっている)
 
 - `claude-opus-5`: 1M コンテキスト(既定かつ最大。小容量バリアントなし)、128k 出力、$5/$25 per MTok
 - thinking が既定でオン。Opus 4.8 では `thinking: {"type": "adaptive"}` を明示しない限りオフだった。thinking も `max_tokens` を食うので、4.8 で thinking なしに回していたワークロードは `max_tokens` を見直す
