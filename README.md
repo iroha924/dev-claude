@@ -114,6 +114,8 @@ git log -S'excludedCommands' -- README.md
 
 手順書は `claude/scheduled-tasks/claude-docs-watch/SKILL.md` と `claude/scheduled-tasks/claude-docs-deep-audit/SKILL.md`。巡回結果・提案 PR の結末・監査スコアの全履歴は `claude/scheduled-tasks/claude-docs-watch/history.json` に追記専用で蓄積される。**ルーティンは帳簿を書くところまでを担い、閲覧用の画面は持たない**（HTML ダッシュボードは 2026-08-06 に廃止した。閲覧は下記の Web アプリが担う）。
 
+**リポジトリ設定を 1 つ有効化しておく必要がある。** Settings → Actions → General → Workflow permissions の **Allow GitHub Actions to create and approve pull requests**。既定では off で、その状態だとワークフローの `gh pr create` が `GitHub Actions is not permitted to create or approve pull requests` で失敗する（2026-08-06 に実際に踏んだ。ブランチの push までは成功するので、提案そのものは残る）。
+
 運用ルール:
 
 - ルーティンが main へ直接 push するのは帳簿（`state.json`・`history.json`・`freshness.json`）と `knowledge/` のみ。rules/skills/agents/CLAUDE.md の変更は必ず PR 経由
