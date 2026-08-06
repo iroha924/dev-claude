@@ -1,5 +1,5 @@
 import { ExternalLinkIcon } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Page } from '@/components/page'
 import { StatusRule, StatusTag, statusNote, statusTone, Tag } from '@/components/status-mark'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -29,6 +29,18 @@ import { Constants, type Tables } from '@/lib/database.types'
 import { supabase } from '@/lib/supabase'
 
 type Item = Tables<'knowledge_items'>
+
+// 一覧を開くだけで Shiki(gzip 150 kB)を取らせない。詳細を開いた時に読む。
+// 待ちは下の Suspense が受ける。
+const MarkdownView = lazy(() =>
+  import('@/components/markdown').then((m) => ({ default: m.MarkdownView })),
+)
+
+// body は `## <題名>` から始まる(実測: 35 件すべて)。題名はダイアログの見出しが
+// 既に出しているので、本文側では落とす。
+function bodyWithoutHeading(body: string) {
+  return body.replace(/^#{1,6} .*\n?/, '').trim()
+}
 
 async function load() {
   if (!supabase) throw new Error('設定が無い')
@@ -79,7 +91,9 @@ export function Knowledge() {
     <Page className="space-y-6">
       <div className="space-y-4">
         <Tabs value={topic} onValueChange={setTopic}>
-          <ScrollArea className="w-full">
+          {/* 話題は端末幅に収まらないので横へ流す。右端をぼかして「まだ続く」ことを
+              見せる — 何の合図も無く途中で切れているのが崩れて見える原因だった。 */}
+          <ScrollArea className="w-full [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] lg:[mask-image:none]">
             <TabsList>
               <TabsTrigger value="all">すべて</TabsTrigger>
               {topics.map((t) => (
@@ -91,7 +105,9 @@ export function Knowledge() {
           </ScrollArea>
         </Tabs>
 
-        <div className="flex flex-wrap items-end gap-4">
+        {/* 狭い画面では 3 つの絞り込みを縦に積む。横に並べると入力欄が 150px 程度に
+            なり、プレースホルダも入力中の文字も読めない。 */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
           <div className="space-y-1.5">
             <Label className="text-muted-foreground text-xs">適用状況</Label>
             <ToggleGroup
@@ -99,15 +115,16 @@ export function Knowledge() {
               variant="outline"
               value={statuses}
               onValueChange={setStatuses}
+              className="grid w-full grid-cols-3 sm:inline-flex sm:w-auto"
             >
               {Constants.public.Enums.application_status.map((s) => (
-                <ToggleGroupItem key={s} value={s} className="px-3 text-xs">
+                <ToggleGroupItem key={s} value={s} className="h-11 px-3 text-xs sm:h-9">
                   {s}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
           </div>
-          <div className="min-w-40 flex-1 space-y-1.5">
+          <div className="space-y-1.5 sm:min-w-40 sm:flex-1">
             <Label htmlFor="kw" className="text-muted-foreground text-xs">
               本文を含む語で絞る
             </Label>
@@ -121,7 +138,7 @@ export function Knowledge() {
           <div className="space-y-1.5">
             <Label className="text-muted-foreground text-xs">並び</Label>
             <Select value={sort} onValueChange={(v) => setSort(v as 'added' | 'title')}>
-              <SelectTrigger className="w-44">
+              <SelectTrigger className="w-full sm:w-44">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -154,7 +171,7 @@ export function Knowledge() {
                 <StatusRule status={i.status} />
                 <div className="min-w-0 flex-1 pl-1">
                   <p className="text-sm leading-snug">{i.title}</p>
-                  <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 text-xs">
+                  <p className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
                     <span className="tnum">{i.added_on}</span>
                     <span>{i.topic}</span>
                     <StatusTag status={i.status} />
@@ -170,11 +187,16 @@ export function Knowledge() {
       )}
 
       <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="max-h-[85vh] overflow-hidden sm:max-w-2xl">
+        {/* dvh で測る。vh はモバイル Safari だとアドレスバーを含む最大の高さを指すので、
+            バーが出ている状態では下端が切れる。 */}
+        <DialogContent className="max-h-[85dvh] overflow-hidden sm:max-w-2xl">
           {open && (
             <>
-              <DialogHeader>
-                <DialogTitle className="leading-snug">{open.title}</DialogTitle>
+              {/* DialogHeader の既定は sm 未満で text-center。長い和文の題名が
+                  最後の 1 行だけ中央に寄って落ち着かないので左揃えに戻す */}
+              <DialogHeader className="text-left">
+                {/* 閉じる印は右上に重なって出るので、題名の右端を空けておく */}
+                <DialogTitle className="pr-8 leading-snug">{open.title}</DialogTitle>
                 <DialogDescription className="flex flex-wrap items-center gap-x-3">
                   <span className="tnum">{open.added_on}</span>
                   <span>{open.topic}</span>
@@ -182,70 +204,74 @@ export function Knowledge() {
                   <span>{statusNote(open.status)}</span>
                 </DialogDescription>
               </DialogHeader>
-              <ScrollArea className="max-h-[60vh] pr-4">
-                <div className="space-y-5 text-sm leading-relaxed">
-                  {open.status_detail && (
-                    <section>
-                      <h3 className="text-muted-foreground mb-1 text-xs">適用状況の詳細</h3>
-                      <p>{open.status_detail}</p>
-                    </section>
-                  )}
-                  {open.applied_to.length > 0 && (
-                    <section>
-                      <h3 className="text-muted-foreground mb-1 text-xs">反映先</h3>
-                      <ul className="space-y-1">
-                        {open.applied_to.map((p) => (
-                          <li key={p} className="font-mono text-xs">
-                            {p}
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  )}
-                  {open.added_note && (
-                    <section>
-                      <h3 className="text-muted-foreground mb-1 text-xs">追加後の経緯</h3>
-                      <p>{open.added_note}</p>
-                    </section>
-                  )}
-                  {open.unverified_note && (
-                    <section>
-                      <h3 className="text-muted-foreground mb-1 text-xs">未検証注記</h3>
-                      <p className="border-l-warn bg-warn-soft/40 rounded-r border-l-2 py-2 pr-2 pl-3">
-                        {open.unverified_note}
-                      </p>
-                    </section>
-                  )}
-                  <section>
-                    <h3 className="text-muted-foreground mb-1 text-xs">出典</h3>
-                    {open.source_url ? (
-                      <a
-                        href={open.source_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="decoration-decor inline-flex items-center gap-1 underline underline-offset-2"
-                      >
-                        {open.source_title ?? open.source_url}
-                        <ExternalLinkIcon className="size-3.5" />
-                      </a>
-                    ) : (
-                      <p>{open.source_raw}</p>
+              <ScrollArea className="max-h-[60dvh] pr-4">
+                {/* MarkdownView は Shiki の初期化を use() で待つ。ここで受けないと
+                    ダイアログを開いた瞬間に画面ごと Suspense のスケルトンへ落ちる。 */}
+                <Suspense fallback={<Skeleton className="h-64" />}>
+                  <div className="space-y-5 text-sm leading-relaxed">
+                    {open.status_detail && (
+                      <section>
+                        <h3 className="text-muted-foreground mb-1 text-xs">適用状況の詳細</h3>
+                        <MarkdownView source={open.status_detail} className="text-sm" />
+                      </section>
                     )}
-                    {open.source_date && (
-                      <p className="text-muted-foreground tnum mt-1 text-xs">
-                        {open.source_date_kind === 'retrieved' ? '取得日' : '公開日'}{' '}
-                        {open.source_date}
-                      </p>
+                    {open.applied_to.length > 0 && (
+                      <section>
+                        <h3 className="text-muted-foreground mb-1 text-xs">反映先</h3>
+                        <ul className="space-y-1">
+                          {open.applied_to.map((p) => (
+                            <li key={p} className="font-mono text-xs break-words">
+                              {p}
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
                     )}
-                  </section>
-                  <section>
-                    <h3 className="text-muted-foreground mb-1 text-xs">本文</h3>
-                    <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed">
-                      {open.body}
-                    </pre>
-                  </section>
-                  <p className="text-muted-foreground font-mono text-xs">{open.file_path}</p>
-                </div>
+                    {open.added_note && (
+                      <section>
+                        <h3 className="text-muted-foreground mb-1 text-xs">追加後の経緯</h3>
+                        <MarkdownView source={open.added_note} className="text-sm" />
+                      </section>
+                    )}
+                    {open.unverified_note && (
+                      <section>
+                        <h3 className="text-muted-foreground mb-1 text-xs">未検証注記</h3>
+                        <div className="border-l-warn bg-warn-soft/40 rounded-r border-l-2 py-2 pr-2 pl-3">
+                          <MarkdownView source={open.unverified_note} className="text-sm" />
+                        </div>
+                      </section>
+                    )}
+                    <section>
+                      <h3 className="text-muted-foreground mb-1 text-xs">出典</h3>
+                      {open.source_url ? (
+                        <a
+                          href={open.source_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="decoration-decor inline-flex items-center gap-1 underline underline-offset-2"
+                        >
+                          {open.source_title ?? open.source_url}
+                          <ExternalLinkIcon className="size-3.5 shrink-0" />
+                        </a>
+                      ) : (
+                        <p>{open.source_raw}</p>
+                      )}
+                      {open.source_date && (
+                        <p className="text-muted-foreground tnum mt-1 text-xs">
+                          {open.source_date_kind === 'retrieved' ? '取得日' : '公開日'}{' '}
+                          {open.source_date}
+                        </p>
+                      )}
+                    </section>
+                    <section>
+                      <h3 className="text-muted-foreground mb-1 text-xs">本文</h3>
+                      <MarkdownView source={bodyWithoutHeading(open.body)} />
+                    </section>
+                    <p className="text-muted-foreground font-mono text-xs break-words">
+                      {open.file_path}
+                    </p>
+                  </div>
+                </Suspense>
               </ScrollArea>
             </>
           )}
