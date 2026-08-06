@@ -149,106 +149,150 @@ export function Dashboard() {
       )}
 
       {/* 3 つの帳簿はタブで切り替える。縦に積むと 1 画面に入らず、
-          「今どれを見ているか」が分からなくなる。 */}
+          「今どれを見ているか」が分からなくなる。件数はタブに出して、
+          開かなくても「見るべきものがあるか」が分かるようにする。 */}
       <Tabs defaultValue="proposals">
         <TabsList>
-          <TabsTrigger value="proposals">提案の行き先</TabsTrigger>
-          <TabsTrigger value="timeline">巡回の履歴</TabsTrigger>
-          <TabsTrigger value="freshness">監査の鮮度</TabsTrigger>
+          <TabsTrigger value="proposals" className="gap-1.5">
+            提案の行き先
+            <Tag tone={openProposals.length ? 'warn' : 'neutral'}>{openProposals.length}</Tag>
+          </TabsTrigger>
+          <TabsTrigger value="timeline" className="gap-1.5">
+            巡回の履歴
+            <Tag tone="neutral">{data.timeline.length}</Tag>
+          </TabsTrigger>
+          <TabsTrigger value="freshness" className="gap-1.5">
+            監査の鮮度
+            <Tag tone={stale.length ? 'warn' : 'ok'}>{stale.length || data.freshness.length}</Tag>
+          </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="proposals" className="space-y-3 pt-4">
-          <p className="text-muted-foreground text-sm">
-            PR として起票した提案。未解決 {openProposals.length} / 全 {data.proposals.length} 件
-          </p>
-          <ul className="divide-y">
-            {data.proposals.map((p) => (
-              // 列幅を固定する。flex だとタイトルの長さでバッジの位置がずれる。
-              <li
-                key={p.id}
-                className="grid grid-cols-[5.5rem_1fr_7rem] items-start gap-3 py-2.5 sm:grid-cols-[5.5rem_1fr_7rem_1.5rem]"
-              >
-                <span className="tnum text-muted-foreground pt-0.5 text-xs">{p.proposed_on}</span>
-                <div className="min-w-0">
-                  {/* 1 行に収め、溢れたら省略。全文は title 属性で読める */}
-                  <p className="truncate text-sm" title={p.title}>
-                    {p.title}
-                  </p>
-                  {p.reason && (
-                    <HoverCard>
-                      <HoverCardTrigger asChild>
-                        <button
-                          type="button"
-                          className="text-accent-strong mt-1 text-xs underline underline-offset-2"
-                        >
-                          理由を見る
-                        </button>
-                      </HoverCardTrigger>
-                      <HoverCardContent className="w-80 text-xs leading-relaxed">
-                        {p.reason}
-                      </HoverCardContent>
-                    </HoverCard>
-                  )}
-                </div>
-                <Tag tone={PROPOSAL[p.status].tone} className="justify-center">
-                  {PROPOSAL[p.status].label}
-                </Tag>
-                <span className="hidden justify-self-end sm:block">
-                  {p.pr_url && (
-                    <a
-                      href={p.pr_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-muted-foreground hover:text-accent-strong"
-                      aria-label="PR を開く"
-                    >
-                      <ExternalLinkIcon className="size-3.5" />
-                    </a>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </TabsContent>
-
-        <TabsContent value="timeline" className="pt-4">
-          <Timeline rows={data.timeline} />
-        </TabsContent>
-
-        <TabsContent value="freshness" className="space-y-3 pt-4">
-          <p className="text-muted-foreground text-sm">
-            週次監査が各ファイルを最後に照合した日。{STALE_DAYS} 日を超えたものに色を付けている。
-          </p>
-          <ScrollArea className="h-96 rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>対象</TableHead>
-                  <TableHead className="w-28">最終照合</TableHead>
-                  <TableHead className="w-20 text-right">経過</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.freshness.map((f) => {
-                  const d = daysSince(f.verified_on)
-                  const old = d === null || d > STALE_DAYS
-                  return (
-                    <TableRow key={f.path}>
-                      <TableCell className="font-mono text-xs">{f.path}</TableCell>
-                      <TableCell className="tnum text-xs">{f.verified_on ?? '未照合'}</TableCell>
-                      <TableCell className="text-right">
-                        {old ? (
-                          <Tag tone="warn">{d === null ? '未照合' : `${d}日`}</Tag>
-                        ) : (
-                          <span className="tnum text-muted-foreground text-xs">{d}日</span>
+        <TabsContent value="proposals" className="pt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>提案の行き先</CardTitle>
+              <CardDescription>
+                PR として起票した提案。未解決 {openProposals.length} / 全 {data.proposals.length} 件
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {/* table-fixed にすると列幅が中身に引っ張られない。タイトルは残り幅で省略する */}
+              <Table className="table-fixed">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-24">起票日</TableHead>
+                    <TableHead>タイトル</TableHead>
+                    <TableHead className="w-32">状態</TableHead>
+                    <TableHead className="w-10" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.proposals.map((p) => (
+                    <TableRow key={p.id}>
+                      <TableCell className="tnum text-muted-foreground align-top text-xs">
+                        {p.proposed_on}
+                      </TableCell>
+                      <TableCell className="align-top">
+                        <p className="truncate text-sm" title={p.title}>
+                          {p.title}
+                        </p>
+                        {p.reason && (
+                          <HoverCard>
+                            <HoverCardTrigger asChild>
+                              <button
+                                type="button"
+                                className="text-accent-strong mt-1 text-xs underline underline-offset-2"
+                              >
+                                理由を見る
+                              </button>
+                            </HoverCardTrigger>
+                            <HoverCardContent className="w-80 text-xs leading-relaxed">
+                              {p.reason}
+                            </HoverCardContent>
+                          </HoverCard>
+                        )}
+                      </TableCell>
+                      <TableCell className="align-top">
+                        <Tag tone={PROPOSAL[p.status].tone}>{PROPOSAL[p.status].label}</Tag>
+                      </TableCell>
+                      <TableCell className="align-top">
+                        {p.pr_url && (
+                          <a
+                            href={p.pr_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-muted-foreground hover:text-accent-strong"
+                            aria-label="PR を開く"
+                          >
+                            <ExternalLinkIcon className="size-3.5" />
+                          </a>
                         )}
                       </TableCell>
                     </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-          </ScrollArea>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="timeline" className="pt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>巡回の履歴</CardTitle>
+              <CardDescription>
+                公式ドキュメント・ブログの新着とトリアージ。当月だけ開いている
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Timeline rows={data.timeline} />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="freshness" className="pt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>監査の鮮度</CardTitle>
+              <CardDescription>
+                週次監査が各ファイルを最後に照合した日。{STALE_DAYS} 日を超えたものに色を付けている
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ScrollArea className="h-96">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>対象</TableHead>
+                      <TableHead className="w-28">最終照合</TableHead>
+                      <TableHead className="w-20 text-right">経過</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.freshness.map((f) => {
+                      const d = daysSince(f.verified_on)
+                      const old = d === null || d > STALE_DAYS
+                      return (
+                        <TableRow key={f.path}>
+                          <TableCell className="font-mono text-xs">{f.path}</TableCell>
+                          <TableCell className="tnum text-xs">
+                            {f.verified_on ?? '未照合'}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {old ? (
+                              <Tag tone="warn">{d === null ? '未照合' : `${d}日`}</Tag>
+                            ) : (
+                              <span className="tnum text-muted-foreground text-xs">{d}日</span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </ScrollArea>
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
     </div>
@@ -307,13 +351,22 @@ function ScoreCard({ latest }: { latest: Tables<'scorecards'> | undefined }) {
                   <ChevronDownIcon className="size-3 transition-transform data-[state=open]:rotate-180" />
                 </CollapsibleTrigger>
                 <CollapsibleContent className="pt-3">
-                  <ul className="text-muted-foreground space-y-2 text-xs leading-relaxed">
-                    {sentences.map((s) => (
-                      <li key={s} className="border-l-decor border-l-2 pl-3">
-                        {s}。
-                      </li>
-                    ))}
-                  </ul>
+                  {/* 引用ではなく監査自身のメモなので、罫線で引用のように囲まない。
+                      「ラベル: 値」の形をとる文が多いので、ラベルだけ強調して拾えるようにする。 */}
+                  <dl className="space-y-2.5 text-xs leading-relaxed">
+                    {sentences.map((s) => {
+                      const at = s.search(/[:：]/)
+                      const label = at > 0 && at <= 14 ? s.slice(0, at) : null
+                      return (
+                        <div key={s}>
+                          {label && <dt className="text-foreground font-semibold">{label}</dt>}
+                          <dd className="text-muted-foreground">
+                            {label ? s.slice(at + 1).trim() : s}。
+                          </dd>
+                        </div>
+                      )
+                    })}
+                  </dl>
                 </CollapsibleContent>
               </Collapsible>
             )}

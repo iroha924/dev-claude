@@ -54,8 +54,24 @@ async function runSearch(q: string): Promise<Result> {
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ q }),
   })
-  const body = (await res.json()) as Result & { error?: string }
-  if (!res.ok) throw new Error(body.error ?? `検索に失敗した (${res.status})`)
+
+  // 本文を先にテキストで受ける。/api が居ないと空応答になり、いきなり res.json() すると
+  // 「Unexpected end of JSON input」だけが出て原因が分からない。
+  const text = await res.text()
+  let body: (Result & { error?: string }) | null = null
+  try {
+    body = text ? JSON.parse(text) : null
+  } catch {
+    throw new Error(`応答が JSON ではなかった (${res.status}): ${text.slice(0, 120)}`)
+  }
+  if (body?.error) throw new Error(body.error)
+  if (!res.ok || !body) {
+    throw new Error(
+      text
+        ? `検索に失敗した (${res.status})`
+        : `/api/search から応答が無い (${res.status})。開発中なら Vite を再起動する`,
+    )
+  }
   return body
 }
 

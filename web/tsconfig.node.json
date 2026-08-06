@@ -1,10 +1,13 @@
 {
   "compilerOptions": {
     "target": "ES2023",
-    "lib": ["ES2023"],
+    // DOM を入れているのは vite.config.ts が api/search.ts を読み込むため。
+    // あちらは Request / Response(Web 標準)で書かれている。
+    "lib": ["ES2023", "DOM"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "types": ["node"],
+    "allowImportingTsExtensions": true,
 
     "strict": true,
     "noUnusedLocals": true,

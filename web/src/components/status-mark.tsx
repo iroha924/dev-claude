@@ -83,22 +83,26 @@ export function AdoptionLedger({ counts }: { counts: Record<Status, number> }) {
       {order.map((s) => {
         const n = counts[s] ?? 0
         return (
-          <div key={s} className="flex items-baseline gap-3">
-            <dt className="w-[5.5rem] shrink-0">
+          // 列を固定する。棒を可変幅にすると、後ろの説明文が件数に応じて動く。
+          // 棒は「枠のある溝」の中で伸ばし、溝そのものの幅は変えない。
+          <div
+            key={s}
+            className="grid grid-cols-[5.5rem_2rem_1fr] items-center gap-3 sm:grid-cols-[5.5rem_2rem_6rem_1fr]"
+          >
+            <dt>
               <StatusTag status={s} />
             </dt>
-            <dd className="flex flex-1 items-center gap-3">
-              <span className="tnum w-8 text-right text-2xl leading-none font-semibold">{n}</span>
+            <dd className="tnum text-right text-2xl leading-none font-semibold">{n}</dd>
+            <dd aria-hidden className="bg-border hidden h-1 overflow-hidden rounded-full sm:block">
               <span
-                aria-hidden
                 className={cn(
-                  'h-1 rounded-full',
+                  'block h-full rounded-full',
                   s === '反映済み' ? 'bg-ok' : s === '検討中' ? 'bg-warn' : 'bg-decor',
                 )}
                 style={{ width: `${(n / total) * 100}%` }}
               />
-              <span className="text-muted-foreground hidden text-xs sm:inline">{NOTE[s]}</span>
             </dd>
+            <dd className="text-muted-foreground text-xs">{NOTE[s]}</dd>
           </div>
         )
       })}
