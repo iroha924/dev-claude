@@ -91,9 +91,11 @@ export function Knowledge() {
     <Page className="space-y-6">
       <div className="space-y-4">
         <Tabs value={topic} onValueChange={setTopic}>
-          {/* 話題は端末幅に収まらないので横へ流す。右端をぼかして「まだ続く」ことを
-              見せる — 何の合図も無く途中で切れているのが崩れて見える原因だった。 */}
-          <ScrollArea className="w-full [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] lg:[mask-image:none]">
+          {/* 話題は端末幅に収まらないので横へ流す。ScrollArea は使わない —
+              あれは縦のスクロールバーしか描かないので、横は指で掴む手段が無く
+              `context` の途中で切れたまま止まっていた。
+              画面の端まで抜いて(-mx-4 px-4)、続きがあることを見せる。 */}
+          <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
             <TabsList>
               <TabsTrigger value="all">すべて</TabsTrigger>
               {topics.map((t) => (
@@ -102,7 +104,7 @@ export function Knowledge() {
                 </TabsTrigger>
               ))}
             </TabsList>
-          </ScrollArea>
+          </div>
         </Tabs>
 
         {/* 狭い画面では 3 つの絞り込みを縦に積む。横に並べると入力欄が 150px 程度に

@@ -195,10 +195,13 @@ export function Dashboard() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {/* table-fixed にすると列幅が中身に引っ張られない。タイトルは残り幅で省略する。
+              {/* sm 以上は table-fixed。列幅が中身に引っ張られず、タイトルは残り幅で省略する。
                   狭い画面では起票日と状態の列を落とし、タイトルの下へ畳む —
-                  390px だと固定幅 264px を引いてタイトルに 94px しか残らない(実測)。 */}
-              <Table className="table-fixed">
+                  390px だと固定幅 264px を引いてタイトルに 94px しか残らない(実測)。
+                  そこで table-fixed を外すのが要点: 固定レイアウトは**先頭行のセル**から
+                  列幅を取るので、見出し行を display:none にすると基準が消えて
+                  残り 2 列が均等に割れる(実測: タイトルが幅の半分になり右半分が空いた)。 */}
+              <Table className="sm:table-fixed">
                 {/* 狭い画面では列が「タイトル」1 本になるので、見出し行は要らない */}
                 <TableHeader className="hidden sm:table-header-group">
                   <TableRow>
