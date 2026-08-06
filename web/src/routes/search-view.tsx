@@ -1,14 +1,26 @@
-import { CornerDownLeftIcon, SearchIcon } from 'lucide-react'
-import { useState } from 'react'
+import { CornerDownLeftIcon, ExternalLinkIcon, SearchIcon } from 'lucide-react'
+import { lazy, Suspense, useState } from 'react'
 import { Page } from '@/components/page'
 import { Tag, type Tone } from '@/components/status-mark'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { supabase } from '@/lib/supabase'
+
+// 検索を開くだけで Shiki(gzip 150 kB)を取らせない。詳細を開いた時に読む。
+const MarkdownView = lazy(() =>
+  import('@/components/markdown').then((m) => ({ default: m.MarkdownView })),
+)
 
 type Origin = { topic: string; title: string; status: string }
 
@@ -36,6 +48,22 @@ const KIND_TONE: Record<string, Tone> = {
   routine: 'warn',
   knowledge: 'accent',
   readme: 'neutral',
+}
+
+/**
+ * 一覧の抜粋。2 行に収める面なので、組版せず記法だけ落とした素の文にする。
+ * 記号を残すと `**既定は単一エージェント。**` や ``` がそのまま雑音として出る
+ * (実測: 366 チャンクのうち 306 件に記法がある)。全文はダイアログで組版する。
+ */
+function excerpt(md: string) {
+  return md
+    .replace(/```[^\n]*\n?/g, '')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^\s*[-*+]\s+/gm, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
 }
 
 const EXAMPLES = [
@@ -78,6 +106,7 @@ async function runSearch(q: string): Promise<Result> {
 
 export function SearchView() {
   const [q, setQ] = useState('')
+  const [open, setOpen] = useState<Hit | null>(null)
   const [state, setState] = useState<{
     result: Result | null
     error: string | null
@@ -183,65 +212,40 @@ export function SearchView() {
                 {state.result.results.length} 件（最高 {state.result.topScore.toFixed(3)} /{' '}
                 {state.result.dropped} 件を除外 / {state.result.tokens.toLocaleString()} tokens）
               </p>
+              {/* 一覧は「どれを読むか決める」ための面にする。本文は 2 行で切り、
+                  全文と出所は押して開く先に置く。全文を並べると 1 件で 1 画面を
+                  使い切り、2 件目以降が存在しないように見えていた。 */}
               <ul>
                 {state.result.results.map((r, i) => (
-                  <li key={r.unit} className="py-4">
-                    <div className="flex items-baseline gap-2 sm:gap-3">
+                  <li key={r.unit}>
+                    <button
+                      type="button"
+                      onClick={() => setOpen(r)}
+                      className="hover:bg-muted/50 focus-visible:ring-ring dark:hover:bg-muted/30 flex w-full items-baseline gap-2 rounded-sm py-4 text-left focus-visible:ring-2 focus-visible:outline-none sm:gap-3"
+                    >
                       <span className="tnum text-decor w-6 shrink-0 text-base font-semibold sm:w-8 sm:text-lg">
                         {String(i + 1).padStart(2, '0')}
                       </span>
                       <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex flex-wrap items-baseline gap-x-3">
+                        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
                           <span className="text-base font-semibold">{r.label}</span>
                           <Tag tone={KIND_TONE[r.source] ?? 'neutral'}>{r.source}</Tag>
                           <span className="tnum text-muted-foreground text-xs">
                             {r.score.toFixed(3)}
                           </span>
+                          {r.status && r.status !== '反映済み' && <Tag tone="warn">{r.status}</Tag>}
                         </div>
                         {r.file_path && (
-                          <p className="text-muted-foreground font-mono text-xs">{r.file_path}</p>
-                        )}
-                        <p className="text-sm leading-relaxed">{r.content}</p>
-                        {r.status && r.status !== '反映済み' && r.status_detail && (
-                          <p className="border-l-warn bg-warn-soft/40 rounded-r border-l-2 py-1.5 pr-2 pl-3 text-xs leading-relaxed">
-                            <span className="font-semibold">{r.status}</span> {r.status_detail}
+                          <p className="text-muted-foreground truncate font-mono text-xs">
+                            {r.file_path}
                           </p>
                         )}
-                        {r.origins.length > 0 && (
-                          <Popover>
-                            <PopoverTrigger asChild>
-                              <button
-                                type="button"
-                                className="text-muted-foreground hover:text-foreground decoration-decor text-xs underline underline-offset-2"
-                              >
-                                このファイルに反映された知見 {r.origins.length} 件
-                              </button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-72 space-y-2 text-xs sm:w-96">
-                              <p className="text-muted-foreground">
-                                {r.file_path} に反映されたと記録されている知見。節への帰属ではない。
-                              </p>
-                              {r.origins.map((o) => (
-                                <p key={`${o.topic}-${o.title}`} className="leading-snug">
-                                  <span className="font-mono">{o.topic}</span>「{o.title}」
-                                </p>
-                              ))}
-                            </PopoverContent>
-                          </Popover>
-                        )}
-                        {r.source_url && (
-                          <a
-                            href={r.source_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-muted-foreground decoration-decor block truncate text-xs underline underline-offset-2"
-                          >
-                            {r.source_url}
-                          </a>
-                        )}
+                        <p className="text-muted-foreground line-clamp-2 text-sm leading-relaxed">
+                          {excerpt(r.content)}
+                        </p>
                       </div>
-                    </div>
-                    <Separator className="mt-4" />
+                    </button>
+                    <Separator />
                   </li>
                 ))}
               </ul>
@@ -249,6 +253,72 @@ export function SearchView() {
           )}
         </section>
       )}
+
+      <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
+        <DialogContent className="max-h-[85dvh] overflow-hidden sm:max-w-2xl">
+          {open && (
+            <>
+              <DialogHeader className="text-left">
+                <DialogTitle className="pr-8 leading-snug">{open.label}</DialogTitle>
+                <DialogDescription className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <Tag tone={KIND_TONE[open.source] ?? 'neutral'}>{open.source}</Tag>
+                  <span className="tnum">関連度 {open.score.toFixed(3)}</span>
+                  {open.file_path && (
+                    <span className="min-w-0 font-mono break-words">{open.file_path}</span>
+                  )}
+                </DialogDescription>
+              </DialogHeader>
+              <ScrollArea className="max-h-[60dvh] pr-4">
+                <Suspense fallback={<Skeleton className="h-64" />}>
+                  <div className="space-y-5">
+                    {open.status && open.status !== '反映済み' && open.status_detail && (
+                      <div className="border-l-warn bg-warn-soft/40 rounded-r border-l-2 py-2 pr-2 pl-3">
+                        <p className="text-xs font-semibold">{open.status}</p>
+                        <MarkdownView source={open.status_detail} className="mt-1 text-sm" />
+                      </div>
+                    )}
+
+                    <MarkdownView source={open.content} />
+
+                    {open.origins.length > 0 && (
+                      <section className="border-t pt-4">
+                        <h3 className="mb-1 text-xs font-semibold">
+                          このファイルに反映された知見 {open.origins.length} 件
+                        </h3>
+                        <p className="text-muted-foreground mb-2 text-xs leading-relaxed">
+                          {open.file_path} に反映されたと記録されている知見。節への帰属ではない。
+                        </p>
+                        <ul className="space-y-1 text-xs">
+                          {open.origins.map((o) => (
+                            <li key={`${o.topic}-${o.title}`} className="leading-snug">
+                              <span className="font-mono">{o.topic}</span>「{o.title}」
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
+
+                    {open.source_url && (
+                      <section className="border-t pt-4">
+                        <h3 className="text-muted-foreground mb-1 text-xs">出典</h3>
+                        <a
+                          href={open.source_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="decoration-decor inline-flex items-baseline gap-1 text-sm break-all underline underline-offset-2"
+                        >
+                          {open.source_url}
+                          <ExternalLinkIcon className="size-3.5 shrink-0" />
+                        </a>
+                      </section>
+                    )}
+                  </div>
+                </Suspense>
+              </ScrollArea>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </Page>
   )
 }
