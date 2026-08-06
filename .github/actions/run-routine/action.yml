@@ -8,6 +8,12 @@ inputs:
   routine:
     description: claude/scheduled-tasks/ 配下のディレクトリ名
     required: true
+  branch-prefix:
+    description: |
+      提案ブランチの接頭辞。手順書のリジェクト記憶が `claude/docs-watch-*` と
+      `claude/deep-audit-*` を照合するので、ここを合わせないと close された提案が
+      拾えず、同じ提案が毎週再提出される。ルーティン名とは綴りが違うので別入力にしてある。
+    required: true
   max-turns:
     description: 会話ターンの上限。暴走したときの歯止め
     required: true
@@ -68,6 +74,7 @@ runs:
       env:
         GH_TOKEN: ${{ github.token }}
         ROUTINE: ${{ inputs.routine }}
+        BRANCH_PREFIX: ${{ inputs.branch-prefix }}
       run: |
         set -euo pipefail
         git config user.name 'github-actions[bot]'
@@ -98,7 +105,10 @@ runs:
 
         # 残りがあれば提案として PR にする
         if [ -n "$(git status --porcelain)" ]; then
-          BRANCH="claude/${ROUTINE}-$(date -u +%Y%m%d%H%M)"
+          # 日付は JST。実行環境は UTC で、日曜 8:00 JST の時点ではまだ前日になる。
+          # 時分まで入れているのは同日 2 回目の実行で衝突しないため(手順書の
+          # `-2` `-3` 連番と同じ目的で、glob 照合には影響しない)。
+          BRANCH="claude/${BRANCH_PREFIX}-$(TZ=Asia/Tokyo date +%Y%m%d%H%M)"
           git switch -c "$BRANCH"
           git add -A
           git commit -m "feat(${ROUTINE}): 公式情報の変更を反映する提案"

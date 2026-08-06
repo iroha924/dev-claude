@@ -49,6 +49,7 @@ jobs:
       - uses: ./.github/actions/run-routine
         with:
           routine: claude-docs-watch
+          branch-prefix: docs-watch
           max-turns: '120'
           claude-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           supabase-url: ${{ secrets.SUPABASE_URL }}
@@ -76,6 +77,7 @@ jobs:
       - uses: ./.github/actions/run-routine
         with:
           routine: claude-docs-deep-audit
+          branch-prefix: deep-audit
           max-turns: '150'
           claude-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           supabase-url: ${{ secrets.SUPABASE_URL }}
