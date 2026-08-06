@@ -65,7 +65,10 @@ runs:
         #
         # --model は指定しない。既定モデルに任せる(このリポジトリはモデル非依存を保つ方針)。
         claude_args: |
-          --allowedTools Read,Write,Edit,Glob,Grep,Bash,WebFetch,WebSearch,TodoWrite
+          # Skill が要る。手順 1 の構造監査は claude/skills/ の監査スキル 6 種を
+          # Skill ツールで呼ぶ。無いと呼び出しが毎回失敗し、監査が
+          # 「スキルを呼べない」フォールバック経路に落ちる(2026-08-06 の実行で判明)。
+          --allowedTools Read,Write,Edit,Glob,Grep,Bash,WebFetch,WebSearch,TodoWrite,Skill
           --max-turns ${{ inputs.max-turns }}
           --append-system-prompt "この実行は GitHub Actions のバッチである。ファイルの編集だけを行い、git commit / git push / gh pr create は実行しないこと。変更の振り分け(帳簿と knowledge は main、それ以外は PR)はワークフローが後段で行う。手順書に書かれた commit や PR の作成手順は読み飛ばし、それ以外の判断と編集をすべて行うこと。"
 
