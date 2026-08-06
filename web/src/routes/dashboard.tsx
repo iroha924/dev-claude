@@ -1,5 +1,6 @@
 import { ChevronDownIcon, ExternalLinkIcon, TriangleAlertIcon } from 'lucide-react'
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
+import { Page } from '@/components/page'
 import { AdoptionLedger, Tag, type Tone } from '@/components/status-mark'
 import {
   Accordion,
@@ -95,7 +96,7 @@ export function Dashboard() {
   const openProposals = data.proposals.filter((p) => PROPOSAL[p.status].tone === 'warn')
 
   return (
-    <div className="space-y-8">
+    <Page className="space-y-8">
       {stale.length > 0 && (
         <Alert className="border-warn/40 bg-warn-soft">
           <TriangleAlertIcon className="text-warn" />
@@ -295,7 +296,7 @@ export function Dashboard() {
           </Card>
         </TabsContent>
       </Tabs>
-    </div>
+    </Page>
   )
 }
 

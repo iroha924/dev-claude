@@ -1,5 +1,6 @@
 import { CornerDownLeftIcon, SearchIcon } from 'lucide-react'
 import { useState } from 'react'
+import { Page } from '@/components/page'
 import { Tag, type Tone } from '@/components/status-mark'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -102,7 +103,7 @@ export function SearchView() {
   }
 
   return (
-    <div className="space-y-8">
+    <Page className="space-y-8">
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -238,6 +239,6 @@ export function SearchView() {
           )}
         </section>
       )}
-    </div>
+    </Page>
   )
 }

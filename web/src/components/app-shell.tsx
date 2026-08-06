@@ -28,10 +28,12 @@ export function AppShell({ email, avatar }: { email: string; avatar?: string }) 
   const { theme, setTheme } = useTheme()
 
   return (
-    <div className="min-h-dvh">
-      {/* サイドバーは置かない。3 画面しかないのでヘッダーに収まる。
+    // 画面の高さに固定した縦 flex。ページ全体はスクロールせず、
+    // スクロールする面は各画面が自分で持つ(Page / docs)。
+    <div className="flex h-dvh flex-col">
+      {/* サイドバーは置かない。4 画面しかないのでヘッダーに収まる。
           現在地は色と下線で示す(参考 HTML の tabbar と同じ扱い)。 */}
-      <header className="bg-background/95 sticky top-0 z-20 border-b backdrop-blur">
+      <header className="bg-background/95 z-20 shrink-0 border-b backdrop-blur">
         {/* 3 列にして真ん中の列にナビを置く。flex + ml-auto ではブランド名と
             右のボタン群の幅にナビの位置が引っ張られ、画面の中央に来ない。 */}
         <div className="mx-auto grid h-14 max-w-container grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 sm:px-6">
@@ -116,9 +118,9 @@ export function AppShell({ email, avatar }: { email: string; avatar?: string }) 
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-container px-4 py-8 sm:px-6">
+      <main className="min-h-0 flex-1 overflow-hidden">
         {/* 画面は遅延読み込み。待ちの見せ方はここ 1 箇所で持つ */}
-        <Suspense fallback={<Skeleton className="h-96" />}>
+        <Suspense fallback={<Skeleton className="m-6 h-96" />}>
           <Outlet />
         </Suspense>
       </main>

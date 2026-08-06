@@ -1,5 +1,6 @@
 import { ExternalLinkIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { Page } from '@/components/page'
 import { StatusRule, StatusTag, statusNote, statusTone, Tag } from '@/components/status-mark'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
@@ -75,7 +76,7 @@ export function Knowledge() {
   }
 
   return (
-    <div className="space-y-6">
+    <Page className="space-y-6">
       <div className="space-y-4">
         <Tabs value={topic} onValueChange={setTopic}>
           <ScrollArea className="w-full">
@@ -250,6 +251,6 @@ export function Knowledge() {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </Page>
   )
 }

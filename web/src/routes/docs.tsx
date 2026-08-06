@@ -190,7 +190,9 @@ export function Docs() {
   }
 
   return (
-    <div className="space-y-3">
+    // 高さは flex で決める。ヘッダーの高さを引き算する書き方(100dvh-7.5rem)は
+    // 余白を変えるたびに崩れるので使わない。
+    <div className="mx-auto flex h-full w-full max-w-container flex-col gap-3 px-4 py-6 sm:px-6">
       <div className="flex items-center gap-2 lg:hidden">
         <Button variant="outline" size="sm" onClick={() => setTreeShown((v) => !v)}>
           <PanelLeftIcon className="size-3.5" />
@@ -214,11 +216,9 @@ export function Docs() {
       )}
 
       {/* VSCode と同じ感覚で境界をつまんで動かせるようにする。
-          高さを画面に固定し、ツリーと本文がそれぞれ自分の中でスクロールする。
-          ページ全体を伸ばすとツリーが上へ流れて見えなくなる。
-          100dvh から引くのはヘッダー(3.5rem)と main の上下余白(4rem)。 */}
+          残りの高さを全部使い、ツリーと本文がそれぞれ自分の中でスクロールする。 */}
       {/* v4 は orientation。v3 の direction / autoSaveId は無い */}
-      <ResizablePanelGroup orientation="horizontal" className="h-[calc(100dvh-7.5rem)]">
+      <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
         {/* v4 は数値をピクセルとして解釈する("Numeric values are assumed to be pixels")。
             割合で指定するには文字列で渡す。数値で書くと maxSize={40} が 40px になり、
             ツリーが 40px 幅に固定されて何も読めなくなる。 */}
