@@ -3,6 +3,7 @@ import { CheckIcon, ChevronDownIcon, CopyIcon } from 'lucide-react'
 import { use, useState } from 'react'
 import Markdown from 'react-markdown'
 import rehypeSlug from 'rehype-slug'
+import remarkCjkFriendly from 'remark-cjk-friendly'
 import remarkFrontmatter from 'remark-frontmatter'
 import remarkGfm from 'remark-gfm'
 import { createHighlighterCore } from 'shiki/core'
@@ -96,7 +97,10 @@ export function MarkdownView({ source, className }: { source: string; className?
       )}
     >
       <Markdown
-        remarkPlugins={[remarkGfm, remarkFrontmatter]}
+        // remark-cjk-friendly は CommonMark の CJK 拡張。これが無いと
+        // `**…。**そこに` のような強調が閉じない — 閉じる ** が句読点の直後かつ
+        // 文字の直前だと right-flanking にならないため。実測でリポジトリ内に 43 箇所ある。
+        remarkPlugins={[remarkGfm, remarkFrontmatter, remarkCjkFriendly]}
         rehypePlugins={[
           rehypeSlug,
           [
