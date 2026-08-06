@@ -1,8 +1,7 @@
 import { ExternalLinkIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { StatusLabel, StatusRule, statusNote } from '@/components/status-mark'
+import { StatusRule, StatusTag, statusNote, statusTone, Tag } from '@/components/status-mark'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
   DialogContent,
@@ -139,7 +138,7 @@ export function Knowledge() {
 
       {shown.length === 0 ? (
         <div className="border-decor rounded-md border border-dashed px-6 py-12 text-center">
-          <p className="font-display text-lg">該当なし</p>
+          <p className="text-lg font-semibold">該当なし</p>
           <p className="text-muted-foreground mt-1 text-sm">絞り込みを緩めるか、検索から引く。</p>
         </div>
       ) : (
@@ -157,9 +156,9 @@ export function Knowledge() {
                   <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 text-xs">
                     <span className="tnum">{i.added_on}</span>
                     <span>{i.topic}</span>
-                    <StatusLabel status={i.status} />
+                    <StatusTag status={i.status} />
                     {i.applied_to.length > 0 && <span>反映先 {i.applied_to.length} 件</span>}
-                    {i.unverified_note && <span className="text-decor">未検証注記あり</span>}
+                    {i.unverified_note && <span className="text-warn">未検証注記あり</span>}
                   </p>
                 </div>
               </button>
@@ -174,13 +173,11 @@ export function Knowledge() {
           {open && (
             <>
               <DialogHeader>
-                <DialogTitle className="font-display leading-snug">{open.title}</DialogTitle>
+                <DialogTitle className="leading-snug">{open.title}</DialogTitle>
                 <DialogDescription className="flex flex-wrap items-center gap-x-3">
                   <span className="tnum">{open.added_on}</span>
                   <span>{open.topic}</span>
-                  <Badge variant="outline" className="font-normal">
-                    {open.status}
-                  </Badge>
+                  <Tag tone={statusTone(open.status)}>{open.status}</Tag>
                   <span>{statusNote(open.status)}</span>
                 </DialogDescription>
               </DialogHeader>
@@ -213,7 +210,9 @@ export function Knowledge() {
                   {open.unverified_note && (
                     <section>
                       <h3 className="text-muted-foreground mb-1 text-xs">未検証注記</h3>
-                      <p className="border-l-decor border-l-2 pl-3">{open.unverified_note}</p>
+                      <p className="border-l-warn bg-warn-soft/40 rounded-r border-l-2 py-2 pr-2 pl-3">
+                        {open.unverified_note}
+                      </p>
                     </section>
                   )}
                   <section>

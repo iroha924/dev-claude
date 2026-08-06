@@ -1,6 +1,6 @@
-import { ExternalLinkIcon, TriangleAlertIcon } from 'lucide-react'
+import { ChevronDownIcon, ExternalLinkIcon, TriangleAlertIcon } from 'lucide-react'
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
-import { AdoptionLedger } from '@/components/status-mark'
+import { AdoptionLedger, Tag, type Tone } from '@/components/status-mark'
 import {
   Accordion,
   AccordionContent,
@@ -8,9 +8,9 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
 import { Progress } from '@/components/ui/progress'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -32,13 +32,16 @@ type Status = Enums<'application_status'>
 // 未検証がこれを超えたら注意色を当てる。週次監査なので 2 週で 1 回落としたことになる。
 const STALE_DAYS = 14
 
-const PROPOSAL_LABEL: Record<Enums<'proposal_status'>, string> = {
-  planned: 'PR 未作成',
-  pending: 'ブランチのみ',
-  open: 'レビュー待ち',
-  merged: '取り込み済み',
-  rejected: '却下',
+const PROPOSAL: Record<Enums<'proposal_status'>, { label: string; tone: Tone }> = {
+  planned: { label: 'PR 未作成', tone: 'warn' },
+  pending: { label: 'ブランチのみ', tone: 'warn' },
+  open: { label: 'レビュー待ち', tone: 'warn' },
+  merged: { label: '取り込み済み', tone: 'ok' },
+  // 却下は失敗ではなく判断なので沈ませる
+  rejected: { label: '却下', tone: 'neutral' },
 }
+
+const TRIAGE: Record<Enums<'triage_level'>, Tone> = { S: 'bad', A: 'warn', B: 'neutral' }
 
 const daysSince = (ymd: string | null) =>
   ymd === null
@@ -88,9 +91,7 @@ export function Dashboard() {
     const d = daysSince(f.verified_on)
     return d === null || d > STALE_DAYS
   })
-  const openProposals = data.proposals.filter(
-    (p) => p.status === 'planned' || p.status === 'pending' || p.status === 'open',
-  )
+  const openProposals = data.proposals.filter((p) => PROPOSAL[p.status].tone === 'warn')
 
   // 月ごとに畳む。元仕様の「当月だけ開く」を踏襲する。
   const byMonth = new Map<string, Tables<'timeline_items'>[]>()
@@ -102,11 +103,10 @@ export function Dashboard() {
 
   return (
     <div className="space-y-10">
-      {/* 注意色は 1 ページに 1 箇所だけ。ここ(鮮度)に使うので他では使わない */}
       {stale.length > 0 && (
-        <Alert className="border-l-warn border-l-2">
+        <Alert className="border-warn/40 bg-warn-soft">
           <TriangleAlertIcon className="text-warn" />
-          <AlertTitle className="font-display">
+          <AlertTitle>
             {stale.length} 件が {STALE_DAYS} 日以上照合されていない
           </AlertTitle>
           <AlertDescription>
@@ -115,10 +115,10 @@ export function Dashboard() {
         </Alert>
       )}
 
-      <section className="grid gap-6 sm:grid-cols-2">
+      <section className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="font-display">採用の内訳</CardTitle>
+            <CardTitle>採用の内訳</CardTitle>
             <CardDescription>
               観察を集めることが目的ではない。当てるかどうかを決めた記録である
             </CardDescription>
@@ -130,26 +130,50 @@ export function Dashboard() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="font-display">直近のスコア</CardTitle>
+            <CardTitle>直近のスコア</CardTitle>
             <CardDescription>
-              {latest ? `${latest.scored_on} / ${latest.method}` : '記録なし'}
+              {latest ? `${latest.scored_on} の監査 / ${latest.method}` : '記録なし'}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-end gap-3">
-              <span className="tnum font-display text-5xl leading-none">
+              <span className="text-accent-strong tnum text-5xl leading-none font-semibold">
                 {latest?.score ?? '—'}
               </span>
               <span className="text-muted-foreground pb-1 text-sm">/ 100</span>
               {latest?.prev_score != null && (
-                <span className="text-muted-foreground pb-1 text-xs">前回 {latest.prev_score}</span>
+                <Tag tone={latest.score >= latest.prev_score ? 'ok' : 'bad'} className="mb-1">
+                  前回 {latest.prev_score}
+                </Tag>
               )}
             </div>
             <Progress value={latest?.score ?? 0} />
             {latest?.open_findings != null && (
-              <p className="text-muted-foreground text-xs">
-                未解決の指摘 {latest.open_findings} 件
-              </p>
+              <div className="space-y-1.5">
+                <p className="text-sm">
+                  <span className="tnum text-warn font-semibold">{latest.open_findings} 件</span>
+                  <span className="text-muted-foreground">
+                    {' '}
+                    が {latest.scored_on} の監査時点で未解決
+                  </span>
+                </p>
+                {/* 「提案の行き先」の 0 件と矛盾して見えるので、別物だと明示する */}
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  これは監査が挙げた指摘の数で、下の「提案」とは別。正しさ・セキュリティ・明示要件に
+                  効かない指摘は意図的に提案にしない（`rules/code-review-triage.md`）。
+                </p>
+                {latest.note && (
+                  <Collapsible>
+                    <CollapsibleTrigger className="text-accent-strong flex items-center gap-1 text-xs underline underline-offset-2">
+                      内訳を見る
+                      <ChevronDownIcon className="size-3" />
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="text-muted-foreground pt-2 text-xs leading-relaxed">
+                      {latest.note}
+                    </CollapsibleContent>
+                  </Collapsible>
+                )}
+              </div>
             )}
           </CardContent>
         </Card>
@@ -157,9 +181,9 @@ export function Dashboard() {
 
       {data.scorecards.length > 1 && (
         <section className="space-y-3">
-          <h2 className="text-xl">スコアの推移</h2>
+          <h2 className="text-lg font-semibold">スコアの推移</h2>
           <ChartContainer
-            config={{ score: { label: 'スコア', color: 'var(--chart-2)' } }}
+            config={{ score: { label: 'スコア', color: 'var(--accent-strong)' } }}
             className="h-56 w-full"
           >
             <LineChart data={data.scorecards} margin={{ left: 4, right: 12, top: 8 }}>
@@ -172,7 +196,7 @@ export function Dashboard() {
                 type="monotone"
                 stroke="var(--color-score)"
                 strokeWidth={2}
-                dot={{ r: 2 }}
+                dot={{ r: 3 }}
               />
             </LineChart>
           </ChartContainer>
@@ -180,10 +204,12 @@ export function Dashboard() {
       )}
 
       <section className="space-y-3">
-        <h2 className="text-xl">提案の行き先</h2>
-        {openProposals.length === 0 && (
-          <p className="text-muted-foreground text-sm">未解決の提案はない。</p>
-        )}
+        <div className="flex flex-wrap items-baseline gap-3">
+          <h2 className="text-lg font-semibold">提案の行き先</h2>
+          <p className="text-muted-foreground text-xs">
+            PR として起票した提案。未解決 {openProposals.length} / 全 {data.proposals.length} 件
+          </p>
+        </div>
         <ul className="divide-y">
           {data.proposals.map((p) => (
             <li key={p.id} className="flex items-baseline gap-3 py-2.5">
@@ -197,7 +223,7 @@ export function Dashboard() {
                     <HoverCardTrigger asChild>
                       <button
                         type="button"
-                        className="text-muted-foreground decoration-decor mt-0.5 text-xs underline underline-offset-2"
+                        className="text-accent-strong mt-0.5 text-xs underline underline-offset-2"
                       >
                         理由を見る
                       </button>
@@ -208,15 +234,15 @@ export function Dashboard() {
                   </HoverCard>
                 )}
               </div>
-              <Badge variant="outline" className="shrink-0 font-normal">
-                {PROPOSAL_LABEL[p.status]}
-              </Badge>
+              <Tag tone={PROPOSAL[p.status].tone} className="shrink-0">
+                {PROPOSAL[p.status].label}
+              </Tag>
               {p.pr_url && (
                 <a
                   href={p.pr_url}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-muted-foreground hover:text-foreground shrink-0"
+                  className="text-muted-foreground hover:text-accent-strong shrink-0"
                   aria-label="PR を開く"
                 >
                   <ExternalLinkIcon className="size-3.5" />
@@ -228,15 +254,15 @@ export function Dashboard() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-xl">巡回の履歴</h2>
+        <h2 className="text-lg font-semibold">巡回の履歴</h2>
         <Accordion type="multiple" defaultValue={months.slice(0, 1)}>
           {months.map((m) => {
             const rows = byMonth.get(m) ?? []
             return (
               <AccordionItem key={m} value={m}>
-                <AccordionTrigger className="font-display">
-                  <span className="tnum">{m}</span>
-                  <span className="text-muted-foreground ml-auto mr-2 text-xs font-normal">
+                <AccordionTrigger>
+                  <span className="tnum font-semibold">{m}</span>
+                  <span className="text-muted-foreground mr-2 ml-auto text-xs font-normal">
                     {rows.length} 件
                   </span>
                 </AccordionTrigger>
@@ -244,19 +270,16 @@ export function Dashboard() {
                   <ul className="divide-y">
                     {rows.map((t) => (
                       <li key={t.id} className="flex items-baseline gap-3 py-2">
-                        <span
-                          className="tnum text-decor w-5 shrink-0 text-xs"
-                          title={`トリアージ ${t.triage}`}
-                        >
+                        <Tag tone={TRIAGE[t.triage]} className="w-7 shrink-0 justify-center">
                           {t.triage}
-                        </span>
+                        </Tag>
                         <div className="min-w-0 flex-1">
                           {t.url ? (
                             <a
                               href={t.url}
                               target="_blank"
                               rel="noreferrer"
-                              className="decoration-decor text-sm underline underline-offset-2"
+                              className="hover:text-accent-strong text-sm underline decoration-decor underline-offset-2"
                             >
                               {t.title}
                             </a>
@@ -267,7 +290,9 @@ export function Dashboard() {
                             <p className="text-muted-foreground text-xs leading-snug">{t.note}</p>
                           )}
                         </div>
-                        <span className="text-muted-foreground shrink-0 text-xs">{t.source}</span>
+                        <span className="text-muted-foreground hidden shrink-0 text-xs sm:inline">
+                          {t.source}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -279,9 +304,9 @@ export function Dashboard() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-xl">監査の鮮度</h2>
+        <h2 className="text-lg font-semibold">監査の鮮度</h2>
         <p className="text-muted-foreground text-sm">
-          週次監査が各ファイルを最後に照合した日。{STALE_DAYS} 日を超えたものに線を引いている。
+          週次監査が各ファイルを最後に照合した日。{STALE_DAYS} 日を超えたものに色を付けている。
         </p>
         <ScrollArea className="h-72 rounded-md border">
           <Table>
@@ -289,7 +314,7 @@ export function Dashboard() {
               <TableRow>
                 <TableHead>対象</TableHead>
                 <TableHead className="w-28">最終照合</TableHead>
-                <TableHead className="w-16 text-right">経過</TableHead>
+                <TableHead className="w-20 text-right">経過</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -297,11 +322,15 @@ export function Dashboard() {
                 const d = daysSince(f.verified_on)
                 const old = d === null || d > STALE_DAYS
                 return (
-                  <TableRow key={f.path} className={old ? 'border-l-warn border-l-2' : undefined}>
+                  <TableRow key={f.path}>
                     <TableCell className="font-mono text-xs">{f.path}</TableCell>
                     <TableCell className="tnum text-xs">{f.verified_on ?? '未照合'}</TableCell>
-                    <TableCell className="tnum text-right text-xs">
-                      {d === null ? '—' : `${d}日`}
+                    <TableCell className="text-right">
+                      {old ? (
+                        <Tag tone="warn">{d === null ? '未照合' : `${d}日`}</Tag>
+                      ) : (
+                        <span className="tnum text-muted-foreground text-xs">{d}日</span>
+                      )}
                     </TableCell>
                   </TableRow>
                 )
@@ -317,7 +346,7 @@ export function Dashboard() {
 function DashboardSkeleton() {
   return (
     <div className="space-y-8">
-      <div className="grid gap-6 sm:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2">
         <Skeleton className="h-48" />
         <Skeleton className="h-48" />
       </div>

@@ -1,7 +1,7 @@
 import { CornerDownLeftIcon, SearchIcon } from 'lucide-react'
 import { useState } from 'react'
+import { Tag, type Tone } from '@/components/status-mark'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -26,6 +26,16 @@ type Hit = {
 }
 
 type Result = { results: Hit[]; topScore: number; dropped: number; tokens: number }
+
+// 種別で色を分ける。意味の強さではなく「どの層のものか」を見分けるための色。
+//   rule / claude-md = 効いている規範、routine = 運用手順、knowledge = 出典付きの観察
+const KIND_TONE: Record<string, Tone> = {
+  rule: 'ok',
+  'claude-md': 'ok',
+  routine: 'warn',
+  knowledge: 'accent',
+  readme: 'neutral',
+}
 
 const EXAMPLES = [
   'サブエージェントをいつ使うべきか',
@@ -134,7 +144,7 @@ export function SearchView() {
           {state.result.results.length === 0 ? (
             // 0 件は失敗ではない。精度優先で切っているので、無関係な項目で埋めない
             <div className="border-decor rounded-md border border-dashed px-6 py-12 text-center">
-              <p className="font-display text-lg">該当なし</p>
+              <p className="text-lg font-semibold">該当なし</p>
               <p className="text-muted-foreground mx-auto mt-2 max-w-md text-sm leading-relaxed">
                 最高スコア {state.result.topScore.toFixed(3)} が閾値 0.6 を下回った。
                 該当する判断が記録されていないということで、無関係な項目では埋めない。
@@ -150,15 +160,13 @@ export function SearchView() {
                 {state.result.results.map((r, i) => (
                   <li key={r.unit} className="py-4">
                     <div className="flex items-baseline gap-3">
-                      <span className="tnum font-display text-decor w-8 shrink-0 text-lg">
+                      <span className="tnum text-decor w-8 shrink-0 text-lg font-semibold">
                         {String(i + 1).padStart(2, '0')}
                       </span>
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex flex-wrap items-baseline gap-x-3">
-                          <span className="font-display text-base">{r.label}</span>
-                          <Badge variant="outline" className="font-normal">
-                            {r.source}
-                          </Badge>
+                          <span className="text-base font-semibold">{r.label}</span>
+                          <Tag tone={KIND_TONE[r.source] ?? 'neutral'}>{r.source}</Tag>
                           <span className="tnum text-muted-foreground text-xs">
                             {r.score.toFixed(3)}
                           </span>
@@ -168,8 +176,8 @@ export function SearchView() {
                         )}
                         <p className="text-sm leading-relaxed">{r.content}</p>
                         {r.status && r.status !== '反映済み' && r.status_detail && (
-                          <p className="border-l-decor border-l-2 pl-3 text-xs leading-relaxed">
-                            <span className="font-display">{r.status}</span> {r.status_detail}
+                          <p className="border-l-warn bg-warn-soft/40 rounded-r border-l-2 py-1.5 pr-2 pl-3 text-xs leading-relaxed">
+                            <span className="font-semibold">{r.status}</span> {r.status_detail}
                           </p>
                         )}
                         {r.origins.length > 0 && (
