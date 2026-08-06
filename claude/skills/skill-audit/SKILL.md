@@ -50,7 +50,8 @@ context: fork
 ## フェーズ 1: スキル検出
 
 `$ARGUMENTS` を解析:
-- パス指定 → そのスキルのみレビュー
+- `SKILL.md` 直下を指すパス、またはその 1 つ上のディレクトリ(`<dir>/SKILL.md` が存在する) → そのスキル 1 つだけをレビュー
+- `SKILL.md` を持たないディレクトリ(1 階層下に複数の `*/SKILL.md` がある) → そのディレクトリ配下の全スキルをスキャン(`<dir>/*/SKILL.md`)。`.claude/skills/` 以外の任意のディレクトリでも同じ扱いにする(例: `skill-audit claude/skills/`、`skill-audit claude/scheduled-tasks/`)
 - `--all` → スキャン: `.claude/skills/*/SKILL.md`, `~/.claude/skills/*/SKILL.md`
 - 引数なし → カレントプロジェクトの `.claude/skills/`
 
