@@ -40,6 +40,12 @@ jobs:
       actions: read
     timeout-minutes: 40
     steps:
+      # ローカルの composite action を使う前にチェックアウトが必要。
+      # 手順の中で過去の提案の結末を git 履歴から追うので全部持ってくる。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
       - uses: ./.github/actions/run-routine
         with:
           routine: claude-docs-watch
@@ -62,6 +68,11 @@ jobs:
       actions: read
     timeout-minutes: 50
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: main # watch が main へ push した分を読む
+
       - uses: ./.github/actions/run-routine
         with:
           routine: claude-docs-deep-audit

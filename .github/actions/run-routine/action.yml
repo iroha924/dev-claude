@@ -20,14 +20,11 @@ inputs:
   voyage-api-key:
     required: true
 
+# チェックアウトは呼び出し側のジョブで行う。ローカルの composite action は
+# その action.yml 自体がチェックアウト済みでないと見つからないため、ここには置けない。
 runs:
   using: composite
   steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        # 手順の中で過去の提案の結末を git 履歴から追うので全部持ってくる
-        fetch-depth: 0
-
     # 後段の同期で使う。Claude が bun run check を走らせたいときにも要る
     - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       with:
