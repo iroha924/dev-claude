@@ -1,0 +1,72 @@
+name: 週次の公式情報ウォッチと監査
+
+# claude.ai の cloud Routines でやっていた 2 本を、このリポジトリの中に閉じる。
+# プロンプトが git で版管理され、実行ログが Actions に残り、順序が明示になる。
+#
+# **順序は needs で保証する。** cloud Routines では 8:00 → 9:00 と 1 時間空けることで
+# 「watch が knowledge/ を埋めてから audit が突き合わせる」を担保していた。
+# ここでは audit が watch の完了を待つので、時刻のずれで順序が崩れることがない。
+#
+# **Claude に資格情報を渡さない。** Claude はファイルを編集するだけで、commit / push /
+# PR 作成はワークフローの bash が行う(`claude/rules/ai-agent-security.md` の
+# 「推論する層と資格情報を持つ層を分離する」)。これは安全のためだけでなく、
+# 公式の action が「起動されたブランチ以外へ push しない」「PR は作らない」を
+# システムプロンプトで強制しているため、Claude 側に任せると成立しないからでもある。
+on:
+  schedule:
+    # 日曜 8:00 JST = 土曜 23:00 UTC。GitHub は既定ブランチの定義でしか動かさない。
+    - cron: '0 23 * * 6'
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 片方だけ走らせる
+        type: choice
+        default: both
+        options: [both, watch, audit]
+
+# 走っている回が終わるまで次を待たせる。2 回が同じ帳簿を書くと片方の追記が消える。
+concurrency:
+  group: weekly-docs
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    if: inputs.only != 'audit'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # 帳簿と knowledge/ を main へ、提案はブランチへ
+      pull-requests: write # 提案 PR
+      id-token: write # action の既定の GitHub App 認証に要る(公式ドキュメント)
+      actions: read
+    timeout-minutes: 40
+    steps:
+      - uses: ./.github/actions/run-routine
+        with:
+          routine: claude-docs-watch
+          max-turns: '120'
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          supabase-url: ${{ secrets.SUPABASE_URL }}
+          supabase-secret-key: ${{ secrets.SUPABASE_SECRET_KEY }}
+          voyage-api-key: ${{ secrets.VOYAGE_API_KEY }}
+
+  audit:
+    needs: watch
+    # watch が失敗しても監査は走らせる。突き合わせ対象が 1 週間前の knowledge/ でも成立する。
+    # schedule 実行では inputs.only が空なので、この条件は真になる。
+    if: ${{ always() && inputs.only != 'watch' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+      actions: read
+    timeout-minutes: 50
+    steps:
+      - uses: ./.github/actions/run-routine
+        with:
+          routine: claude-docs-deep-audit
+          max-turns: '150'
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          supabase-url: ${{ secrets.SUPABASE_URL }}
+          supabase-secret-key: ${{ secrets.SUPABASE_SECRET_KEY }}
+          voyage-api-key: ${{ secrets.VOYAGE_API_KEY }}

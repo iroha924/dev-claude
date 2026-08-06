@@ -46,7 +46,7 @@ claude/
 ├── agents/            サブエージェント定義
 ├── hooks/             フック本体（下記「フックを置かない方針」の例外 1 つだけ）
 ├── rules/             常駐ルールと、`paths` で対象ファイルを絞ったルール
-├── scheduled-tasks/   Routine が cloud から読む手順書と帳簿
+├── scheduled-tasks/   週次ルーティンの手順書と帳簿
 └── skills/            スキル
 knowledge/             公式情報ウォッチが蓄積するベストプラクティス集（~/.claude/knowledge へ symlink）
 lib/                   検索ロジック（CLI と Vercel Function で共有）
@@ -62,7 +62,7 @@ web/                   閲覧用の Web アプリ（Vite + React + shadcn）
 | --- | --- |
 | `claude/CLAUDE.md` 他のファイル | 同名の symlink |
 | `claude/agents/` `hooks/` `rules/` | ディレクトリごと symlink |
-| `claude/scheduled-tasks/` | 張らない。Routine が cloud の git checkout からリポジトリ相対で読むので、`~/.claude` 側は経路に入らない |
+| `claude/scheduled-tasks/` | 張らない。GitHub Actions がリポジトリ相対で読むので、`~/.claude` 側は経路に入らない |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>` として**スキル個別に** symlink |
 | `knowledge/`（リポジトリ直下） | `~/.claude/knowledge` として symlink。常駐ロードはされず、必要時に参照される |
 
@@ -95,16 +95,20 @@ web/                   閲覧用の Web アプリ（Vite + React + shadcn）
 git log -S'excludedCommands' -- README.md
 ```
 
-## 公式情報ウォッチ（Routine による自動運用）
+## 公式情報ウォッチ（GitHub Actions による自動運用）
 
-Claude Code on the web の Routine が 2 本、このリポジトリを最新のベストプラクティスに追従させる:
+`.github/workflows/weekly-docs.yml` が週 1 回、このリポジトリを最新のベストプラクティスに追従させる:
 
-| Routine | 実行 | 役割 |
-| --- | --- | --- |
-| `claude-docs-watch` | 毎週日曜 8:00 JST | 公式ドキュメント・ブログ・リリースの新着を検出し、要約・トリアージ。rules/skills/agents に影響する知見は PR で提案 |
-| `claude-docs-deep-audit` | 毎週日曜 9:00 JST | リポジトリ全体を `knowledge/` と突き合わせて監査。陳腐化検出・スコアカード更新・修正 PR |
+| ジョブ | 役割 |
+| --- | --- |
+| `watch` | 公式ドキュメント・ブログ・リリースの新着を検出し、要約・トリアージ。rules/skills/agents に影響する知見は PR で提案 |
+| `audit` | リポジトリ全体を `knowledge/` と突き合わせて監査。陳腐化検出・スコアカード更新・修正 PR |
 
-**2 本を同じ日曜の 8:00 → 9:00 に並べているのは順序のため。** deep-audit は外部を一切取得せず `knowledge/` を読んで突き合わせるだけなので、その `knowledge/` を埋める watch が先に走っていないと、1 週間古い蓄積を監査することになる。片方の時刻を動かすなら、この前後関係を壊さないこと。
+日曜 8:00 JST（土曜 23:00 UTC）に走る。**順序は `needs` で保証している。** audit は外部を一切取得せず `knowledge/` を読んで突き合わせるだけなので、それを埋める watch が先に走らないと 1 週間古い蓄積を監査することになる。cloud Routines 時代は 8:00 → 9:00 と時刻を空けて担保していたが、今は依存関係で明示してあるので時刻のずれで崩れない。
+
+**Claude に資格情報を渡していない。** Claude はファイルを編集するだけで、commit / push / PR 作成はワークフローの bash が行う（`claude/rules/ai-agent-security.md` の「推論する層と資格情報を持つ層を分離する」）。公式の action が「起動されたブランチ以外へ push しない」「PR は作らない」をシステムプロンプトで強制しているため、Claude 側に任せても成立しないという事情も重なる。
+
+手順の実体は `claude/scheduled-tasks/<name>/SKILL.md` の 1 つだけ。ワークフローがそれを `.claude/skills/` へ写して `/<name>` として起動する（公式の「リポジトリのスキルは `.claude/skills/` に置く」に従うため）。`--append-system-prompt` で「commit / push / PR はしない」を伝えているので、手順書の該当節は読み飛ばされる。
 
 手順書は `claude/scheduled-tasks/claude-docs-watch/SKILL.md` と `claude/scheduled-tasks/claude-docs-deep-audit/SKILL.md`。巡回結果・提案 PR の結末・監査スコアの全履歴は `claude/scheduled-tasks/claude-docs-watch/history.json` に追記専用で蓄積される。**ルーティンは帳簿を書くところまでを担い、閲覧用の画面は持たない**（HTML ダッシュボードは 2026-08-06 に廃止した。閲覧は下記の Web アプリが担う）。
 
