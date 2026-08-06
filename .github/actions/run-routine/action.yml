@@ -94,7 +94,6 @@ runs:
           git add -- $LEDGER
           git commit -m "chore(${ROUTINE}): 帳簿と knowledge を更新"
           git push origin HEAD:main
-          echo "ledger_pushed=1" >> "$GITHUB_ENV"
         fi
 
         # 残りがあれば提案として PR にする
@@ -118,7 +117,14 @@ runs:
     - name: knowledge を Supabase へ同期する
       # 上の push は GITHUB_TOKEN 名義なので sync ワークフローが発火しない。
       # ここで直接走らせて投影を合わせる(発火に頼らず、この場で確定させる)。
-      if: env.ledger_pushed == '1'
+      #
+      # **条件を付けない。** 以前は `if: env.ledger_pushed == '1'` で絞っていたが、
+      # 2026-08-06 の監査実行では帳簿を push したのに同期が走らなかった
+      # (DB の最終同期が watch 実行時のまま)。GITHUB_ENV の伝播と「前ステップが
+      # 失敗するとスキップされる」の 2 つが疑わしいが、ログが途中で切れて確定できなかった。
+      # 同期は git から導出する冪等な処理で、変更ゼロなら 0 トークンで終わる。
+      # 条件で絞る利得より、走らない失敗モードを消す方が価値がある。
+      if: always()
       shell: bash
       env:
         SUPABASE_URL: ${{ inputs.supabase-url }}
