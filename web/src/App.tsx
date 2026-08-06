@@ -16,7 +16,7 @@ function Shell() {
 
   if (access === 'signed-out') {
     return (
-      <Centered title="hir4ta developer">
+      <Centered title="hir4ta knowledge">
         <p className="text-muted-foreground mb-6 text-sm leading-relaxed">
           Claude Code 設定の知見と、週次監査の記録。所有者のみが読める。
         </p>
