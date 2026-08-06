@@ -6,8 +6,8 @@
 // `export default function handler(req, res)` は現行の推奨ではない。
 import { createClient } from '@supabase/supabase-js'
 import { z } from 'zod'
-import { decideOwner } from '../lib/authz.ts'
-import { search } from '../lib/search.ts'
+import { decideOwner } from '../lib/authz'
+import { search } from '../lib/search'
 
 const Env = z.object({
   SUPABASE_URL: z.url(),

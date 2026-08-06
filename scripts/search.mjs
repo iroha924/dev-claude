@@ -6,7 +6,7 @@
 // db を作る責任は呼び出し側に置いてある。
 import { createClient } from '@supabase/supabase-js'
 import { z } from 'zod'
-import { MIN_SCORE, search } from '../lib/search.ts'
+import { MIN_SCORE, search } from '../lib/search'
 
 const Env = z.object({
   SUPABASE_URL: z.url(),
