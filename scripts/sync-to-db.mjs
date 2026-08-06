@@ -4,12 +4,16 @@
 //
 // 差分だけ埋め込む: DB にある embed_input と比べて変わったチャンクだけ voyage に投げる。
 // 初回は全件、以降は週次で数件になる。
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { createClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { buildDocChunks, parseDocuments } from './parse-documents.mjs'
 import { buildChunks, parseKnowledge, parseLedgers } from './parse-knowledge.mjs'
 
 const DRY = process.argv.includes('--dry-run')
+const REPO = new URL('..', import.meta.url).pathname
 
 // --- 環境変数は起動時に検証する。実行途中で気付くより早い ---------------------
 const Env = z.object({
@@ -247,6 +251,32 @@ if (stalePaths.length) {
   console.log(`  freshness から ${stalePaths.length} 件を削除`)
 }
 console.log('帳簿: timeline / proposals / scorecards / freshness を upsert')
+
+// 7. claude/ 配下の原文。アプリで木構造をたどって読むためのもので、検索には使わない
+// (検索の対象は documents 側の節)。git が追跡しているものだけを対象にするので、
+// ファイルを追加すれば次の push で自動的に増える。
+const files = execFileSync('git', ['-C', REPO, 'ls-files', 'claude/'], { encoding: 'utf8' })
+  .split('\n')
+  .filter(Boolean)
+  .map((path) => {
+    const content = readFileSync(join(REPO, path), 'utf8')
+    return {
+      path,
+      ext: path.includes('.') ? path.split('.').pop() : '',
+      // 文字数ではなくバイト数。表示で「重いファイル」を見分けるための値
+      bytes: Buffer.byteLength(content, 'utf8'),
+      content,
+    }
+  })
+await run('repo_files upsert', () => db.from('repo_files').upsert(files, { onConflict: 'path' }))
+await deleteStale(
+  'repo_files',
+  'path',
+  files.map((f) => f.path),
+)
+console.log(
+  `repo_files: ${files.length} ファイル (${Math.round(files.reduce((n, f) => n + f.bytes, 0) / 1024)} KB) を upsert`,
+)
 
 const cost = (tokensUsed / 1_000_000) * 0.12 // voyage-4-large は $0.12 / 1M tokens
 console.log(`\nvoyage 消費トークン: ${tokensUsed.toLocaleString()} (約 $${cost.toFixed(4)})`)

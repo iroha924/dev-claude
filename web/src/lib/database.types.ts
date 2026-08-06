@@ -209,6 +209,30 @@ export type Database = {
         }
         Relationships: []
       }
+      repo_files: {
+        Row: {
+          bytes: number
+          content: string
+          ext: string
+          path: string
+          synced_at: string
+        }
+        Insert: {
+          bytes: number
+          content: string
+          ext: string
+          path: string
+          synced_at?: string
+        }
+        Update: {
+          bytes?: number
+          content?: string
+          ext?: string
+          path?: string
+          synced_at?: string
+        }
+        Relationships: []
+      }
       proposals: {
         Row: {
           attempts: number

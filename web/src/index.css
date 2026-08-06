@@ -181,3 +181,17 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* Shiki の二重テーマ。ライトは既定の色、ダークは --shiki-dark 変数へ切り替える
+   (公式の class ベース dark mode の手順)。!important は公式サンプルどおりで、
+   インラインの色指定に勝つために要る。 */
+html.dark .shiki,
+html.dark .shiki span {
+  color: var(--shiki-dark) !important;
+  background-color: var(--shiki-dark-bg) !important;
+}
+
+/* 見出しへのアンカーで飛んだとき、固定ヘッダーに隠れないようにする */
+:is(h1, h2, h3, h4)[id] {
+  scroll-margin-top: 5rem;
+}

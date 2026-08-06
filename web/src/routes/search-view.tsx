@@ -116,13 +116,13 @@ export function SearchView() {
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="判断を引く。文ではなく問いで書く"
+              placeholder="知りたいことを文で書く（例: サブエージェントはいつ使うべきか）"
               className="pl-9"
               autoFocus
             />
           </div>
           <Button type="submit" variant="outline" disabled={state.loading}>
-            引く
+            検索
             <CornerDownLeftIcon className="size-3.5" />
           </Button>
         </div>
@@ -150,7 +150,7 @@ export function SearchView() {
 
       {state.error && (
         <Alert variant="destructive">
-          <AlertTitle>引けなかった</AlertTitle>
+          <AlertTitle>検索できなかった</AlertTitle>
           <AlertDescription>{state.error}</AlertDescription>
         </Alert>
       )}

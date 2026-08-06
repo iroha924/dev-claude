@@ -78,6 +78,7 @@ const router = createBrowserRouter([
         path: 'search',
         lazy: () => import('@/routes/search-view').then((m) => ({ Component: m.SearchView })),
       },
+      { path: 'docs', lazy: () => import('@/routes/docs').then((m) => ({ Component: m.Docs })) },
     ],
   },
 ])

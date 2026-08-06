@@ -1,6 +1,7 @@
-import { LogOutIcon, MoonIcon, SunIcon } from 'lucide-react'
+import { LogOutIcon, MoonIcon, SearchIcon, SunIcon } from 'lucide-react'
 import { Suspense } from 'react'
 import { NavLink, Outlet } from 'react-router'
+import { CommandPalette, openPalette } from '@/components/command-palette'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
@@ -20,6 +21,7 @@ const NAV = [
   { to: '/', label: '監査と巡回' },
   { to: '/knowledge', label: '知見' },
   { to: '/search', label: '検索' },
+  { to: '/docs', label: '開発ドキュメント' },
 ]
 
 export function AppShell({ email, avatar }: { email: string; avatar?: string }) {
@@ -72,6 +74,16 @@ export function AppShell({ email, avatar }: { email: string; avatar?: string }) 
           </nav>
 
           <div className="flex shrink-0 items-center justify-end gap-1">
+            {/* ⌘K の入口。押せることを見せるために形のあるボタンにする */}
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-muted-foreground hidden gap-2 px-2 font-normal sm:flex"
+              onClick={openPalette}
+            >
+              <SearchIcon className="size-3.5" />
+              <kbd className="bg-muted rounded px-1.5 py-0.5 font-mono text-[10px]">⌘K</kbd>
+            </Button>
             <Button
               variant="ghost"
               size="icon"
@@ -110,6 +122,7 @@ export function AppShell({ email, avatar }: { email: string; avatar?: string }) 
           <Outlet />
         </Suspense>
       </main>
+      <CommandPalette />
     </div>
   )
 }
