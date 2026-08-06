@@ -1,5 +1,5 @@
 import rehypeShikiFromHighlighter from '@shikijs/rehype/core'
-import { CheckIcon, CopyIcon } from 'lucide-react'
+import { CheckIcon, ChevronDownIcon, CopyIcon } from 'lucide-react'
 import { use, useState } from 'react'
 import Markdown from 'react-markdown'
 import rehypeSlug from 'rehype-slug'
@@ -16,6 +16,7 @@ import yaml from 'shiki/langs/yaml.mjs'
 import vitesseDark from 'shiki/themes/vitesse-dark.mjs'
 import vitesseLight from 'shiki/themes/vitesse-light.mjs'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { cn } from '@/lib/utils'
 
 // 言語とテーマを名指しで読む。`@shikijs/rehype` の既定入口は全言語(200 以上)の文法を
@@ -49,9 +50,20 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
+// HTML コメントを本文から切り出す。
+//
+// rules には `<!-- 出典（…指示ではない）: … -->` のように、**Claude に指示として
+// 読ませないため**に意図的にコメントへ入れた背景と出典がある。中身は人間には価値が
+// あるので、消さずに本文と分けて出す。地の文に混ぜると「指示ではない」注記が
+// 規範のように読めてしまうので、畳んだ別枠に置く。
+const HTML_COMMENT = /<!--([\s\S]*?)-->/g
+
 export function MarkdownView({ source, className }: { source: string; className?: string }) {
   // React 19 の use()。ハイライタの初期化を待つ間は上位の Suspense が受け持つ。
   const highlighter = use(highlighterPromise)
+
+  const notes = [...source.matchAll(HTML_COMMENT)].map((m) => m[1].trim()).filter(Boolean)
+  const body = source.replace(HTML_COMMENT, '').replace(/\n{3,}/g, '\n\n')
 
   return (
     <div
@@ -113,8 +125,27 @@ export function MarkdownView({ source, className }: { source: string; className?
           },
         }}
       >
-        {source}
+        {body}
       </Markdown>
+
+      {notes.length > 0 && (
+        <Collapsible className="mt-10">
+          <CollapsibleTrigger className="text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-xs">
+            <ChevronDownIcon className="size-3 transition-transform data-[state=open]:rotate-180" />
+            文書内の注記 {notes.length} 件（本文には出ない背景・出典）
+          </CollapsibleTrigger>
+          <CollapsibleContent className="mt-3 space-y-4">
+            {notes.map((n) => (
+              <div
+                key={n.slice(0, 60)}
+                className="border-l-decor text-muted-foreground border-l-2 pl-4 text-xs leading-relaxed whitespace-pre-wrap"
+              >
+                {n}
+              </div>
+            ))}
+          </CollapsibleContent>
+        </Collapsible>
+      )}
     </div>
   )
 }
