@@ -49,33 +49,6 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
-export type Heading = { depth: number; text: string; id: string }
-
-/**
- * 本文中の見出しを拾う。目次を作るために使う。
- * rehype-slug と同じ規則で id を作らないとリンクがずれるので、id はここでは作らず
- * 描画側(rehype-slug)が付けたものと同じ規則を使う。
- */
-export function extractHeadings(md: string): Heading[] {
-  const out: Heading[] = []
-  let inFence = false
-  for (const line of md.split('\n')) {
-    if (line.startsWith('```')) inFence = !inFence
-    if (inFence) continue
-    const m = line.match(/^(#{1,4})\s+(.+)$/)
-    if (!m) continue
-    const text = m[2].replace(/[`*_]/g, '').trim()
-    // github-slugger(rehype-slug の実装)と同じ: 小文字化・記号を落とす・空白をハイフン
-    const id = text
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}\s-]/gu, '')
-      .trim()
-      .replace(/\s+/g, '-')
-    out.push({ depth: m[1].length, text, id })
-  }
-  return out
-}
-
 export function MarkdownView({ source, className }: { source: string; className?: string }) {
   // React 19 の use()。ハイライタの初期化を待つ間は上位の Suspense が受け持つ。
   const highlighter = use(highlighterPromise)

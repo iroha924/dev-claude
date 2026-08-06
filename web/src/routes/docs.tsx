@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { extractHeadings, MarkdownView } from '@/components/markdown'
+import { MarkdownView } from '@/components/markdown'
 import { Tag } from '@/components/status-mark'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -165,10 +165,6 @@ export function Docs() {
     (data ?? []).find((f) => f.path === wanted) ??
     (data ?? []).find((f) => f.path === 'claude/CLAUDE.md') ??
     null
-  const headings = useMemo(
-    () => (current?.ext === 'md' ? extractHeadings(current.content) : []),
-    [current],
-  )
 
   if (loading) return <Skeleton className="h-[70vh]" />
   if (error) {
@@ -246,41 +242,14 @@ export function Docs() {
                 </Tag>
               </header>
 
-              <div className="flex gap-8">
-                <div className="min-w-0 flex-1">
-                  {current.ext === 'md' ? (
-                    <MarkdownView source={current.content} />
-                  ) : (
-                    // md 以外はそのまま。設定ファイルは整形せず原文で見たい
-                    <MarkdownView
-                      source={`\`\`\`${current.ext === 'sh' ? 'bash' : current.ext}\n${current.content}\n\`\`\``}
-                    />
-                  )}
-                </div>
-
-                {headings.length > 2 && (
-                  <nav className="sticky top-20 hidden h-fit w-52 shrink-0 xl:block">
-                    <p className="text-muted-foreground mb-2 text-[11px] font-semibold tracking-wide uppercase">
-                      この文書の見出し
-                    </p>
-                    <ul className="space-y-1.5 border-l">
-                      {headings
-                        .filter((h) => h.depth <= 3)
-                        .map((h) => (
-                          <li key={`${h.depth}-${h.id}`}>
-                            <a
-                              href={`#${h.id}`}
-                              className="hover:text-accent-strong text-muted-foreground -ml-px block truncate border-l-2 border-transparent pl-3 text-xs hover:border-l-accent-strong"
-                              style={{ paddingLeft: `${(h.depth - 1) * 0.625 + 0.75}rem` }}
-                            >
-                              {h.text}
-                            </a>
-                          </li>
-                        ))}
-                    </ul>
-                  </nav>
-                )}
-              </div>
+              {current.ext === 'md' ? (
+                <MarkdownView source={current.content} />
+              ) : (
+                // md 以外はそのまま。設定ファイルは整形せず原文で見たい
+                <MarkdownView
+                  source={`\`\`\`${current.ext === 'sh' ? 'bash' : current.ext}\n${current.content}\n\`\`\``}
+                />
+              )}
             </article>
           ) : (
             <p className="text-muted-foreground text-sm">左からファイルを選ぶ。</p>
