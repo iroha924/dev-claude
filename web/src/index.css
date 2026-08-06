@@ -166,6 +166,16 @@
     @apply bg-background text-foreground font-sans;
     font-feature-settings: 'palt' 1;
   }
+  /* Tailwind 4 は v3 にあった `button { cursor: pointer }` を落とし、ブラウザ既定の
+     default に戻した。押せるものが押せるように見えないので入れ直す。 */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  a[href],
+  summary,
+  label[for] {
+    cursor: pointer;
+  }
+
   /* 数字は桁を揃える。件数とスコアが縦に並ぶ画面なので効く */
   .tnum {
     font-variant-numeric: tabular-nums;

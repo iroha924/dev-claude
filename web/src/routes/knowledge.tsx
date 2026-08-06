@@ -120,7 +120,7 @@ export function Knowledge() {
           <div className="space-y-1.5">
             <Label className="text-muted-foreground text-xs">並び</Label>
             <Select value={sort} onValueChange={(v) => setSort(v as 'added' | 'title')}>
-              <SelectTrigger className="w-32">
+              <SelectTrigger className="w-44">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

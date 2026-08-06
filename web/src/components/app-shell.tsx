@@ -31,10 +31,19 @@ export function AppShell({ email, avatar }: { email: string; avatar?: string }) 
           現在地は色と下線で示す(参考 HTML の tabbar と同じ扱い)。 */}
       <header className="bg-background/95 sticky top-0 z-20 border-b backdrop-blur">
         <div className="mx-auto flex h-14 max-w-container items-center gap-4 px-4 sm:px-6">
-          <NavLink to="/" className="shrink-0 leading-tight">
-            <span className="block text-sm font-semibold tracking-tight">hir4ta developer</span>
-            <span className="text-muted-foreground hidden text-[11px] sm:block">
-              Claude Code 設定の記録
+          <NavLink to="/" className="flex shrink-0 items-center gap-2.5 leading-tight">
+            {/* ブランドマーク。ライトは塗り、ダークはクリームの輪郭(public/brand/) */}
+            <img src="/brand/svg/iroha-mark.svg" alt="" className="size-7 dark:hidden" />
+            <img
+              src="/brand/svg/iroha-mark-cream.svg"
+              alt=""
+              className="hidden size-7 dark:block"
+            />
+            <span>
+              <span className="block text-sm font-semibold tracking-tight">hir4ta developer</span>
+              <span className="text-muted-foreground hidden text-[11px] sm:block">
+                Claude Code 設定の記録
+              </span>
             </span>
           </NavLink>
 
