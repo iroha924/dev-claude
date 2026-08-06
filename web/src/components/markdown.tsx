@@ -94,14 +94,16 @@ export function MarkdownView({ source, className }: { source: string; className?
           ],
         ]}
         components={{
-          // pre をラップして写しボタンを載せる
-          pre({ children, ...props }) {
+          // pre をラップして写しボタンを載せる。
+          // node は react-markdown が渡す構文木で DOM 属性ではない。{...props} に
+          // 混ぜたままだと node="[object Object]" として出力される。
+          pre({ children, node: _node, ...props }) {
             const text = codeTextOf(children)
             return (
-              <div className="group relative">
+              <div className="group relative min-w-0 max-w-full">
                 <pre
                   {...props}
-                  className="overflow-x-auto rounded-md border p-4 text-[0.8125rem] leading-relaxed"
+                  className="max-w-full overflow-x-auto rounded-md border p-4 text-[0.8125rem] leading-relaxed"
                 >
                   {children}
                 </pre>

@@ -236,9 +236,11 @@ export function Docs() {
         <ResizableHandle withHandle className="mx-3 hidden lg:flex" />
 
         <ResizablePanel defaultSize="76%">
-          {/* 本文だけがスクロールする。min-w-0 が無いと、長いコード行が
-              パネルを押し広げてしまい pre の overflow-x-auto が効かない。 */}
-          <div className="h-full min-w-0 overflow-y-auto pr-1">
+          {/* 本文だけがスクロールする。min-w-0 が無いと長いコード行がパネルを押し広げ、
+              pre の overflow-x-auto より先にレイアウトが横へ伸びる。
+              overflow-x-hidden も要る: 何かが溢れたときにページ全体を横スクロール
+              させず、この面で止める。横に流れるのはコードブロックの中だけにする。 */}
+          <div className="h-full min-w-0 overflow-x-hidden overflow-y-auto pr-1">
             {current ? (
               <article className="min-w-0">
                 <header className="mb-6 hidden items-baseline gap-3 border-b pb-3 lg:flex">
