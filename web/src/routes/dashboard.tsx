@@ -1,4 +1,5 @@
-import { ChevronDownIcon, ExternalLinkIcon, TriangleAlertIcon } from 'lucide-react'
+import { ClockCounterClockwise, GitPullRequest, ShieldCheck, Warning } from '@phosphor-icons/react'
+import { ChevronDownIcon, ExternalLinkIcon } from 'lucide-react'
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
 import { Page } from '@/components/page'
 import { AdoptionLedger, Tag, type Tone } from '@/components/status-mark'
@@ -99,7 +100,7 @@ export function Dashboard() {
     <Page className="space-y-8">
       {stale.length > 0 && (
         <Alert className="border-warn/40 bg-warn-soft">
-          <TriangleAlertIcon className="text-warn" />
+          <Warning className="text-warn size-5" weight="duotone" />
           <AlertTitle>
             {stale.length} 件が {STALE_DAYS} 日以上照合されていない
           </AlertTitle>
@@ -155,14 +156,17 @@ export function Dashboard() {
       <Tabs defaultValue="proposals">
         <TabsList>
           <TabsTrigger value="proposals" className="gap-1.5">
+            <GitPullRequest className="size-4" weight="duotone" />
             提案の行き先
             <Tag tone={openProposals.length ? 'warn' : 'neutral'}>{openProposals.length}</Tag>
           </TabsTrigger>
           <TabsTrigger value="timeline" className="gap-1.5">
+            <ClockCounterClockwise className="size-4" weight="duotone" />
             巡回の履歴
             <Tag tone="neutral">{data.timeline.length}</Tag>
           </TabsTrigger>
           <TabsTrigger value="freshness" className="gap-1.5">
+            <ShieldCheck className="size-4" weight="duotone" />
             監査の鮮度
             <Tag tone={stale.length ? 'warn' : 'ok'}>{stale.length || data.freshness.length}</Tag>
           </TabsTrigger>

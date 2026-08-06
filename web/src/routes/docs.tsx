@@ -1,11 +1,14 @@
 import {
-  ChevronRightIcon,
-  FileCodeIcon,
-  FileJsonIcon,
-  FileTextIcon,
-  PanelLeftIcon,
-  TerminalIcon,
-} from 'lucide-react'
+  FileCode,
+  FileJs,
+  FileMd,
+  FileText,
+  Folder,
+  FolderOpen,
+  type Icon,
+  TerminalWindow,
+} from '@phosphor-icons/react'
+import { ChevronRightIcon, PanelLeftIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { MarkdownView } from '@/components/markdown'
@@ -66,18 +69,19 @@ function buildTree(files: FileRow[]): Node[] {
   return sort(root)
 }
 
-const ICON: Record<string, typeof FileTextIcon> = {
-  md: FileTextIcon,
-  json: FileJsonIcon,
-  sh: TerminalIcon,
-  mjs: FileCodeIcon,
+// 拡張子ごとに形と色を変える。ツリーで「何のファイルか」を読まずに見分けるため。
+// duotone にしているのは、選択中の項目(accent-soft の地)に埋もれず、かつ
+// 罫線より前に出すぎないため。
+const ICON: Record<string, { icon: Icon; tone: string }> = {
+  md: { icon: FileMd, tone: 'text-accent-strong' },
+  json: { icon: FileCode, tone: 'text-warn' },
+  sh: { icon: TerminalWindow, tone: 'text-ok' },
+  mjs: { icon: FileJs, tone: 'text-ok' },
 }
 
 function FileIcon({ ext }: { ext: string }) {
-  const I = ICON[ext] ?? FileTextIcon
-  const tone =
-    ext === 'json' ? 'text-warn' : ext === 'sh' || ext === 'mjs' ? 'text-ok' : 'text-decor'
-  return <I className={cn('size-3.5 shrink-0', tone)} />
+  const { icon: I, tone } = ICON[ext] ?? { icon: FileText, tone: 'text-decor' }
+  return <I className={cn('size-4 shrink-0', tone)} weight="duotone" />
 }
 
 function Tree({
@@ -109,10 +113,15 @@ function Tree({
             >
               <ChevronRightIcon
                 className={cn(
-                  'size-3.5 shrink-0 transition-transform',
+                  'text-decor size-3 shrink-0 transition-transform',
                   open.has(n.path) && 'rotate-90',
                 )}
               />
+              {open.has(n.path) ? (
+                <FolderOpen className="text-accent-strong size-4 shrink-0" weight="duotone" />
+              ) : (
+                <Folder className="text-muted-foreground size-4 shrink-0" weight="duotone" />
+              )}
               <span className="truncate font-medium">{n.name}</span>
             </button>
             {open.has(n.path) && (

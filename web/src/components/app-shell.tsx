@@ -1,3 +1,4 @@
+import { BookOpen, ChartLine, MagnifyingGlass, TreeStructure } from '@phosphor-icons/react'
 import { LogOutIcon, MoonIcon, SearchIcon, SunIcon } from 'lucide-react'
 import { Suspense } from 'react'
 import { NavLink, Outlet } from 'react-router'
@@ -17,11 +18,13 @@ import { signOut } from '@/hooks/use-session'
 import { useTheme } from '@/hooks/use-theme'
 import { cn } from '@/lib/utils'
 
+// アイコンは意味を運ぶものだけ置く。現在地は fill、それ以外は duotone で、
+// 「淡い地 + 濃い文字」と同じ強弱の付け方に揃えている(装飾のために足さない)。
 const NAV = [
-  { to: '/', label: '監査と巡回' },
-  { to: '/knowledge', label: '知見' },
-  { to: '/search', label: '検索' },
-  { to: '/docs', label: '開発ドキュメント' },
+  { to: '/', label: '監査と巡回', icon: ChartLine },
+  { to: '/knowledge', label: '知見', icon: BookOpen },
+  { to: '/search', label: '検索', icon: MagnifyingGlass },
+  { to: '/docs', label: '開発ドキュメント', icon: TreeStructure },
 ]
 
 export function AppShell({ email, avatar }: { email: string; avatar?: string }) {
@@ -63,14 +66,19 @@ export function AppShell({ email, avatar }: { email: string; avatar?: string }) 
                 end={n.to === '/'}
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center border-b-2 px-3 text-sm whitespace-nowrap transition-colors',
+                    'flex items-center gap-1.5 border-b-2 px-3 text-sm whitespace-nowrap transition-colors',
                     isActive
                       ? 'border-b-accent-strong text-accent-strong font-semibold'
                       : 'text-muted-foreground hover:text-foreground border-b-transparent',
                   )
                 }
               >
-                {n.label}
+                {({ isActive }) => (
+                  <>
+                    <n.icon className="size-4 shrink-0" weight={isActive ? 'fill' : 'duotone'} />
+                    {n.label}
+                  </>
+                )}
               </NavLink>
             ))}
           </nav>
