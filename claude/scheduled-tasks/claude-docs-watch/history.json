@@ -774,6 +774,26 @@
         "knowledge/ の適用状況を多数更新(検討中 → 反映済み/見送りへの決着、think-before-coding.md への新規反映、effort 撤回事実の追記等)。詳細は knowledge/ 各ファイルの status_detail を参照",
         "この提案は元は自動化フローの不具合(PR 作成ステップが失敗しブランチのみ孤立)で PR 化されなかった。同日中に action.yml の該当不具合は利用者が直接修正し、残りの findings はこの日のうちに別セッションで再適用したため、branch/pr_url は空のまま date のみ history に残す(リジェクト記憶ではなく完了記録)"
       ]
+    },
+    {
+      "date": "2026-08-06",
+      "title": "週次ディープ監査 2026-08-06(4回目): 帳簿と実体の乖離を修正し、settings/rules/skills の実在する欠陥を直す",
+      "status": "planned",
+      "branch": "",
+      "pr_url": "",
+      "attempts": 0,
+      "source_url": "",
+      "findings": [
+        "[MEDIUM] claude/settings.json の permissions.deny が秘密ファイル系(**/.env, **/*.pem, **/id_rsa* 等)をカレントディレクトリ配下しか保護しないパターンだった。公式ドキュメント(code.claude.com/docs/en/permissions)で `Read(**/.env)` は `.env in a parent directory or another project` を保護しないと確認し、`//**/` で filesystem root にアンカーし直した",
+        "[HIGH] claude/rules/ai-agent-security.md「5. 権限設定の限界を理解する」が『permissions.deny の Read(...) は Bash 経由の読み取りを塞がない』と書いていたが、公式ドキュメントの現行記載(Read/Edit deny rules apply to ... cat, head, tail, and sed)と食い違っていたため訂正した。任意のサブプロセス(python/node 等)には及ばない旨を残した",
+        "[LOW] 同ファイルの paths frontmatter に `**/*.tf` があったが本文に Terraform 固有の指示が無く、発火しても対応する内容が無かった。YAGNI に従い削除",
+        "[MEDIUM] claude/scheduled-tasks/claude-docs-deep-audit/SKILL.md 手順 1 が『action.yml は監査スキル 6 種をコピーしない』と書いていたが、2026-08-06 の action.yml 修正(aaa4049)で実際にはコピーされるようになっていた(.claude/skills/ 配下に実在を確認)。ただし Skill ツールでの呼び出しは今回も keybindings-help 等の無害なスキルを含め全て失敗した(action.yml の --allowedTools に Skill が無いことが有力な説明、未確定)。事実関係を訂正した",
+        "[MEDIUM] claude/skills/docs-review/evaluation-criteria.md の B2「網羅性」チェックリストと C5「用語の一貫性」表が、過去の別プロジェクト(ニーズ/ネタ管理 SaaS)のドメイン語彙・feature 名を固定チェックリストとして残しており、ファイル自身の『汎用プロトコル』という説明と矛盾していた。対象プロジェクトから動的に抽出する手順へ書き換えた",
+        "[HIGH] claude/skills/skill-audit/SKILL.md のフェーズ1が、deep-audit 自身が使う呼び出し方(`skill-audit claude/skills/` のような、SKILL.md を持たず複数スキルのサブディレクトリを含むディレクトリの指定)を定義していなかった。ディレクトリ配下の全スキルをスキャンするケースを追加した",
+        "[MEDIUM] claude/rules/think-before-coding.md「混乱時の停止」に、knowledge/prompting.md が『反映済み』と主張していた『質問は一度に一つずつ・回答で設計が変わるものを優先・参照実装を求める』の 3 原則が実際には追記されていなかった(帳簿と実体の乖離の一例)。今回実際に追記した",
+        "[CRITICAL・見送りではなく事実として記録] 直前の同日(2026-08-06)のスコアカード・proposals エントリが『main へ適用済み』と記録した上記の修正は、実行時に自動化フローの PR 作成ステップが失敗し、Claude セッションのファイル編集がコミットされないまま帳簿だけが確定するという失敗モードにより、実際には未適用だった。settings.json の curl ドメイン制限(直前エントリが『適用済み』としていたもの)は改めて検討し、README の既存リスク受容方針と整合するため見送りとした",
+        "knowledge/ の freshness.json を今回の再検証結果で更新し、`_unverified_note` を解消して `_integrity_note` に置き換えた(帳簿と実体の乖離の経緯を記録)"
+      ]
     }
   ],
   "scorecards": [
@@ -871,6 +891,25 @@
         "ai-agent-security.md の「Read deny は Bash 経由の cat/head/tail/sed を塞がない」という記述が公式仕様の現行記載と食い違っていたため訂正"
       ],
       "note": "3 回目の週次ディープ監査。method を area-avg-v2 から area-avg-v3(領域スコア式に CRITICAL 項 `-20/件` を追加)に変更したため prev_score は null — 過去の v2 スコアとは比較不能。指摘の内訳: CRITICAL 2 / HIGH 5 / MEDIUM 4 / LOW 26(open_findings 37 はこの合計)。領域別内訳: rules+CLAUDE.md C0/H0/M3/L7、settings C1/H1/M0/L2、agents+scheduled-tasks+knowledge C1/H0/M1/L9、skills C0/H4/M0/L8。監査スキル 6 種はいずれも Skill ツールから呼べず(claude/skills/ の監査スキル群は .github/actions/run-routine/action.yml がコピーしないため CI 環境に一切存在しない。この事実は今回 skill-audit の手動監査で初めて明文化した)、各 SKILL.md のチェックリストを 9 体の並列 subagent で手動適用した。ナレッジ突き合わせでは「検討中」11 件のうち 5 件を反映済みへ、3 件を見送りへ決着させ、`prompting.md`「未知を潰す」の内容を think-before-coding.md へ実際に反映した(3 週ルールの対象はまだ無いが、価値がある項目は都度決着させる方針で全件を再判断)。陳腐化スキャン: モデル名残存なし、参照元のない死んだファイルなし(2026-08-05 の是正が維持されている)、リンクチェックは 8 件サンプルで前回 403 だった developers.google.com / dora.dev / diataxis.fr / writethedocs.org が今回 200 で到達できた(プロキシの遮断対象が変動しており、次回「既知のブロック済みドメイン」を鵜呑みにしないこと)。freshness.json: claude/skills/docs-review/evaluation-criteria.md(685 行)が 2026-07-28 から 2 回連続で本文未読のまま(次回最優先)。それ以外の claude/** 全ファイル・README.md・install.sh・claude/statusline.sh を今回すべて検証し日付を更新した(README.md・install.sh・statusline.sh は初検証)。修正は knowledge/ と freshness.json を除き PR 経由(rules 2 件・settings.json 2 件・action.yml 1 件・scheduled-tasks SKILL.md 2 件・skill-audit/SKILL.md 1 件)。"
+    },
+    {
+      "date": "2026-08-06",
+      "method": "area-avg-v3",
+      "score": 91,
+      "prev_score": 80,
+      "open_findings": 8,
+      "area_scores": {
+        "rules+CLAUDE.md": 94.0,
+        "settings": 98.5,
+        "agents+scheduled-tasks+knowledge": 78.5,
+        "skills": 94.5
+      },
+      "highlights": [
+        "直前(同日)のスコアカード・proposals が「main へ適用済み」と記録した修正の大半が実際には未コミットだった(PR 作成失敗で編集が失われ、帳簿だけ先に確定)。settings.json の deny anchoring・ai-agent-security.md の記述訂正・evaluation-criteria.md の書き換え等を本セッションで実際に適用",
+        "claude/settings.json の秘密ファイル系 Read deny(**/.env 等)がカレントディレクトリ配下しか保護しない構文だったため、公式ドキュメントで確認のうえ //**/ で filesystem root にアンカーし直した",
+        "skill-audit/SKILL.md の Phase 1 が、deep-audit 自身の呼び出し方(`skill-audit claude/skills/` のような複数スキルを含むディレクトリ指定)を定義しておらず、静かに未定義動作になっていた"
+      ],
+      "note": "4 回目の週次ディープ監査。直前の同日 2026-08-06 エントリ(score 80)は実行時に自動化フロー(PR 作成ステップ)が失敗し、Claude セッションが行ったファイル編集がコミットされないまま history.json/freshness.json の帳簿コミットだけが先に確定するという失敗モードを踏んでいた。本セッションはその帳簿の記述(「main へ適用済み」「今回のセッションで再適用」)を実ファイルと突き合わせて検証し、大半が未適用のままだったことを確認した(action.yml の LEDGER 修正と curl 削除記述など、人間が同日に直接コミットした 2 件〔aaa4049・aaca22d〕だけが実在)。指摘の内訳: CRITICAL 1(帳簿と実体の乖離そのもの)/ HIGH 2(ai-agent-security.md の Read deny 記述が公式仕様と食い違っていた、skill-audit の Phase 1 がディレクトリ指定を未定義のまま放置)/ MEDIUM 4(settings.json の deny anchoring、claude-docs-deep-audit/SKILL.md 手順 1 のスキルコピー記述が 2026-08-06 の action.yml 修正で古くなっていた、evaluation-criteria.md の B2/C5 が別プロジェクトのドメイン語彙を固定チェックリストとして残していた、think-before-coding.md への『未知を潰す』原則の反映漏れ)/ LOW 1(ai-agent-security.md の paths に本文と対応しない **/*.tf が残っていた)。settings.json の curl ドメイン制限(直前エントリが CRITICAL として『適用済み』と誤記録していたもの)は改めて検討し、README「Bash のサンドボックス(廃止)」が既に受容している脅威モデルと整合すること、リンクチェックという正当な用途を壊すことから、今回は見送りと判断した(直前エントリの当該記述は誤りとして扱う)。領域別内訳: rules+CLAUDE.md H1/M1/L1、settings M1、agents+scheduled-tasks+knowledge C1/M1、skills H1/M1。過去の scorecard/proposals エントリは追記専用のため書き換えていない — 本エントリが訂正記録を兼ねる。リンクチェック 8 件サンプルは全件 200。モデル名の残存なし。参照元のない死んだファイルなし。"
     }
   ]
 }
