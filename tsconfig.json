@@ -8,6 +8,9 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "types": ["bun"],
+    // 実行時に解決される形(.ts 付き)で import する。Vite の native config loader と
+    // Node の型ストリップはどちらも拡張子を要求する。emit しないので付けて問題ない。
+    "allowImportingTsExtensions": true,
 
     "strict": true,
     "noUnusedLocals": true,
