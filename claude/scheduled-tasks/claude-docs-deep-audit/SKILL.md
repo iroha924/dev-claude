@@ -37,7 +37,7 @@ description: 週次ディープ監査。rules/skills/agents/CLAUDE.md 全体を 
 - `agents-audit claude/agents/`
 - `hooks-audit claude/settings.json`(`hooks` セクションのみが対象。`claude/hooks/` 配下の本体スクリプトは hooks-audit のスコープ外なので、別途 Read で直接レビューする。フック廃止時代にこの一覧から外れており、2026-08-05 に `SessionStart` を 1 つ置いた後も戻っていなかった。フックは 1 つでも設定を誤ると静かに失敗するので外さない)
 
-スキルが直接呼べない環境なら、各 SKILL.md を読んでチェックリストを自分で適用する。**この GitHub Actions 実行では、この経路が実質的に唯一の経路である**: `.github/actions/run-routine/action.yml` は `claude/scheduled-tasks/<routine>/SKILL.md`(このルーティン自身)だけを `.claude/skills/` へコピーし、`claude/skills/` 配下の監査スキル 6 種はコピーしない。上の明示パス指定は、`install.sh` 実行済みのローカル環境でこの手順を人が対話的に流す場合のために正しくしておく。
+スキルが直接呼べない環境なら、各 SKILL.md を読んでチェックリストを自分で適用する。**この GitHub Actions 実行では、この経路が実質的に唯一の経路である。** ただし理由は「スキルがコピーされないから」ではない — `.github/actions/run-routine/action.yml` は 2026-08-06 以降 `claude/skills/` 配下の監査スキル 6 種も `.claude/skills/` へコピーしており(`.claude/skills/<name>/SKILL.md` として実在することは `ls` で確認できる)、`Skill` ツールの一覧にも名前が出る。それでも `Skill({skill: "rules-audit", ...})` を実行すると、監査対象外の無害なスキル(`keybindings-help` 等)を含め毎回同一の汎用エラーで即座に失敗する(2026-08-06 実測、3 件試行)。最有力の説明は `action.yml` が `claude_code_action` に渡す `claude_args` の `--allowedTools` リスト(`Read,Write,Edit,Glob,Grep,Bash,WebFetch,WebSearch,TodoWrite`)に `Skill` が含まれておらず、この無人実行では非許可ツールの呼び出しが承認者不在のまま拒否されることだが、確定はしていない(推測)。上の明示パス指定は、`install.sh` 実行済みのローカル環境でこの手順を人が対話的に流す場合のために正しくしておく。
 
 **この手順が依存している制約**: 上記の監査スキルには `disable-model-invocation: true` を付けてはいけない。このフラグは Claude からスキルを不可視にするため、付けるとこのルーティンが監査スキルを呼び出せなくなり、**構造監査が丸ごと空振りする**(しかもエラーにならず、静かに指摘ゼロになる)。「監査スキルは手動で叩くものだから」という理由で付けたくなるが、ここが唯一の自動呼び出し元である。同じ理由で `paths` フロントマターも付けない(自動ロードの条件が絞られ、対象ファイルを開いていない状態で呼べるか公式仕様では確定できない)。
 
