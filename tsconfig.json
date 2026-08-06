@@ -1,0 +1,23 @@
+{
+  // api/ と lib/ を型検査する(web/ は web/tsconfig.json が見る)。
+  // ここが無いと Vercel Function の型が誰にも検査されない — Vercel は変換するだけで
+  // 型を見ないので、壊れていても deploy が通ってしまう。
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["bun"],
+
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["api", "lib"]
+}

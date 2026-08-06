@@ -13,7 +13,7 @@ const DRY = process.argv.includes('--dry-run')
 
 // --- 環境変数は起動時に検証する。実行途中で気付くより早い ---------------------
 const Env = z.object({
-  SUPABASE_URL: z.string().url(),
+  SUPABASE_URL: z.url(),
   SUPABASE_SECRET_KEY: z.string().min(20),
   VOYAGE_API_KEY: z.string().min(20),
 })

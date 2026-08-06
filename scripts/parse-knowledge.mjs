@@ -26,7 +26,7 @@ export const KnowledgeItem = z.object({
   unverified_note: z.string().nullable(),
   source_raw: z.string().min(1),
   source_title: z.string().nullable(),
-  source_url: z.string().url().nullable(),
+  source_url: z.url().nullable(),
   source_date: ymd.nullable(),
   source_date_kind: z.enum(['published', 'retrieved']).nullable(),
   body: z.string().min(1),
