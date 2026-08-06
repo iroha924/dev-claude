@@ -13,7 +13,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Progress } from '@/components/ui/progress'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -135,7 +135,15 @@ export function Dashboard() {
           >
             <LineChart data={data.scorecards} margin={{ left: 4, right: 12, top: 8 }}>
               <CartesianGrid vertical={false} strokeDasharray="2 4" />
-              <XAxis dataKey="scored_on" tickLine={false} axisLine={false} fontSize={11} />
+              {/* 年は 1 本の折れ線の中で変わらないので落とす。狭い画面で目盛りが
+                  間引かれて日付が読めなくなるのを避ける */}
+              <XAxis
+                dataKey="scored_on"
+                tickFormatter={(v: string) => v.slice(5)}
+                tickLine={false}
+                axisLine={false}
+                fontSize={11}
+              />
               <YAxis domain={[0, 100]} tickLine={false} axisLine={false} width={28} fontSize={11} />
               <ChartTooltip content={<ChartTooltipContent />} />
               <Line
@@ -154,20 +162,26 @@ export function Dashboard() {
           「今どれを見ているか」が分からなくなる。件数はタブに出して、
           開かなくても「見るべきものがあるか」が分かるようにする。 */}
       <Tabs defaultValue="proposals">
-        <TabsList>
+        {/* 狭い画面では 3 等分の帯にする。inline-flex のまま置くと 650px 必要で
+            右 2 つが画面外に出る(390px で実測)。ラベルは縮めるのではなく、
+            タブとして読める最短形を別に持つ。 */}
+        <TabsList className="grid w-full grid-cols-3 sm:inline-flex sm:w-fit">
           <TabsTrigger value="proposals" className="gap-1.5">
             <GitPullRequest className="size-4" weight="duotone" />
-            提案の行き先
+            <span className="sm:hidden">提案</span>
+            <span className="hidden sm:inline">提案の行き先</span>
             <Tag tone={openProposals.length ? 'warn' : 'neutral'}>{openProposals.length}</Tag>
           </TabsTrigger>
           <TabsTrigger value="timeline" className="gap-1.5">
             <ClockCounterClockwise className="size-4" weight="duotone" />
-            巡回の履歴
+            <span className="sm:hidden">履歴</span>
+            <span className="hidden sm:inline">巡回の履歴</span>
             <Tag tone="neutral">{data.timeline.length}</Tag>
           </TabsTrigger>
           <TabsTrigger value="freshness" className="gap-1.5">
             <ShieldCheck className="size-4" weight="duotone" />
-            監査の鮮度
+            <span className="sm:hidden">鮮度</span>
+            <span className="hidden sm:inline">監査の鮮度</span>
             <Tag tone={stale.length ? 'warn' : 'ok'}>{stale.length || data.freshness.length}</Tag>
           </TabsTrigger>
         </TabsList>
@@ -181,43 +195,56 @@ export function Dashboard() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {/* table-fixed にすると列幅が中身に引っ張られない。タイトルは残り幅で省略する */}
+              {/* table-fixed にすると列幅が中身に引っ張られない。タイトルは残り幅で省略する。
+                  狭い画面では起票日と状態の列を落とし、タイトルの下へ畳む —
+                  390px だと固定幅 264px を引いてタイトルに 94px しか残らない(実測)。 */}
               <Table className="table-fixed">
-                <TableHeader>
+                {/* 狭い画面では列が「タイトル」1 本になるので、見出し行は要らない */}
+                <TableHeader className="hidden sm:table-header-group">
                   <TableRow>
-                    <TableHead className="w-24">起票日</TableHead>
+                    <TableHead className="hidden w-24 sm:table-cell">起票日</TableHead>
                     <TableHead>タイトル</TableHead>
-                    <TableHead className="w-32">状態</TableHead>
+                    <TableHead className="hidden w-32 sm:table-cell">状態</TableHead>
                     <TableHead className="w-10" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {data.proposals.map((p) => (
                     <TableRow key={p.id}>
-                      <TableCell className="tnum text-muted-foreground align-top text-xs">
+                      <TableCell className="tnum text-muted-foreground hidden align-top text-xs sm:table-cell">
                         {p.proposed_on}
                       </TableCell>
-                      <TableCell className="align-top">
-                        <p className="truncate text-sm" title={p.title}>
+                      {/* TableCell の既定は whitespace-nowrap。狭い画面では折り返させないと
+                          タイトルが隣の列へはみ出して切れる */}
+                      <TableCell className="align-top whitespace-normal sm:whitespace-nowrap">
+                        <p className="text-sm leading-snug sm:truncate" title={p.title}>
                           {p.title}
                         </p>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
+                          <span className="tnum text-muted-foreground text-xs">
+                            {p.proposed_on}
+                          </span>
+                          <Tag tone={PROPOSAL[p.status].tone}>{PROPOSAL[p.status].label}</Tag>
+                        </div>
                         {p.reason && (
-                          <HoverCard>
-                            <HoverCardTrigger asChild>
+                          // hover ではなく click で開く。タッチ端末に hover は無く、
+                          // HoverCard だと理由がスマホから読めなくなる。
+                          <Popover>
+                            <PopoverTrigger asChild>
                               <button
                                 type="button"
-                                className="text-accent-strong mt-1 text-xs underline underline-offset-2"
+                                className="text-accent-strong mt-1.5 text-xs underline underline-offset-2"
                               >
                                 理由を見る
                               </button>
-                            </HoverCardTrigger>
-                            <HoverCardContent className="w-80 text-xs leading-relaxed">
+                            </PopoverTrigger>
+                            <PopoverContent className="w-72 text-xs leading-relaxed sm:w-80">
                               {p.reason}
-                            </HoverCardContent>
-                          </HoverCard>
+                            </PopoverContent>
+                          </Popover>
                         )}
                       </TableCell>
-                      <TableCell className="align-top">
+                      <TableCell className="hidden align-top sm:table-cell">
                         <Tag tone={PROPOSAL[p.status].tone}>{PROPOSAL[p.status].label}</Tag>
                       </TableCell>
                       <TableCell className="align-top">
@@ -226,7 +253,7 @@ export function Dashboard() {
                             href={p.pr_url}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-muted-foreground hover:text-accent-strong"
+                            className="text-muted-foreground hover:text-accent-strong inline-flex size-8 items-center justify-center"
                             aria-label="PR を開く"
                           >
                             <ExternalLinkIcon className="size-3.5" />
@@ -264,12 +291,12 @@ export function Dashboard() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <ScrollArea className="h-96">
+              <ScrollArea className="h-80 sm:h-96">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>対象</TableHead>
-                      <TableHead className="w-28">最終照合</TableHead>
+                      <TableHead className="hidden w-28 sm:table-cell">最終照合</TableHead>
                       <TableHead className="w-20 text-right">経過</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -279,11 +306,19 @@ export function Dashboard() {
                       const old = d === null || d > STALE_DAYS
                       return (
                         <TableRow key={f.path}>
-                          <TableCell className="font-mono text-xs">{f.path}</TableCell>
-                          <TableCell className="tnum text-xs">
+                          {/* whitespace-normal を当てないと折り返しが起きず(既定は nowrap)、
+                              表が画面より広くなって右の「経過」列が見えなくなる。
+                              break-all ではなく break-words にするのは、`-` の後で
+                              割れてほしいから(break-all は語の途中で切る)。
+                              狭い画面では最終照合日を出さない — 「経過」が同じことを
+                              言っていて、1 行増やすと見える件数が半分になる。 */}
+                          <TableCell className="align-top font-mono text-xs break-words whitespace-normal">
+                            {f.path}
+                          </TableCell>
+                          <TableCell className="tnum hidden align-top text-xs sm:table-cell">
                             {f.verified_on ?? '未照合'}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="align-top text-right">
                             {old ? (
                               <Tag tone="warn">{d === null ? '未照合' : `${d}日`}</Tag>
                             ) : (

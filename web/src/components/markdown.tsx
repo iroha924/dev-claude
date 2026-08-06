@@ -37,7 +37,8 @@ function CopyButton({ text }: { text: string }) {
     <Button
       variant="ghost"
       size="icon"
-      className="absolute top-2 right-2 size-7 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+      // タッチ端末に hover は無い。lg 未満では常に見せる(隠すと押せなくなる)
+      className="absolute top-2 right-2 size-7 transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
       aria-label="コードを写す"
       onClick={() => {
         void navigator.clipboard.writeText(text).then(() => {
@@ -87,11 +88,12 @@ export function MarkdownView({ source, className }: { source: string; className?
         '[&_code]:bg-muted [&_code]:rounded [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.85em]',
         '[&_pre_code]:bg-transparent [&_pre_code]:p-0',
         '[&_blockquote]:border-l-decor [&_blockquote]:text-muted-foreground [&_blockquote]:border-l-2 [&_blockquote]:pl-4',
-        '[&_table]:w-full [&_table]:text-sm',
+        '[&_table]:w-full [&_table]:text-xs sm:[&_table]:text-sm',
         // 表と長い行の折り返し。日本語は任意位置で折れるが URL や識別子は折れない
-        '[&_p]:break-words [&_li]:break-words',
-        '[&_th]:border-b [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold',
-        '[&_td]:border-b [&_td]:px-3 [&_td]:py-2 [&_td]:align-top',
+        '[&_p]:break-words [&_li]:break-words [&_td]:break-words [&_th]:break-words',
+        // 狭い画面では詰める。rules の表は 3 列あるので余白が効く
+        '[&_th]:border-b [&_th]:px-2 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold sm:[&_th]:px-3',
+        '[&_td]:border-b [&_td]:px-2 [&_td]:py-2 [&_td]:align-top sm:[&_td]:px-3',
         '[&_hr]:border-border [&_hr]:my-8',
         className,
       )}
@@ -119,11 +121,20 @@ export function MarkdownView({ source, className }: { source: string; className?
               <div className="group relative min-w-0 max-w-full">
                 <pre
                   {...props}
-                  className="max-w-full overflow-x-auto rounded-md border p-4 text-[0.8125rem] leading-relaxed"
+                  className="max-w-full overflow-x-auto rounded-md border p-3 text-[0.8125rem] leading-relaxed sm:p-4"
                 >
                   {children}
                 </pre>
                 {text && <CopyButton text={text} />}
+              </div>
+            )
+          },
+          // 折り返しても入り切らない表(URL や長い識別子を含む列)がページ全体を
+          // 押し広げないように、表だけを横へ流す面に載せる。
+          table({ node: _node, ...props }) {
+            return (
+              <div className="max-w-full overflow-x-auto">
+                <table {...props} />
               </div>
             )
           },

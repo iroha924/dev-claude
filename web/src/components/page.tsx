@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 export function Page({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <div className="h-full overflow-y-auto">
-      <div className={cn('mx-auto w-full max-w-container px-4 py-8 sm:px-6', className)}>
+      <div className={cn('mx-auto w-full max-w-container px-4 py-6 sm:px-6 sm:py-8', className)}>
         {children}
       </div>
     </div>

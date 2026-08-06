@@ -71,6 +71,18 @@ export function StatusTag({ status }: { status: Status }) {
   return <Tag tone={STATUS_TONE[status]}>{status}</Tag>
 }
 
+function Fill({ status, ratio }: { status: Status; ratio: number }) {
+  return (
+    <span
+      className={cn(
+        'block h-full rounded-full',
+        status === '反映済み' ? 'bg-ok' : status === '検討中' ? 'bg-warn' : 'bg-decor',
+      )}
+      style={{ width: `${ratio * 100}%` }}
+    />
+  )
+}
+
 /**
  * 採用の内訳。件数を棒の「長さ」で見せる。
  */
@@ -87,22 +99,24 @@ export function AdoptionLedger({ counts }: { counts: Record<Status, number> }) {
           // 棒は「枠のある溝」の中で伸ばし、溝そのものの幅は変えない。
           <div
             key={s}
-            className="grid grid-cols-[5.5rem_2rem_1fr] items-center gap-3 sm:grid-cols-[5.5rem_2rem_6rem_1fr]"
+            className="grid grid-cols-[5.5rem_2rem_1fr] items-center gap-x-3 gap-y-2 sm:grid-cols-[5.5rem_2rem_6rem_1fr]"
           >
             <dt>
               <StatusTag status={s} />
             </dt>
             <dd className="tnum text-right text-2xl leading-none font-semibold">{n}</dd>
             <dd aria-hidden className="bg-border hidden h-1 overflow-hidden rounded-full sm:block">
-              <span
-                className={cn(
-                  'block h-full rounded-full',
-                  s === '反映済み' ? 'bg-ok' : s === '検討中' ? 'bg-warn' : 'bg-decor',
-                )}
-                style={{ width: `${(n / total) * 100}%` }}
-              />
+              <Fill status={s} ratio={n / total} />
             </dd>
             <dd className="text-muted-foreground text-xs">{NOTE[s]}</dd>
+            {/* 狭い画面では溝を挟む列が取れないので、行の下に全幅で敷く。
+                数字だけが縦に並ぶより、割合が一目で分かる。 */}
+            <dd
+              aria-hidden
+              className="bg-border col-span-3 h-1 overflow-hidden rounded-full sm:hidden"
+            >
+              <Fill status={s} ratio={n / total} />
+            </dd>
           </div>
         )
       })}

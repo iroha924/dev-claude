@@ -122,18 +122,28 @@ export function SearchView() {
               autoFocus
             />
           </div>
-          <Button type="submit" variant="outline" disabled={state.loading}>
-            検索
+          {/* 狭い画面では文字を落として ↵ だけにする。「検索」を出したままだと
+              入力欄が 260px を切り、書いている文が見えなくなる。 */}
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={state.loading}
+            aria-label="検索"
+            className="h-11 shrink-0 px-3 sm:h-9 sm:px-4"
+          >
+            <span className="hidden sm:inline">検索</span>
             <CornerDownLeftIcon className="size-3.5" />
           </Button>
         </div>
+        {/* 例文は下線のリンクではなく錠形にする。3 文が隣り合うと、どこで 1 つが
+            終わるのか読めなかった。 */}
         <div className="flex flex-wrap gap-2">
           {EXAMPLES.map((ex) => (
             <button
               key={ex}
               type="button"
               onClick={() => void submit(ex)}
-              className="text-muted-foreground hover:text-foreground decoration-decor text-xs underline underline-offset-2"
+              className="text-muted-foreground hover:border-accent-strong/40 hover:bg-accent-soft hover:text-accent-strong rounded-full border px-3 py-1.5 text-xs transition-colors"
             >
               {ex}
             </button>
@@ -176,8 +186,8 @@ export function SearchView() {
               <ul>
                 {state.result.results.map((r, i) => (
                   <li key={r.unit} className="py-4">
-                    <div className="flex items-baseline gap-3">
-                      <span className="tnum text-decor w-8 shrink-0 text-lg font-semibold">
+                    <div className="flex items-baseline gap-2 sm:gap-3">
+                      <span className="tnum text-decor w-6 shrink-0 text-base font-semibold sm:w-8 sm:text-lg">
                         {String(i + 1).padStart(2, '0')}
                       </span>
                       <div className="min-w-0 flex-1 space-y-1.5">
@@ -207,7 +217,7 @@ export function SearchView() {
                                 このファイルに反映された知見 {r.origins.length} 件
                               </button>
                             </PopoverTrigger>
-                            <PopoverContent className="w-96 space-y-2 text-xs">
+                            <PopoverContent className="w-72 space-y-2 text-xs sm:w-96">
                               <p className="text-muted-foreground">
                                 {r.file_path} に反映されたと記録されている知見。節への帰属ではない。
                               </p>
