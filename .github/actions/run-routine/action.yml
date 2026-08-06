@@ -34,9 +34,12 @@ runs:
     - name: 手順書をスキルとして置く
       shell: bash
       # 公式の手順は「リポジトリのスキルは .claude/skills/ に置いて /name で呼ぶ」。
-      # 実体は claude/scheduled-tasks/ に 1 つだけ置き、ここへ写す。
-      # SKILL.md だけを写す — 帳簿(history.json 等)まで持ち込むと複製の側を編集しかねない。
+      # ルーティンの手順書に加えて claude/skills/ の監査スキル 6 種も写す。
+      # 写さないと監査が「スキルを呼べない」経路に落ちる(2026-08-06 の実行で発生)。
+      # 手順書は SKILL.md だけを写す — 帳簿まで持ち込むと複製の側を編集しかねない。
       run: |
+        mkdir -p .claude/skills
+        cp -R claude/skills/. .claude/skills/
         mkdir -p ".claude/skills/${{ inputs.routine }}"
         cp "claude/scheduled-tasks/${{ inputs.routine }}/SKILL.md" ".claude/skills/${{ inputs.routine }}/"
 
@@ -70,8 +73,9 @@ runs:
         git config user.name 'github-actions[bot]'
         git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
-        # Claude に書かせた .claude/skills/ の複製は成果物ではない
-        rm -rf ".claude/skills/${ROUTINE}"
+        # 上で作った .claude/skills/ は成果物ではない。丸ごと消す
+        # (ルーティン 1 つだけ消すと、コピーした監査スキルが未追跡ファイルとして PR に混ざる)
+        rm -rf .claude/skills
 
         if [ -z "$(git status --porcelain)" ]; then
           echo "変更なし。新着ゼロの回は静かに終わるのが正しい挙動"
@@ -79,9 +83,13 @@ runs:
         fi
         git status --porcelain
 
-        # 帳簿と knowledge は main へ直行、それ以外(rules/skills/agents/CLAUDE.md)は PR。
+        # 帳簿と knowledge は main へ直行、それ以外は PR。
         # この境界は README「公式情報ウォッチ」の運用ルールと同じ。
-        LEDGER='knowledge/ claude/scheduled-tasks/'
+        #
+        # **json だけに絞る。** `claude/scheduled-tasks/` を丸ごと入れると同じ階層にある
+        # 手順書(SKILL.md)まで main 直行になり、レビューなしで自己更新が入る
+        # (2026-08-06 の監査実行で実際に起きた: SKILL.md の 20 行が PR を経ずに main へ)。
+        LEDGER='knowledge/ claude/scheduled-tasks/*/*.json'
         if ! git diff --quiet -- $LEDGER || [ -n "$(git ls-files --others --exclude-standard -- $LEDGER)" ]; then
           git add -- $LEDGER
           git commit -m "chore(${ROUTINE}): 帳簿と knowledge を更新"
@@ -117,7 +125,13 @@ runs:
         SUPABASE_SECRET_KEY: ${{ inputs.supabase-secret-key }}
         VOYAGE_API_KEY: ${{ inputs.voyage-api-key }}
       run: |
-        set -euo pipefail
-        git pull --ff-only origin main
+        # 失敗しても原因が分かるように状態を出す。2026-08-06 の監査実行では
+        # このステップが走らず(DB の最終同期が watch 実行時のまま)、
+        # ログにも理由が出ていなかった。
+        set -euxo pipefail
+        git status --short --branch
+        git rev-parse --abbrev-ref HEAD
+        git fetch origin main
+        git merge --ff-only origin/main
         bun install --frozen-lockfile
         bun scripts/sync-to-db.mjs
