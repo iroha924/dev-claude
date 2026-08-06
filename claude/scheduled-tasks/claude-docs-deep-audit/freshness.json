@@ -27,7 +27,7 @@
   "claude/skills/agents-audit/SKILL.md": "2026-08-06",
   "claude/skills/claude-md-audit/SKILL.md": "2026-08-06",
   "claude/skills/docs-review/SKILL.md": "2026-08-06",
-  "claude/skills/docs-review/evaluation-criteria.md": "2026-07-28",
+  "claude/skills/docs-review/evaluation-criteria.md": "2026-08-06",
   "claude/skills/hooks-audit/SKILL.md": "2026-08-06",
   "claude/skills/permissions-audit/SKILL.md": "2026-08-06",
   "claude/skills/rules-audit/SKILL.md": "2026-08-06",
@@ -36,5 +36,5 @@
   "claude/skills/skill-audit/checklist.md": "2026-08-06",
   "claude/statusline.sh": "2026-08-06",
   "install.sh": "2026-08-06",
-  "_unverified_note": "2026-08-06: docs-review/evaluation-criteria.md(685 行)が 2026-07-28 から 2 回連続(2026-08-02, 2026-08-06)で本文未読のまま。今回の監査は claude/skills/*/SKILL.md のみを対象にスキルを委任し、reference ファイルまでは手が回らなかった。次回は最優先でこのファイル単独の本文を読むこと。旧注記にあった docs-review SKILL.md 本文と skill-audit/checklist.md の未読は今回どちらも解消した(前者はスキル監査で全文確認、後者は本体を逐行読了)。session-handover に関する旧注記は当該スキル自体が 2026-08-05 に削除済みのため除去した。"
+  "_unverified_note": "2026-08-06(同日 2 回目のセッション): docs-review/evaluation-criteria.md(685 行)を今回ついに全文読了。2 回連続の先送りの間に実害が実際にあった — B2「網羅性」チェックリストと C5「用語の一貫性」表が、過去の別プロジェクト(ニーズ/ネタ管理 SaaS)のドメイン語彙とフィーチャー名をそのまま固定チェックリストとして残しており、ファイル自身の「汎用プロトコル」という説明と矛盾していた。両セクションを対象プロジェクトから動的に抽出する手順へ書き換えて修正済み(history.json の proposals 参照)。他の項目(A3/B3/D1/D3 の FSD・Next.js 等の言及)は「チェック方法の一例」として明示されており同種の問題ではないため据え置いた。同日内に前回セッションの監査が action.yml の PR 作成失敗で提案を出しきれずに終わっていたため、本セッションは freshness/history/knowledge の日付を追加更新せず、未完了だった修正の再適用と本項目の消化に絞った。次回の通常巡回時は全項目を通常どおり再検証すること。"
 }

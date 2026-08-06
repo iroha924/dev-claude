@@ -762,14 +762,17 @@
       "attempts": 0,
       "source_url": "",
       "findings": [
-        "[CRITICAL] .github/actions/run-routine/action.yml の LEDGER='knowledge/ claude/scheduled-tasks/' が claude/scheduled-tasks/ 配下を丸ごと main へ直行させており、各 SKILL.md の「自己更新は PR 経由」という明記済みの方針を無審査ですり抜けさせる設計だった(スキル監査と独立読解の両方で発見)。LEDGER を 'knowledge/ claude/scheduled-tasks/*/*.json' に絞り、SKILL.md 自身は自動的に PR 側(残り)に落ちるようにした",
-        "[CRITICAL] claude/settings.json の permissions.allow に Bash(curl -sI:*) / Bash(curl -s -o /dev/null -w:*) がドメイン無制限で入っており、公式ドキュメントが名指しで警告する Bash ネットワークツールの引数制約の脆弱性(コマンド置換で秘密情報を任意 URL へ送れる)に該当した。allow から削除し、defaultMode: auto の分類器判定に委ねるようにした",
-        "[HIGH] claude/settings.json の秘密ファイル系 Read deny(**/.env、**/*.pem、**/id_rsa* 等)がカレントディレクトリ配下しか保護しない(公式ドキュメントで確認済み: 'does not block: .env in a parent directory or another project')。ユーザーレベル設定として全プロジェクト共通適用される以上、//**/ でファイルシステムルートにアンカーし直した",
-        "[MEDIUM] claude/rules/ai-agent-security.md の「permissions.deny の Read(...) は Bash 経由の読み取りを塞がない」という記述が、公式ドキュメントの現行記載(Read/Edit の deny は cat/head/tail/sed を含む認識済み Bash コマンドに直接効く)と食い違っていたため訂正した",
-        "[MEDIUM] claude/rules/ai-agent-security.md の paths に **/*.tf があるが本文に Terraform 関連の指示が無く発火しても対応する指示が無かった。YAGNI に従い削除",
-        "[MEDIUM] claude/scheduled-tasks/claude-docs-watch/SKILL.md 手順 5 が実在しない references/ ディレクトリに言及していた事実誤りを修正",
-        "[HIGH x4] claude/skills/ 配下の rules-audit/permissions-audit/hooks-audit の既定・--all スキャン先が .claude/ ~/.claude/ にハードコードされており、本リポジトリの実体パス claude/ とは食い違う(install.sh 未実行環境では 0 件ヒットで空振りする)。呼び出し元の claude-docs-deep-audit/SKILL.md 手順 1 を明示パス渡しに書き換えた。加えて skill-audit の Phase 1 に複数スキルを含むディレクトリのスキャンモードが無かったため追加した",
-        "knowledge/ の適用状況を多数更新(検討中 → 反映済み/見送りへの決着、think-before-coding.md への新規反映、effort 撤回事実の追記等)。詳細は knowledge/ 各ファイルの status_detail を参照"
+        "[CRITICAL・main へ直接適用済み(PR 経由でなくバイパス)] .github/actions/run-routine/action.yml の LEDGER='knowledge/ claude/scheduled-tasks/' が claude/scheduled-tasks/ 配下を丸ごと main へ直行させており、各 SKILL.md の「自己更新は PR 経由」という明記済みの方針を無審査ですり抜けさせる設計だった(スキル監査と独立読解の両方で発見)。この日のうちに利用者本人が action.yml を直接修正(LEDGER を json に限定、claude/skills/ の監査スキル 6 種を写す処理を追加、同期ステップを無条件化)しており、この提案ブランチの action.yml 側の変更は古い状態への後退になるため使わない",
+        "[CRITICAL・main へ直接適用済み(PR 経由でなくバイパス)] claude/settings.json の permissions.allow に Bash(curl -sI:*) / Bash(curl -s -o /dev/null -w:*) がドメイン無制限で入っており、公式ドキュメントが名指しで警告する Bash ネットワークツールの引数制約の脆弱性(コマンド置換で秘密情報を任意 URL へ送れる)に該当した。2026-08-06 の後続監査実行で allow から削除済みを確認",
+        "[HIGH・今回のセッションで再適用] claude/settings.json の秘密ファイル系 Read deny(**/.env、**/*.pem、**/id_rsa* 等)がカレントディレクトリ配下しか保護しない(公式ドキュメントで確認済み: 'does not block: .env in a parent directory or another project')。ユーザーレベル設定として全プロジェクト共通適用される以上、//**/ でファイルシステムルートにアンカーし直した",
+        "[MEDIUM・今回のセッションで再適用] claude/rules/ai-agent-security.md の「permissions.deny の Read(...) は Bash 経由の読み取りを塞がない」という記述が、公式ドキュメントの現行記載(Read/Edit の deny は cat/head/tail/sed を含む認識済み Bash コマンドに直接効く)と食い違っていたため訂正した",
+        "[MEDIUM・今回のセッションで再適用] claude/rules/ai-agent-security.md の paths に **/*.tf があるが本文に Terraform 関連の指示が無く発火しても対応する指示が無かった。YAGNI に従い削除",
+        "[MEDIUM・main へ直接適用済み(LEDGER が広すぎた時点の帳簿コミットに巻き込まれて先行反映)] claude/scheduled-tasks/claude-docs-watch/SKILL.md 手順 5 が実在しない references/ ディレクトリに言及していた事実誤りを修正",
+        "[HIGH x4・main へ直接適用済み(同上)] claude/skills/ 配下の rules-audit/permissions-audit/hooks-audit の既定・--all スキャン先が .claude/ ~/.claude/ にハードコードされており、本リポジトリの実体パス claude/ とは食い違う(install.sh 未実行環境では 0 件ヒットで空振りする)。呼び出し元の claude-docs-deep-audit/SKILL.md 手順 1 を明示パス渡しに書き換え済み",
+        "[LOW・今回のセッションで再適用] skill-audit の Phase 1 に複数スキルを含むディレクトリのスキャンモードが無かったため追加した",
+        "[MEDIUM・今回のセッションで新規発見・修正] claude/skills/docs-review/evaluation-criteria.md(freshness.json で 2 回連続本文未読だったファイル)の B2「網羅性」チェックリストと C5「用語の一貫性」表が、過去に別プロジェクト(ニーズ/ネタ/サブネタ/ソリューション/テナントというドメイン語彙、need-favorites 等の feature 名、FSD/Jotai 固有の項目)向けに書かれた内容をそのまま固定チェックリストとして残していた。ファイル自身は「汎用プロトコル」「人間のレビュアーにもAIエージェントにも使える設計」と謳っており矛盾する。対象プロジェクトのドメインに関わらず動くよう、両セクションを「対象から動的に抽出する」手順に書き換え、固定語彙は「過去の一例」として注記に格下げした",
+        "knowledge/ の適用状況を多数更新(検討中 → 反映済み/見送りへの決着、think-before-coding.md への新規反映、effort 撤回事実の追記等)。詳細は knowledge/ 各ファイルの status_detail を参照",
+        "この提案は元は自動化フローの不具合(PR 作成ステップが失敗しブランチのみ孤立)で PR 化されなかった。同日中に action.yml の該当不具合は利用者が直接修正し、残りの findings はこの日のうちに別セッションで再適用したため、branch/pr_url は空のまま date のみ history に残す(リジェクト記憶ではなく完了記録)"
       ]
     }
   ],
