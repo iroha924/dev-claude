@@ -220,7 +220,10 @@ export function Docs() {
       {/* VSCode と同じ感覚で境界をつまんで動かせるようにする */}
       {/* v4 は orientation。v3 の direction / autoSaveId は無い */}
       <ResizablePanelGroup orientation="horizontal" className="min-h-[70vh] !overflow-visible">
-        <ResizablePanel defaultSize={22} minSize={14} maxSize={40} className="hidden lg:block">
+        {/* v4 は数値をピクセルとして解釈する("Numeric values are assumed to be pixels")。
+            割合で指定するには文字列で渡す。数値で書くと maxSize={40} が 40px になり、
+            ツリーが 40px 幅に固定されて何も読めなくなる。 */}
+        <ResizablePanel defaultSize="24%" minSize="16%" maxSize="45%" className="hidden lg:block">
           <ScrollArea className="h-[calc(100dvh-12rem)] pr-2">
             <Tree
               nodes={tree}
@@ -233,7 +236,7 @@ export function Docs() {
         </ResizablePanel>
         <ResizableHandle withHandle className="mx-3 hidden lg:flex" />
 
-        <ResizablePanel defaultSize={78}>
+        <ResizablePanel defaultSize="76%">
           {current ? (
             <article className="min-w-0">
               <header className="mb-6 hidden items-baseline gap-3 border-b pb-3 lg:flex">
