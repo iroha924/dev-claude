@@ -164,7 +164,10 @@ export function buildDocChunks(doc, maxChars = 900) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const { docs, problems } = parseDocuments()
-  const chunks = docs.flatMap(buildDocChunks)
+  // flatMap のコールバックには (要素, index, 配列) が渡る。buildDocChunks に直接渡すと
+  // index が maxChars になってしまい、レポートのチャンク数が実際の同期と食い違う
+  // (2026-08-06 実測: 277 と表示されたが DB へ入るのは 124)。引数を 1 つに絞る。
+  const chunks = docs.flatMap((d) => buildDocChunks(d))
 
   const byKind = {}
   for (const d of docs) byKind[d.kind] = (byKind[d.kind] ?? 0) + 1
