@@ -40,7 +40,7 @@
 
 - 出典: [Extend Claude with skills](https://code.claude.com/docs/en/skills)(取得日 2026-08-01)
 - 追加日: 2026-07-27(2026-08-01 に一次ソースを再取得し、背景 fork のツールセット・スキル内容のライフサイクル・description 切り詰めの順序を追記)
-- 適用状況: 反映済み (`when_to_use` を 9 スキルに追加。2026-08-01 に `effort` を audit 6 スキル + docs-review へ、`disallowed-tools` を読み取り専用スキルへ適用。噛み合わせの落とし穴は `claude/skills/skill-audit/` のチェック項目 G と checklist.md に反映。`paths` は見送り、理由は下記)
+- 適用状況: 反映済み (`when_to_use` を 9 スキルに追加。2026-08-01 に `effort` を audit 6 スキル + docs-review へ、`disallowed-tools` を読み取り専用スキルへ適用。噛み合わせの落とし穴は `claude/skills/skill-audit/SKILL.md` のチェック項目 G と `claude/skills/skill-audit/checklist.md` に反映。`paths` は見送り、理由は下記)
 
 - `when_to_use`: トリガーフレーズや依頼例を書く欄。`description` に追記される形で扱われ、**両者の合計が 1,536 文字で切られる**
 - `user-invocable: false`: `/` メニューから隠す。ユーザーが直接呼ぶべきでない背景知識向け
@@ -192,7 +192,7 @@
 
 - 出典: [Claude Code now supports artifacts](https://claude.com/blog/artifacts-in-claude-code)(2026-06-21)、[Share session output as artifacts](https://code.claude.com/docs/en/artifacts)(取得日 2026-07-29)
 - 追加日: 2026-07-29
-- 適用状況: 反映済み (`claude/scheduled-tasks/claude-docs-watch/references/dashboard.md` のダッシュボード仕様)
+- 適用状況: 見送り(反映先だった `claude/scheduled-tasks/claude-docs-watch/references/dashboard.md` のダッシュボード仕様を 2026-08-06 に撤去した(`713f5d1`)。ルーティンは帳簿の書き込みまでに絞り、閲覧は別リポジトリの Web アプリが担う。Artifact を再び作る段になったら開く)
 - 未検証注記: ブログ本文は claude.com がプロキシ 403 のため未取得。公開日 2026-06-21 は二次情報(WinBuzzer / VentureBeat)による。要点は WebFetch できた code.claude.com の一次ドキュメントから書いている
 
 - Artifact は claude.ai 上のプライベート URL に公開される**自己完結した 1 ページ**。同じ URL に再 publish すると版が積まれ、開いている人の画面がその場で更新される
