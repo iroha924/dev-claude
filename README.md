@@ -161,6 +161,8 @@ bun run search "サブエージェントをいつ使うべきか"
 
 `vercel.json` の SPA 用 rewrite（`/(.*)` → `/index.html`）が `/api/*` を潰さないのは、Vercel が**ファイルシステムを rewrite より先に見る**と公式に明記しているため。
 
+`framework: null` は「Other」を明示するもの（公式に `null` = Other と記載）。これを書かないと Vercel が `web/` の Vite を検出して Framework Preset と **Root Directory を `web` に先に埋めてくる**。`web` を root にすると `api/` と `bun.lock` が参照範囲から外れる（公式に「その外のファイルにアクセスできない」と明記）ので、**Root Directory はリポジトリルートのまま**にする。
+
 `installCommand` は**書かない**。`bun.lock` があれば Vercel が Bun を自動検出して `bun install` を走らせる（公式の対応表で Bun >= 1.2）。逆に明示すると「指定したパッケージマネージャのうちビルドコンテナで最も古い版を使う」と公式に書かれており、テキスト形式の `bun.lock` を読めない 1.2 未満を掴む危険がある。
 
 ## このリポジトリに入れていないもの
