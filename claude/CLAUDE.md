@@ -79,6 +79,12 @@ Claude Code / Claude API について答えるときは**記憶から答えな�
 
 - `claude-code-guide` エージェントに委譲するか、公式ドキュメントを直接 fetch する
   （全ページ索引: <https://code.claude.com/docs/llms.txt>）
+**外部のライブラリ・サービス・CI・アーキテクチャについても同じ。**実装に入る前に一次情報で
+現行の書き方を確かめる。記憶で書くと**動くが古い形**になり、動いてしまうので気付けない。
+
+- 入っている版の**型定義を読むのが最速で最も確実**（doc より実物が新しいことがある）
+- 公式スキル（`supabase` 等）があるなら先に開く。そこに現行の落とし穴が集まっている
+
 - `~/.claude/knowledge/` に公式情報ウォッチが蓄積した出典付きベストプラクティス集がある
   （prompting / context-engineering / agent-design / claude-code-features / models）。
   プロンプト設計・エージェント設計・Claude Code 活用の判断で迷ったら該当トピックを開く。

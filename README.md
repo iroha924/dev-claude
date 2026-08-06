@@ -49,6 +49,11 @@ claude/
 ├── scheduled-tasks/   Routine が cloud から読む手順書と帳簿
 └── skills/            スキル
 knowledge/             公式情報ウォッチが蓄積するベストプラクティス集（~/.claude/knowledge へ symlink）
+lib/                   検索ロジック（CLI と Vercel Function で共有）
+api/                   Vercel Function（検索だけサーバー側を通す）
+scripts/               knowledge と帳簿を Supabase へ同期する
+supabase/migrations/   DB スキーマ
+web/                   閲覧用の Web アプリ（Vite + React + shadcn）
 ```
 
 `~/.claude` 側での対応:
@@ -101,12 +106,52 @@ Claude Code on the web の Routine が 2 本、このリポジトリを最新の
 
 **2 本を同じ日曜の 8:00 → 9:00 に並べているのは順序のため。** deep-audit は外部を一切取得せず `knowledge/` を読んで突き合わせるだけなので、その `knowledge/` を埋める watch が先に走っていないと、1 週間古い蓄積を監査することになる。片方の時刻を動かすなら、この前後関係を壊さないこと。
 
-手順書は `claude/scheduled-tasks/claude-docs-watch/SKILL.md` と `claude/scheduled-tasks/claude-docs-deep-audit/SKILL.md`。巡回結果・提案 PR の結末・監査スコアの全履歴は `claude/scheduled-tasks/claude-docs-watch/history.json` に追記専用で蓄積される。**ルーティンは帳簿を書くところまでを担い、閲覧用の画面は持たない**（HTML ダッシュボードは 2026-08-06 に廃止した。閲覧は別途 Web アプリを用意する）。
+手順書は `claude/scheduled-tasks/claude-docs-watch/SKILL.md` と `claude/scheduled-tasks/claude-docs-deep-audit/SKILL.md`。巡回結果・提案 PR の結末・監査スコアの全履歴は `claude/scheduled-tasks/claude-docs-watch/history.json` に追記専用で蓄積される。**ルーティンは帳簿を書くところまでを担い、閲覧用の画面は持たない**（HTML ダッシュボードは 2026-08-06 に廃止した。閲覧は下記の Web アプリが担う）。
 
 運用ルール:
 
 - ルーティンが main へ直接 push するのは帳簿（`state.json`・`history.json`・`freshness.json`）と `knowledge/` のみ。rules/skills/agents/CLAUDE.md の変更は必ず PR 経由
 - 提案 PR を**マージせず close した場合、その提案は再提出されない**（リジェクト記憶）。理由を PR コメントに残しておくと次回以降の判断材料になる
+
+## Web アプリ
+
+`knowledge/` と帳簿を引くための画面。git が SSOT で、**DB はその投影**（`knowledge/` を消して DB 一本化にはしない — `install.sh` が `~/.claude/knowledge` へ symlink しており、他プロジェクトの Claude Code はネットワークもキーも無しにファイルとして読む）。
+
+| 層 | 中身 |
+| --- | --- |
+| 書く | `knowledge/*.md` と帳簿 JSON。編集は git、レビューは PR の diff |
+| 投影 | `scripts/sync-to-db.mjs` が push 時に Supabase へ upsert。差分だけ埋め込むので再実行は 0 トークン |
+| 引く | `web/`（一覧・帳簿）と `api/search.ts`（voyage の埋め込み + rerank-2.5） |
+
+### 読み取りの認可
+
+**`to authenticated using (true)` は使わない。** publishable key はブラウザのバンドルに載る＝公開情報なので、それだけだと「URL を知る人が任意の GitHub アカウントでサインインすれば全件読める」状態になる（Supabase 公式も `TO authenticated` 単独を BOLA / IDOR として挙げている）。
+
+- 読み取りの認可は Postgres の RLS 1 箇所。`app_owner` に登録された `auth.users.id` だけが読める。**空なら誰も読めない**
+- ブラウザは publishable key + 自分の JWT で Supabase を直接叩く。secret key は CLI と CI にしか無く、**Vercel には置かない**
+- 検索だけ `api/` を通るのは voyage のキーを隠すため。RLS が 0 行を返すのでは遅い（埋め込みと rerank の代金は先に出る）ので、`lib/authz.ts` が JWT の `sub` を `OWNER_USER_ID` と突き合わせて先に弾く。判定を純関数にしてあるのは拒否経路をテストで踏むため（`bun test`）
+- 認可に `user_metadata` を使わない。利用者自身が `updateUser` で書き換えられる
+
+### 初期設定
+
+1. Supabase の Authentication > Sign In / Providers で GitHub を有効化し、GitHub 側で OAuth App を作って Client ID / Secret を貼る。Callback は `https://<ref>.supabase.co/auth/v1/callback`
+2. アプリからサインインする（ここで `auth.users` に行ができる）
+3. その uuid を許可する:
+   ```sql
+   insert into app_owner (user_id, note) values ('<auth.users.id>', 'github:iroha924');
+   ```
+4. 同じ uuid を Vercel の `OWNER_USER_ID` に入れる
+
+### ローカル
+
+```
+bun install
+bun run dev      # web/ を Vite で起動
+bun run check    # biome + tsc + web の typecheck + bun test
+bun run search "サブエージェントをいつ使うべきか"
+```
+
+`vercel.json` の SPA 用 rewrite（`/(.*)` → `/index.html`）が `/api/*` を潰さないのは、Vercel が**ファイルシステムを rewrite より先に見る**と公式に明記しているため。
 
 ## このリポジトリに入れていないもの
 
