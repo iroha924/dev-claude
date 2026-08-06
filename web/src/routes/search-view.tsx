@@ -1,0 +1,219 @@
+import { CornerDownLeftIcon, SearchIcon } from 'lucide-react'
+import { useState } from 'react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Separator } from '@/components/ui/separator'
+import { Skeleton } from '@/components/ui/skeleton'
+import { supabase } from '@/lib/supabase'
+
+type Origin = { topic: string; title: string; status: string }
+
+type Hit = {
+  source: string
+  // dedupe の単位。1 件につき 1 つなので一覧の key に使える
+  unit: string
+  label: string
+  status: string | null
+  status_detail: string | null
+  source_url: string | null
+  file_path: string | null
+  content: string
+  score: number
+  origins: Origin[]
+}
+
+type Result = { results: Hit[]; topScore: number; dropped: number; tokens: number }
+
+const EXAMPLES = [
+  'サブエージェントをいつ使うべきか',
+  'レビューの指摘は全部直すべきか',
+  'コミット前のフックを追加して --no-verify を弾きたい',
+]
+
+async function runSearch(q: string): Promise<Result> {
+  if (!supabase) throw new Error('設定が無い')
+  const { data } = await supabase.auth.getSession()
+  const token = data.session?.access_token
+  if (!token) throw new Error('サインインが切れている')
+
+  const res = await fetch('/api/search', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ q }),
+  })
+  const body = (await res.json()) as Result & { error?: string }
+  if (!res.ok) throw new Error(body.error ?? `検索に失敗した (${res.status})`)
+  return body
+}
+
+export function SearchView() {
+  const [q, setQ] = useState('')
+  const [state, setState] = useState<{
+    result: Result | null
+    error: string | null
+    loading: boolean
+    asked: string
+  }>({ result: null, error: null, loading: false, asked: '' })
+
+  const submit = async (text: string) => {
+    const asked = text.trim()
+    if (!asked) return
+    setQ(asked)
+    setState({ result: null, error: null, loading: true, asked })
+    try {
+      setState({ result: await runSearch(asked), error: null, loading: false, asked })
+    } catch (e) {
+      setState({
+        result: null,
+        error: e instanceof Error ? e.message : String(e),
+        loading: false,
+        asked,
+      })
+    }
+  }
+
+  return (
+    <div className="space-y-8">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submit(q)
+        }}
+        className="space-y-3"
+      >
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="判断を引く。文ではなく問いで書く"
+              className="pl-9"
+              autoFocus
+            />
+          </div>
+          <Button type="submit" variant="outline" disabled={state.loading}>
+            引く
+            <CornerDownLeftIcon className="size-3.5" />
+          </Button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {EXAMPLES.map((ex) => (
+            <button
+              key={ex}
+              type="button"
+              onClick={() => void submit(ex)}
+              className="text-muted-foreground hover:text-foreground decoration-decor text-xs underline underline-offset-2"
+            >
+              {ex}
+            </button>
+          ))}
+        </div>
+      </form>
+
+      {state.loading && (
+        <div className="space-y-3">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-20" />
+          <Skeleton className="h-20" />
+        </div>
+      )}
+
+      {state.error && (
+        <Alert variant="destructive">
+          <AlertTitle>引けなかった</AlertTitle>
+          <AlertDescription>{state.error}</AlertDescription>
+        </Alert>
+      )}
+
+      {state.result && (
+        <section className="space-y-4">
+          {state.result.results.length === 0 ? (
+            // 0 件は失敗ではない。精度優先で切っているので、無関係な項目で埋めない
+            <div className="border-decor rounded-md border border-dashed px-6 py-12 text-center">
+              <p className="font-display text-lg">該当なし</p>
+              <p className="text-muted-foreground mx-auto mt-2 max-w-md text-sm leading-relaxed">
+                最高スコア {state.result.topScore.toFixed(3)} が閾値 0.6 を下回った。
+                該当する判断が記録されていないということで、無関係な項目では埋めない。
+              </p>
+            </div>
+          ) : (
+            <>
+              <p className="text-muted-foreground text-sm">
+                {state.result.results.length} 件（最高 {state.result.topScore.toFixed(3)} /{' '}
+                {state.result.dropped} 件を除外 / {state.result.tokens.toLocaleString()} tokens）
+              </p>
+              <ul>
+                {state.result.results.map((r, i) => (
+                  <li key={r.unit} className="py-4">
+                    <div className="flex items-baseline gap-3">
+                      <span className="tnum font-display text-decor w-8 shrink-0 text-lg">
+                        {String(i + 1).padStart(2, '0')}
+                      </span>
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-baseline gap-x-3">
+                          <span className="font-display text-base">{r.label}</span>
+                          <Badge variant="outline" className="font-normal">
+                            {r.source}
+                          </Badge>
+                          <span className="tnum text-muted-foreground text-xs">
+                            {r.score.toFixed(3)}
+                          </span>
+                        </div>
+                        {r.file_path && (
+                          <p className="text-muted-foreground font-mono text-xs">{r.file_path}</p>
+                        )}
+                        <p className="text-sm leading-relaxed">{r.content}</p>
+                        {r.status && r.status !== '反映済み' && r.status_detail && (
+                          <p className="border-l-decor border-l-2 pl-3 text-xs leading-relaxed">
+                            <span className="font-display">{r.status}</span> {r.status_detail}
+                          </p>
+                        )}
+                        {r.origins.length > 0 && (
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <button
+                                type="button"
+                                className="text-muted-foreground hover:text-foreground decoration-decor text-xs underline underline-offset-2"
+                              >
+                                このファイルに反映された知見 {r.origins.length} 件
+                              </button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-96 space-y-2 text-xs">
+                              <p className="text-muted-foreground">
+                                {r.file_path} に反映されたと記録されている知見。節への帰属ではない。
+                              </p>
+                              {r.origins.map((o) => (
+                                <p key={`${o.topic}-${o.title}`} className="leading-snug">
+                                  <span className="font-mono">{o.topic}</span>「{o.title}」
+                                </p>
+                              ))}
+                            </PopoverContent>
+                          </Popover>
+                        )}
+                        {r.source_url && (
+                          <a
+                            href={r.source_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-muted-foreground decoration-decor block truncate text-xs underline underline-offset-2"
+                          >
+                            {r.source_url}
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                    <Separator className="mt-4" />
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
+    </div>
+  )
+}
