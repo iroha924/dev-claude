@@ -628,6 +628,67 @@
           "note": "2025-05 公開の旧世代モデル告知。初期ベースラインの取りこぼしを今回の site: クエリが拾ったもの。現行は Claude 5 世代で内容は陳腐化しており、再処理を避けるため既読記録のみ"
         }
       ]
+    },
+    {
+      "date": "2026-08-06",
+      "items": [
+        {
+          "title": "Inference hooks が Claude Enterprise 向けにベータ提供開始",
+          "url": "https://platform.claude.com/docs/en/release-notes/overview",
+          "source": "platform-release-notes",
+          "triage": "B",
+          "note": "2026-08-05 付。組織の AI セキュリティサーバーが推論前にプロンプト/ツール呼び出しを許可・拒否する仕組み。Enterprise 限定で本リポジトリは対象外。PreToolUse フックとは別物(推論前のサーバー側ガバナンス)"
+        },
+        {
+          "title": "Claude Opus 4.1 モデルを retirement(API から利用不可に)",
+          "url": "https://platform.claude.com/docs/en/release-notes/overview",
+          "source": "platform-release-notes",
+          "triage": "B",
+          "note": "2026-08-05 付。モデル非依存方針のためモデル名を rules に持たない本リポジトリへの影響なし"
+        },
+        {
+          "title": "Dreams(research preview)が Claude Opus 5 に対応",
+          "url": "https://platform.claude.com/docs/en/release-notes/overview",
+          "source": "platform-release-notes",
+          "triage": "B",
+          "note": "2026-08-01 付。Managed Agents の機能拡張で本リポジトリの用途と無関係"
+        },
+        {
+          "title": "Claude Code v2.1.221〜v2.1.223: worktree 隔離の穴・背景タスクの hook バイパスを修正、背景セッションの既定コミット挙動を明文化",
+          "url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
+          "source": "claude-code-releases",
+          "triage": "A",
+          "note": "knowledge/claude-code-features.md に集約エントリを追加(見送り — 既存の『フックを置かない方針』『worktree isolation の用途』を裏付けるのみで反映先なし)"
+        },
+        {
+          "title": "Tino Cuéllar が Anthropic 初代 Chief Global Affairs Officer に就任",
+          "url": "https://www.anthropic.com/news/tino-cuellar",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-08-04 付の人事発表。開発プラクティスと無関係"
+        },
+        {
+          "title": "Agent Harness Design: 3 Patterns for Harnessing Claude's Intelligence",
+          "url": "https://claude.com/blog/harnessing-claudes-intelligence",
+          "source": "claude-blog",
+          "triage": "A",
+          "note": "2026-04-02 付、ベースライン時の取りこぼしを今回発見。knowledge/agent-design.md に反映(検討中)。本文未取得のため未検証注記あり"
+        },
+        {
+          "title": "Put Claude to work on your computer(Dispatch と computer use)",
+          "url": "https://claude.com/blog/dispatch-and-computer-use",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "2026-03 付、ベースライン時の取りこぼしを今回発見。Claude Cowork/Code の computer use 機能紹介で、CLI 主体の本リポジトリの開発プラクティスへの含意はない"
+        },
+        {
+          "title": "A Fireside Chat with Cat and Thariq from the Claude Code team(動画)",
+          "url": "https://www.youtube.com/watch?v=uU5Gv2h8-9g",
+          "source": "youtube-anthropic",
+          "triage": "B",
+          "note": "2026-07-21 の AI Engineer World's Fair 収録。前回までの巡回で URL 未特定のまま残っていたものを特定。内容(system prompt 短縮など)は既存 knowledge と重複しており新規性なし。公式チャンネル所有かは未確認"
+        }
+      ]
     }
   ],
   "proposals": [

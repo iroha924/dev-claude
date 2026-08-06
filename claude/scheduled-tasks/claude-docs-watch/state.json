@@ -1,17 +1,15 @@
 {
-  "last_checked": "2026-08-03",
+  "last_checked": "2026-08-06",
   "seen": {
     "platform-release-notes": {
-      "latest_date": "2026-07-24",
+      "latest_date": "2026-08-05",
       "seen_on_latest_date": [
-        "Claude Opus 5 launched (claude-opus-5, 1M context, 128k output)",
-        "Disabling thinking requires effort high or below (400 at xhigh/max; breaking change from Opus 4.8)",
-        "effort ladder low..max; fast-mode removed for Opus 4.7",
-        "mid-conversation tool changes beta; server-side fallback default mode beta"
+        "Inference hooks are now in beta for Claude Enterprise organizations",
+        "We've retired the Claude Opus 4.1 model (claude-opus-4-1-20250805)"
       ]
     },
     "claude-code-releases": {
-      "latest_version": "v2.1.220"
+      "latest_version": "v2.1.223"
     },
     "anthropic-news": {
       "urls": [
@@ -45,7 +43,8 @@
         "https://www.anthropic.com/news/usage-policy-update",
         "https://www.anthropic.com/news/anthropic-invests-50-billion-in-american-ai-infrastructure",
         "https://www.anthropic.com/news/investigating-incidents-cybersecurity-evals",
-        "https://www.anthropic.com/news/claude-4"
+        "https://www.anthropic.com/news/claude-4",
+        "https://www.anthropic.com/news/tino-cuellar"
       ],
       "titles": [
         "Anthropic donates another $20 million to Public First Action",
@@ -111,7 +110,9 @@
         "https://claude.com/blog/whats-new-in-claude-managed-agents",
         "https://claude.com/blog/skills",
         "https://claude.com/blog/building-effective-human-agent-teams",
-        "https://claude.com/blog/agent-identity-access-model"
+        "https://claude.com/blog/agent-identity-access-model",
+        "https://claude.com/blog/harnessing-claudes-intelligence",
+        "https://claude.com/blog/dispatch-and-computer-use"
       ],
       "titles": [
         "Claude models explained: choosing the best model for your use case",
@@ -126,35 +127,36 @@
         "https://www.youtube.com/watch?v=6amLO7I9xdg",
         "https://www.youtube.com/watch?v=GMIWm5y90xA",
         "https://www.youtube.com/watch?v=2g8A53SIv3w",
-        "https://www.youtube.com/watch?v=IlqJqcl8ONE"
+        "https://www.youtube.com/watch?v=IlqJqcl8ONE",
+        "https://www.youtube.com/watch?v=uU5Gv2h8-9g"
       ]
     }
   },
   "backlog": [],
   "source_health": {
     "platform-release-notes": {
-      "last_success": "2026-08-03",
-      "last_error": "2026-08-03 時点で最新エントリは 2026-07-24 のままで新着なし(10 日連続で据え置き)。7/24 の 6 項目はいずれも seen_on_latest_date の 4 見出しでカバー済み。WebFetch は正常"
+      "last_success": "2026-08-06",
+      "last_error": "WebFetch は正常。latest_date が 2026-07-24 → 2026-08-05 に進んだ(13 日ぶりの新着)。8/1(Dreams が Opus 5 対応)と 8/5(Enterprise 向け Inference hooks ベータ、Opus 4.1 retirement)の計 3 件を処理、いずれも B 判定"
     },
     "claude-code-releases": {
-      "last_success": "2026-08-03",
-      "last_error": "anthropics/claude-code はセッションのリポジトリスコープ外のため GitHub MCP は使わない(規定)。raw の CHANGELOG.md を WebFetch して取得。2026-08-03 時点で最新は v2.1.220 のままで新着なし(7 日連続で据え置き)"
+      "last_success": "2026-08-06",
+      "last_error": "anthropics/claude-code はセッションのリポジトリスコープ外のため GitHub MCP は使わない(規定)。raw の CHANGELOG.md を WebFetch して取得。v2.1.220 → v2.1.223 に進んだ(v2.1.221/222/223 の 3 版)。knowledge/claude-code-features.md に集約エントリを追加(A 判定、見送り)"
     },
     "anthropic-news": {
-      "last_success": "2026-08-03",
-      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。2026-08-03 は 7 件が新着。いずれも初期ベースラインの取りこぼしで公開日は 2025-05〜2026-07 に散らばる(claude-4 は 2025-05 の旧世代告知)。site: クエリと素のトピッククエリの 2 本を投げ、7 件中 6 件は site: 側からのみ拾えた"
+      "last_success": "2026-08-06",
+      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。site: クエリと人物名クエリの 2 本を投げ、新着 1 件(Tino Cuéllar の Chief Global Affairs Officer 就任、2026-08-04)を検出。B 判定"
     },
     "anthropic-engineering": {
-      "last_success": "2026-08-03",
-      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。site: クエリとトピッククエリの 2 本とも、返った記事 URL は全件が既読で新着なし"
+      "last_success": "2026-08-06",
+      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。site: クエリとトピッククエリ(context engineering / tool design)の 2 本とも、返った記事 URL は全件が既読で新着なし"
     },
     "claude-blog": {
-      "last_success": "2026-08-03",
-      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。site: クエリとトピッククエリの 2 本とも、返った記事 URL は全件が既読で新着なし"
+      "last_success": "2026-08-06",
+      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。site: クエリに加え、ハーネス設計・computer use のトピッククエリを投げ、過去記事 2 件(2026-04-02 付 harnessing-claudes-intelligence、2026-03 付 dispatch-and-computer-use)がベースライン時の取りこぼしとして見つかった。前者は A 判定(knowledge/agent-design.md に反映)、後者は B 判定"
     },
     "youtube-anthropic": {
-      "last_success": "2026-08-03",
-      "last_error": "直接取得・RSS とも 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。軸を変えた 2 クエリ(公式チャンネル+月指定 / Opus 5 launch)を投げたが、公式チャンネルの動画は既読 3 件(N4efO8viXXo / GMIWm5y90xA / IlqJqcl8ONE)のみで新着なし。結果の大半は第三者チャンネルの解説動画。2026-07-21 の Cat/Thariq フォーサイドチャットは今回も公式 URL を特定できず、前回から未解決のまま"
+      "last_success": "2026-08-06",
+      "last_error": "直接取得・RSS とも 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。軸を変えた複数クエリで、2026-07-21 から未解決だった Cat/Thariq フォーサイドチャットの動画 URL(uU5Gv2h8-9g)を特定できた。内容は system prompt 短縮など既知の知見と重複するため B 判定。公式チャンネル所有かは未確認(プロキシ制約で直接確認不可)。同じ SF opening keynote の題名で別動画 ID(wjvESxKgqaQ 等)が複数見つかったが、既読の GMIWm5y90xA と題名が一致し第三者の再アップロードと判断して記録していない"
     }
   },
   "_seen_note": "既読判定は urls の完全一致、または titles の正規化一致(小文字化し記号と空白を除去した上での一致)のいずれか。URL が未確認のまま記録した記事は titles 側に入る"

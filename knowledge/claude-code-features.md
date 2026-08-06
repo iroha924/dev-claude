@@ -1,5 +1,23 @@
 # claude-code-features — Claude Code の機能
 
+## v2.1.221〜223: worktree 隔離の穴と背景タスクの hook バイパスを修正(2026-08-06)
+
+```yaml
+added_on: 2026-08-06
+status: 見送り
+status_detail: |-
+  worktree 分離とバックグラウンドタスクの PreToolUse hook バイパスはいずれも Claude Code 製品側のバグ修正で、本リポジトリは PreToolUse フックを持たず(README「フックを置かない方針」)、`Workflow` の `isolation: 'worktree'` 利用時も対象操作(main checkout への破壊的 git 操作)を行っていないため、この 2 件は既存方針を裏付けるだけで反映先はない。背景セッションの既定コミット/PR 挙動は `claude/rules/git-commit.md` の規約をそのまま踏襲する形なので変更不要
+source: |-
+  [claude-code CHANGELOG.md](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md)(取得日 2026-08-06、v2.1.221〜v2.1.223)
+```
+
+- **v2.1.222**: worktree で隔離したセッションとその subagent が main checkout に対して破壊的な git 操作を実行できてしまうバグを修正。隔離はあらゆるセッション種別でファイル編集と Bash の双方に適用されるよう変更
+- **v2.1.222**: バックグラウンドタスク(要約・コンパクション・リネーム)内で `PreToolUse` の auto-allow hook がツール制限を回避できてしまうバグを修正
+- **v2.1.222**: `ultraplan` 機能を削除
+- **v2.1.221**: 背景セッションの既定挙動を変更。作業を残すためコミット・push し、タスクが要求する場合のみ draft PR を開き、CLAUDE.md の git 指示に従い、作業の所在を必ず最後に報告するようになった
+- **v2.1.223**: `/review` を `/code-review` のエイリアスに変更(PR 対象のレビューにも対応)。`/code-review` は effort 未指定時に直前の指定を再利用する
+- **v2.1.223**: Bash 権限チェックのバイパス(コマンドの一部を承認ダイアログから隠す手口)とワークフロースクリプトの動的 `import()` によるサンドボックス脱出を修正
+
 ## v2.1.219: Opus 5 対応と新設定・新フックイベント(2026-07-24)
 
 ```yaml
