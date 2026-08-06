@@ -11,6 +11,9 @@ on:
       - 'claude/**'
       - 'README.md'
       - 'scripts/**' # パーサが変われば結果も変わる
+      - 'bun.lock' # 依存が変わると同期スクリプトの挙動も変わりうる
+      - 'bunfig.toml'
+      - 'package.json'
       - '.github/workflows/sync.yml'
   workflow_dispatch: # 手動実行(初回や、DB を作り直した後)
 
@@ -36,23 +39,21 @@ jobs:
       # third-party action は full commit SHA で pin する(タグは後から中身を差し替えられる)。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      # バージョンは .bun-version の 1 箇所で決める(ローカルと CI をずらさない)
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version: 24
-          cache: pnpm
+          bun-version-file: .bun-version
 
-      - run: pnpm install --frozen-lockfile
+      - run: bun install --frozen-lockfile
 
-      # lint を先に通す。同期が失敗した理由が「コードの問題」か「データの問題」かを
-      # 切り分けられるようにするため。
-      - run: pnpm check
+      # lint と typecheck を先に通す。同期が失敗した理由が「コードの問題」か
+      # 「データの問題」かを切り分けられるようにするため。
+      - run: bun run check
 
       # パースと zod 検証だけを先に走らせる。DB と voyage に触らないので、
       # 規約違反があればここで分かる(--dry-run は違反があると exit 1)。
       - name: パースと検証
-        run: node scripts/sync-to-db.mjs --dry-run
+        run: bun scripts/sync-to-db.mjs --dry-run
         continue-on-error: true # 違反があっても同期自体は続ける
 
       - name: Supabase へ同期
@@ -60,6 +61,6 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           VOYAGE_API_KEY: ${{ secrets.VOYAGE_API_KEY }}
-        # .env はリポジトリに無いので --env-file-if-exists で読み飛ばし、
-        # 上の env(= secrets)を使う。--env-file だとファイルが無くて落ちる。
-        run: node --env-file-if-exists=.env scripts/sync-to-db.mjs
+        # Bun は .env があれば自動で読む(CI には無いので上の env = secrets が使われる)。
+        # 実環境の値が .env より優先されるので、ローカルと CI で同じコマンドが使える。
+        run: bun scripts/sync-to-db.mjs

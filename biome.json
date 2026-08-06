@@ -1,7 +1,14 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.5.7/schema.json",
   "files": {
-    "includes": ["scripts/**/*.mjs"]
+    "includes": [
+      "scripts/**/*.mjs",
+      "api/**/*.ts",
+      "lib/**/*.ts",
+      "web/src/**/*.{ts,tsx}",
+      "!web/src/components/ui",
+      "!web/src/hooks/use-mobile.ts"
+    ]
   },
   "formatter": {
     "enabled": true,
@@ -12,7 +19,7 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true
+      "preset": "recommended"
     }
   },
   "javascript": {
