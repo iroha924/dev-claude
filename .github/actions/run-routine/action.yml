@@ -11,7 +11,8 @@ inputs:
   max-turns:
     description: 会話ターンの上限。暴走したときの歯止め
     required: true
-  anthropic-api-key:
+  claude-oauth-token:
+    description: claude setup-token で作るサブスク認証のトークン。API 課金にしないために使う
     required: true
   supabase-url:
     required: true
@@ -41,8 +42,15 @@ runs:
 
     - uses: anthropics/claude-code-action@c038e4dcdedfbbca18dfb17df35a17e40ded4ddc # v1
       with:
-        anthropic_api_key: ${{ inputs.anthropic-api-key }}
+        # API キー(anthropic_api_key)ではなくサブスクのトークンを使う。
+        # 公式に「OAuth トークンで認証した実行はサブスクを消費し、API 課金にならない」と明記。
+        # 実測(2026-08-06): API キーで watch を 1 回走らせたら $5.12 かかった
+        # (モデルが claude-opus-5[1m] の既定で 52 ターン)。週次で払う額ではない。
+        claude_code_oauth_token: ${{ inputs.claude-oauth-token }}
         prompt: /${{ inputs.routine }}
+        # 失敗の理由がログに出ないと直せない。既定では会話が伏せられる。
+        # このリポジトリは private なのでログも非公開。
+        show_full_output: true
         # github_token は渡さない。渡すと push が既定 GITHUB_TOKEN 名義になり、
         # GitHub が後続ワークフローを発火させなくなる(公式ドキュメントの troubleshooting)。
         #

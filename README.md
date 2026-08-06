@@ -106,6 +106,8 @@ git log -S'excludedCommands' -- README.md
 
 日曜 8:00 JST（土曜 23:00 UTC）に走る。**順序は `needs` で保証している。** audit は外部を一切取得せず `knowledge/` を読んで突き合わせるだけなので、それを埋める watch が先に走らないと 1 週間古い蓄積を監査することになる。cloud Routines 時代は 8:00 → 9:00 と時刻を空けて担保していたが、今は依存関係で明示してあるので時刻のずれで崩れない。
 
+認証は **`claude setup-token` で作るサブスクのトークン**（`CLAUDE_CODE_OAUTH_TOKEN`）を使う。API キーだと従量課金になり、実測で watch 1 回が **$5.12** だった（2026-08-06、既定モデルが `claude-opus-5[1m]` で 52 ターン）。公式に「OAuth トークンで認証した実行はサブスクを消費し、API 課金にならない」と明記されている。
+
 **Claude に資格情報を渡していない。** Claude はファイルを編集するだけで、commit / push / PR 作成はワークフローの bash が行う（`claude/rules/ai-agent-security.md` の「推論する層と資格情報を持つ層を分離する」）。公式の action が「起動されたブランチ以外へ push しない」「PR は作らない」をシステムプロンプトで強制しているため、Claude 側に任せても成立しないという事情も重なる。
 
 手順の実体は `claude/scheduled-tasks/<name>/SKILL.md` の 1 つだけ。ワークフローがそれを `.claude/skills/` へ写して `/<name>` として起動する（公式の「リポジトリのスキルは `.claude/skills/` に置く」に従うため）。`--append-system-prompt` で「commit / push / PR はしない」を伝えているので、手順書の該当節は読み飛ばされる。
