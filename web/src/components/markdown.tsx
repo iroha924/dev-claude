@@ -57,7 +57,9 @@ export function MarkdownView({ source, className }: { source: string; className?
     <div
       className={cn(
         // 見出し・本文・表・引用の間隔をここで一括して決める。
-        'text-[0.9375rem] leading-relaxed',
+        // min-w-0 が要る: 無いとコードブロックの長い行が親を押し広げ、
+        // pre の overflow-x-auto より先にレイアウトが横へ伸びてしまう。
+        'min-w-0 text-[0.9375rem] leading-relaxed',
         '[&>*+*]:mt-4',
         '[&_h1]:mt-0 [&_h1]:mb-6 [&_h1]:text-2xl [&_h1]:font-semibold [&_h1]:tracking-tight',
         '[&_h2]:mt-10 [&_h2]:mb-3 [&_h2]:border-b [&_h2]:pb-2 [&_h2]:text-lg [&_h2]:font-semibold',
@@ -73,6 +75,8 @@ export function MarkdownView({ source, className }: { source: string; className?
         '[&_pre_code]:bg-transparent [&_pre_code]:p-0',
         '[&_blockquote]:border-l-decor [&_blockquote]:text-muted-foreground [&_blockquote]:border-l-2 [&_blockquote]:pl-4',
         '[&_table]:w-full [&_table]:text-sm',
+        // 表と長い行の折り返し。日本語は任意位置で折れるが URL や識別子は折れない
+        '[&_p]:break-words [&_li]:break-words',
         '[&_th]:border-b [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold',
         '[&_td]:border-b [&_td]:px-3 [&_td]:py-2 [&_td]:align-top',
         '[&_hr]:border-border [&_hr]:my-8',

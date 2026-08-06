@@ -213,14 +213,17 @@ export function Docs() {
         </div>
       )}
 
-      {/* VSCode と同じ感覚で境界をつまんで動かせるようにする */}
+      {/* VSCode と同じ感覚で境界をつまんで動かせるようにする。
+          高さを画面に固定し、ツリーと本文がそれぞれ自分の中でスクロールする。
+          ページ全体を伸ばすとツリーが上へ流れて見えなくなる。
+          100dvh から引くのはヘッダー(3.5rem)と main の上下余白(4rem)。 */}
       {/* v4 は orientation。v3 の direction / autoSaveId は無い */}
-      <ResizablePanelGroup orientation="horizontal" className="min-h-[70vh] !overflow-visible">
+      <ResizablePanelGroup orientation="horizontal" className="h-[calc(100dvh-7.5rem)]">
         {/* v4 は数値をピクセルとして解釈する("Numeric values are assumed to be pixels")。
             割合で指定するには文字列で渡す。数値で書くと maxSize={40} が 40px になり、
             ツリーが 40px 幅に固定されて何も読めなくなる。 */}
         <ResizablePanel defaultSize="24%" minSize="16%" maxSize="45%" className="hidden lg:block">
-          <ScrollArea className="h-[calc(100dvh-12rem)] pr-2">
+          <ScrollArea className="h-full pr-2">
             <Tree
               nodes={tree}
               open={open}
@@ -233,27 +236,31 @@ export function Docs() {
         <ResizableHandle withHandle className="mx-3 hidden lg:flex" />
 
         <ResizablePanel defaultSize="76%">
-          {current ? (
-            <article className="min-w-0">
-              <header className="mb-6 hidden items-baseline gap-3 border-b pb-3 lg:flex">
-                <h1 className="min-w-0 truncate font-mono text-sm">{current.path}</h1>
-                <Tag tone="neutral" className="ml-auto shrink-0">
-                  {(current.bytes / 1024).toFixed(1)} KB
-                </Tag>
-              </header>
+          {/* 本文だけがスクロールする。min-w-0 が無いと、長いコード行が
+              パネルを押し広げてしまい pre の overflow-x-auto が効かない。 */}
+          <div className="h-full min-w-0 overflow-y-auto pr-1">
+            {current ? (
+              <article className="min-w-0">
+                <header className="mb-6 hidden items-baseline gap-3 border-b pb-3 lg:flex">
+                  <h1 className="min-w-0 truncate font-mono text-sm">{current.path}</h1>
+                  <Tag tone="neutral" className="ml-auto shrink-0">
+                    {(current.bytes / 1024).toFixed(1)} KB
+                  </Tag>
+                </header>
 
-              {current.ext === 'md' ? (
-                <MarkdownView source={current.content} />
-              ) : (
-                // md 以外はそのまま。設定ファイルは整形せず原文で見たい
-                <MarkdownView
-                  source={`\`\`\`${current.ext === 'sh' ? 'bash' : current.ext}\n${current.content}\n\`\`\``}
-                />
-              )}
-            </article>
-          ) : (
-            <p className="text-muted-foreground text-sm">左からファイルを選ぶ。</p>
-          )}
+                {current.ext === 'md' ? (
+                  <MarkdownView source={current.content} />
+                ) : (
+                  // md 以外はそのまま。設定ファイルは整形せず原文で見たい
+                  <MarkdownView
+                    source={`\`\`\`${current.ext === 'sh' ? 'bash' : current.ext}\n${current.content}\n\`\`\``}
+                  />
+                )}
+              </article>
+            ) : (
+              <p className="text-muted-foreground text-sm">左からファイルを選ぶ。</p>
+            )}
+          </div>
         </ResizablePanel>
       </ResizablePanelGroup>
     </div>
