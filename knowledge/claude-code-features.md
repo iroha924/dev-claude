@@ -2,9 +2,14 @@
 
 ## v2.1.219: Opus 5 対応と新設定・新フックイベント(2026-07-24)
 
-- 出典: [claude-code v2.1.219 release](https://github.com/anthropics/claude-code/releases/tag/v2.1.219)(2026-07-24)
-- 追加日: 2026-07-27
-- 適用状況: 見送り(2026-07-28 の週次監査で判断。`sandbox.network.strictAllowlist` は sandbox 未設定のため対象なし、`workflowSizeGuideline` は既定で足りており YAGNI。新フックイベント `DirectoryAdded` はフック廃止方針の対象外)
+```yaml
+added_on: 2026-07-27
+status: 見送り
+status_detail: |-
+  2026-07-28 の週次監査で判断。`sandbox.network.strictAllowlist` は sandbox 未設定のため対象なし、`workflowSizeGuideline` は既定で足りており YAGNI。新フックイベント `DirectoryAdded` はフック廃止方針の対象外
+source: |-
+  [claude-code v2.1.219 release](https://github.com/anthropics/claude-code/releases/tag/v2.1.219)(2026-07-24)
+```
 
 - Claude Opus 5 がデフォルトの Opus モデルに
 - 新設定: `sandbox.network.strictAllowlist`、`workflowSizeGuideline`
@@ -14,9 +19,16 @@
 
 ## 「レビュアーは健全なコードにも指摘を出す」— 全件対応は過剰実装を生む(2026-07-27)
 
-- 出典: [Best practices for Claude Code](https://code.claude.com/docs/en/best-practices)(取得日 2026-07-27)
-- 追加日: 2026-07-27
-- 適用状況: 反映済み (`claude/rules/code-review-triage.md`「直す基準を先に決める」)
+```yaml
+added_on: 2026-07-27
+status: 反映済み
+status_detail: |-
+  `claude/rules/code-review-triage.md`「直す基準を先に決める」
+applied_to:
+  - claude/rules/code-review-triage.md
+source: |-
+  [Best practices for Claude Code](https://code.claude.com/docs/en/best-practices)(取得日 2026-07-27)
+```
 
 - 指摘を探せと指示されたレビュアーは、対象が健全でも指摘を出す。それが依頼された仕事だから
 - 全件を直そうとすると、余計な抽象レイヤー・防御的コード・起こりえないケースのテストが積み上がる
@@ -25,9 +37,17 @@
 
 ## auto memory はマシンローカルで、複数 PC 間で同期されない(2026-07-27)
 
-- 出典: [How Claude remembers your project](https://code.claude.com/docs/en/memory)(取得日 2026-07-27)
-- 追加日: 2026-07-27
-- 適用状況: 反映済み (`claude/CLAUDE.md`「知見をどこに書くか」、`README.md`)
+```yaml
+added_on: 2026-07-27
+status: 反映済み
+status_detail: |-
+  `claude/CLAUDE.md`「知見をどこに書くか」、`README.md`
+applied_to:
+  - claude/CLAUDE.md
+  - README.md
+source: |-
+  [How Claude remembers your project](https://code.claude.com/docs/en/memory)(取得日 2026-07-27)
+```
 
 - auto memory はデフォルト有効。保存先は `~/.claude/projects/<project>/memory/`
 - `<project>` は git リポジトリから導出され、同一リポジトリの全 worktree で共有される
@@ -38,9 +58,19 @@
 
 ## skills フロントマターのフィールドと、噛み合わせの落とし穴(2026-07-27)
 
-- 出典: [Extend Claude with skills](https://code.claude.com/docs/en/skills)(取得日 2026-08-01)
-- 追加日: 2026-07-27(2026-08-01 に一次ソースを再取得し、背景 fork のツールセット・スキル内容のライフサイクル・description 切り詰めの順序を追記)
-- 適用状況: 反映済み (`when_to_use` を 9 スキルに追加。2026-08-01 に `effort` を audit 6 スキル + docs-review へ、`disallowed-tools` を読み取り専用スキルへ適用。噛み合わせの落とし穴は `claude/skills/skill-audit/SKILL.md` のチェック項目 G と `claude/skills/skill-audit/checklist.md` に反映。`paths` は見送り、理由は下記)
+```yaml
+added_on: 2026-07-27
+added_note: |-
+  2026-08-01 に一次ソースを再取得し、背景 fork のツールセット・スキル内容のライフサイクル・description 切り詰めの順序を追記
+status: 反映済み
+status_detail: |-
+  `when_to_use` を 9 スキルに追加。2026-08-01 に `effort` を audit 6 スキル + docs-review へ、`disallowed-tools` を読み取り専用スキルへ適用。噛み合わせの落とし穴は `claude/skills/skill-audit/SKILL.md` のチェック項目 G と `claude/skills/skill-audit/checklist.md` に反映。`paths` は見送り、理由は下記
+applied_to:
+  - claude/skills/skill-audit/SKILL.md
+  - claude/skills/skill-audit/checklist.md
+source: |-
+  [Extend Claude with skills](https://code.claude.com/docs/en/skills)(取得日 2026-08-01)
+```
 
 - `when_to_use`: トリガーフレーズや依頼例を書く欄。`description` に追記される形で扱われ、**両者の合計が 1,536 文字で切られる**
 - `user-invocable: false`: `/` メニューから隠す。ユーザーが直接呼ぶべきでない背景知識向け
@@ -59,9 +89,16 @@
 
 ## スキルの authoring ルールは Claude Code の best-practices には載っていない(2026-08-01)
 
-- 出典: [Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)(取得日 2026-08-01)
-- 追加日: 2026-08-01
-- 適用状況: 反映済み (`claude/skills/skill-audit/SKILL.md` のフェーズ 0 の取得先を差し替え、`checklist.md` に公式ルールと公式チェックリストを反映)
+```yaml
+added_on: 2026-08-01
+status: 反映済み
+status_detail: |-
+  `claude/skills/skill-audit/SKILL.md` のフェーズ 0 の取得先を差し替え、`checklist.md` に公式ルールと公式チェックリストを反映
+applied_to:
+  - claude/skills/skill-audit/SKILL.md
+source: |-
+  [Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)(取得日 2026-08-01)
+```
 
 - **所在の取り違えが起きやすい。** description の書き方・段階的開示・行数制限・アンチパターン・末尾の "Checklist for effective Skills" は `platform.claude.com` 側のこのページにある。`code.claude.com/docs/en/best-practices` にあるのは「スキルを作れ」という 6 行の紹介だけで、authoring ルールは無い。後者を取得して「ベストプラクティスを取得した」と扱うと、中身が空のまま進む
 - **description は三人称で書く**(公式 Warning)。システムプロンプトに注入されるため、一人称・二人称が混ざると発火判定が狂う
@@ -75,9 +112,16 @@
 
 ## skillOverrides で他人のスキルを触らずに可視性を制御できる(2026-07-27)
 
-- 出典: [Claude Code settings JSON schema](https://json.schemastore.org/claude-code-settings.json)(取得日 2026-07-27。2026-07-28 に `www.schemastore.org` からの 301 リダイレクト先へ更新)
-- 追加日: 2026-07-27
-- 適用状況: 反映済み (`claude/scheduled-tasks/claude-docs-deep-audit/SKILL.md` の陳腐化スキャンに確認項目として追加)
+```yaml
+added_on: 2026-07-27
+status: 反映済み
+status_detail: |-
+  `claude/scheduled-tasks/claude-docs-deep-audit/SKILL.md` の陳腐化スキャンに確認項目として追加
+applied_to:
+  - claude/scheduled-tasks/claude-docs-deep-audit/SKILL.md
+source: |-
+  [Claude Code settings JSON schema](https://json.schemastore.org/claude-code-settings.json)(取得日 2026-07-27。2026-07-28 に `www.schemastore.org` からの 301 リダイレクト先へ更新)
+```
 
 - `skillOverrides` はスキルごとの可視性設定。値は `on` / `name-only` / `user-invocable-only` / `off`
 - 外部インストールのスキルを、そのファイルを編集せずに Claude から隠せる
@@ -86,9 +130,16 @@
 
 ## プラグインの状態は 3 箇所に分散していて、食い違うと UI から復旧できなくなる(2026-08-01)
 
-- 出典: 自リポジトリでの実測(2026-08-01)。`claude plugin install skill-creator@claude-plugins-official` の実行と、その後の復旧作業
-- 追加日: 2026-08-01
-- 適用状況: 反映済み (`claude/settings.json` の `enabledPlugins` に `skill-creator@claude-plugins-official` を**残す**運用にし、install は素の `claude` セッションで行うことにした。2026-08-02 の週次監査で訂正 — 旧記述「3 箇所すべてから除去し、導入は `claude plugin install` に委ねる方針にした」は `3b060b1` 時点の中間判断で、`ad5389f` で覆された後も書き換えられずに残っていた。下の「回避策」「運用方針」が最終判断であり、旧記述はそれとも settings.json の現状とも矛盾していた)
+```yaml
+added_on: 2026-08-01
+status: 反映済み
+status_detail: |-
+  `claude/settings.json` の `enabledPlugins` に `skill-creator@claude-plugins-official` を**残す**運用にし、install は素の `claude` セッションで行うことにした。2026-08-02 の週次監査で訂正 — 旧記述「3 箇所すべてから除去し、導入は `claude plugin install` に委ねる方針にした」は `3b060b1` 時点の中間判断で、`ad5389f` で覆された後も書き換えられずに残っていた。下の「回避策」「運用方針」が最終判断であり、旧記述はそれとも settings.json の現状とも矛盾していた
+applied_to:
+  - claude/settings.json
+source: |-
+  自リポジトリでの実測(2026-08-01)。`claude plugin install skill-creator@claude-plugins-official` の実行と、その後の復旧作業
+```
 
 - プラグインの状態は **(1) `settings.json` の `enabledPlugins`、(2) `$CLAUDE_CONFIG_DIR/plugins/installed_plugins.json` の install 記録(scope・projectPath・installPath)、(3) `plugins/cache/` の本体** の 3 箇所に分かれている。3 つが揃っていないと動かない
 - **`enabledPlugins` への直接追記だけでは足りない。** 実測では、本体が cache にあり `enabledPlugins` に書いてあっても、`installed_plugins.json` の記録と食い違うと `/plugin` UI が `Plugin "..." not cached at <installPath>` を出した。さらにその記録が**別プロジェクトの project scope**だったため、UI からの Uninstall が `not installed in project scope. Use --scope to specify the correct scope.` で拒否され、**UI では復旧できない**状態になった
@@ -116,9 +167,14 @@
 
 ## 自作プラグインを GitHub マーケットプレイスで配るときのカタログ配置(2026-08-04)
 
-- 出典: 自リポジトリでの実測(2026-07-28 に構築し、2026-08-04 に撤去)
-- 追加日: 2026-08-04
-- 適用状況: 見送り(構成そのものを撤去した。配っていた `typescript-native-lsp@ts7` を公式の `typescript-lsp` に置き換えたため配る対象が無くなった。再び自作プラグインを配るときの参照情報としてここに残す)
+```yaml
+added_on: 2026-08-04
+status: 見送り
+status_detail: |-
+  構成そのものを撤去した。配っていた `typescript-native-lsp@ts7` を公式の `typescript-lsp` に置き換えたため配る対象が無くなった。再び自作プラグインを配るときの参照情報としてここに残す
+source: |-
+  自リポジトリでの実測(2026-07-28 に構築し、2026-08-04 に撤去)
+```
 
 - カタログ本体は**リポジトリ直下の `.claude-plugin/marketplace.json`** に置く。`source: github` の marketplace はそこしか見ないので、別の場所に置くと **clone は成功するのに cache-miss になる**
 - `path` は `git-subdir` **プラグインソース用**のフィールドで、**marketplace ソースには効かない**。カタログの場所を移す用途には使えない
@@ -128,9 +184,16 @@
 
 ## code intelligence (LSP) はプラグインを入れるまで存在しない(2026-07-27)
 
-- 出典: [Discover plugins](https://code.claude.com/docs/en/discover-plugins), [Tools reference](https://code.claude.com/docs/en/tools-reference)(取得日 2026-07-27)、自リポジトリでの実測(2026-08-04、下の「サーバーの選択で失敗の仕方が変わる」節)
-- 追加日: 2026-07-27
-- 適用状況: 反映済み (`claude/rules/lsp-over-grep.md` が使い分けの規範を持ち、導入手順と対応表はここを参照する。2026-08-01 に表を rules から移設 — 常駐ルールに置く必要がない参照情報で、必要になるのは「サーバーが無い」と判明したときだけ。2026-08-04 にロード手順 `ToolSearch({query: "select:LSP"})` を rules へ追記。下の失敗パターンを反映していた `claude/skills/rename-symbol/SKILL.md` は 2026-08-05 に削除した(未使用)ため、現在の反映先は rules のみ)
+```yaml
+added_on: 2026-07-27
+status: 反映済み
+status_detail: |-
+  `claude/rules/lsp-over-grep.md` が使い分けの規範を持ち、導入手順と対応表はここを参照する。2026-08-01 に表を rules から移設 — 常駐ルールに置く必要がない参照情報で、必要になるのは「サーバーが無い」と判明したときだけ。2026-08-04 にロード手順 `ToolSearch({query: "select:LSP"})` を rules へ追記。下の失敗パターンを反映していた `claude/skills/rename-symbol/SKILL.md` は 2026-08-05 に削除した(未使用)ため、現在の反映先は rules のみ
+applied_to:
+  - claude/rules/lsp-over-grep.md
+source: |-
+  [Discover plugins](https://code.claude.com/docs/en/discover-plugins), [Tools reference](https://code.claude.com/docs/en/tools-reference)(取得日 2026-07-27)、自リポジトリでの実測(2026-08-04、下の「サーバーの選択で失敗の仕方が変わる」節)
+```
 
 - `LSP` ツールは設定項目ではなく、公式マーケットプレイスの言語別プラグインで有効化する
 - プラグインとは別に**言語サーバーのバイナリが必要**。公式提供は 11 言語で、下表に無い言語は自作の LSP プラグインで対応できる
@@ -163,9 +226,14 @@
 
 ## CLAUDE.md のブロックレベル HTML コメントは context に載らない(2026-07-27)
 
-- 出典: [How Claude remembers your project](https://code.claude.com/docs/en/memory)(取得日 2026-07-27)
-- 追加日: 2026-07-27
-- 適用状況: 見送り(ルールの「なぜ」は本文に書くべきで、コメントに回すと重複するか、本文で書けていない言い訳になる。経緯や出典はこの knowledge/ が担当する)
+```yaml
+added_on: 2026-07-27
+status: 見送り
+status_detail: |-
+  ルールの「なぜ」は本文に書くべきで、コメントに回すと重複するか、本文で書けていない言い訳になる。経緯や出典はこの knowledge/ が担当する
+source: |-
+  [How Claude remembers your project](https://code.claude.com/docs/en/memory)(取得日 2026-07-27)
+```
 
 - CLAUDE.md 内の `<!-- ... -->` は context に注入される前に除去される。トークンを消費しない
 - コードブロック内のコメントは保持される。Read ツールで直接開けば人間には見える
@@ -174,10 +242,16 @@
 
 ## セッションを回し続ける 3 機構(`/goal` / `/loop` / Stop フック)は「次のターンを何が起動するか」で選ぶ(2026-07-29)
 
-- 出典: [Loop engineering: Getting started with loops](https://claude.com/blog/getting-started-with-loops)(2026-07-07)、[Keep Claude working toward a goal](https://code.claude.com/docs/en/goal)(取得日 2026-07-29)、[Run prompts on a schedule](https://code.claude.com/docs/en/scheduled-tasks)(取得日 2026-07-29)
-- 追加日: 2026-07-29
-- 適用状況: 見送り(いずれもセッション内の対話機構で、本リポジトリが持つ cloud Routines 由来の日次/週次タスクとは別レイヤー。反映先となるルール・設定がない)
-- 未検証注記: ブログ本文は claude.com がプロキシ 403 のため未取得。以下の要点は WebFetch できた code.claude.com の一次ドキュメントから書いている。ブログ側にしかない主張は含めていない
+```yaml
+added_on: 2026-07-29
+status: 見送り
+status_detail: |-
+  いずれもセッション内の対話機構で、本リポジトリが持つ cloud Routines 由来の日次/週次タスクとは別レイヤー。反映先となるルール・設定がない
+source: |-
+  [Loop engineering: Getting started with loops](https://claude.com/blog/getting-started-with-loops)(2026-07-07)、[Keep Claude working toward a goal](https://code.claude.com/docs/en/goal)(取得日 2026-07-29)、[Run prompts on a schedule](https://code.claude.com/docs/en/scheduled-tasks)(取得日 2026-07-29)
+unverified_note: |-
+  ブログ本文は claude.com がプロキシ 403 のため未取得。以下の要点は WebFetch できた code.claude.com の一次ドキュメントから書いている。ブログ側にしかない主張は含めていない
+```
 
 - 3 機構の違いは**次のターンの起動条件**にある。`/goal` は前のターンが終わったとき、`/loop` は時間間隔が経過したとき、Stop フックは前のターンが終わったとき。停止条件は順に「評価モデルが条件成立と判定」「人が止めるか Claude が完了と判断」「自前のスクリプトまたはプロンプトの判断」
 - `/goal` はセッションスコープのプロンプトベース Stop フックのラッパー。毎ターン後に **small fast model(既定 Haiku)**が条件成立を yes/no と一行理由で返す。評価器は**ツールを呼ばない**ので、会話に現れていない事実は判定できない。条件は「Claude 自身の出力で証明できる形」で書く必要がある(例: `npm test` が exit 0)
@@ -190,10 +264,16 @@
 
 ## Artifacts はバックエンドを持たない 1 ページで、CSP と 16 MiB の制約下で全再生成する(2026-07-29)
 
-- 出典: [Claude Code now supports artifacts](https://claude.com/blog/artifacts-in-claude-code)(2026-06-21)、[Share session output as artifacts](https://code.claude.com/docs/en/artifacts)(取得日 2026-07-29)
-- 追加日: 2026-07-29
-- 適用状況: 見送り(反映先だった `claude/scheduled-tasks/claude-docs-watch/references/dashboard.md` のダッシュボード仕様を 2026-08-06 に撤去した(`713f5d1`)。ルーティンは帳簿の書き込みまでに絞り、閲覧は別リポジトリの Web アプリが担う。Artifact を再び作る段になったら開く)
-- 未検証注記: ブログ本文は claude.com がプロキシ 403 のため未取得。公開日 2026-06-21 は二次情報(WinBuzzer / VentureBeat)による。要点は WebFetch できた code.claude.com の一次ドキュメントから書いている
+```yaml
+added_on: 2026-07-29
+status: 見送り
+status_detail: |-
+  反映先だった `claude/scheduled-tasks/claude-docs-watch/references/dashboard.md` のダッシュボード仕様を 2026-08-06 に撤去した(`713f5d1`)。ルーティンは帳簿の書き込みまでに絞り、閲覧は別リポジトリの Web アプリが担う。Artifact を再び作る段になったら開く
+source: |-
+  [Claude Code now supports artifacts](https://claude.com/blog/artifacts-in-claude-code)(2026-06-21)、[Share session output as artifacts](https://code.claude.com/docs/en/artifacts)(取得日 2026-07-29)
+unverified_note: |-
+  ブログ本文は claude.com がプロキシ 403 のため未取得。公開日 2026-06-21 は二次情報(WinBuzzer / VentureBeat)による。要点は WebFetch できた code.claude.com の一次ドキュメントから書いている
+```
 
 - Artifact は claude.ai 上のプライベート URL に公開される**自己完結した 1 ページ**。同じ URL に再 publish すると版が積まれ、開いている人の画面がその場で更新される
 - 制約は 4 つ: (1) 厳格な CSP により**外部ホストへの一切のリクエストが不可**(スクリプト・CSS・フォント・画像・fetch/XHR/WebSocket)。CSS と JS はインライン、画像は data URI にする、(2) バックエンドなし。フォーム入力を保存できず、閲覧者を認証できない、(3) 単一ページ。相対リンクは解決しないのでページ内アンカーを使う、(4) レンダリング後 **16 MiB 以下**。publish がサイズで失敗する原因はたいてい埋め込みラスタ画像
@@ -205,10 +285,18 @@
 
 ## スキルは段階的開示だが、一度ロードした本文はターンを越えて残る(2026-07-30)
 
-- 出典: [Equipping agents for the real world with Agent Skills](https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills)(2025-10、公開月は二次情報)、[Extend Claude with skills](https://code.claude.com/docs/en/skills)(取得日 2026-07-30)
-- 追加日: 2026-07-30
-- 適用状況: 反映済み (2026-08-01 に `claude/skills/skill-audit/checklist.md` へ「スキル内容のライフサイクル」節を追加し、ターンを越えて残ること・後続ターンで読み直されないこと・コンパクション後の再アタッチ上限 5,000/25,000 トークンを明記。「常設の指示として書く」も同節に含めた)
-- 未検証注記: engineering 記事は anthropic.com がプロキシ 403 のため**本文未取得**。段階的開示を「3 層」と数える整理と公開月は二次まとめによる。以下の数値・挙動はいずれも WebFetch できた code.claude.com の一次ドキュメントで確認したもの
+```yaml
+added_on: 2026-07-30
+status: 反映済み
+status_detail: |-
+  2026-08-01 に `claude/skills/skill-audit/checklist.md` へ「スキル内容のライフサイクル」節を追加し、ターンを越えて残ること・後続ターンで読み直されないこと・コンパクション後の再アタッチ上限 5,000/25,000 トークンを明記。「常設の指示として書く」も同節に含めた
+applied_to:
+  - claude/skills/skill-audit/checklist.md
+source: |-
+  [Equipping agents for the real world with Agent Skills](https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills)(2025-10、公開月は二次情報)、[Extend Claude with skills](https://code.claude.com/docs/en/skills)(取得日 2026-07-30)
+unverified_note: |-
+  engineering 記事は anthropic.com がプロキシ 403 のため**本文未取得**。段階的開示を「3 層」と数える整理と公開月は二次まとめによる。以下の数値・挙動はいずれも WebFetch できた code.claude.com の一次ドキュメントで確認したもの
+```
 
 - 通常セッションでロードされるのは **description だけ**。本文は起動(invoke)された時に初めて入る。逆に **subagent にプリロードしたスキルは例外**で、起動時に本文が丸ごと注入される
 - 一度ロードされた本文は**ターンを越えてコンテキストに残り続ける**。つまり 1 行ごとが繰り返し効くトークンコストになる。公式の指針は「なぜ・どうやってを語らず、何をするかを書く」で、CLAUDE.md と同じ簡潔さの基準を当てる

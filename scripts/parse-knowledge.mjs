@@ -1,5 +1,6 @@
 // knowledge/*.md と帳簿を構造化する。DB にも voyage にも触らないので、
-// キーが無くても `node scripts/parse-knowledge.mjs` だけで単体検証できる。
+// キーが無くても `bun scripts/parse-knowledge.mjs` だけで単体検証できる。
+// メタ情報の読み取りに Bun.YAML を使うので Bun で動かす(依存を足さないため)。
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -20,6 +21,7 @@ export const KnowledgeItem = z.object({
   topic: z.string().min(1),
   title: z.string().min(1),
   added_on: ymd,
+  added_note: z.string().nullable(),
   status: z.enum(['反映済み', '検討中', '見送り']),
   status_detail: z.string().nullable(),
   applied_to: z.array(z.string()),
@@ -106,30 +108,34 @@ export function parseSource(raw) {
 }
 
 // ---------------------------------------------------------------------------
-// 反映先パスの抽出
+// 項目ごとのメタ情報 (見出し直後の ```yaml ブロック)
 //
-// 「そのルールはどの知見から来たか」を引くために、status_detail が名指ししている
-// ファイルを取り出して documents.file_path と結合できる形にする。
+// 散文からメタ情報を取り出すのはやめた。2026-08-06 に壊れた箇所はどれも
+// 「値が散文の中にある」ことに起因していた: 追加日の後ろの注記でパーサが 14 件を
+// 誤って違反と報告し、適用状況は括弧の切り出しが要り、4 値目(`一部反映済み`)が
+// 紛れ込み、反映先パスはバッククォートの中身を実在チェックで選り分けていた。
 //
-// 形ではなく実在で選別する。status_detail のバッククォートには設定キー(`effort`)・
-// コミット(`3b060b1`)・プラグイン名(`typescript-lsp`)・ツール呼び出しも入るので、
-// 拡張子やスラッシュの有無で判定すると混ざる。2026-08-06 に 33 項目を実測した結果、
-// 追跡ファイルと一致したのは 14 パスで、落ちたのはすべてパスでないか結合先にならない:
-//   .mcp.json / checklist.md      パスの形だが相対言及(実体は skill-audit/checklist.md)
-//   claude/rules/foo.md           knowledge/README.md のテンプレ例
-//   削除済み 3 件                  session-handover / rename-symbol / dashboard.md
-//   claude/skills/skill-audit/    ディレクトリは file_path と結合しない
+// 出典だけは 1 文字列のまま残している。33 件中 10 件が複数リンクを持ち、
+// `(2025-11、公開月は二次情報)` のようなリンクごとの注記が付くため、
+// スカラーへ分解すると情報が落ちる。表示と DB に要る先頭リンクは parseSource が取る。
+//
+// strictObject にしているのは、綴り違いのキーを黙って捨てないため。
 // ---------------------------------------------------------------------------
+const Frontmatter = z.strictObject({
+  added_on: ymd,
+  added_note: z.string().min(1).optional(),
+  status: z.enum(['反映済み', '検討中', '見送り']),
+  status_detail: z.string().min(1).optional(),
+  applied_to: z.array(z.string().min(1)).default([]),
+  source: z.string().min(1),
+  unverified_note: z.string().min(1).optional(),
+})
+
+// 反映先は「推測」ではなく「検証」する。git が追跡していないパスは書き間違いか、
+// 対象を消したのに記述を直していないということなので、違反として報告する。
 const tracked = new Set(
   execFileSync('git', ['-C', REPO, 'ls-files'], { encoding: 'utf8' }).split('\n').filter(Boolean),
 )
-
-export function extractAppliedTo(detail) {
-  if (!detail) return []
-  const out = new Set()
-  for (const [, span] of detail.matchAll(/`([^`]+)`/g)) if (tracked.has(span)) out.add(span)
-  return [...out]
-}
 
 // ---------------------------------------------------------------------------
 // knowledge/*.md
@@ -146,61 +152,69 @@ export function parseKnowledge() {
     const text = readFileSync(join(dir, name), 'utf8')
 
     for (const block of text.split(/\n(?=## )/).slice(1)) {
-      const lines = block.split('\n')
-      const title = lines[0].replace(/^#+\s*/, '').trim()
+      const title = block
+        .split('\n')[0]
+        .replace(/^#+\s*/, '')
+        .trim()
 
-      const meta = (label) => {
-        const m = block.match(new RegExp(`^- ${label}:\\s*(.+)$`, 'm'))
-        return m ? m[1].trim() : null
+      // 見出し直後の ```yaml がメタ情報。本文はそれを除いた残り。
+      const fence = block.match(/\n```yaml\n([\s\S]*?)\n```\n/)
+      if (!fence) {
+        problems.push({ where: file_path, title, reason: 'メタ情報の yaml ブロックが無い' })
+        continue
       }
-      const source_raw = meta('出典')
-      const addedRaw = meta('追加日')
-      const statusRaw = meta('適用状況')
 
-      // 追加日は「2026-07-28(同日に一次ソースで再検証。公開日を確定し...)」のように
-      // 注記が続く形が多い(2026-08-06 実測で 33 件中 15 件)。注記は body に残るので日付だけ取る。
-      const added_on = addedRaw?.match(/^(\d{4}-\d{2}-\d{2})/)?.[1] ?? null
+      let front
+      try {
+        front = Frontmatter.safeParse(Bun.YAML.parse(fence[1]))
+      } catch (e) {
+        problems.push({ where: file_path, title, reason: `yaml として読めない: ${e.message}` })
+        continue
+      }
+      if (!front.success) {
+        problems.push({
+          where: file_path,
+          title,
+          reason: front.error.issues
+            .map((i) => `${i.path.join('.') || 'root'}: ${i.message}`)
+            .join(' / '),
+        })
+        continue
+      }
+      const meta = front.data
 
-      // メタ行を除いた箇条書き。これが検索チャンクの単位になる。
-      const bullets = lines
+      const missing = meta.applied_to.filter((p) => !tracked.has(p))
+      if (missing.length) {
+        problems.push({
+          where: file_path,
+          title,
+          reason: `applied_to に git が追跡していないパスがある: ${missing.join(', ')}`,
+        })
+        continue
+      }
+
+      // 本文の箇条書き。これが検索チャンクの単位になる。
+      // yaml ブロックを先に落とす — applied_to の `  - path` 行を箇条書きと取り違えないため。
+      const body = block.replace(fence[0], '\n').trim()
+      const bullets = body
+        .split('\n')
         .map((l) => l.trim())
-        .filter((l) => l.startsWith('- ') && !/^- (出典|追加日|適用状況|未検証注記):/.test(l))
+        .filter((l) => l.startsWith('- '))
         .map((l) => l.slice(2).trim())
-
-      if (!source_raw || !addedRaw || !statusRaw) {
-        problems.push({
-          where: file_path,
-          title,
-          reason: `メタ行の欠落 (出典=${!!source_raw} 追加日=${!!addedRaw} 適用状況=${!!statusRaw})`,
-        })
-        continue
-      }
-      if (!added_on) {
-        problems.push({
-          where: file_path,
-          title,
-          reason: `追加日から日付を抽出できない: ${addedRaw}`,
-        })
-        continue
-      }
-
-      // 「反映済み (パス)」「見送り(理由)」のように 3 値のあとに括弧で詳細が続く
-      const sm = statusRaw.match(/^(\S+?)\s*[(（]([\s\S]*)[)）]\s*$/)
-      const status = (sm ? sm[1] : statusRaw).trim()
-      const status_detail = sm ? sm[2].trim() : null
 
       const parsed = KnowledgeItem.safeParse({
         file_path,
         topic,
         title,
-        added_on,
-        status,
-        status_detail,
-        applied_to: extractAppliedTo(status_detail),
-        unverified_note: meta('未検証注記'),
-        source_raw,
-        ...parseSource(source_raw),
-        body: block.trim(),
+        added_on: meta.added_on,
+        added_note: meta.added_note ?? null,
+        status: meta.status,
+        status_detail: meta.status_detail ?? null,
+        applied_to: meta.applied_to,
+        unverified_note: meta.unverified_note ?? null,
+        source_raw: meta.source,
+        ...parseSource(meta.source),
+        body,
         bullets,
       })
       if (!parsed.success) {

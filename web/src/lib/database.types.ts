@@ -151,6 +151,7 @@ export type Database = {
       }
       knowledge_items: {
         Row: {
+          added_note: string | null
           added_on: string
           applied_to: string[]
           body: string
@@ -169,6 +170,7 @@ export type Database = {
           unverified_note: string | null
         }
         Insert: {
+          added_note?: string | null
           added_on: string
           applied_to?: string[]
           body: string
@@ -187,6 +189,7 @@ export type Database = {
           unverified_note?: string | null
         }
         Update: {
+          added_note?: string | null
           added_on?: string
           applied_to?: string[]
           body?: string

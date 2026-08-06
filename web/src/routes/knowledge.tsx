@@ -204,6 +204,12 @@ export function Knowledge() {
                       </ul>
                     </section>
                   )}
+                  {open.added_note && (
+                    <section>
+                      <h3 className="text-muted-foreground mb-1 text-xs">追加後の経緯</h3>
+                      <p>{open.added_note}</p>
+                    </section>
+                  )}
                   {open.unverified_note && (
                     <section>
                       <h3 className="text-muted-foreground mb-1 text-xs">未検証注記</h3>

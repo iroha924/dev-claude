@@ -2,9 +2,14 @@
 
 ## コンテキストは希少資源: コンパクション・構造化ノート取り・ジャストインタイム取得・subagent
 
-- 出典: [Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)(2025-09-29)
-- 追加日: 2026-07-28(同日に一次ソースで再検証。公開日を確定し、パターン名を本文の用語に合わせた)
-- 適用状況: 検討中
+```yaml
+added_on: 2026-07-28
+added_note: |-
+  同日に一次ソースで再検証。公開日を確定し、パターン名を本文の用語に合わせた
+status: 検討中
+source: |-
+  [Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)(2025-09-29)
+```
 
 - モデルに渡せるトークンを**希少な戦略資源**として扱い、エージェントの作業セットを小さく高信号に保つ。"最小の高信号トークンセットを見つけることが望ましい成果の可能性を最大化する"
 - パターンは 4 つ: コンパクション、構造化ノート取り(structured note-taking)、ジャストインタイム取得、subagent
@@ -16,9 +21,20 @@
 
 ## Claude 5 世代のコンテキストエンジニアリング: 6 つのシフトと 4 層アーキテクチャ
 
-- 出典: [The new rules of context engineering for Claude 5 generation models](https://claude.com/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models)(2026-07-24)
-- 追加日: 2026-07-27(2026-07-28 に一次ソースで再検証し、4 層アーキテクチャと eval の限定条件を追記)
-- 適用状況: 反映済み (`claude/CLAUDE.md`「ルールの適用範囲」、`claude/rules/ci-discipline.md`、`claude/rules/think-before-coding.md`。2026-07-28 に適用)
+```yaml
+added_on: 2026-07-27
+added_note: |-
+  2026-07-28 に一次ソースで再検証し、4 層アーキテクチャと eval の限定条件を追記
+status: 反映済み
+status_detail: |-
+  `claude/CLAUDE.md`「ルールの適用範囲」、`claude/rules/ci-discipline.md`、`claude/rules/think-before-coding.md`。2026-07-28 に適用
+applied_to:
+  - claude/CLAUDE.md
+  - claude/rules/ci-discipline.md
+  - claude/rules/think-before-coding.md
+source: |-
+  [The new rules of context engineering for Claude 5 generation models](https://claude.com/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models)(2026-07-24)
+```
 
 - Anthropic は Claude 5 世代向けに Claude Code のシステムプロンプトの 80% 以上を削除したが、"no measurable loss **on our coding evaluations**"。旧モデル向けにチューニングした指示が新モデルでは足を引っ張る
 - ※ 限定条件: 効果が確認されたのは**自社のコーディング評価上**であり、他タスクへの汎化は明示されていない。削減率をそのまま外挿しない

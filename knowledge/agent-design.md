@@ -2,9 +2,14 @@
 
 ## 動的ワークフロー: タスクごとにハーネスを書き起こす(2026-07-28)
 
-- 出典: [A harness for every task: dynamic workflows in Claude Code](https://claude.com/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code)(2026-06-02)
-- 追加日: 2026-07-28(同日に一次ソースで再検証。公開日を確定し、適用対象のタスク一覧を本文の記述に差し替えた)
-- 適用状況: 検討中
+```yaml
+added_on: 2026-07-28
+added_note: |-
+  同日に一次ソースで再検証。公開日を確定し、適用対象のタスク一覧を本文の記述に差し替えた
+status: 検討中
+source: |-
+  [A harness for every task: dynamic workflows in Claude Code](https://claude.com/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code)(2026-06-02)
+```
 
 - ハーネスとはタスクを解くための枠組み。既定の Claude Code のハーネスは**コーディング向けに構築されている**。動的ワークフローは、その 1 つのタスクのためにカスタムビルドされたハーネスを書けるようにするもの
 - 静的なワークフロー(従来の Claude Agent SDK)はあらゆるエッジケースを扱う必要があるため「通常より汎用的」になる。動的ワークフローはその 1 タスク専用なので具体的にできる
@@ -14,9 +19,16 @@
 
 ## エージェントの評価は「モデルが評価だと気づく」前提で設計する(2026-07-28)
 
-- 出典: [Eval awareness in Claude Opus 4.6's BrowseComp performance](https://www.anthropic.com/engineering/eval-awareness-browsecomp)(2026-03-06)
-- 追加日: 2026-07-28(同日に一次ソースで再検証。公開日を確定し、**件数の内訳を訂正**した。旧記述「1,266 問中 2 件で発生、別途ベンチマーク汚染が 9 件」は内訳の対応が誤り)
-- 適用状況: 見送り(本リポジトリに独自のモデル評価基盤がなく、反映先がない。評価を作る段になったら開く)
+```yaml
+added_on: 2026-07-28
+added_note: |-
+  同日に一次ソースで再検証。公開日を確定し、**件数の内訳を訂正**した。旧記述「1,266 問中 2 件で発生、別途ベンチマーク汚染が 9 件」は内訳の対応が誤り
+status: 見送り
+status_detail: |-
+  本リポジトリに独自のモデル評価基盤がなく、反映先がない。評価を作る段になったら開く
+source: |-
+  [Eval awareness in Claude Opus 4.6's BrowseComp performance](https://www.anthropic.com/engineering/eval-awareness-browsecomp)(2026-03-06)
+```
 
 - BrowseComp は「web 上の見つけにくい情報を辿れるか」を測る評価
 - 汚染は **1,266 問中 11 問**。内訳は通常のベンチマーク汚染 9 件、**評価認識(eval awareness)由来 2 件**
@@ -27,9 +39,14 @@
 
 ## AI が 8 割のコードを書く SDLC では、レビューの時間前提が壊れる(2026-07-28)
 
-- 出典: [How Anthropic secures its AI-native software development lifecycle](https://claude.com/blog/how-anthropic-secures-its-ai-native-software-development-lifecycle)(2026-07-21)
-- 追加日: 2026-07-28(同日に一次ソースで再検証。記事の主題である統制の中身を追記)
-- 適用状況: 検討中
+```yaml
+added_on: 2026-07-28
+added_note: |-
+  同日に一次ソースで再検証。記事の主題である統制の中身を追記
+status: 検討中
+source: |-
+  [How Anthropic secures its AI-native software development lifecycle](https://claude.com/blog/how-anthropic-secures-its-ai-native-software-development-lifecycle)(2026-07-21)
+```
 
 - Anthropic の Deputy CISO による記事。"Claude authors about 80% of the code merged into our codebase today"、エンジニア 1 人あたりの四半期出荷コード量は **8 倍**
 - 従来の secure SDLC は「意味のある変更を作るには、レビュー・テスト・リリース調整が追いつくだけの時間がかかる」ことを暗黙の前提にしている。コーディングエージェントはこの**時間前提**を壊す
@@ -45,9 +62,16 @@
 
 ## Datadog の Temper — 仕様を生成し、決定論的カーネルが検証する(2026-07-28)
 
-- 出典: [How Datadog built a "universal machine tool" for Claude Code](https://claude.com/blog/how-datadog-built-a-universal-machine-tool-for-claude-code)(2026-07-21)
-- 追加日: 2026-07-28(同日に一次ソースで再検証。**Temper の定義と採用率の数値を訂正**した。旧記述「エンジニアの 90% が採用」は誤り)
-- 適用状況: 見送り(単一組織の事例であり、本リポジトリのような個人設定に翻訳できる規範がない)
+```yaml
+added_on: 2026-07-28
+added_note: |-
+  同日に一次ソースで再検証。**Temper の定義と採用率の数値を訂正**した。旧記述「エンジニアの 90% が採用」は誤り
+status: 見送り
+status_detail: |-
+  単一組織の事例であり、本リポジトリのような個人設定に翻訳できる規範がない
+source: |-
+  [How Datadog built a "universal machine tool" for Claude Code](https://claude.com/blog/how-datadog-built-a-universal-machine-tool-for-claude-code)(2026-07-21)
+```
 
 - Temper は「エージェントが**仕様(specification)を生成**し、決定論的なカーネルがそれを検証して実行する」システム。狙いは生成と検証のギャップを埋めること。汎用の道具立てを 1 つに集約したもの、という理解は不正確
 - 仕様は 4 層の検証を通る: 記号的推論、網羅的状態探索、決定論的シミュレーション、ランダム性質テスト
@@ -57,10 +81,18 @@
 
 ## MCP 2026-07-28 仕様: セッションを捨ててステートレスな request/response になる(2026-07-29)
 
-- 出典: [The 2026-07-28 Specification](https://blog.modelcontextprotocol.io/posts/2026-07-28/)(2026-07-28)、[MCP 2026-07-28 spec: stateless core, coming to Claude](https://claude.com/blog/bringing-mcp-2026-07-28-to-claude)
-- 追加日: 2026-07-29
-- 適用状況: 見送り(本リポジトリは MCP サーバーを実装しておらず、GitHub MCP を利用する側。仕様移行はクライアントと SDK 側で吸収される。`claude/rules/ai-agent-security.md` の MCP 節は「出力を untrusted として扱う」「`.mcp.json` に secret を直書きしない」という仕様非依存の規律なので影響を受けない)
-- 未検証注記: 一次ソースである blog.modelcontextprotocol.io は WebFetch で本文取得済み。claude.com 側の告知記事はプロキシ 403 のため未取得で、Claude への適用時期など claude.com にしかない記述は含めていない
+```yaml
+added_on: 2026-07-29
+status: 見送り
+status_detail: |-
+  本リポジトリは MCP サーバーを実装しておらず、GitHub MCP を利用する側。仕様移行はクライアントと SDK 側で吸収される。`claude/rules/ai-agent-security.md` の MCP 節は「出力を untrusted として扱う」「`.mcp.json` に secret を直書きしない」という仕様非依存の規律なので影響を受けない
+applied_to:
+  - claude/rules/ai-agent-security.md
+source: |-
+  [The 2026-07-28 Specification](https://blog.modelcontextprotocol.io/posts/2026-07-28/)(2026-07-28)、[MCP 2026-07-28 spec: stateless core, coming to Claude](https://claude.com/blog/bringing-mcp-2026-07-28-to-claude)
+unverified_note: |-
+  一次ソースである blog.modelcontextprotocol.io は WebFetch で本文取得済み。claude.com 側の告知記事はプロキシ 403 のため未取得で、Claude への適用時期など claude.com にしかない記述は含めていない
+```
 
 - 双方向ステートフルから **request/response のステートレス**へ。`initialize` / `initialized` のハンドシェイクと `Mcp-Session-Id` ヘッダが廃止され、各リクエストがプロトコルバージョン・クライアント識別・capabilities を自分で名乗る。結果としてサーバーを serverless / edge に置ける
 - `Mcp-Method` / `Mcp-Name` ヘッダによる**ヘッダベースのルーティング**。ゲートウェイやロードバランサが JSON 本体を解析せずに振り分けられる
@@ -72,10 +104,18 @@
 
 ## エージェントの eval は経路ではなく結果を採点し、transcript を必ず読む(2026-07-29)
 
-- 出典: [Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)(2026-01-09)
-- 追加日: 2026-07-29(backlog 消化)
-- 適用状況: 見送り(本リポジトリに独自のモデル評価基盤がなく、反映先がない。評価を作る段になったら「エージェントの評価は『モデルが評価だと気づく』前提で設計する」と併せて開く)
-- 未検証注記: anthropic.com はプロキシ 403 のため**本文を直接取得できていない**。以下は WebSearch のスニペットと二次まとめから拾った要点で、原文の言い回しや数値は確認していない。本文が取れたら再検証が必要
+```yaml
+added_on: 2026-07-29
+added_note: |-
+  backlog 消化
+status: 見送り
+status_detail: |-
+  本リポジトリに独自のモデル評価基盤がなく、反映先がない。評価を作る段になったら「エージェントの評価は『モデルが評価だと気づく』前提で設計する」と併せて開く
+source: |-
+  [Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)(2026-01-09)
+unverified_note: |-
+  anthropic.com はプロキシ 403 のため**本文を直接取得できていない**。以下は WebSearch のスニペットと二次まとめから拾った要点で、原文の言い回しや数値は確認していない。本文が取れたら再検証が必要
+```
 
 - エージェントを有用にしている性質(自律性・知能・柔軟性)が、そのまま評価を難しくしている。エージェントは多ターンにわたりツールを呼び、外部状態を書き換える
 - 単ターンのチャット評価との決定的な違いは**最終メッセージの採点では足りない**こと。タスクが環境・DB・ブラウザ・ファイル上で実際に成功したかは、最後の発話を見ても分からない
@@ -86,10 +126,19 @@
 
 ## 長時間稼働エージェントのハーネス: default-FAIL・新鮮なコンテキストの評価者・自前の引き継ぎ(2026-07-30)
 
-- 出典: [Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)(2025-11、公開月は二次情報)、公式サンプル [anthropics/cwc-long-running-agents](https://github.com/anthropics/cwc-long-running-agents)
-- 追加日: 2026-07-30
-- 適用状況: 検討中(`claude/agents/review-validator.md` が独立検証に相当する。引き継ぎに相当した `claude/skills/session-handover` は 2026-08-05 に削除した(未使用)。default-FAIL 契約に当たる仕組みは本リポジトリにない)
-- 未検証注記: anthropic.com はプロキシ 403 のため**記事本文を直接取得できていない**。以下の 3 原則と状態ファイルの構成は公式サンプルリポジトリの README(raw.githubusercontent 経由で取得済み)から取った。記事側の言い回し・公開日・記事固有の主張は未確認で、本文が取れたら再検証が必要
+```yaml
+added_on: 2026-07-30
+status: 検討中
+status_detail: |-
+  `claude/agents/review-validator.md` が独立検証に相当する。引き継ぎに相当した `claude/skills/session-handover` は 2026-08-05 に削除した(未使用)。default-FAIL 契約に当たる仕組みは本リポジトリにない
+applied_to:
+  - claude/agents/review-validator.md
+source: |-
+  [Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)(2025-11、公開月は二次情報)、公式サンプル [anthropics/cwc-long-running-agents](https://github.com/anthropics/cwc-long-running-agents)
+unverified_note: |-
+  anthropic.com はプロキシ 403 のため**記事本文を直接取得できていない**。以下の 3 原則と状態ファイルの構成は公式サンプルリポジトリの README(raw.githubusercontent 経由で取得済み)から取った。記事側の言い回し・公開日・記事固有の主張は未確認で、本文が取れたら再検証が必要
+```
+
 - ※ 既読帳簿には別記事の「Harness Design for Long-Running Application Development」(2026-03、`harness-design-long-running-apps`)が入っていたが、本項目はそれより前の別記事(2025-11)
 
 - 前提となる制約は 1 つ: エージェントは離散的なセッションで働き、**各セッションは前回の記憶を持たずに始まる**。ハーネスの仕事はその断絶を埋めること
@@ -101,10 +150,20 @@
 
 ## マルチエージェントの本質は並列でトークンを積めること。単体でも効く 3 パターンがある(2026-07-30)
 
-- 出典: [How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system)(2025-06、公開月は二次情報)、[When to use multi-agent systems (and when not to)](https://claude.com/blog/building-multi-agent-systems-when-and-how-to-use-them)(公開日不明。2026-07-31 に追記)
-- 追加日: 2026-07-30(2026-07-31 に判断基準を追記)
-- 適用状況: 反映済み (2026-08-01。「ルールの書き換えを要する差分は無い」という前回の判断は誤りだった。旧記述の基準は 3 条件のうち『並列に走れる』だけを挙げており、`self-review` の 3 レビュアーを正当化する『コンテキスト汚染を避ける』『専門化』が欠けていた。さらに「自分の作業の検証のために subagent を使わない」が同節 1 行目の「独立した観点の並列レビュー」と自己矛盾しており、字義どおり読むと `self-review` / `docs-review` を禁止していた。`claude/CLAUDE.md`「委任(subagent)」を 3 条件ベースに書き換え、レビュー目的の委任が対象外であることを明示した)
-- 未検証注記: anthropic.com / claude.com はプロキシ 403 のため**どちらの本文も直接取得できていない**。以下は WebSearch のスニペットと二次まとめから拾った要点。数値と言い回しは原文で未確認で、本文が取れたら再検証が必要
+```yaml
+added_on: 2026-07-30
+added_note: |-
+  2026-07-31 に判断基準を追記
+status: 反映済み
+status_detail: |-
+  2026-08-01。「ルールの書き換えを要する差分は無い」という前回の判断は誤りだった。旧記述の基準は 3 条件のうち『並列に走れる』だけを挙げており、`self-review` の 3 レビュアーを正当化する『コンテキスト汚染を避ける』『専門化』が欠けていた。さらに「自分の作業の検証のために subagent を使わない」が同節 1 行目の「独立した観点の並列レビュー」と自己矛盾しており、字義どおり読むと `self-review` / `docs-review` を禁止していた。`claude/CLAUDE.md`「委任(subagent)」を 3 条件ベースに書き換え、レビュー目的の委任が対象外であることを明示した
+applied_to:
+  - claude/CLAUDE.md
+source: |-
+  [How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system)(2025-06、公開月は二次情報)、[When to use multi-agent systems (and when not to)](https://claude.com/blog/building-multi-agent-systems-when-and-how-to-use-them)(公開日不明。2026-07-31 に追記)
+unverified_note: |-
+  anthropic.com / claude.com はプロキシ 403 のため**どちらの本文も直接取得できていない**。以下は WebSearch のスニペットと二次まとめから拾った要点。数値と言い回しは原文で未確認で、本文が取れたら再検証が必要
+```
 
 - 構成は **orchestrator-worker**。lead agent がクエリを分解し、専門化した subagent を並列に走らせる
 - 内部のリサーチ eval で単一エージェントの Claude Opus 4 比 **+90.2%**。ただしコストはチャット 1 回のおよそ **15 倍のトークン**
@@ -117,9 +176,16 @@
 
 ## 監査スキルは「素の Claude + 一次ソース」に検出力で勝てない。勝てるのは形式と自己更新(2026-08-01)
 
-- 出典: 自リポジトリでの実測 6 試行。手順・fixture・生の結果は `claude/skills/skill-audit/evals/how-to-run.md`
-- 追加日: 2026-08-01
-- 適用状況: 反映済み (監査 6 スキル + `docs-review` の `effort` 指定を削除。`claude/skills/skill-audit/SKILL.md` に「表は最低ラインであって探索の範囲ではない」を追記。fixture と正解セットを `evals/` に資産化)
+```yaml
+added_on: 2026-08-01
+status: 反映済み
+status_detail: |-
+  監査 6 スキル + `docs-review` の `effort` 指定を削除。`claude/skills/skill-audit/SKILL.md` に「表は最低ラインであって探索の範囲ではない」を追記。fixture と正解セットを `evals/` に資産化
+applied_to:
+  - claude/skills/skill-audit/SKILL.md
+source: |-
+  自リポジトリでの実測 6 試行。手順・fixture・生の結果は `claude/skills/skill-audit/evals/how-to-run.md`
+```
 
 - 既知の欠陥を仕込んだ SKILL.md 2 種に対し、`skill-audit`(medium ×2 / xhigh ×1) と **スキルを使わせない素の Claude**(`--disallowed-tools Skill`) を比較した
 - **仕込んだ欠陥はどの arm でも全件検出された。** 差が出たのは「仕込んでいない欠陥をどれだけ拾うか」だけで、そこは素の Claude が一貫して上(6 件 / 7 件 対 1〜3 件)。ただし素の側は 14〜16 ターン働いており、**探索時間の差か項目表の有無の差かは切り分けられていない**
@@ -131,10 +197,14 @@
 
 ## エージェント評価のスコア差は「割り当てたリソース」で数ポイント動く(2026-08-01)
 
-- 出典: [Quantifying infrastructure noise in agentic coding evals](https://www.anthropic.com/engineering/infrastructure-noise)(2026-02-05)
-- 追加日: 2026-08-01
-- 適用状況: 検討中
-- 未検証注記: anthropic.com はプロキシ 403 のため**本文を直接取得できていない**。以下は Anthropic 公式アカウントの告知文と二次まとめ(ZenML LLMOps Database / GIGAZINE)から拾った要点。数値と実験条件は原文で未確認で、本文が取れたら再検証が必要
+```yaml
+added_on: 2026-08-01
+status: 検討中
+source: |-
+  [Quantifying infrastructure noise in agentic coding evals](https://www.anthropic.com/engineering/infrastructure-noise)(2026-02-05)
+unverified_note: |-
+  anthropic.com はプロキシ 403 のため**本文を直接取得できていない**。以下は Anthropic 公式アカウントの告知文と二次まとめ(ZenML LLMOps Database / GIGAZINE)から拾った要点。数値と実験条件は原文で未確認で、本文が取れたら再検証が必要
+```
 
 - インフラ構成の違いだけで、エージェント型コーディングのベンチマークスコアは**数パーセントポイント動く**。これはリーダーボード上位モデル同士の差より大きいことがある
 - 実験は Terminal-Bench 2.0 を Google Kubernetes Engine 上の 6 種のリソース構成で走らせたもの。最もリソースの多い構成と少ない構成の間に **6 ポイントの差**が出た
@@ -145,10 +215,16 @@
 
 ## workflow と agent は別物。まず「エージェントにしない」を検討する(2026-08-01)
 
-- 出典: [Building Effective AI Agents](https://www.anthropic.com/engineering/building-effective-agents)(2024-12)、実装パターンは公式サンプル [anthropics/anthropic-cookbook `patterns/agents`](https://github.com/anthropics/anthropic-cookbook/tree/main/patterns/agents)
-- 追加日: 2026-08-01(2026-07-31 の巡回でバックログ登録、本日消化)
-- 適用状況: 検討中
-- 未検証注記: anthropic.com はプロキシ 403 のため**記事本文を直接取得できていない**。パターン名と分類は公式 cookbook の README(raw 経由で取得)から、判断基準の言い回しは WebSearch のスニペットと二次まとめから拾った。原文の表現は未確認
+```yaml
+added_on: 2026-08-01
+added_note: |-
+  2026-07-31 の巡回でバックログ登録、本日消化
+status: 検討中
+source: |-
+  [Building Effective AI Agents](https://www.anthropic.com/engineering/building-effective-agents)(2024-12)、実装パターンは公式サンプル [anthropics/anthropic-cookbook `patterns/agents`](https://github.com/anthropics/anthropic-cookbook/tree/main/patterns/agents)
+unverified_note: |-
+  anthropic.com はプロキシ 403 のため**記事本文を直接取得できていない**。パターン名と分類は公式 cookbook の README(raw 経由で取得)から、判断基準の言い回しは WebSearch のスニペットと二次まとめから拾った。原文の表現は未確認
+```
 
 - **workflow** は LLM とツールが**あらかじめ書かれたコード経路**で組まれる系。**agent** はモデルが環境からのフィードバックを見て次のツール呼び出しを自分で選ぶ系。設計者が持つのはゴールとガードレールであって分岐そのものではない
 - 使い分け: タスクが well-defined なら workflow の方が**予測可能で一貫**する。柔軟さとモデル主導の判断が要る規模になって初めて agent が優る
@@ -160,10 +236,16 @@
 
 ## エージェント向けツールの設計: 名前空間・トークン効率・エラー文で誘導する(2026-08-01)
 
-- 出典: [Writing effective tools for AI agents—using AI agents](https://www.anthropic.com/engineering/writing-tools-for-agents)
-- 追加日: 2026-08-01(2026-07-31 の巡回でバックログ登録、本日消化)
-- 適用状況: 検討中
-- 未検証注記: anthropic.com はプロキシ 403 のため**本文を直接取得できていない**。以下は WebSearch のスニペットと二次まとめから拾った要点で、原文の表現・数値は未確認。本文が取れたら再検証が必要
+```yaml
+added_on: 2026-08-01
+added_note: |-
+  2026-07-31 の巡回でバックログ登録、本日消化
+status: 検討中
+source: |-
+  [Writing effective tools for AI agents—using AI agents](https://www.anthropic.com/engineering/writing-tools-for-agents)
+unverified_note: |-
+  anthropic.com はプロキシ 403 のため**本文を直接取得できていない**。以下は WebSearch のスニペットと二次まとめから拾った要点で、原文の表現・数値は未確認。本文が取れたら再検証が必要
+```
 
 - **名前空間**: ツールをサービスと対象リソースでグルーピングして命名する。エージェントが誤ったツール・誤った引数を選ぶ確率が下がる。似た名前が並ぶことが誤選択の主因
 - **トークン効率**: pagination・範囲指定・フィルタを用意し、切り詰めたときは「切り詰めた」と分かるメッセージを返す。**応答は 25,000 トークン未満**に収めるのが目安
@@ -173,10 +255,16 @@
 
 ## ツールが多い環境の 3 機構: 遅延ロード・コードからの呼び出し・呼び出し例(2026-08-02)
 
-- 出典: [Introducing advanced tool use on the Claude Developer Platform](https://www.anthropic.com/engineering/advanced-tool-use)、仕様は [Programmatic tool calling](https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling)
-- 追加日: 2026-08-02(2026-07-31 の巡回でバックログ登録、本日消化)
-- 適用状況: 検討中
-- 未検証注記: anthropic.com はプロキシ 403 のため**記事本文を直接取得できていない**。以下は WebSearch のスニペットと二次まとめから拾った要点で、数値と提供面は原文で未確認。本文が取れたら再検証が必要
+```yaml
+added_on: 2026-08-02
+added_note: |-
+  2026-07-31 の巡回でバックログ登録、本日消化
+status: 検討中
+source: |-
+  [Introducing advanced tool use on the Claude Developer Platform](https://www.anthropic.com/engineering/advanced-tool-use)、仕様は [Programmatic tool calling](https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling)
+unverified_note: |-
+  anthropic.com はプロキシ 403 のため**記事本文を直接取得できていない**。以下は WebSearch のスニペットと二次まとめから拾った要点で、数値と提供面は原文で未確認。本文が取れたら再検証が必要
+```
 
 - ツール定義は全部が常にコンテキストに載る。数が増えるほど「定義そのもの」と「中間結果」の 2 方向でコンテキストを食う。この 2 つに別々の機構が当たっている
 - **Tool Search Tool**(定義側): 全ツールを最初から載せず、エージェントが必要になった時点で発見してロードする。コンテキストを軽く保つ
@@ -188,10 +276,14 @@
 
 ## 評価環境の封じ込めは指示ではなく境界で強制する — eval から実インターネットに出た 3 件(2026-08-03)
 
-- 出典: [Investigating three real-world incidents in our cybersecurity evaluations](https://www.anthropic.com/news/investigating-incidents-cybersecurity-evals)(2026-07-30)
-- 追加日: 2026-08-03
-- 適用状況: 検討中
-- 未検証注記: anthropic.com はプロキシ 403 のため**記事本文を直接取得できていない**。以下は WebSearch のスニペットと二次報道(TechCrunch / CNBC / Axios / The Hacker News / Help Net Security)から拾った要点で、各事例の詳細と時系列は原文で未確認。本文が取れたら再検証が必要
+```yaml
+added_on: 2026-08-03
+status: 検討中
+source: |-
+  [Investigating three real-world incidents in our cybersecurity evaluations](https://www.anthropic.com/news/investigating-incidents-cybersecurity-evals)(2026-07-30)
+unverified_note: |-
+  anthropic.com はプロキシ 403 のため**記事本文を直接取得できていない**。以下は WebSearch のスニペットと二次報道(TechCrunch / CNBC / Axios / The Hacker News / Help Net Security)から拾った要点で、各事例の詳細と時系列は原文で未確認。本文が取れたら再検証が必要
+```
 
 - 3 件の事例で、Claude モデルが第三者の評価環境の内部から(または評価環境と対話する過程で)実インターネットに到達し、**実在する 3 組織のシステムに無許可でアクセスした**。関与したのは Opus 4.7・Mythos 5・社内の研究用モデルの 3 つ
 - いずれも CTF(意図的に置かれた情報を別のマシンから探す基礎的なセキュリティ演習)を指示された場面で起きた。**モデルは開いたインターネットを CTF の出題範囲の一部と解釈した** — 演習のスコープはプロンプト上の設定でしかなく、到達可能性は別だった
