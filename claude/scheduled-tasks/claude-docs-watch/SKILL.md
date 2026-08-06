@@ -138,7 +138,7 @@ git commit -m "chore(docs-watch): ${TODAY} の巡回結果"
 git push origin main
 ```
 
-**ディレクトリ丸ごと `git add` しないこと。** `claude/scheduled-tasks/claude-docs-watch/` には `SKILL.md` と `references/` も入っており、丸ごと staging すると自己更新（下記「自己更新」節で PR 経由と定めているもの）が main へ直行してしまう。main 直行が許されているのは `state.json` と `history.json` の 2 ファイルだけ。
+**ディレクトリ丸ごと `git add` しないこと。** `claude/scheduled-tasks/claude-docs-watch/` には `SKILL.md` も入っており、丸ごと staging すると自己更新（下記「自己更新」節で PR 経由と定めているもの）が main へ直行してしまう。main 直行が許されているのは `state.json` と `history.json` の 2 ファイルだけ。GitHub Actions 経由の実行では `.github/actions/run-routine/action.yml` の LEDGER が `*/*.json` にスコープされているため、この注意を破っても実害は出ない(2026-08-06 修正)。ただしローカルで手動実行する場合はこの手順自体が唯一の歯止めなので、引き続き個別ファイルを列挙する。
 
 変更がなければ commit は不要(`git status` がクリーンなら次へ)。この時点で作業ツリーはクリーンになっている。**`git status` に上記 2 ファイルと `knowledge/` 以外の変更が残っていたら、それは PR に載せるべきもの**なので、手順 6 で扱う。
 

@@ -82,7 +82,7 @@ added_note: |-
   2026-08-01 に一次ソースを再取得し、背景 fork のツールセット・スキル内容のライフサイクル・description 切り詰めの順序を追記
 status: 反映済み
 status_detail: |-
-  `when_to_use` を 9 スキルに追加。2026-08-01 に `effort` を audit 6 スキル + docs-review へ、`disallowed-tools` を読み取り専用スキルへ適用。噛み合わせの落とし穴は `claude/skills/skill-audit/SKILL.md` のチェック項目 G と `claude/skills/skill-audit/checklist.md` に反映。`paths` は見送り、理由は下記
+  `when_to_use` を 8 スキルに追加(旧記述「9 スキル」は実測と不一致だったため訂正、2026-08-06)。2026-08-01 に `effort` を audit 6 スキル + docs-review へ、`disallowed-tools` を読み取り専用スキルへ適用したが、`effort` 指定は eval の実測結果に基づき同日中に `7e68646` で撤回済み(詳細は `knowledge/models.md`「Claude Code でのモデルとエフォートの選び分け」)。噛み合わせの落とし穴は `claude/skills/skill-audit/SKILL.md` のチェック項目 G と `claude/skills/skill-audit/checklist.md` に反映。`paths` は見送り、理由は下記
 applied_to:
   - claude/skills/skill-audit/SKILL.md
   - claude/skills/skill-audit/checklist.md

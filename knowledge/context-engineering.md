@@ -6,7 +6,9 @@
 added_on: 2026-07-28
 added_note: |-
   同日に一次ソースで再検証。公開日を確定し、パターン名を本文の用語に合わせた
-status: 検討中
+status: 見送り
+status_detail: |-
+  2026-08-06 の週次監査で判断。4パターンのうち JIT取得は CLAUDE.md「knowledge/ は常駐させない」、subagent は「委任」節で別途反映済み。残るコンパクション・構造化ノート取りは、対話的な個人設定リポジトリでは翻訳先が薄い(自動コンパクションはプラットフォーム側機構でユーザー設定の対象外)。同ファイルの「Claude 5世代のコンテキストエンジニアリング」項目と主張が重複しており、新規の実質的差分に乏しい
 source: |-
   [Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)(2025-09-29)
 ```

@@ -32,7 +32,11 @@ source: |-
 added_on: 2026-07-28
 added_note: |-
   同日に一次ソースで再検証。unknowns の 4 分類とプロンプト例の原文を追記
-status: 検討中
+status: 反映済み
+status_detail: |-
+  `claude/rules/think-before-coding.md`「混乱時の停止」に、質問は一度に一つずつ・回答で設計が変わるものを優先する原則と、参照実装を求める原則を追記(2026-08-06)
+applied_to:
+  - claude/rules/think-before-coding.md
 source: |-
   [A field guide to Claude Fable 5: Finding your unknowns](https://claude.com/blog/a-field-guide-to-claude-fable-finding-your-unknowns)(2026-07-06)
 ```

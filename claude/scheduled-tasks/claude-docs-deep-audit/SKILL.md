@@ -27,17 +27,17 @@ description: 週次ディープ監査。rules/skills/agents/CLAUDE.md 全体を 
 
 ### 1. 構造監査(既存スキルの活用)
 
-以下の監査スキルを実行し、指摘を収集する:
+以下の監査スキルを実行し、指摘を収集する。**`--all` や無引数の既定スキャンに頼らず、明示パスを渡すこと** — `rules-audit`・`permissions-audit`・`hooks-audit` の既定/`--all` スキャン先は `.claude/` `~/.claude/` で、この実行環境(GitHub Actions、`install.sh` 未実行)には存在しないパスであり、`--all` のまま呼ぶと 0 件ヒットで「問題なし」と静かに空振りする(2026-08-06 の週次監査で発見):
 
-- `rules-audit --all`
-- `claude-md-audit`(~/.claude/CLAUDE.md 相当として claude/CLAUDE.md)
-- `skill-audit`(claude/skills/ 配下)
-- `skill-audit`(claude/scheduled-tasks/ 配下の SKILL.md。スコアカードで採点する領域なので、監査対象から外さない)
-- `permissions-audit`(settings.json の permissions)
-- `agents-audit`(claude/agents/ 配下)
-- `hooks-audit`(settings.json の `hooks` と `claude/hooks/` 配下の本体。フック廃止時代にこの一覧から外れており、2026-08-05 に `SessionStart` を 1 つ置いた後も戻っていなかった。フックは 1 つでも設定を誤ると静かに失敗するので外さない)
+- `rules-audit claude/rules/`
+- `claude-md-audit claude/CLAUDE.md`(~/.claude/CLAUDE.md 相当)
+- `skill-audit claude/skills/`
+- `skill-audit claude/scheduled-tasks/`(配下の SKILL.md。スコアカードで採点する領域なので、監査対象から外さない)
+- `permissions-audit claude/settings.json`(permissions セクション)
+- `agents-audit claude/agents/`
+- `hooks-audit claude/settings.json`(`hooks` セクションのみが対象。`claude/hooks/` 配下の本体スクリプトは hooks-audit のスコープ外なので、別途 Read で直接レビューする。フック廃止時代にこの一覧から外れており、2026-08-05 に `SessionStart` を 1 つ置いた後も戻っていなかった。フックは 1 つでも設定を誤ると静かに失敗するので外さない)
 
-スキルが直接呼べない環境なら、各 SKILL.md を読んでチェックリストを自分で適用する。
+スキルが直接呼べない環境なら、各 SKILL.md を読んでチェックリストを自分で適用する。**この GitHub Actions 実行では、この経路が実質的に唯一の経路である**: `.github/actions/run-routine/action.yml` は `claude/scheduled-tasks/<routine>/SKILL.md`(このルーティン自身)だけを `.claude/skills/` へコピーし、`claude/skills/` 配下の監査スキル 6 種はコピーしない。上の明示パス指定は、`install.sh` 実行済みのローカル環境でこの手順を人が対話的に流す場合のために正しくしておく。
 
 **この手順が依存している制約**: 上記の監査スキルには `disable-model-invocation: true` を付けてはいけない。このフラグは Claude からスキルを不可視にするため、付けるとこのルーティンが監査スキルを呼び出せなくなり、**構造監査が丸ごと空振りする**(しかもエラーにならず、静かに指摘ゼロになる)。「監査スキルは手動で叩くものだから」という理由で付けたくなるが、ここが唯一の自動呼び出し元である。同じ理由で `paths` フロントマターも付けない(自動ロードの条件が絞られ、対象ファイルを開いていない状態で呼べるか公式仕様では確定できない)。
 

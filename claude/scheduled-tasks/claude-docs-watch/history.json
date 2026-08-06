@@ -752,6 +752,25 @@
         "全ソース同時に新着ゼロの回は、正常と断ずる前に取得経路の故障を疑うゲートを手順 8 に追加した",
         "PR #14(同日の週次監査)と claude/scheduled-tasks/claude-docs-watch/SKILL.md で編集箇所が近接する。#14 は手順 6 のリジェクト記憶プレフィックスと重複した番号 6. を直し、#15 は手順 1/4/8 と冒頭を直す。行は重ならないがマージ順によっては競合しうる"
       ]
+    },
+    {
+      "date": "2026-08-06",
+      "title": "週次ディープ監査 2026-08-06: action.yml の帳簿スコープ漏れと permissions の秘密情報保護ギャップを直す",
+      "status": "planned",
+      "branch": "",
+      "pr_url": "",
+      "attempts": 0,
+      "source_url": "",
+      "findings": [
+        "[CRITICAL] .github/actions/run-routine/action.yml の LEDGER='knowledge/ claude/scheduled-tasks/' が claude/scheduled-tasks/ 配下を丸ごと main へ直行させており、各 SKILL.md の「自己更新は PR 経由」という明記済みの方針を無審査ですり抜けさせる設計だった(スキル監査と独立読解の両方で発見)。LEDGER を 'knowledge/ claude/scheduled-tasks/*/*.json' に絞り、SKILL.md 自身は自動的に PR 側(残り)に落ちるようにした",
+        "[CRITICAL] claude/settings.json の permissions.allow に Bash(curl -sI:*) / Bash(curl -s -o /dev/null -w:*) がドメイン無制限で入っており、公式ドキュメントが名指しで警告する Bash ネットワークツールの引数制約の脆弱性(コマンド置換で秘密情報を任意 URL へ送れる)に該当した。allow から削除し、defaultMode: auto の分類器判定に委ねるようにした",
+        "[HIGH] claude/settings.json の秘密ファイル系 Read deny(**/.env、**/*.pem、**/id_rsa* 等)がカレントディレクトリ配下しか保護しない(公式ドキュメントで確認済み: 'does not block: .env in a parent directory or another project')。ユーザーレベル設定として全プロジェクト共通適用される以上、//**/ でファイルシステムルートにアンカーし直した",
+        "[MEDIUM] claude/rules/ai-agent-security.md の「permissions.deny の Read(...) は Bash 経由の読み取りを塞がない」という記述が、公式ドキュメントの現行記載(Read/Edit の deny は cat/head/tail/sed を含む認識済み Bash コマンドに直接効く)と食い違っていたため訂正した",
+        "[MEDIUM] claude/rules/ai-agent-security.md の paths に **/*.tf があるが本文に Terraform 関連の指示が無く発火しても対応する指示が無かった。YAGNI に従い削除",
+        "[MEDIUM] claude/scheduled-tasks/claude-docs-watch/SKILL.md 手順 5 が実在しない references/ ディレクトリに言及していた事実誤りを修正",
+        "[HIGH x4] claude/skills/ 配下の rules-audit/permissions-audit/hooks-audit の既定・--all スキャン先が .claude/ ~/.claude/ にハードコードされており、本リポジトリの実体パス claude/ とは食い違う(install.sh 未実行環境では 0 件ヒットで空振りする)。呼び出し元の claude-docs-deep-audit/SKILL.md 手順 1 を明示パス渡しに書き換えた。加えて skill-audit の Phase 1 に複数スキルを含むディレクトリのスキャンモードが無かったため追加した",
+        "knowledge/ の適用状況を多数更新(検討中 → 反映済み/見送りへの決着、think-before-coding.md への新規反映、effort 撤回事実の追記等)。詳細は knowledge/ 各ファイルの status_detail を参照"
+      ]
     }
   ],
   "scorecards": [
@@ -830,6 +849,25 @@
         "knowledge/ の適用状況 2 件が撤回・反転済みの中間判断のまま残っていた(skill-creator の除去、audit スキルへの effort 指定)"
       ],
       "note": "2 回目の週次ディープ監査。指摘の内訳: HIGH 0 / MEDIUM 5 / LOW 5。領域別内訳: rules+CLAUDE.md H0/M0/L0、settings H0/M0/L1、agents+tasks+knowledge H0/M2/L3、skills H0/M3/L2。監査スキル 5 種(rules-audit / claude-md-audit / skill-audit / permissions-audit / agents-audit)はいずれも Skill ツールから呼べず(このリポジトリは skills を claude/skills/ に置き install.sh で ~/.claude/skills/ へ symlink する構成だが、cloud Routine はクローンしたリポジトリの .claude/skills/ しか読まない = skill-audit G7 が予測している状況)、各 SKILL.md のチェックリストを手で適用した。陳腐化スキャン: rules/skills/agents/CLAUDE.md にモデル名・モデル ID の出現はゼロ(agents-audit の MP1 とサンプル表のティア別名のみで、いずれも仕様の説明として妥当)。常駐ロードは CLAUDE.md 94 行 + paths なし rules 309 行 = 403 行で、2026-07-28 時点の 418 行から減少している(増加していないことを git で実測)。settings.json は JSON Schema(143 プロパティ)と公式 settings ドキュメントの両方に照合し、skipWorkflowUsageWarning と skipAutoPermissionPrompt の 2 キーだけがどちらにも無かった(schema は additionalProperties: true なので無害。CLI が UI の一度きりの確認を消したときに書いたものと推測するが一次ソース未確認)。リンク切れ検査は 57 URL 中 22 URL しか実検証できていない — プロキシが anthropic.com / claude.com / github.com / developers.google.com / diataxis.fr / dora.dev / iso.org / writethedocs.org / securityboulevard.com / cloudsecurityalliance.org を 403 または接続不能で拒否する。到達できた 22 件は全て 200 で、リダイレクトは json.schemastore.org -> www.schemastore.org の 1 件のみ(公式に案内されている $schema URL なので更新しない)。knowledge/ の「検討中」は 8 件で最古が 2026-07-28(5 日)のため 3 週ルールの対象はまだ無い。~/.claude/skills/ の可視性チェックはこの実行環境が使い捨てコンテナでユーザーの実機ではないため実施できていない(skillOverrides の要否は判断保留)。"
+    },
+    {
+      "date": "2026-08-06",
+      "method": "area-avg-v3",
+      "score": 80,
+      "prev_score": null,
+      "open_findings": 37,
+      "area_scores": {
+        "rules+CLAUDE.md": 92.0,
+        "settings": 75.0,
+        "agents+scheduled-tasks+knowledge": 74.0,
+        "skills": 80.0
+      },
+      "highlights": [
+        ".github/actions/run-routine/action.yml の LEDGER が claude/scheduled-tasks/ 配下を丸ごと main 直行にしており、SKILL.md の自己更新提案が PR 審査を経ずに main へ入りうる欠陥を発見・修正(CRITICAL)",
+        "settings.json: curl allow のドメイン無制限(公式が名指しで警告する秘密情報流出経路)と、秘密ファイル系 Read deny がカレントディレクトリ配下しか保護しない点を修正",
+        "ai-agent-security.md の「Read deny は Bash 経由の cat/head/tail/sed を塞がない」という記述が公式仕様の現行記載と食い違っていたため訂正"
+      ],
+      "note": "3 回目の週次ディープ監査。method を area-avg-v2 から area-avg-v3(領域スコア式に CRITICAL 項 `-20/件` を追加)に変更したため prev_score は null — 過去の v2 スコアとは比較不能。指摘の内訳: CRITICAL 2 / HIGH 5 / MEDIUM 4 / LOW 26(open_findings 37 はこの合計)。領域別内訳: rules+CLAUDE.md C0/H0/M3/L7、settings C1/H1/M0/L2、agents+scheduled-tasks+knowledge C1/H0/M1/L9、skills C0/H4/M0/L8。監査スキル 6 種はいずれも Skill ツールから呼べず(claude/skills/ の監査スキル群は .github/actions/run-routine/action.yml がコピーしないため CI 環境に一切存在しない。この事実は今回 skill-audit の手動監査で初めて明文化した)、各 SKILL.md のチェックリストを 9 体の並列 subagent で手動適用した。ナレッジ突き合わせでは「検討中」11 件のうち 5 件を反映済みへ、3 件を見送りへ決着させ、`prompting.md`「未知を潰す」の内容を think-before-coding.md へ実際に反映した(3 週ルールの対象はまだ無いが、価値がある項目は都度決着させる方針で全件を再判断)。陳腐化スキャン: モデル名残存なし、参照元のない死んだファイルなし(2026-08-05 の是正が維持されている)、リンクチェックは 8 件サンプルで前回 403 だった developers.google.com / dora.dev / diataxis.fr / writethedocs.org が今回 200 で到達できた(プロキシの遮断対象が変動しており、次回「既知のブロック済みドメイン」を鵜呑みにしないこと)。freshness.json: claude/skills/docs-review/evaluation-criteria.md(685 行)が 2026-07-28 から 2 回連続で本文未読のまま(次回最優先)。それ以外の claude/** 全ファイル・README.md・install.sh・claude/statusline.sh を今回すべて検証し日付を更新した(README.md・install.sh・statusline.sh は初検証)。修正は knowledge/ と freshness.json を除き PR 経由(rules 2 件・settings.json 2 件・action.yml 1 件・scheduled-tasks SKILL.md 2 件・skill-audit/SKILL.md 1 件)。"
     }
   ]
 }

@@ -43,7 +43,16 @@ source: |-
 added_on: 2026-07-28
 added_note: |-
   同日に一次ソースで再検証。記事の主題である統制の中身を追記
-status: 検討中
+status: 反映済み
+status_detail: |-
+  2026-08-06 の週次監査で判断。`claude/skills/self-review/SKILL.md` と `claude/agents/review-adversarial.md`/`review-security.md`/`review-conventions.md`/`review-validator.md` が、記事の「Test/CI: 複数の narrow focus エージェントによる独立審査」「複数エージェントによる独立検査で盲点を避ける」を実質的に体現している。`claude/rules/ai-agent-security.md`「推論する層と資格情報を持つ層を分離する」原則も統制思想と一致
+applied_to:
+  - claude/skills/self-review/SKILL.md
+  - claude/agents/review-adversarial.md
+  - claude/agents/review-security.md
+  - claude/agents/review-conventions.md
+  - claude/agents/review-validator.md
+  - claude/rules/ai-agent-security.md
 source: |-
   [How Anthropic secures its AI-native software development lifecycle](https://claude.com/blog/how-anthropic-secures-its-ai-native-software-development-lifecycle)(2026-07-21)
 ```
@@ -128,11 +137,13 @@ unverified_note: |-
 
 ```yaml
 added_on: 2026-07-30
-status: 検討中
+status: 反映済み
 status_detail: |-
-  `claude/agents/review-validator.md` が独立検証に相当する。引き継ぎに相当した `claude/skills/session-handover` は 2026-08-05 に削除した(未使用)。default-FAIL 契約に当たる仕組みは本リポジトリにない
+  2026-08-06 の週次監査で判断。`claude/agents/review-validator.md` が「新鮮なコンテキストの評価者」に相当。「自前の引き継ぎ」は `claude/scheduled-tasks/claude-docs-watch/SKILL.md` と `claude-docs-deep-audit/SKILL.md` が state.json/history.json/freshness.json への構造化書き込みという形で体現している(引き継ぎ専用だった `claude/skills/session-handover` は 2026-08-05 に削除済み〔未使用〕だが、その役割は帳簿そのものが担っている)。default-FAIL 契約は、対象記事が想定する複数セッションにまたがる同一フィーチャー構築とは性質が異なる冪等な週次監査タスクには不要と判断し、導入しない
 applied_to:
   - claude/agents/review-validator.md
+  - claude/scheduled-tasks/claude-docs-watch/SKILL.md
+  - claude/scheduled-tasks/claude-docs-deep-audit/SKILL.md
 source: |-
   [Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)(2025-11、公開月は二次情報)、公式サンプル [anthropics/cwc-long-running-agents](https://github.com/anthropics/cwc-long-running-agents)
 unverified_note: |-
@@ -199,7 +210,9 @@ source: |-
 
 ```yaml
 added_on: 2026-08-01
-status: 検討中
+status: 見送り
+status_detail: |-
+  2026-08-06 の週次監査で判断。他の eval 関連項目(BrowseComp / Demystifying evals)と同じ理由で、本リポジトリに独自の評価基盤がなく反映先がない。評価基盤を作る段になったら開く
 source: |-
   [Quantifying infrastructure noise in agentic coding evals](https://www.anthropic.com/engineering/infrastructure-noise)(2026-02-05)
 unverified_note: |-
@@ -219,7 +232,9 @@ unverified_note: |-
 added_on: 2026-08-01
 added_note: |-
   2026-07-31 の巡回でバックログ登録、本日消化
-status: 検討中
+status: 見送り
+status_detail: |-
+  2026-08-06 の週次監査で判断。「マルチエージェントの本質は〜」項目(既に `claude/CLAUDE.md`「委任」節へ反映済み、既定=単一エージェント)と実質的に同じ立場を取っており、本文自身もそれを認めている。新規の差分が薄く重複回避のため見送り
 source: |-
   [Building Effective AI Agents](https://www.anthropic.com/engineering/building-effective-agents)(2024-12)、実装パターンは公式サンプル [anthropics/anthropic-cookbook `patterns/agents`](https://github.com/anthropics/anthropic-cookbook/tree/main/patterns/agents)
 unverified_note: |-
@@ -240,7 +255,9 @@ unverified_note: |-
 added_on: 2026-08-01
 added_note: |-
   2026-07-31 の巡回でバックログ登録、本日消化
-status: 検討中
+status: 見送り
+status_detail: |-
+  2026-08-06 の週次監査で判断。MCP サーバー等、本リポジトリが自ら公開するツール定義が存在しない(`.mcp.json` なし)。ツールを実際に定義する段になったら開く
 source: |-
   [Writing effective tools for AI agents—using AI agents](https://www.anthropic.com/engineering/writing-tools-for-agents)
 unverified_note: |-
@@ -259,7 +276,11 @@ unverified_note: |-
 added_on: 2026-08-02
 added_note: |-
   2026-07-31 の巡回でバックログ登録、本日消化
-status: 検討中
+status: 反映済み
+status_detail: |-
+  2026-08-06 の週次監査で判断(部分的)。`claude/rules/lsp-over-grep.md` の `ToolSearch({query: "select:LSP"})` による遅延ロード運用が「Tool Search Tool」パターンを体現している。Programmatic Tool Calling・Tool Use Examples は自前のツール定義が無いため対象外のまま
+applied_to:
+  - claude/rules/lsp-over-grep.md
 source: |-
   [Introducing advanced tool use on the Claude Developer Platform](https://www.anthropic.com/engineering/advanced-tool-use)、仕様は [Programmatic tool calling](https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling)
 unverified_note: |-
@@ -295,7 +316,11 @@ unverified_note: |-
 
 ```yaml
 added_on: 2026-08-03
-status: 検討中
+status: 反映済み
+status_detail: |-
+  2026-08-06 の週次監査で判断。`claude/rules/ai-agent-security.md`「5. 権限設定の限界を理解する」が既に「指示ベースの防御では不十分で、文字列一致に頼らない境界(sandbox)が要る」ことを明記しており、本項目の主張と一致する。※ ただし README「Bashのサンドボックス(廃止)」により、現在は実際の sandbox 機構自体が利便性とのトレードオフで意図的に無効化されている。原則は文書化されているが、稼働中の境界強制は今は無い
+applied_to:
+  - claude/rules/ai-agent-security.md
 source: |-
   [Investigating three real-world incidents in our cybersecurity evaluations](https://www.anthropic.com/news/investigating-incidents-cybersecurity-evals)(2026-07-30)
 unverified_note: |-
