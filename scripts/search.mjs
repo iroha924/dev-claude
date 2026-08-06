@@ -6,6 +6,7 @@
 //         knowledge (出典と適用状況を持つ知見)
 //         documents (rules / README / CLAUDE.md / ルーティン = 判断そのもの)
 //       → 両方まとめて voyage rerank-2.5 → 単位ごとに dedupe → スコアで打ち切り
+//       → 残った documents の節に、それを生んだ知見(knowledge_items.applied_to)を添える
 import { createClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 
@@ -154,6 +155,28 @@ export async function search(query, opts = {}) {
     if (out.length >= limit) break
   }
 
+  // ルールがヒットしたとき、そのファイルに反映された知見を添える。ルールの本文は
+  // 「何をするか」しか書かないので、出典と却下理由は knowledge 側にしか無い。
+  //
+  // 粒度はファイルまで。節までは絞れない: status_detail が節を 「」 で名指すのは
+  // 一部だけで(`claude/CLAUDE.md`「知見をどこに書くか」は名指すが、
+  // `claude/rules/lsp-over-grep.md` は名指さない)、名指しの有無で足切りすると
+  // 正しい出所を落とし、名指しなしを通すと別の節の知見を出す。表示側で
+  // 「ファイルに反映された」と書き、節への帰属は主張しない。
+  //
+  // 打ち切り後の件数分だけ引く。候補 100 件全部に対しては引かない。
+  const paths = [...new Set(out.map((r) => r.file_path).filter(Boolean))]
+  let origins = []
+  if (paths.length) {
+    const { data, error } = await db
+      .from('knowledge_items')
+      .select('topic,title,status,applied_to')
+      .overlaps('applied_to', paths)
+    if (error) throw new Error(`出所の逆引き: ${error.message}`)
+    origins = data ?? []
+  }
+  for (const r of out) r.origins = origins.filter((k) => k.applied_to.includes(r.file_path))
+
   return {
     results: out,
     topScore: top,
@@ -187,6 +210,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       console.log(`   [${r.status}] ${r.status_detail.replace(/\s+/g, ' ').slice(0, 84)}`)
     }
     if (r.source_url) console.log(`   ${r.source_url}`)
+    for (const o of r.origins ?? []) {
+      console.log(`   ${r.file_path} に反映された知見: ${o.topic}「${o.title.slice(0, 40)}」`)
+    }
     console.log()
   }
 }

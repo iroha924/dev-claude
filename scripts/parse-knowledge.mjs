@@ -1,5 +1,6 @@
 // knowledge/*.md と帳簿を構造化する。DB にも voyage にも触らないので、
 // キーが無くても `node scripts/parse-knowledge.mjs` だけで単体検証できる。
+import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -21,6 +22,7 @@ export const KnowledgeItem = z.object({
   added_on: ymd,
   status: z.enum(['反映済み', '検討中', '見送り']),
   status_detail: z.string().nullable(),
+  applied_to: z.array(z.string()),
   unverified_note: z.string().nullable(),
   source_raw: z.string().min(1),
   source_title: z.string().nullable(),
@@ -104,6 +106,32 @@ export function parseSource(raw) {
 }
 
 // ---------------------------------------------------------------------------
+// 反映先パスの抽出
+//
+// 「そのルールはどの知見から来たか」を引くために、status_detail が名指ししている
+// ファイルを取り出して documents.file_path と結合できる形にする。
+//
+// 形ではなく実在で選別する。status_detail のバッククォートには設定キー(`effort`)・
+// コミット(`3b060b1`)・プラグイン名(`typescript-lsp`)・ツール呼び出しも入るので、
+// 拡張子やスラッシュの有無で判定すると混ざる。2026-08-06 に 33 項目を実測した結果、
+// 追跡ファイルと一致したのは 14 パスで、落ちたのはすべてパスでないか結合先にならない:
+//   .mcp.json / checklist.md      パスの形だが相対言及(実体は skill-audit/checklist.md)
+//   claude/rules/foo.md           knowledge/README.md のテンプレ例
+//   削除済み 3 件                  session-handover / rename-symbol / dashboard.md
+//   claude/skills/skill-audit/    ディレクトリは file_path と結合しない
+// ---------------------------------------------------------------------------
+const tracked = new Set(
+  execFileSync('git', ['-C', REPO, 'ls-files'], { encoding: 'utf8' }).split('\n').filter(Boolean),
+)
+
+export function extractAppliedTo(detail) {
+  if (!detail) return []
+  const out = new Set()
+  for (const [, span] of detail.matchAll(/`([^`]+)`/g)) if (tracked.has(span)) out.add(span)
+  return [...out]
+}
+
+// ---------------------------------------------------------------------------
 // knowledge/*.md
 // ---------------------------------------------------------------------------
 export function parseKnowledge() {
@@ -168,6 +196,7 @@ export function parseKnowledge() {
         added_on,
         status,
         status_detail,
+        applied_to: extractAppliedTo(status_detail),
         unverified_note: meta('未検証注記'),
         source_raw,
         ...parseSource(source_raw),
@@ -301,6 +330,17 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const withDate = k.items.filter((i) => i.source_date).length
   const retrieved = k.items.filter((i) => i.source_date_kind === 'retrieved').length
   console.log(`  出典: URL あり ${withUrl} / 日付あり ${withDate} (うち取得日 ${retrieved})`)
+
+  // 反映先が取れているか。0 になったら抽出が壊れたか、パスの書き方が変わったということ。
+  const applied = k.items.filter((i) => i.applied_to.length)
+  const paths = [...new Set(k.items.flatMap((i) => i.applied_to))].sort()
+  console.log(`  反映先: ${applied.length} 項目が計 ${paths.length} パスを名指し`)
+  for (const p of paths) {
+    const from = k.items.filter((i) => i.applied_to.includes(p)).map((i) => i.title)
+    console.log(
+      `    ${p} ← ${from.length} 件: ${from[0].slice(0, 40)}${from.length > 1 ? ' ...' : ''}`,
+    )
+  }
   const lens = chunks.map((c) => c.embed_input.length).sort((a, b) => a - b)
   console.log(
     `  embed_input 文字数: 最小 ${lens[0]} / 中央 ${lens[lens.length >> 1]} / 最大 ${lens.at(-1)}`,
