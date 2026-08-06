@@ -4,7 +4,6 @@ paths:
   - ".github/actions/**"
   - "**/action.yml"
   - "**/action.yaml"
-  - "**/*.tf"
   - ".mcp.json"
   - "**/.mcp.json"
   - ".claude/hooks/**"
@@ -71,7 +70,7 @@ CVSS 高スコアの injection が刺さった事例など。エージェント�
 
 ### 5. 権限設定の限界を理解する
 
-- `permissions.deny` の `Read(...)` は **Bash 経由の読み取りを塞がない**。`Read(~/.ssh/**)` を deny しても `cat ~/.ssh/id_rsa` は Bash ルールの管轄。両方に書く必要がある
+- `permissions.deny` の `Read(...)` は、Claude Code が認識する一部の Bash ファイル読み取りコマンド(`cat` `head` `tail` `sed`)には直接効く(公式: "Read and Edit deny rules apply to Claude's built-in file tools and to file commands Claude Code recognizes in Bash, such as cat, head, tail, and sed")。ただし python/node 等のスクリプトが自前でファイルを開く経路や、認識されない他のコマンド(`less` `xxd` 等)は対象外 — 塞げるのは「認識される決まったコマンド集合」だけ
 - Bash パターンは**前方一致**なので引数順で迂回される（`git push origin main --force` は `Bash(git push --force *)` に一致しない）。引数の順序に依存しない防御が要るなら hook 側の正規表現で書く
 - したがって allow/deny は「うっかり」を減らす仕組みであって、敵対的な回避に対する境界ではない。本当に守りたいものは権限設定だけに委ねない
 - **文字列一致に頼らない層が要るなら sandbox を使う**。`sandbox.enabled` は Bash とその子プロセスの到達範囲を **OS が強制**する（macOS は Seatbelt、Linux / WSL2 は bubblewrap）。コマンド文字列を解析しないので、`cat` を `less` や `xxd` や `python -c` に置き換える類の迂回が原理的に効かない。秘密ファイルは `sandbox.credentials.files` に `mode: "deny"` で列挙する。ただし既定では TLS を検査しないためドメインフロンティングは防げず、完全な隔離境界ではない

@@ -50,7 +50,8 @@ context: fork
 ## フェーズ 1: スキル検出
 
 `$ARGUMENTS` を解析:
-- パス指定 → そのスキルのみレビュー
+- 単一の SKILL.md へのパス指定 → そのスキルのみレビュー
+- 複数の `*/SKILL.md` を含むディレクトリへのパス指定 → 配下の全 SKILL.md をスキャン(標準の `.claude/skills/` 以外の場所にスキルを置く構成向け。呼び出し元がこの形で渡すことがある)
 - `--all` → スキャン: `.claude/skills/*/SKILL.md`, `~/.claude/skills/*/SKILL.md`
 - 引数なし → カレントプロジェクトの `.claude/skills/`
 
