@@ -37,7 +37,7 @@
 | `skills` | | **Skill をプリロードする正しい手段。**`tools` に `Skill` を列挙するのとは別物 |
 | `initialPrompt` | | 起動時に渡す最初のプロンプト |
 | `memory` | | サブエージェント自身の auto memory を有効化。親の auto memory は継承されない |
-| `background` | | 前景・背景の指定。**ツールの解決結果が変わる**（T5 参照） |
+| `background` | | `true` で常に背景実行。未設定なら Claude が選ぶ。**`false` の効果は公式に記述がない**。`CLAUDE_CODE_FORK_SUBAGENT=1` では無効化される |
 | `isolation` | | `worktree` で独立した git worktree を与える |
 | `color` | | 表示色 |
 | `prompt` | | プログラマティック定義でのシステムプロンプト。ファイル定義では本文がこれに当たる |
@@ -133,19 +133,22 @@ hooks  mcpServers  permissionMode
 | MP3 | `permissionMode` が文書化されている | 設定時は description か本文で理由を書く |
 | MP4 | `maxTurns` が妥当 | 無限ループの防止 |
 | MP5 | `effort` の指定意図が説明できる | 未指定ならセッション継承。**レビュー・検証系は継承させるとその日の設定で深さが変わる**。固定するなら理由を本文に書く |
-| MP6 | `background` の指定が手順と噛み合う | 背景で消えるツールを手順が要求するなら、`background: false` にするか手順を変える |
+| MP6 | `background` の指定が手順と噛み合う | 背景で消えるツールを手順が要求するなら**手順を変える**。公式が文書化しているのは `background: true` だけで、`false` を書いて前景に固定できるかは**確認できていない**（未設定なら Claude が選ぶ）。さらに `CLAUDE_CODE_FORK_SUBAGENT=1` のとき `background` は無効化される |
 | MP7 | `isolation: worktree` の必要性 | 並列でファイルを書き換えるとき以外は不要（セットアップコストがかかる） |
 
 **`effort` を測らずに固定しない。** 実測では medium と xhigh の差は3試行では判定できず、群内のばらつきに埋もれた（`~/.claude/knowledge/agent-design.md`）。
 
 ## スコープと優先順位
 
-| スコープ | 場所 | 優先度 |
+| 順 | スコープ | 場所 |
 |---|---|---|
-| Managed | managed settings ディレクトリ内の `.claude/agents/` | **最優先**。同名の project / user を上書きする |
-| Project | `.claude/agents/` | user より優先 |
-| User | `~/.claude/agents/` | — |
-| Plugin | プラグイン由来 | スコープ名付きで @-mention に出る |
+| 1 | Managed | managed settings ディレクトリ内の `.claude/agents/` |
+| 2 | **`--agents` CLI flag** | 起動時に渡した定義。**Project より優先** |
+| 3 | Project | `.claude/agents/` |
+| 4 | User | `~/.claude/agents/` |
+| 5 | Plugin | プラグイン由来。スコープ名付きで @-mention に出る |
+
+ネストした `.claude/agents/` は **cwd に近い定義が勝つ**（v2.1.178 以降）。`--add-dir` 配下も走査対象。
 
 同名の衝突があれば、どれが勝つかを監査で明示する。
 
