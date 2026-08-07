@@ -79,7 +79,7 @@ web/                   閲覧用の Web アプリ（Vite + React + shadcn）
 
 `CLAUDE.md` の最上位に「KISS は他のすべてのルールに優先する」と書いてある以上、その隣に 669 行のパーサを置いておくのは筋が通らない。**ウォッチ／監査ルーティンがフックの追加を提案してきた場合も、この判断を覆す新しい根拠がない限り採用しない。**
 
-例外は `SessionStart` の `require-lsp.mjs` 1 つだけ。`LSP` ツールは deferred なので、ロードを促さないと存在ごと忘れて grep に落ちる（実測は `rules/lsp-over-grep.md`）。ルールのテキストに書いても守られなかったので、この 1 つに限って機構へ寄せている。コマンドを検査せず出力が固定なので、上に挙げた「終端がない」問題は起きない。
+例外は `SessionStart` の `require-lsp.sh` 1 つだけ。`LSP` ツールは deferred なので、ロードを促さないと存在ごと忘れて grep に落ちる（実測は `rules/lsp-over-grep.md`）。ルールのテキストに書いても守られなかったので、この 1 つに限って機構へ寄せている。コマンドを検査せず出力が固定なので、上に挙げた「終端がない」問題は起きない。
 
 スキルやフックを削除した後は、他の PC で `install.sh` を再実行する。`git pull` はリポジトリ側のファイルを消すだけで `~/.claude` の symlink は残るため、矢印だけがリンク切れとして居座る。`install.sh` はリンク先が本リポジトリ配下の壊れた symlink だけを削除するので、外部インストールのスキルは巻き込まない。
 
@@ -111,6 +111,8 @@ git log -S'excludedCommands' -- README.md
 **Claude に資格情報を渡していない。** Claude はファイルを編集するだけで、commit / push / PR 作成はワークフローの bash が行う（`claude/rules/ai-agent-security.md` の「推論する層と資格情報を持つ層を分離する」）。公式の action が「起動されたブランチ以外へ push しない」「PR は作らない」をシステムプロンプトで強制しているため、Claude 側に任せても成立しないという事情も重なる。
 
 手順の実体は `claude/scheduled-tasks/<name>/SKILL.md` の 1 つだけ。ワークフローがそれを `.claude/skills/` へ写して `/<name>` として起動する（公式の「リポジトリのスキルは `.claude/skills/` に置く」に従うため）。`--append-system-prompt` で「commit / push / PR はしない」を伝えているので、手順書の該当節は読み飛ばされる。
+
+**そのぶん、PR を作った後の帳簿更新もワークフローの仕事になる。** Claude は提案を `status: "planned"` として予約するだけで、ブランチと PR ができるのは Claude が終了した後なので、`branch` と `pr_url` を知り得ない。`.github/actions/run-routine/record-pr.py` が `gh pr create` の直後にこの 2 つを帳簿へ書き戻して `open` へ昇格させる。**これが無いと `planned` のまま滞留し、翌週以降の再試行が 3 回で打ち切られて、実在する PR が「棄却済み」として記録される。**
 
 手順書は `claude/scheduled-tasks/claude-docs-watch/SKILL.md` と `claude/scheduled-tasks/claude-docs-deep-audit/SKILL.md`。巡回結果・提案 PR の結末・監査スコアの全履歴は `claude/scheduled-tasks/claude-docs-watch/history.json` に追記専用で蓄積される。**ルーティンは帳簿を書くところまでを担い、閲覧用の画面は持たない**（HTML ダッシュボードは 2026-08-06 に廃止した。閲覧は下記の Web アプリが担う）。
 

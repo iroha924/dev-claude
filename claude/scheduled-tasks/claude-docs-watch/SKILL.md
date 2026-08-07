@@ -1,14 +1,19 @@
 ---
-name: claude-docs-watch
-description: Claude 公式情報の週次ウォッチ。新着を検出し、要約・トリアージし、rules/skills/agents への反映を PR で提案する
+name: docs-watch
+description: 公式情報の週次ウォッチ。新着を検出し、要約・トリアージし、rules/skills/agentsへの反映をPRで提案する
 ---
 
-# claude-docs-watch — 週次ウォッチ
+# docs-watch — 週次ウォッチ
 
-毎週日曜 8:00 JST に新規セッションで実行される。同じ日曜 9:00 JST の `claude-docs-deep-audit` の 1 時間前に走り、その週の新着を `knowledge/` に入れてから監査に渡す。目的は 2 つ:
+<!-- nameは表示ラベルにすぎず、コマンド名はディレクトリ名から決まる(公式: personal / project skill
+では "name sets only the display label ... the command still comes from the directory or file name")。
+したがって呼び出しは`/claude-docs-watch`のまま。nameから`claude`を外してあるのは、
+Agent Skills仕様がnameの予約語として`claude`と`anthropic`を禁じているため。 -->
 
-1. Claude 関連の公式情報の新着を検出し、要約して `history.json` とナレッジベースに反映する
-2. 新着が本リポジトリの rules/skills/agents/CLAUDE.md に影響するなら、具体的な変更を PR で提案する
+毎週日曜8:00 JSTに新規セッションで実行される。この回の**後段**で`claude-docs-deep-audit`が走り、その週の新着を`knowledge/`に入れてから監査に渡す。目的は2つ:
+
+1. Claude関連の公式情報の新着を検出し、要約して`history.json`とナレッジベースに反映する
+2. 新着が本リポジトリのrules/skills/agents/CLAUDE.mdに影響するなら、具体的な変更をPRで提案する
 
 新着ゼロの回は静かに終わること。無理に提案をひねり出さない。「本当に価値のある提案だけ」が絶対条件。
 
@@ -16,119 +21,125 @@ description: Claude 公式情報の週次ウォッチ。新着を検出し、要
 
 | 対象 | 方法 |
 | --- | --- |
-| `claude/scheduled-tasks/claude-docs-watch/state.json`・`history.json`、`knowledge/` | main へ直接 commit & push(帳簿・蓄積) |
-| `claude/rules/` `skills/` `agents/` `hooks/` `CLAUDE.md` `settings.json` | 必ず PR。直接 push 禁止 |
+| `claude/scheduled-tasks/claude-docs-watch/state.json`・`history.json`、`knowledge/` | mainへ直接commit & push(帳簿・蓄積) |
+| `claude/rules/` `skills/` `agents/` `hooks/` `CLAUDE.md` `settings.json` | 必ずPR。直接push禁止 |
 
-`history.json` は**追記専用の全履歴**(timeline / proposals / scorecards)。エントリの削除・要約圧縮は禁止。過去の結果を後から見返せることが目的なので、古いからという理由で消さない。
+`history.json`は**追記専用の全履歴**(timeline / proposals / scorecards)。エントリの削除・要約圧縮は禁止。過去の結果を後から見返せることが目的なので、古いからという理由で消さない。
 
 ## 手順
 
 ### 0. 準備
 
 1. `git checkout main && git pull origin main`
-2. **今日の日付を JST で 1 回だけ決める**: `TODAY="$(TZ=Asia/Tokyo date +%F)"`。実行環境は UTC で、8:00 JST の時点ではまだ前日になっている。以降に日付を書き込むフィールドは**すべてこの値を使う**(`history.timeline[].date`、`proposals[].date`、`state.last_checked`、`source_health[].last_success`、`knowledge/` の「追加日」、コミットメッセージ、ブランチ名)。個別に `date` を呼ぶと UTC の前日が混ざり、その日の新着が前日の日付で記録される
-3. `claude/scheduled-tasks/claude-docs-watch/state.json`(`seen`、`backlog`、`source_health`)と `history.json`(`timeline`、`proposals`、`scorecards`)を読む
+2. **今日の日付をJSTで1回だけ決める**: `TODAY="$(TZ=Asia/Tokyo date +%F)"`。実行環境はUTCで、8:00 JSTの時点ではまだ前日になっている。以降に日付を書き込むフィールドは**すべてこの値を使う**(`history.timeline[].date`、`proposals[].date`、`state.last_checked`、`source_health[].last_success`、`knowledge/`の「追加日」、コミットメッセージ、ブランチ名)。個別に`date`を呼ぶとUTCの前日が混ざり、その日の新着が前日の日付で記録される
+3. `claude/scheduled-tasks/claude-docs-watch/state.json`(`seen`、`backlog`、`source_health`)と`history.json`(`timeline`、`proposals`、`scorecards`)を読む
 
 ### 1. ソース巡回
 
-各ソースの新着一覧を取得し、`state.seen` に記録がないものを新着とする。個別記事の本文はこの段階では取らない。
+各ソースの新着一覧を取得し、`state.seen`に記録がないものを新着とする。個別記事の本文はこの段階では取らない。
 
 **既読判定**: ソースごとに次のいずれかで判定する。
 
 | ソース種別 | 判定 |
 | --- | --- |
-| Platform リリースノート | `latest_date` より新しい日付は新着。`latest_date` と**同じ日付**のエントリは、`seen_on_latest_date`(その日に処理済みのエントリ見出しの配列)に無ければ新着 |
-| Claude Code リリース | `latest_version` より新しいバージョンが新着 |
-| その他(記事・動画) | `seen.<source>.urls` の URL 完全一致、**または** `seen.<source>.titles` の正規化タイトル一致のどちらにも当たらなければ新着 |
+| Platformリリースノート | `latest_date`より新しい日付は新着。`latest_date`と**同じ日付**のエントリは、`seen_on_latest_date`(その日に処理済みのエントリ見出しの配列)に無ければ新着 |
+| Claude Codeリリース | `latest_version`より新しいバージョンが新着 |
+| その他(記事・動画) | `seen.<source>.urls`のURL完全一致、**または** `seen.<source>.titles`の正規化タイトル一致のどちらにも当たらなければ新着 |
 
-タイトルの正規化は「小文字化し、**Unicode の文字と数字以外**(記号・空白)を除去」した文字列同士の比較。日本語など非 ASCII のタイトルを英数字だけで絞ると全体が消えて空文字になり、以後すべての非 ASCII タイトルが既読と誤判定されるので、ASCII 英数字ではなく Unicode の字類で判定する。WebSearch 経由で URL が確認できなかった記事は `titles` 側に記録されており、後日 URL 付きで再出現しても正規化タイトルで既読と判定される(URL だけで比較すると同じ記事を新着として処理してしまう)。
+タイトルの正規化は「小文字化し、**Unicodeの文字と数字以外**(記号・空白)を除去」した文字列同士の比較。日本語など非ASCIIのタイトルを英数字だけで絞ると全体が消えて空文字になり、以後すべての非ASCIIタイトルが既読と誤判定されるので、ASCII英数字ではなくUnicodeの字類で判定する。WebSearch経由でURLが確認できなかった記事は`titles`側に記録されており、後日URL付きで再出現しても正規化タイトルで既読と判定される(URLだけで比較すると同じ記事を新着として処理してしまう)。
 
-新しく記録するときも同じ規則に従う。URL が確定しているものは `urls` へ、確定していないものは `titles` へ入れる(`title:` のような接頭辞を `urls` に混ぜない)。
+新しく記録するときも同じ規則に従う。URLが確定しているものは`urls`へ、確定していないものは`titles`へ入れる(`title:`のような接頭辞を`urls`に混ぜない)。
 
-リリースノートは 1 ページに日付付きエントリが積まれる形式で、同じ日に後からエントリが増えることがある。`latest_date` だけを進めると、その日の追加分を永久に取りこぼす。`latest_date` を更新するときは `seen_on_latest_date` をその日に処理したエントリ見出しで置き換え、`latest_date` が変わらない日は既存の配列に追記する。
+リリースノートは1ページに日付付きエントリが積まれる形式で、同じ日に後からエントリが増えることがある。`latest_date`だけを進めると、その日の追加分を永久に取りこぼす。`latest_date`を更新するときは`seen_on_latest_date`をその日に処理したエントリ見出しで置き換え、`latest_date`が変わらない日は既存の配列に追記する。
 
-※ この実行環境のプロキシは **anthropic.com / claude.com / youtube.com への直接アクセスを 403 で拒否する**(2026-07-27 確認)。それらのソースは最初から WebSearch を使うこと。platform.claude.com と github.com は WebFetch 可能。
+※ この実行環境のプロキシは **anthropic.com / claude.com / youtube.comへの直接アクセスを403で拒否する**(2026-07-27確認)。それらのソースは最初からWebSearchを使うこと。platform.claude.comとgithub.comはWebFetch可能。
 
 | ソース | 取得方法 |
 | --- | --- |
-| Platform リリースノート | WebFetch: <https://platform.claude.com/docs/en/release-notes/overview>(このページ自体が日付付きリリースノート) |
-| Claude Code リリース | WebFetch: <https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md>(日付付き見出しで構成されている) |
-| Anthropic News | WebSearch(例: `site:anthropic.com/news` を今週日付で) |
+| Platformリリースノート | WebFetch: <https://platform.claude.com/docs/en/release-notes/overview>(このページ自体が日付付きリリースノート) |
+| Claude Codeリリース | WebFetch: <https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md>(日付付き見出しで構成されている) |
+| Anthropic News | WebSearch(例: `site:anthropic.com/news`を今週日付で) |
 | Anthropic Engineering | WebSearch(`site:anthropic.com/engineering`) |
 | Claude Blog | WebSearch(`site:claude.com/blog`) |
-| YouTube(Anthropic 公式) | WebSearch(`Anthropic YouTube` + 週内日付。ベストエフォート) |
+| YouTube(Anthropic公式) | WebSearch(`Anthropic YouTube` + 週内日付。ベストエフォート) |
 
-**WebSearch 依存の 4 ソースは 1 クエリで済ませない。** 検索は上位 10 件程度しか返さないため、間隔が 7 日空くと、その週に出たものが結果窓から押し出されて一度も見えないまま既読にもならず、恒久的に取りこぼす。anthropic.com/news・anthropic.com/engineering・claude.com/blog・YouTube の 4 つは、素のクエリに加えて**トピック語か日付を変えたクエリをもう 1 本以上**投げ、結果を突き合わせる。
+**WebSearch依存の4ソースは1クエリで済ませない。** 検索は上位10件程度しか返さないため、間隔が7日空くと、その週に出たものが結果窓から押し出されて一度も見えないまま既読にもならず、恒久的に取りこぼす。anthropic.com/news・anthropic.com/engineering・claude.com/blog・YouTubeの4つは、素のクエリに加えて**トピック語か日付を変えたクエリをもう1本以上**投げ、結果を突き合わせる。
 
-実例はどちらも 2026-08-02 の巡回で観測したもの:
+実例はどちらも2026-08-02の巡回で観測したもの:
 
-- `claude.com/blog/agent-identity-access-model` は `site:claude.com/blog` の一覧には出ず、別クエリの関連リンクからしか拾えなかった
-- YouTube は結果の大半が第三者チャンネルで埋まり、公式チャンネルの新着が 1 件も確認できなかった。言及のあった 2026-07-21 のフォーサイドチャットも公式動画 URL を特定できず記録できていない
+- `claude.com/blog/agent-identity-access-model`は`site:claude.com/blog`の一覧には出ず、別クエリの関連リンクからしか拾えなかった
+- YouTubeは結果の大半が第三者チャンネルで埋まり、公式チャンネルの新着が1件も確認できなかった。言及のあった2026-07-21のフォーサイドチャットも公式動画URLを特定できず記録できていない
 
-**YouTube は特に効きやすい。** 公式チャンネルに絞る `site:` 相当の指定が使えず、第三者の解説動画が常に結果を占めるため、7 日分の候補が 1 クエリの窓に収まらない。チャンネル名・登壇者名・イベント名など軸を変えて投げる。ベストエフォート扱いは変えないが、「1 クエリが空だった」を「新着なし」と読み替えないこと。
+**YouTubeは特に効きやすい。** 公式チャンネルに絞る`site:`相当の指定が使えず、第三者の解説動画が常に結果を占めるため、7日分の候補が1クエリの窓に収まらない。チャンネル名・登壇者名・イベント名など軸を変えて投げる。ベストエフォート扱いは変えないが、「1クエリが空だった」を「新着なし」と読み替えないこと。
 
-WebFetch できる platform.claude.com と CHANGELOG は累積ページなのでこの問題を持たない。
+WebFetchできるplatform.claude.comとCHANGELOGは累積ページなのでこの問題を持たない。
 
-**Claude Code リリースに GitHub MCP を使わないのは意図的**(`mcp__github__list_releases` の方が構造化データで扱いやすいが、採らない)。このルーティンのセッションのリポジトリスコープは `iroha924/hir4ta-developer` だけで、`anthropics/claude-code` への MCP 呼び出しは**必ず拒否される**。スコープに足せば通るようになるが、**無人で毎週動く自律エージェントに他人のリポジトリへの恒久的な API 権限を与えることになる**ため足さない。欲しいのは CHANGELOG 1 ファイルで、それは認証もスコープも要らない raw 取得で足りる。GitHub MCP は自リポジトリ(手順 2 の PR 照会、手順 6 の PR 作成)にだけ使う。
+**Claude CodeリリースにGitHub MCPを使わないのは意図的**(`mcp__github__list_releases`の方が構造化データで扱いやすいが、採らない)。このルーティンのセッションのリポジトリスコープは`iroha924/hir4ta-developer`だけで、`anthropics/claude-code`へのMCP呼び出しは**必ず拒否される**。スコープに足せば通るようになるが、**無人で毎週動く自律エージェントに他人のリポジトリへの恒久的なAPI権限を与えることになる**ため足さない。欲しいのはCHANGELOG 1ファイルで、それは認証もスコープも要らないraw取得で足りる。GitHub MCPは自リポジトリ(手順2のPR照会、手順6のPR作成)にだけ使う。
 
-取得の成否を `source_health` に記録する(`last_success` / `last_error`)。失敗したソースはリトライ 1 回、それでも失敗なら諦めて先へ進む。WebSearch 経由の情報は一次ソースを直接確認できていないため、日付・URL が未確認の場合はその旨を要約に付記する。
+取得の成否を`source_health`に記録する(`last_success` / `last_error`)。失敗したソースはリトライ1回、それでも失敗なら諦めて先へ進む。WebSearch経由の情報は一次ソースを直接確認できていないため、日付・URLが未確認の場合はその旨を要約に付記する。
 
 ### 2. 提案ステータスの更新
 
-`history.proposals` の未解決エントリについて GitHub で現状を確認して更新する。
+`history.proposals`の未解決エントリについてGitHubで現状を確認して更新する。
 
-- `status: "open"` — マージ済みなら `"merged"`、マージされず close されたなら `"rejected"` に更新する。rejected には close 時のコメントから理由を一行で `"reason"` に記録する(これがリジェクト記憶の実体になる)
-- `status: "pending"` — PR 未作成のままブランチだけがある状態。`branch` の名前で PR を検索し、見つかったら `pr_url` を埋めて `"open"` に昇格させる。見つからなければ `pending` のまま据え置く。ブランチ自体が消えていれば `"rejected"`(理由: ブランチ削除)にして決着させる
-- `status: "planned"` — S 判定または監査の指摘を登録したが、ブランチも PR も作れないまま終わった状態(前回の実行が途中で落ちた)。既に `state.seen` に入っていて新着としては再検出されないので、ここで拾い直さないと永久に失われる。**今回の手順 6 の対象に加える**
+- `status: "open"` — マージ済みなら`"merged"`、マージされずcloseされたなら`"rejected"`に更新する。rejectedにはclose時のコメントから理由を一行で`"reason"`に記録する(これがリジェクト記憶の実体になる)
+- `status: "pending"` — PR未作成のままブランチだけがある状態。`branch`の名前でPRを検索し、見つかったら`pr_url`を埋めて`"open"`に昇格させる。見つからなければ`pending`のまま据え置く。ブランチ自体が消えていれば`"rejected"`(理由: ブランチ削除)にして決着させる
+- `status: "planned"` — 提案を予約したが、PRが作られないまま終わった状態。既に`state.seen`に入っていて新着としては再検出されないので、ここで拾い直さないと永久に失われる。**今回の手順6の対象に加える**
+
+  **`branch`と`pr_url`を自分で埋めようとしないこと。** この2つを書き込むのはワークフローである
+  (`.github/actions/run-routine/record-pr.py`)。ブランチとPRを作るのはこのセッションが終了した後の
+  ステップなので、**セッション中にこの値は存在しない**。予約時は空のままにしておく。
+  したがって`planned`が残っているのは「ワークフローがPRを作るところまで到達しなかった」回であり、
+  **PRが実在するのに`planned`のままということは無い**（そうなっていたら書き戻しが壊れている）
 
   復元の仕方はエントリの出自で分かれる:
 
-  - `source_url` があるもの(週次ウォッチ由来): その URL から本文を取り直す
-  - `source_url` が空のもの(週次監査由来): `findings` に保存された指摘の要約から提案内容を再構成する。ここを見ないと監査由来の提案は毎回空振りし、3 回で棄却されて失われる
+  - `source_url`があるもの(週次ウォッチ由来): そのURLから本文を取り直す
+  - `source_url`が空のもの(週次監査由来): `findings`に保存された指摘の要約から提案内容を再構成する。ここを見ないと監査由来の提案は毎回空振りし、3回で棄却されて失われる
 
-  **再構成する前に、その提案の PR が既に存在しないか確認する**。PR 作成後・帳簿更新前に落ちた場合、帳簿は `planned` のままだが PR は実在する。確認せずに再構成すると、ブランチ名の衝突回避で `-2` が付いた別ブランチに同じ内容の PR を二重に作ってしまう(リジェクト記憶は open な PR を見ないので止められない)。
+  **再構成する前に、その提案のPRが既に存在しないか確認する**。PR作成後・帳簿更新前に落ちた場合、帳簿は`planned`のままだがPRは実在する。確認せずに再構成すると、ブランチ名の衝突回避で`-2`が付いた別ブランチに同じ内容のPRを二重に作ってしまう(リジェクト記憶はopenなPRを見ないので止められない)。
 
-  - `claude/docs-watch-*` / `claude/deep-audit-*` の open な PR とリモートブランチを検索し、タイトルまたは内容が一致するものがあれば、そのエントリは `pr_url` を埋めて `"open"`(ブランチのみなら `"pending"`)に更新して**手順 6 の対象から外す**
-  - 一致するものがなければ、下記の方法で再構成して手順 6 に回す
+  - `claude/docs-watch-*` / `claude/deep-audit-*`のopenなPRとリモートブランチを検索し、タイトルまたは内容が一致するものがあれば、そのエントリは`pr_url`を埋めて`"open"`(ブランチのみなら`"pending"`)に更新して**手順6の対象から外す**
+  - 一致するものがなければ、下記の方法で再構成して手順6に回す
 
-  拾い直すたびに `attempts` を 1 増やして帳簿に書き戻す(backlog と同じ方式)。`attempts` が 3 に達したら `"rejected"`(理由: 再試行 3 回失敗)にして決着させ、通知の要点に載せる。カウンタを持たないと、新規セッションには何回目の試行か知る手段がなく「3 回」を判定できない
+  拾い直すたびに`attempts`を1増やして帳簿に書き戻す(backlogと同じ方式)。`attempts`が3に達したら`"rejected"`(理由: 再試行3回失敗)にして決着させ、通知の要点に載せる。カウンタを持たないと、新規セッションには何回目の試行か知る手段がなく「3回」を判定できない
 
-新着の有無に関わらず毎回実行する。新着がない回に PR がマージ・close されてもステータスが追従するようにするため。
+新着の有無に関わらず毎回実行する。新着がない回にPRがマージ・closeされてもステータスが追従するようにするため。
 
 ### 3. 新着の要約とトリアージ
 
 新着がなければこの手順は何もしない(飛ばすのではなく、対象ゼロとして進む)。
 
-各新着の本文を取得して要約し、トリアージする。取得方法は手順 1 と同じ制約に従う:
+各新着の本文を取得して要約し、トリアージする。取得方法は手順1と同じ制約に従う:
 
-- platform.claude.com / github.com は WebFetch で本文を取得する
-- **anthropic.com / claude.com / youtube.com は WebFetch が 403 になる**ため、WebSearch で記事タイトルを検索し、検索結果のスニペットと引用元(要約記事・ミラー)から要点を集める。本文を直接読めていないので、knowledge/ に書くときは「未検証注記」欄にその旨を残す(`knowledge/README.md` の項目フォーマット)
-- 一次ソースの本文が取れなかった記事は **S 判定にしない**。二次情報だけを根拠に rules を書き換える提案はしない(CLAUDE.md「評価・分析の誠実性」)。A 止まりにして、後日本文が取れたら再評価する
-- YouTube はトランスクリプトが取れる範囲で。取れなければタイトルと説明文のみで B 扱い
+- platform.claude.com / github.comはWebFetchで本文を取得する
+- **anthropic.com / claude.com / youtube.comはWebFetchが403になる**ため、WebSearchで記事タイトルを検索し、検索結果のスニペットと引用元(要約記事・ミラー)から要点を集める。本文を直接読めていないので、knowledge/ に書くときは「未検証注記」欄にその旨を残す(`knowledge/README.md`の項目フォーマット)
+- 一次ソースの本文が取れなかった記事は **S判定にしない**。二次情報だけを根拠にrulesを書き換える提案はしない(CLAUDE.md「評価・分析の誠実性」)。A止まりにして、後日本文が取れたら再評価する
+- YouTubeはトランスクリプトが取れる範囲で。取れなければタイトルと説明文のみでB扱い
 
 トリアージ:
 
-- **S: 直接影響** — rules/skills/agents/CLAUDE.md の記述と矛盾する、または明確な欠落を埋める知見。例: 新モデルの推奨プロンプト形式、skills の新仕様、deprecated 告知
+- **S: 直接影響** — rules/skills/agents/CLAUDE.mdの記述と矛盾する、または明確な欠落を埋める知見。例: 新モデルの推奨プロンプト形式、skillsの新仕様、deprecated告知
 - **A: 蓄積価値** — 今すぐ反映するものはないが、開発プラクティスとして重要な知見
 - **B: 記録のみ** — タイムラインに載せるだけ(製品発表、事例紹介、自リポジトリに関係しない話題)
 
-判断に迷ったら低い方に倒す。S を乱発しない。
+判断に迷ったら低い方に倒す。Sを乱発しない。
 
 ### 4. ナレッジベース更新とバックログ消化
 
-A 判定のものを `knowledge/README.md` のフォーマットに従って該当トピックのファイルに追記する。出典リンクのない要点を書かない。既存項目と重複する場合は追記ではなく既存項目を更新する。
+A判定のものを`knowledge/README.md`のフォーマットに従って該当トピックのファイルに追記する。出典リンクのない要点を書かない。既存項目と重複する場合は追記ではなく既存項目を更新する。
 
-**バックログ消化**: `state.backlog` に未処理の記事があれば、新着処理とは別に毎回 3〜5 件を取得・要約して knowledge/ に反映し、backlog から外す(実行が週 1 回なので、日次時代の 1〜2 件のままだと消化が 7 倍遅くなる)。取得できなかったものは `attempts` を増やし、3 回失敗したら「取得不能」として backlog から外して timeline に記録する。
+**バックログ消化**: `state.backlog`に未処理の記事があれば、新着処理とは別に毎回3〜5件を取得・要約してknowledge/ に反映し、backlogから外す(実行が週1回なので、日次時代の1〜2件のままだと消化が7倍遅くなる)。取得できなかったものは`attempts`を増やし、3回失敗したら「取得不能」としてbacklogから外してtimelineに記録する。
 
-backlog からエントリを外す変更と、それに対応する `knowledge/` への追記は**必ず同じコミットに入れる**(手順 5 でまとめて commit される)。片方だけが残ると、消化済み扱いなのに知見が残っていない状態になる。
+backlogからエントリを外す変更と、それに対応する`knowledge/`への追記は**必ず同じコミットに入れる**(手順5でまとめてcommitされる)。片方だけが残ると、消化済み扱いなのに知見が残っていない状態になる。
 
-**タイムラインの追記もここで行う**: 今回処理した全アイテム(S/A/B とバックログ消化分)のエントリを `history.timeline` に追記する。`state.seen` の更新と同じコミットに入れるため。既読マークだけが先に push され、その後セッションが落ちると、そのアイテムは二度と新着として現れずタイムラインからも永久に欠落する(history.json は追記専用で後から復元する手段がない)。
+**タイムラインの追記もここで行う**: 今回処理した全アイテム(S/A/Bとバックログ消化分)のエントリを`history.timeline`に追記する。`state.seen`の更新と同じコミットに入れるため。既読マークだけが先にpushされ、その後セッションが落ちると、そのアイテムは二度と新着として現れずタイムラインからも永久に欠落する(history.jsonは追記専用で後から復元する手段がない)。
 
-**S 判定は先に `history.proposals` へ予約する**: S 判定したアイテムは、PR を作る前にこの時点で `{"date", "title", "source_url", "status": "planned", "attempts": 0}` として `history.proposals` に登録する。理由は既読マークと同じで、`state.seen` を push した後・PR を作る前にセッションが落ちると、そのアイテムは新着として再検出されないまま提案も残らず、rules に反映すべき知見が永久に失われるため。`planned` が残っていれば手順 2 が拾い直せる。
+**S判定は先に`history.proposals`へ予約する**: S判定したアイテムは、PRを作る前にこの時点で`{"date", "title", "source_url", "status": "planned", "attempts": 0}`として`history.proposals`に登録する。理由は既読マークと同じで、`state.seen`をpushした後・PRを作る前にセッションが落ちると、そのアイテムは新着として再検出されないまま提案も残らず、rulesに反映すべき知見が永久に失われるため。`planned`が残っていれば手順2が拾い直せる。
 
-### 5. 帳簿を main に確定させる
+### 5. 帳簿をmainに確定させる
 
-ここまでの `knowledge/`・`state.json`・`history.json` の変更を **main で commit & push する**。新着の有無に関わらず毎回通る手順。提案ブランチを切る前にここを通すことで、帳簿と提案が同じコミットに混ざらない、提案ブランチに帳簿が置き去りにならない、を機構で担保する。
+ここまでの`knowledge/`・`state.json`・`history.json`の変更を **mainでcommit & pushする**。新着の有無に関わらず毎回通る手順。提案ブランチを切る前にここを通すことで、帳簿と提案が同じコミットに混ざらない、提案ブランチに帳簿が置き去りにならない、を機構で担保する。
 
 ```bash
 git add knowledge/ \
@@ -138,23 +149,23 @@ git commit -m "chore(docs-watch): ${TODAY} の巡回結果"
 git push origin main
 ```
 
-**ディレクトリ丸ごと `git add` しないこと。** `claude/scheduled-tasks/claude-docs-watch/` には `SKILL.md` も入っており、丸ごと staging すると自己更新（下記「自己更新」節で PR 経由と定めているもの）が main へ直行してしまう。main 直行が許されているのは `state.json` と `history.json` の 2 ファイルだけ。GitHub Actions 経由の実行では `.github/actions/run-routine/action.yml` の LEDGER が `*/*.json` にスコープされているため、この注意を破っても実害は出ない(2026-08-06 修正)。ただしローカルで手動実行する場合はこの手順自体が唯一の歯止めなので、引き続き個別ファイルを列挙する。
+**ディレクトリ丸ごと`git add`しないこと。** `claude/scheduled-tasks/claude-docs-watch/`には`SKILL.md`も入っており、丸ごとstagingすると自己更新（下記「自己更新」節でPR経由と定めているもの）がmainへ直行してしまう。main直行が許されているのは`state.json`と`history.json`の2ファイルだけ。GitHub Actions経由の実行では`.github/actions/run-routine/action.yml`のLEDGERが`*/*.json`にスコープされているため、この注意を破っても実害は出ない(2026-08-06修正)。ただしローカルで手動実行する場合はこの手順自体が唯一の歯止めなので、引き続き個別ファイルを列挙する。
 
-変更がなければ commit は不要(`git status` がクリーンなら次へ)。この時点で作業ツリーはクリーンになっている。**`git status` に上記 2 ファイルと `knowledge/` 以外の変更が残っていたら、それは PR に載せるべきもの**なので、手順 6 で扱う。
+変更がなければcommitは不要(`git status`がクリーンなら次へ)。この時点で作業ツリーはクリーンになっている。**`git status`に上記2ファイルと`knowledge/`以外の変更が残っていたら、それはPRに載せるべきもの**なので、手順6で扱う。
 
-### 6. S 判定: 提案の作成と PR
+### 6. S判定: 提案の作成とPR
 
-今回の S 判定と、手順 2 で拾い直した `planned` の提案を対象にする。どちらも無ければこの手順は何もしない。
+今回のS判定と、手順2で拾い直した`planned`の提案を対象にする。どちらも無ければこの手順は何もしない。
 
-**成果物は PR だけで、Issue は作らない。** PR は「マージか close」で決着してリジェクト記憶に残るが、Issue には決着の機構がなく open のまま溜まる。代償として「問題は明確だが解決策が複数あり、どれを採るか人の判断が要る」型の指摘は下の 1(具体化)を通れず、ここからは出てこない(実例: 監査のスコア算出式に CRITICAL の項が無い欠陥は 2 回の監査を通過し、人が Issue #13 として起票した)。この型を拾いたくなったときは、Issue を作れるようにする前に「解決策を 1 つ選んで提案してよい」と価値ゲートを緩める方を先に検討する。
+**成果物はPRだけで、Issueは作らない。** PRは「マージかclose」で決着してリジェクト記憶に残るが、Issueには決着の機構がなくopenのまま溜まる。代償として「問題は明確だが解決策が複数あり、どれを採るか人の判断が要る」型の指摘は下の1(具体化)を通れず、ここからは出てこない(実例: 監査のスコア算出式にCRITICALの項が無い欠陥は2回の監査を通過し、人がIssue #13として起票した)。この型を拾いたくなったときは、Issueを作れるようにする前に「解決策を1つ選んで提案してよい」と価値ゲートを緩める方を先に検討する。
 
 1. **具体化**: 「どのファイルのどの記述が、出典のどの記述を根拠に、どう変わるべきか」を書き出す。これが言えない提案は捨てる
-2. **モデル非依存の維持**: rules/skills/agents/CLAUDE.md にモデル名・モデル固有挙動を書き込む提案はしない(このリポジトリはモデル依存を意図的に排除している)。モデル固有の知見は knowledge/ に隔離し、rules へ反映する場合はモデルが変わっても成立する原則に翻訳する。翻訳できないならナレッジ止まりが正解。skills フロントマターの `model:` はティア別名(sonnet 等)のみ可、フルモデル ID の固定は不可
-3. **フックを追加しない**: このリポジトリは `PreToolUse` フックを意図的に廃止している(理由は README「フックを置かない方針」)。公式に新しいフックイベントが増えても、それ自体はフック導入の根拠にならない。フック関連の知見は `knowledge/claude-code-features.md` に記録するだけに留める。判断を覆すには「ルールのテキストと `permissions` では防げない実害が実際に起きた」という具体的な事実が要る
-4. **リジェクト記憶**: `history.proposals` のうち `status: "rejected"` のものと、`claude/docs-watch-` **および `claude/deep-audit-`** で始まる過去の closed(unmerged)PR のタイトルを確認する。同種の提案は再提出しない。週次監査の提案ブランチは `claude/deep-audit-*` なので、片方だけを見ると帳簿に載る前に close された監査由来の提案を取りこぼす
-5. **敵対的セルフレビュー**: 提案ごとに subagent に「この変更は不要・有害・時期尚早である」と反論させる(観点: KISS/YAGNI 違反でないか、出典の読み違えでないか、既存ルールで既にカバーされていないか、モデル依存を持ち込んでいないか)。反論に耐えた提案だけ残す
-6. 残った提案がなければ PR は作らない。それも正しい結果。ただし手順 4 で `planned` として登録済みのエントリは放置せず、`"rejected"`(理由: 価値ゲートまたはセルフレビューで棄却)にして決着させる
-7. 残った提案があれば、手順 5 でクリーンになった main からブランチを切り、提案の変更だけをコミットして push し、PR を 1 本作成する。ブランチ名は `claude/docs-watch-${TODAY//-/}`(手順 0 で決めた JST の日付)を基本とするが、**同名がすでに存在する場合は `-2`、`-3` と連番を足して衝突を避ける**(同じ日に 2 回目の実行があっても止まらないようにするため)。PR 本文には提案ごとに「出典リンク / 変更理由 / セルフレビューで出た反論とその棄却理由」を書く
+2. **モデル非依存の維持**: rules/skills/agents/CLAUDE.mdにモデル名・モデル固有挙動を書き込む提案はしない(このリポジトリはモデル依存を意図的に排除している)。モデル固有の知見はknowledge/ に隔離し、rulesへ反映する場合はモデルが変わっても成立する原則に翻訳する。翻訳できないならナレッジ止まりが正解。skillsフロントマターの`model:`はティア別名(sonnet等)のみ可、フルモデルIDの固定は不可
+3. **フックを追加しない**: このリポジトリは`PreToolUse`フックを意図的に廃止している(理由はREADME「フックを置かない方針」)。公式に新しいフックイベントが増えても、それ自体はフック導入の根拠にならない。フック関連の知見は`knowledge/claude-code-features.md`に記録するだけに留める。判断を覆すには「ルールのテキストと`permissions`では防げない実害が実際に起きた」という具体的な事実が要る
+4. **リジェクト記憶**: `history.proposals`のうち`status: "rejected"`のものと、`claude/docs-watch-` **および`claude/deep-audit-`** で始まる過去のclosed(unmerged)PRのタイトルを確認する。同種の提案は再提出しない。週次監査の提案ブランチは`claude/deep-audit-*`なので、片方だけを見ると帳簿に載る前にcloseされた監査由来の提案を取りこぼす
+5. **敵対的セルフレビュー**: 提案ごとにsubagentに「この変更は不要・有害・時期尚早である」と反論させる(観点: KISS/YAGNI違反でないか、出典の読み違えでないか、既存ルールで既にカバーされていないか、モデル依存を持ち込んでいないか)。反論に耐えた提案だけ残す
+6. 残った提案がなければPRは作らない。それも正しい結果。ただし手順4で`planned`として登録済みのエントリは放置せず、`"rejected"`(理由: 価値ゲートまたはセルフレビューで棄却)にして決着させる
+7. 残った提案があれば、手順5でクリーンになったmainからブランチを切り、提案の変更だけをコミットしてpushし、PRを1本作成する。ブランチ名は`claude/docs-watch-${TODAY//-/}`(手順0で決めたJSTの日付)を基本とするが、**同名がすでに存在する場合は`-2`、`-3`と連番を足して衝突を避ける**(同じ日に2回目の実行があっても止まらないようにするため)。PR本文には提案ごとに「出典リンク / 変更理由 / セルフレビューで出た反論とその棄却理由」を書く
 
     ```bash
     # 手順 0 で決めた JST の日付を使う (個別に date を呼ばない)
@@ -166,30 +177,30 @@ git push origin main
     git checkout -b "$branch"
     ```
 
-8. PR 作成ツール(GitHub MCP 等)が使えない環境なら、ブランチを push した上で PR 作成 URL(`https://github.com/iroha924/hir4ta-developer/pull/new/<ブランチ名>`)を通知の要点に含め、PR 化は人に委ねる
-9. **main に戻る**: `git checkout main`
-10. 手順 4 で `planned` として登録済みのエントリを更新する(新規追記ではない): `{"date", "title", "source_url", "branch", "pr_url", "status", "attempts"}`。**PR を実際に作成できた場合のみ `"open"`**。この手順の 8(ブランチを push しただけで PR 化を人に委ねた場合)は `"pending"` とし、`pr_url` は空にして `branch` を必ず記録する。存在しない PR を `open` として置くと、手順 2 が永久に照会し続けて解決しない(main 側の帳簿なので手順 8 でコミットされる)
+8. PR作成ツール(GitHub MCP等)が使えない環境なら、ブランチをpushした上でPR作成URL(`https://github.com/iroha924/hir4ta-developer/pull/new/<ブランチ名>`)を通知の要点に含め、PR化は人に委ねる
+9. **mainに戻る**: `git checkout main`
+10. 手順4で`planned`として登録済みのエントリを更新する(新規追記ではない): `{"date", "title", "source_url", "branch", "pr_url", "status", "attempts"}`。**PRを実際に作成できた場合のみ`"open"`**。この手順の8(ブランチをpushしただけでPR化を人に委ねた場合)は`"pending"`とし、`pr_url`は空にして`branch`を必ず記録する。存在しないPRを`open`として置くと、手順2が永久に照会し続けて解決しない(main側の帳簿なので手順8でコミットされる)
 
 ### 7. 後始末
 
-1. `git branch --show-current` が `main` であることを確認する。違えば `git checkout main`
-2. 手順 2・6 で生じた `history.json` と `state.json` の変更を main に commit & push(コミットメッセージ例: `chore(docs-watch): 提案ステータスを更新`)
-3. 最後の応答に要点をまとめる(これが通知の本文になる): 新着件数、トリアージ内訳、PR を作った場合はその URL と一行説明
+1. `git branch --show-current`が`main`であることを確認する。違えば`git checkout main`
+2. 手順2・6で生じた`history.json`と`state.json`の変更をmainにcommit & push(コミットメッセージ例: `chore(docs-watch): 提案ステータスを更新`)
+3. 最後の応答に要点をまとめる(これが通知の本文になる): 新着件数、トリアージ内訳、PRを作った場合はそのURLと一行説明
 
-**できなかったことを必ず書く。** 成功した作業だけを並べた通知は、静かに壊れたルーティンと正常なルーティンを見分けられなくする。次のものは 1 行でも触れる:
+**できなかったことを必ず書く。** 成功した作業だけを並べた通知は、静かに壊れたルーティンと正常なルーティンを見分けられなくする。次のものは1行でも触れる:
 
-- **今回の実行で `last_success` を `${TODAY}` に更新できなかったソース**。判定は `last_success` で行う
-- PR 化を人に委ねた提案(手順 6 のフォールバック)と、その PR 作成 URL
-- `attempts` が 3 に達して棄却した backlog / 提案
+- **今回の実行で`last_success`を`${TODAY}`に更新できなかったソース**。判定は`last_success`で行う
+- PR化を人に委ねた提案(手順6のフォールバック)と、そのPR作成URL
+- `attempts`が3に達して棄却したbacklog / 提案
 
-**`last_error` の有無で失敗を判定しない。** `last_error` は「そのソースをどう取得したか」の注記であって失敗記録ではない。プロキシに 403 で弾かれるソース(anthropic.com / claude.com / youtube.com)は WebSearch が**規定の取得方法**なので、`last_success` が今日で、かつ `last_error` に「403 のため WebSearch 経由」と書かれている状態は**正常**である。これを失敗として並べると毎回 4 件が警告欄に載り、「すべて正常」が永久に出ない通知になる。常に鳴る警報は読まれなくなり、本物の故障を隠す。
+**`last_error`の有無で失敗を判定しない。** `last_error`は「そのソースをどう取得したか」の注記であって失敗記録ではない。プロキシに403で弾かれるソース(anthropic.com / claude.com / youtube.com)はWebSearchが**規定の取得方法**なので、`last_success`が今日で、かつ`last_error`に「403のためWebSearch経由」と書かれている状態は**正常**である。これを失敗として並べると毎回4件が警告欄に載り、「すべて正常」が永久に出ない通知になる。常に鳴る警報は読まれなくなり、本物の故障を隠す。
 
-上記 4 項目がすべてゼロのときだけ「すべて正常」と明記する。**書かないことで正常を表現しない。**
+上記4項目がすべてゼロのときだけ「すべて正常」と明記する。**書かないことで正常を表現しない。**
 
-新着ゼロ・バックログ空・提案ステータス変化なしの回は、手順 2〜6 が実質空振りになり短時間で終わる。その回の通知は「新着なし・すべて正常」の一行でよい — **ただし上記 4 項目がすべてゼロの場合に限る**。1 つでも該当すれば、新着がゼロでも短縮せずその内容を書く(静かな故障が最も起きやすいのが、まさにこの「何も無い回」だから)。
+新着ゼロ・バックログ空・提案ステータス変化なしの回は、手順2〜6が実質空振りになり短時間で終わる。その回の通知は「新着なし・すべて正常」の一行でよい — **ただし上記4項目がすべてゼロの場合に限る**。1つでも該当すれば、新着がゼロでも短縮せずその内容を書く(静かな故障が最も起きやすいのが、まさにこの「何も無い回」だから)。
 
-**週次では「新着ゼロ」自体を疑う。** 7 日間で 6 ソースすべてに新着が無いのは、日次のときと違って正常とは言い切れない。全ソースが同時にゼロなら、取得経路が壊れている(検索が空を返す、プロキシの挙動が変わった)可能性を先に確認してから「新着なし」と報告する。
+**週次では「新着ゼロ」自体を疑う。** 7日間で6ソースすべてに新着が無いのは、日次のときと違って正常とは言い切れない。全ソースが同時にゼロなら、取得経路が壊れている(検索が空を返す、プロキシの挙動が変わった)可能性を先に確認してから「新着なし」と報告する。
 
 ## 自己更新
 
-このルーティン自身も改善対象。巡回中に「監視すべき新ソース」「Claude Code の新機能でこのルーティンが簡潔になるもの」を見つけたら、この SKILL.md の変更も S 判定として同じ PR プロセスに載せてよい。
+このルーティン自身も改善対象。巡回中に「監視すべき新ソース」「Claude Codeの新機能でこのルーティンが簡潔になるもの」を見つけたら、このSKILL.mdの変更もS判定として同じPRプロセスに載せてよい。

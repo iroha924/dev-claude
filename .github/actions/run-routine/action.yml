@@ -116,7 +116,7 @@ runs:
           git add -A
           git commit -m "feat(${ROUTINE}): 公式情報の変更を反映する提案"
           git push origin "$BRANCH"
-          gh pr create --base main --head "$BRANCH" \
+          PR_URL="$(gh pr create --base main --head "$BRANCH" \
             --title "${ROUTINE}: 公式情報の変更を反映する提案" \
             --body "$(printf '%s\n' \
               "週次ルーティン(${ROUTINE})が出した提案。" \
@@ -124,7 +124,28 @@ runs:
               "- 実行ログ: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
               "- 判断の根拠は各差分のコメントと knowledge/ の該当項目を参照" \
               "" \
-              "**マージせず close すると、その提案は再提出されない**(リジェクト記憶)。理由をコメントに残すと次回の判断材料になる。")"
+              "**マージせず close すると、その提案は再提出されない**(リジェクト記憶)。理由をコメントに残すと次回の判断材料になる。")")"
+
+          # **PR の branch と URL を帳簿へ書き戻す。**
+          #
+          # 手順書は PR を作る前に提案を `status: "planned"` として予約する。ところが
+          # ブランチと PR を作るのはこのステップ、つまり Claude が終了した後なので、
+          # **Claude はこの 2 つの値を知り得ない**。書き戻さないと `planned` は
+          # `open` へ昇格できず、翌週の手順 2 が拾い直すたびに attempts を 1 増やし、
+          # 3 回で「再試行 3 回失敗」として決着する。**PR が実在するのに rejected に
+          # なり、リジェクト記憶に入って二度と再提出されない。**
+          # (実測: 2026-08-06 の 2 件が branch も pr_url も空のまま滞留していた)
+          #
+          # 帳簿は watch と deep-audit の共有。どちらのルーティンも同じファイルへ予約する。
+          git switch main
+          git pull --rebase origin main
+          HIST='claude/scheduled-tasks/claude-docs-watch/history.json'
+          UPDATED="$(python3 "$GITHUB_ACTION_PATH/record-pr.py" "$HIST" "$BRANCH" "$PR_URL")"
+          if [ "$UPDATED" != "0" ]; then
+            git add -- "$HIST"
+            git commit -m "chore(${ROUTINE}): 提案 PR を帳簿へ記録"
+            git push origin HEAD:main
+          fi
         fi
 
     - name: knowledge を Supabase へ同期する

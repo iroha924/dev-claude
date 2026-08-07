@@ -6,7 +6,7 @@
   "claude/agents/review-conventions.md": "2026-08-06",
   "claude/agents/review-security.md": "2026-08-06",
   "claude/agents/review-validator.md": "2026-08-06",
-  "claude/hooks/require-lsp.mjs": "2026-08-06",
+  "claude/hooks/require-lsp.sh": "2026-08-06",
   "claude/rules/ai-agent-security.md": "2026-08-06",
   "claude/rules/ci-discipline.md": "2026-08-06",
   "claude/rules/ci-workflow-authoring.md": "2026-08-06",
