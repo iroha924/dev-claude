@@ -73,7 +73,7 @@ context: fork
 | A1 | name があれば kebab-case | `^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`、`--` 禁止、1-64文字。**name の欠落を CRITICAL 扱いしない** — Claude Code では任意で、省略時はディレクトリ名が使われる。personal/project skill では表示ラベルにしか効かず、コマンド名はディレクトリ名から決まるので「フォルダ名と一致」も要求しない（plugin skill と Agent Skills 仕様での扱いは [checklist.md](checklist.md) を参照） |
 | A2 | description 存在 | 空でない、string 型（YAML リストではない） |
 | A3 | 全フロントマターフィールドに XML アングルブラケットなし | `<` `>` 禁止（セキュリティ: フロントマターはシステムプロンプトに注入される） |
-| A4 | 予約プレフィックスなし | name に "claude" または "anthropic" = 予約済み |
+| A4 | 予約語なし | name に "claude" または "anthropic" を**含む**（先頭に限らない）と予約語違反。**ただし深刻度は配布経路で決まる** — spec 外フィールド（`when_to_use` / `argument-hint` / `context` / `disallowed-tools` 等）を使っているスキルは claude.ai upload / Skills API の経路にそもそも載れないので、CRITICAL ではなく LOW の申し送りにする。判定表は [checklist.md](checklist.md) |
 
 ### B. Description 品質（HIGH）
 

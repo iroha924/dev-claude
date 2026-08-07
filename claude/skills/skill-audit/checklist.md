@@ -34,7 +34,22 @@
 - 親ディレクトリ名と一致
 - 先頭/末尾のハイフン禁止
 - 連続ハイフン (`--`) 禁止。**`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$` では検出できない** — `my--broken-skill` はこの式にマッチする（`m` + `y--broken-skil` + `l`）。文字種と先頭末尾はこの式で見て、連続ハイフンは `--` の部分一致で別に判定する
-- 予約プレフィックス禁止: "claude", "anthropic"
+- 予約語禁止: "claude", "anthropic"。公式は "Cannot contain **reserved words**" であって「先頭が」ではない。`claude-md-audit` のように**語の途中や末尾に含む場合も違反**
+
+**A4 の深刻度は配布経路で決まる。**この検証を実際に走らせるのは spec 側であって Claude Code ではない。
+
+| 経路 | A4 違反の結果 |
+|---|---|
+| Claude Code の personal / project skill | **何も起きない。**`name` は listing の表示名にすぎず、コマンド名はディレクトリ名から決まる |
+| claude.ai へのアップロード / Skills API / `package_skill.py` | **hard error** |
+| Cowork・cloud session（routines 含む）で **personal skill** として有効化 | 上と同じ（内部で claude.ai へアップロードされる） |
+| cloud session でリポジトリの `.claude/skills/` にコミット | **spec 検証を通らない。**A4 は効かない |
+
+**判定の前に、そのスキルが spec 検証経路に載りうるかを確かめる。**`when_to_use` / `argument-hint` /
+`context` / `disallowed-tools` など **spec 外フィールドを 1 つでも使っていれば、その経路には
+そもそも載れない**（`Unexpected key(s) in SKILL.md frontmatter` で先に落ちる）。この場合の A4 は
+CRITICAL ではなく、「spec 経路に載せる予定が立った時点で改名が要る」という LOW の申し送りにする。
+逆に spec 準拠のフィールドだけで書かれたスキルなら CRITICAL のままでよい。
 
 ### 命名規約
 
@@ -182,6 +197,7 @@ Agent Skills 仕様側にあり、Claude Code のフィールド表には出て�
 ## 文字列置換
 
 - `$ARGUMENTS`, `$ARGUMENTS[N]`, `$N`, `$name`（`arguments` で宣言した名前）
+- **`$ARGUMENTS` が本文に無くても引数は失われない。**Claude Code がスキル内容の末尾に `ARGUMENTS: <value>` を追記する。したがって「`argument-hint` を宣言しているのに本文が `$ARGUMENTS` を消費していない」は**破綻ではない** — 指摘するなら LOW（追記位置が本文末尾なので、引数を使う手順から遠いと結び付きが弱い）
 - `${CLAUDE_SESSION_ID}`, `${CLAUDE_EFFORT}`, `${CLAUDE_SKILL_DIR}`, `${CLAUDE_PROJECT_DIR}`
 - `` !`command` `` で動的コンテキスト注入（Claude が見る前に実行され、出力が placeholder を置き換える）
 - `${CLAUDE_SKILL_DIR}` / `${CLAUDE_PROJECT_DIR}` が展開されるのは **SKILL.md 本文と `allowed-tools` の Bash ルールのみ**。reference ファイル内では展開されない
