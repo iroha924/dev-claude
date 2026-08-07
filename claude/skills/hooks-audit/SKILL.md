@@ -37,10 +37,10 @@ context: fork
 
 ## フェーズ 1: フック検出
 
-`$ARGUMENTS` にパスが渡されていればそれを対象にする。渡されていなければ下記をスキャンする。
+**まず `$ARGUMENTS` を解析する。**空でなければそれが対象パスであり、既定スキャンは行わない。
 
-- パス指定 → そのファイルを読み込み
-- 引数なし → スキャン:
+- `$ARGUMENTS` が空でない → そのファイル/ディレクトリだけを読み込み、既定スキャンはしない
+- `$ARGUMENTS` が空 → スキャン:
   - `.claude/settings.json`（hooks セクション）
   - `.claude/settings.local.json`（hooks セクション）
   - `~/.claude/settings.json`（hooks セクション）
