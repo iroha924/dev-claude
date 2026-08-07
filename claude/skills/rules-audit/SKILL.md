@@ -23,10 +23,17 @@ context: fork
    「`.claude/rules/` の節を抽出: `paths` フロントマターの書式と評価タイミング、
    `paths` なしのルールの優先度、サブディレクトリの探索、user-level と project-level の
    優先順位、symlink 対応、**ブレース展開の予算と超過時の挙動**、**glob の `[` の扱い**、
-   `/compact` 後の再注入、CLAUDE.md との使い分けの基準（行数）、rules と hooks/permissions の
-   役割の違い」
+   `/compact` 後の再注入、CLAUDE.md との使い分けの基準（行数）」
 
-2. 取得したルールをベースライン [references/checklist.md](references/checklist.md) とマージ。
+2. **WebFetch** `https://code.claude.com/docs/en/claude-directory` プロンプト:
+   「`.claude/rules/` の扱いと、rules が強制ではなくガイダンスであることを述べた記述を
+   そのまま抽出。hooks / permissions との役割の違いに触れた箇所も」
+
+   **W1-W3 の根拠はこちらにしかない。**「rules are guidance Claude reads, not configuration
+   Claude Code enforces」は `memory` ページには無いので、1 本目だけでは W 群が自己更新の
+   対象外になる。
+
+3. 取得したルールをベースライン [references/checklist.md](references/checklist.md) とマージ。
    取得ドキュメントにチェックリストにない新ルールがあれば**新しい方を使用**し、レポートに
    「今回の実行で新たに適用したルール」として列挙する（チェックリストの更新漏れが見える）。
 
@@ -35,11 +42,18 @@ context: fork
 
 ## フェーズ 1: ルール検出
 
+`$ARGUMENTS` にパスが渡されていればそれを対象にする。
+
 - パス指定 → そのファイル/ディレクトリを監査
 - `--all` → スキャン: `.claude/rules/`, `~/.claude/rules/`
 - 引数なし → `.claude/rules/`
 
 重複チェック用に `./CLAUDE.md` も読み込む。
+
+**ルールファイルが 1 つも見つからなかったら、監査結果を出さない。**探索したパスを全て
+列挙したうえで「対象が見つからなかった」と報告する。「指摘 0 件」は健全なルール群と
+区別が付かず、**実際にこれで空振りが「問題なし」として通過した**（既定スキャン先が
+存在しない実行環境で発生。呼び出し元は明示パスを渡すようになっている）。
 
 ## フェーズ 2: 各ルールファイルの評価
 
@@ -86,7 +100,18 @@ context: fork
 |---------|------|---------|------|
 | testing.md | 12 | あり (*.test.ts) | OK |
 | misc.md | 45 | なし | [HIGH] S2: 曖昧なファイル名 |
+
+### 直す
+1. [HIGH] S1 (file:line) — <何が壊れるか>
+
+### 見送り
+1. [MEDIUM] D1 — <棄却理由>
+
+### 今回の実行で新たに適用したルール
+### この監査で測れないこと
 ```
+
+**この 4 節はすべて必須。**末尾の 2 節はフェーズ 4 で中身を定める。
 
 ## 使用例
 
@@ -95,7 +120,7 @@ context: fork
 ```
 ## ルール監査: .claude/rules/
 
-**ファイル数: 5** | **パス指定: 3** | **グローバル: 2** | **指摘: CRITICAL 0 / HIGH 1 / MEDIUM 2 / LOW 0**
+**ファイル数: 5** | **パス指定: 3** | **グローバル: 2** | **指摘: CRITICAL 0 / HIGH 2 / MEDIUM 2 / LOW 0**
 
 | ファイル | 行数 | 問題 |
 |---------|------|------|
@@ -103,7 +128,25 @@ context: fork
 | testing.md | 15 | OK |
 | general.md | 52 | [HIGH] S1: 複数トピック（スタイル + テスト + デプロイ） |
 | api.md | 8 | [MEDIUM] P2: paths "src/api/**" — ディレクトリが存在しない |
-| security.md | 12 | [MEDIUM] D1: 3行目が CLAUDE.md 45行目と重複 |
+| security.md | 12 | [HIGH] W1: 「絶対に .env をコミットしない」— rules では保証されない |
+| naming.md | 9 | [MEDIUM] D1: 3行目が CLAUDE.md 45行目と重複 |
+
+### 直す
+1. [HIGH] S1: general.md — 1ファイル1トピックでないため `paths` を付けられず、
+   常時ロードのまま肥大する
+2. [HIGH] W1: security.md:3 — 機構化できる操作をガイダンスに書いている。
+   `PreToolUse` フックか `Read`/`Edit` の deny に移す
+
+### 見送り
+1. [MEDIUM] P2: api.md — `src/api/` は未作成だが今後作る予定のディレクトリ。
+   glob 自体は妥当で、作成時に自動でロードされる
+2. [MEDIUM] D1: naming.md:3 — 重複しているが内容は一致しており、矛盾ではない
+
+### 今回の実行で新たに適用したルール
+なし
+
+### この監査で測れないこと
+静的検査のみ。実際にロードされたかは `/context` と `InstructionsLoaded` フックで確かめる。
 ```
 
 ## フェーズ 4: 自己申告
@@ -116,8 +159,8 @@ context: fork
 フェーズ 0 で取得した公式ドキュメントに、[references/checklist.md](references/checklist.md)
 へ載っていない項目があれば列挙する。無ければ「なし」と書く。
 
-チェックリストの更新漏れはこの節でしか見えない。skill-audit では 4 実行で計 7 件の
-実在の不足が見つかっている。
+チェックリストの更新漏れはこの節でしか見えない。実測でも、この節を出した実行だけが
+checklist の実在の不足を掘り当てている。
 
 ### この監査で測れないこと
 
