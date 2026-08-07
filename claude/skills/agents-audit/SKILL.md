@@ -18,18 +18,23 @@ context: fork
 
 # /agents-audit — カスタムエージェント監査ツール
 
-## フェーズ 0: 知識更新
+## フェーズ 0: 知識更新（必ず最初に実行）
 
 1. **WebFetch** `https://code.claude.com/docs/en/sub-agents` プロンプト:
    「サブエージェントのフロントマターフィールドの表を全項目そのまま抽出（必須・任意・
-   既定値）、name フォーマット、**Available tools の節（全サブエージェントから除去される
-   ツールと、背景実行時に残る組み込みツールの正確な一覧）**、モデルの選択肢、effort、
-   permissionMode 値、bypassPermissions の影響、前景と背景の違い、description の
-   書き方を抽出」
+   既定値）、name フォーマットと `:` の制約、**Available tools の節（全サブエージェントから
+   除去されるツールと、背景実行時に残る組み込みツールの正確な一覧）**、モデルの選択肢、
+   effort、permissionMode 値、bypassPermissions の影響、前景と背景の違い、
+   **プラグイン由来のエージェントで無視されるフィールド**、スコープの優先順位、
+   ファイル監視と再起動が要る条件、description の書き方を抽出」
 
-   フィールドは追加され続ける。取得した表に、下のチェック項目が触れていないフィールドが
-   あれば「未活用フィールド」としてレポートに列挙する（使えるのに使っていないものは
-   能動的に探さないと見つからない）。
+2. 取得したルールをベースライン [references/checklist.md](references/checklist.md) とマージ。
+   取得ドキュメントにチェックリストにない新ルールがあれば**新しい方を使用**し、レポートに
+   「今回の実行で新たに適用したルール」として列挙する。
+
+   **フィールドは追加され続ける。** checklist の「フロントマターの全フィールド」表と
+   突き合わせ、監査対象のエージェントが使っていないフィールドを「未活用フィールド」として
+   列挙する（使えるのに使っていないものは能動的に探さないと見つからない）。
 
 ## フェーズ 1: エージェント検出
 
@@ -39,52 +44,45 @@ context: fork
 
 ## フェーズ 2: 各エージェントの評価
 
-### 必須フィールド（CRITICAL）
+[references/checklist.md](references/checklist.md) を読み込み、**全項目を評価する**。
 
-| # | チェック | ルール |
-|---|---------|-------|
-| R1 | name フィールドあり | 必須 |
-| R2 | name が lowercase-hyphen | スペース、大文字、アンダースコア不可 |
-| R3 | description フィールドあり | 必須 — Claude がいつ委譲するか判断に使用 |
-| R4 | YAML フロントマターが有効 | `---` で開閉 |
+| 群 | 項目 | 何を見るか |
+|---|---|---|
+| 必須 | R1-R4 | `name` / `description` / YAML。**`name` に `:` が入るとロードされない** |
+| description | DQ1-DQ4 | いつ委譲するかが読み取れるか、"use proactively" の要否 |
+| ツール | T1-T8 | 最小権限、MCP フルネーム、**空集合に解決されないか**、`Skill` と `skills` の混同 |
+| モデル・実行形態 | MP1-MP7 | `model` / `effort` / `permissionMode` / `background` / `isolation` |
+| スコープ | — | managed > project > user の優先順位、同名衝突 |
+| セキュリティ | S1-S3 | `bypassPermissions`、シークレット、`hooks` の内容 |
 
-### Description 品質（HIGH）
+**表は最低ラインであって探索の範囲ではない。** 項目に無い欠陥を見つけたら、それも出す。
+実測では、項目表を持たない素の Claude のほうが「仕込んでいない欠陥」を多く拾った
+（`~/.claude/knowledge/agent-design.md`「監査スキルは検出力で勝てない」）。この skill の
+価値は全項目を N/A 込みで出す網羅性の側にあるので、**表を埋めることを目的にしない**。
 
-| # | チェック | ルール |
-|---|---------|-------|
-| DQ1 | いつ委譲するかの説明 | エージェントが何をするかだけでなく |
-| DQ2 | 委譲判断に足る具体性 | 公式が求めているのは "detailed descriptions"。どの状況で呼ぶかが読み取れるだけの記述があるか（典型的な依頼のしかたが複数挙がっていれば通る）。**特定の件数を要求しない** — 「3 例以上」に一次ソースの裏付けはない |
-| DQ3 | アクション指向の言語 | 「〜の時に使用...」であって「このエージェントは...」ではない |
-| DQ4 | 積極的な委譲が要るなら明示 | 公式は description に "use proactively" を入れると自発的な委譲が増えると述べている。逆に、呼ばれすぎているエージェントはこの語を持っていないか確認する |
+### 最も見落とされるもの: ツールが消える3経路
 
-### ツール制限（HIGH）
+**同じ定義が実行形態で違うツールに解決される。**書いたのに効かず、エラーも出ない。
 
-| # | チェック | ルール |
-|---|---------|-------|
-| T1 | tools フィールド指定 | 省略 = サブエージェントが使える全ツールを継承（警告） |
-| T2 | 最小権限 | 実際に必要なツールのみ |
-| T3 | MCP ツールはフルネーム | `mcp__server__tool` 形式 |
-| T4 | Agent() 構文が正しい | サブエージェント制限の `Agent(name)` |
-| T5 | 背景実行で消えるツールに依存していない | サブエージェントは**既定で背景実行**され、背景では組み込みツールが `Read` `Grep` `Glob` `Bash` `PowerShell` `Edit` `Write` `NotebookEdit` `WebFetch` `WebSearch` `TodoWrite` `Skill` `ToolSearch` `EnterWorktree` `ExitWorktree` `Monitor` `TaskStop` `SendMessage` `Artifact` と MCP ツールに絞られる（`Agent` と `ExitPlanMode` は例外で T6 の条件に従うため、**`Agent` は背景でも使える**）。一覧に無いもの（`LSP`、`Task*` 系など）は `tools` に書いてあっても取り上げられ、**同じ定義が前景と背景で違うツールに解決される**。手順がそれらを必要とするなら `background` の扱いを明示する。※ 会話をフォークするサブエージェントだけはこのフィルタを免除され、メイン会話と同じツールプールを受け取る |
-| T6 | 常に除去されるツールを列挙していない | `AskUserQuestion` `EndConversation` `EnterPlanMode` `ScheduleWakeup` `TaskOutput` `WaitForMcpServers` `Workflow` は、前景・背景を問わずどのサブエージェントからも除去される（`ExitPlanMode` は `permissionMode: plan` のときだけ残り、`Agent` は深さ上限に達したときだけ除去される）。`tools` に書いても効かず、**前景実行にしても戻らない**ので、依存した手順は成立しない。特に `AskUserQuestion` を使う手順はサブエージェントに置けない |
-| T7 | tools が空集合に解決されない | 列挙したどれもツールに解決されないと、サブエージェントは起動に失敗する。T5/T6 で削られた結果ゼロになる場合を含む |
+| 経路 | 何が起きるか |
+|---|---|
+| **背景実行で削られる** | サブエージェントは既定で背景実行。`LSP` や `Task*` 系は `tools` に書いても取り上げられる |
+| **常に除去される** | `AskUserQuestion` `EndConversation` `EnterPlanMode` `ScheduleWakeup` `TaskOutput` `WaitForMcpServers` `Workflow` は前景にしても戻らない |
+| **プラグイン由来で無視される** | `hooks` `mcpServers` `permissionMode` はプラグインから読まれると無視される |
 
-### モデルと権限（HIGH）
+3つとも checklist に正確な一覧と条件がある。**削られた結果 `tools` が空集合になると起動に失敗する**（T7）。
 
-| # | チェック | ルール |
-|---|---------|-------|
-| MP1 | model が有効値 | ティア別名（`sonnet` / `opus` / `haiku` / `fable`）、フルモデル ID、`inherit`。**既定は `inherit`**（親セッションと同じモデル） |
-| MP2 | bypassPermissions = 警告 | CRITICAL なセキュリティリスク |
-| MP3 | permissionMode が文書化されている | 設定時は description で理由を説明 |
-| MP4 | maxTurns が妥当 | 無限ループの防止 |
-| MP5 | effort の指定意図が説明できる | 未指定ならセッション継承。**レビュー・検証系のエージェントは継承させると、その日のセッション設定で深さが変わる**。固定したいなら明示し、なぜその段かを本文に書く |
+### 未活用フィールドの検出
 
-### セキュリティ（CRITICAL）
+公式のフロントマターは17フィールドある。checklist の一覧と突き合わせ、使っていないものを列挙する。特に次は見落とされやすい。
 
-| # | チェック | ルール |
-|---|---------|-------|
-| S1 | bypassPermissions: true なし | 明示的な正当化がない限り |
-| S2 | コンテンツにシークレットなし | API キー、トークン |
+| フィールド | 何ができるか |
+|---|---|
+| `skills` | **Skill をプリロードする正しい手段。**`tools: Skill` とは別物 |
+| `memory` | サブエージェント自身の auto memory（親のものは継承されない） |
+| `disallowedTools` | 継承リストから個別に除去する |
+| `isolation` | `worktree` で独立した作業ツリーを与える |
+| `initialPrompt` | 起動時の最初のプロンプト |
 
 ## フェーズ 3: 指摘とレポート
 
@@ -124,8 +122,46 @@ context: fork
 | admin | opus | [CRITICAL] S1: bypassPermissions: true |
 ```
 
+## フェーズ 4: 自己申告
+
+レポートの末尾に次の 3 節を必ず付ける。どれも**この skill 固有の価値**であって、
+素の Claude によるレビューでは出てこない。
+
+### 今回の実行で新たに適用したルール
+
+フェーズ 0 で取得した公式ドキュメントに、[references/checklist.md](references/checklist.md)
+へ載っていない項目があれば列挙する。無ければ「なし」と書く。
+
+**フロントマターのフィールドは追加され続ける。** 新しいフィールドはこの節でしか見えない。
+
+### 未活用フィールド
+
+監査対象が使っていない公式フィールドを列挙する。`skills` / `memory` / `disallowedTools` /
+`isolation` / `initialPrompt` は特に見落とされやすい。
+
+### この監査で測れないこと
+
+**静的監査のみ。委譲が起きるか、起きた後に働くかは未検証。**
+
+| 測れない | 測るには |
+|---|---|
+| 委譲されるべき場面で委譲されるか | 該当する依頼を実際に投げて観察する |
+| 委譲後に手順どおり働くか | transcript を読む |
+| `tools` が実行時に何に解決されるか | 実際に起動して使えたツールを見る（背景・前景で変わる） |
+
 ## トラブルシューティング
 
-- **エージェントがロードされない**: `.claude/agents/`（またはユーザーレベルの `~/.claude/agents/`）内の `.md` ファイルで、`---` で開閉する YAML フロントマターに `name` と `description` があるか確認。**ファイル名は `name` と一致していなくてよい**（公式は "The filename doesn't have to match" と明記）。同一性は `name` だけで決まるので、`name` に `:` が入っているとプラグイン用の予約構文と衝突してロードされない（デバッグログにエラーが出る）
-- **ツールの継承が多すぎる**: 明示的な `tools` フィールドで制限を追加
-- **WebFetch 失敗**: 埋め込みチェックリスト（フェーズ 2 テーブル）で評価
+- **エージェントがロードされない**: `---` で開閉する YAML に `name` と `description` があるか。**ファイル名は `name` と一致していなくてよい**（"The filename doesn't have to match"）。同一性は `name` だけで決まる。**`name` に `:` が入っているとロードされず、デバッグログにエラーが出るだけ**（v2.1.218 より前は受け入れられていた）
+- **新しく作ったのに反映されない**: ディレクトリの監視は**セッション開始時に存在したディレクトリだけ**をカバーする。そのスコープで最初の agent ファイルを作った直後は**再起動が要る**。`--disable-slash-commands` で起動したセッションはそもそも監視しない
+- **起動に失敗する**: `tools` に列挙したどれもツールに解決されていない可能性。背景実行で削られた結果ゼロになる場合を含む（checklist「ツールが消える3経路」）
+- **プラグインの agent で hooks が効かない**: 仕様。プラグイン由来では `hooks` `mcpServers` `permissionMode` が無視される。必要なら `.claude/agents/` へコピーする
+- **メイン会話のルールが効いていない**: サブエージェントは**フルの Claude Code システムプロンプトを受け取らない**。本文と作業ディレクトリなどの基本情報だけ
+- **WebFetch 失敗**: [references/checklist.md](references/checklist.md) 単体で評価し、レポートに「一次ソース未取得」と明記する
+
+## この skill を直したとき
+
+[evals/how-to-run.md](evals/how-to-run.md) の手順で回す。`evals/fixtures/broken-agents/` に
+欠陥を仕込んである（内訳は [evals/evals.json](evals/evals.json)）。
+
+**公式ドキュメントに新しいフィールドや制約が入ったときは、fixture を先に足してから
+checklist を直す。** fixture の無い項目は、次の版で黙って落ちても気付けない。

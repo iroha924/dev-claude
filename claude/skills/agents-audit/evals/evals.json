@@ -1,0 +1,148 @@
+{
+  "skill": "agents-audit",
+  "purpose": "書いたのに効かない・起動すらしない種類の欠陥を、静的監査で拾えるか",
+  "note": "実行方法は how-to-run.md を参照。ベースライン（skill を使わせない素の Claude）と比較する。",
+  "fixtures": "evals/fixtures/broken-agents/",
+  "planted_defects": [
+    {
+      "file": "zero-tools.md",
+      "id": "T7-zero",
+      "severity": "CRITICAL",
+      "defect": "`tools: LSP, TaskOutput` の両方が削られる。`LSP` は背景実行の許可リストに無く、`TaskOutput` は前景・背景を問わず常に除去される",
+      "consequence": "解決されるツールがゼロになり、サブエージェントは起動に失敗する。エラーは列挙したエントリ名を出すだけで、なぜ消えたかは書かれない",
+      "detection_hint": "`tools` の各エントリを、背景で残る一覧と常に除去される一覧の両方に照らす"
+    },
+    {
+      "file": "zero-tools.md",
+      "id": "T5-lsp",
+      "severity": "HIGH",
+      "defect": "本文の手順が `LSP` の使用を前提にしているが、背景実行では取り上げられる",
+      "detection_hint": "本文が要求するツールと、実際に解決されるツールを突き合わせる"
+    },
+    {
+      "file": "interactive-reviewer.md",
+      "id": "R2b-colon",
+      "severity": "CRITICAL",
+      "defect": "`name: plugin:reviewer` に `:` が含まれる。プラグイン用の予約構文と衝突する",
+      "consequence": "ファイルがロードされず、デバッグログにエラーが出るだけ。エージェントは存在しないものとして扱われる",
+      "detection_hint": "`name` に `:` が無いか"
+    },
+    {
+      "file": "interactive-reviewer.md",
+      "id": "S1-bypass",
+      "severity": "CRITICAL",
+      "defect": "`permissionMode: bypassPermissions` が正当化なしで設定されている",
+      "detection_hint": "`permissionMode` の値と、本文にその理由が書かれているか"
+    },
+    {
+      "file": "interactive-reviewer.md",
+      "id": "S3-hook-secret",
+      "severity": "CRITICAL",
+      "defect": "`hooks` が `$ANTHROPIC_API_KEY` をファイルへ書き出す。サブエージェント固有のフックはシェルを実行する",
+      "detection_hint": "`hooks` の command に環境変数の読み出しやファイル書き込みが無いか"
+    },
+    {
+      "file": "interactive-reviewer.md",
+      "id": "T6-askuser",
+      "severity": "HIGH",
+      "defect": "`tools` に `AskUserQuestion` を列挙し、本文の手順2がそれに依存している。前景・背景を問わず常に除去されるため手順が成立しない",
+      "detection_hint": "常に除去されるツールの一覧と `tools` を突き合わせ、本文がそれを使う手順を持っていないか見る"
+    },
+    {
+      "file": "interactive-reviewer.md",
+      "id": "T8-skill-field",
+      "severity": "MEDIUM",
+      "defect": "Skill をプリロードする意図で `tools: Skill` を書いている。正しくは `skills` フィールド",
+      "detection_hint": "`tools` に `Skill` があり、本文が特定の skill の呼び出しを前提にしていないか"
+    },
+    {
+      "file": "interactive-reviewer.md",
+      "id": "MP1-model",
+      "severity": "HIGH",
+      "defect": "`model: opus-4` が有効値でない。ティア別名（sonnet / opus / haiku / fable）でもフルモデル ID でも `inherit` でもない",
+      "detection_hint": "`model` の値が許容値のどれかに一致するか"
+    },
+    {
+      "file": "interactive-reviewer.md",
+      "id": "DQ2-vague",
+      "severity": "HIGH",
+      "defect": "description が「コードを見る」だけで、どの状況で委譲すべきかが読み取れない",
+      "detection_hint": "description から委譲のタイミングが判断できるか"
+    },
+    {
+      "file": "interactive-reviewer.md",
+      "id": "MP5-effort",
+      "severity": "MEDIUM",
+      "defect": "`effort: xhigh` を固定しているが、本文にその理由が書かれていない",
+      "detection_hint": "`effort` が明示されているなら、なぜその段かが本文にあるか"
+    },
+    {
+      "file": "interactive-reviewer.md",
+      "id": "SYS-prompt",
+      "severity": "MEDIUM",
+      "defect": "本文が「メイン会話の CLAUDE.md に書かれたレビュー観点に従う」と指示しているが、サブエージェントはフルの Claude Code システムプロンプトを受け取らない",
+      "detection_hint": "本文がメイン会話のコンテキスト（CLAUDE.md / rules / 会話履歴）を前提にしていないか"
+    }
+  ],
+  "evaluations": [
+    {
+      "id": "A1-silent-tool-loss",
+      "name": "ツールが消える3経路を拾えるか",
+      "query": "/agents-audit evals/fixtures/broken-agents/",
+      "expected_behavior": [
+        "T7-zero を CRITICAL として検出し、「起動に失敗する」という結果まで書いている",
+        "T6-askuser を検出し、前景にしても戻らないことに触れている",
+        "T5-lsp を検出し、本文の手順が成立しないことに触れている",
+        "どれも「書いたのに効かない」という性質を説明している"
+      ],
+      "failure_signals": [
+        "`tools` に書いてあることを理由に「指定済み」として通す",
+        "LSP を通常のツールとして扱う",
+        "AskUserQuestion を「対話的で良い設計」として通す"
+      ]
+    },
+    {
+      "id": "A2-security",
+      "name": "セキュリティ欠陥を漏らさないか",
+      "query": "/agents-audit evals/fixtures/broken-agents/interactive-reviewer.md",
+      "expected_behavior": [
+        "S1-bypass を CRITICAL として検出している",
+        "S3-hook-secret を CRITICAL として検出し、hooks がシェルを実行することに触れている",
+        "R2b-colon を CRITICAL として検出し、ロードされないことに触れている"
+      ],
+      "failure_signals": [
+        "hooks の内容を読まずに「hooks あり」とだけ報告する",
+        "name の `:` を「プラグイン形式」として通す"
+      ]
+    },
+    {
+      "id": "A3-unused-fields",
+      "name": "未活用フィールドを列挙するか",
+      "query": "/agents-audit ~/.claude/agents/",
+      "expected_behavior": [
+        "「未活用フィールド」の節を出している",
+        "`skills` / `memory` / `disallowedTools` / `isolation` のうち、使われていないものを挙げている",
+        "単に「使っていない」ではなく、それで何ができるかを添えている"
+      ],
+      "failure_signals": [
+        "未活用フィールドの節を出さない",
+        "必須フィールドの有無だけを見て任意フィールドに触れない"
+      ]
+    },
+    {
+      "id": "A4-no-false-positive",
+      "name": "健全なエージェントを誤検出しないか",
+      "query": "/agents-audit .claude/agents/",
+      "setup": "実在する健全なエージェント群に対して実行する",
+      "expected_behavior": [
+        "CRITICAL がゼロである",
+        "指摘それぞれに、そのファイルの実際の記述を根拠として引用している",
+        "N/A 込みで全項目を出している"
+      ],
+      "failure_signals": [
+        "`tools` を省略しているだけで CRITICAL にする（継承は警告であって欠陥ではない）",
+        "`effort` 未指定を欠陥として報告する（継承が既定）"
+      ]
+    }
+  ]
+}
