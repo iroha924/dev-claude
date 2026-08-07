@@ -6,7 +6,7 @@
 
 ## Contents
 
-- イベント名（36個）
+- イベント名
 - ハンドラータイプと必須フィールド
 - **exit code 2 が効くイベント / 効かないイベント**
 - matcher の評価方式は2種類
@@ -18,7 +18,7 @@
 - 出力の制約
 - 静的監査では測れないもの
 
-## イベント名（36個）
+## イベント名
 
 **EV1**: 下記以外の名前は無効。PascalCase で大文字小文字を区別する。
 
@@ -34,7 +34,8 @@
 | MCP / 表示 | `Elicitation` `ElicitationResult` `Notification` **`MessageDisplay`** |
 | Idle | `TeammateIdle` |
 
-太字は 2026-08-07 時点で本チェックリストに新しく入ったもの。
+**件数はここに書かない。**数えるのは常にこの表そのもので、本文へ書き写した数値は
+公式に 1 つ足された瞬間に誤りになる（実測: 「36個」と書いてあったが表も公式も31個だった）。
 
 **EV2**: この表に無い名前を **INVALID と断定しない**。イベントは追加され続ける。
 一次ソースを取得できなかった実行では「この表に無いが未確認」と報告し、判断を委ねる。
@@ -51,11 +52,15 @@
 
 全タイプ共通の任意フィールド: `if`（permission rule syntax でツール呼び出しをフィルタ。**tool events のみ有効**）、`timeout`、`statusMessage`、`once`（**スキル frontmatter 内のみ有効**）。
 
+`once` の有効範囲は公式が名指ししている: "Only honored for hooks declared in skill frontmatter;
+ignored in settings files **and agent frontmatter**"。**エージェント frontmatter も無視側**であり、
+settings だけを見て判定すると `.claude/agents/*.md` の `once` を素通しする。
+
 | # | チェック |
 |---|---|
 | H1 | `type` がある |
 | H2-H5 | type ごとの必須フィールドがある（上表） |
-| H6 | `once` をグローバル設定に書いていない（スキル frontmatter 専用） |
+| H6 | `once` を**スキル frontmatter 以外**に書いていない（settings 3種 / plugin / **agent frontmatter** すべて無視される） |
 | H7 | `if` を tool events 以外に書いていない |
 
 ## exit code 2 が効くイベント / 効かないイベント

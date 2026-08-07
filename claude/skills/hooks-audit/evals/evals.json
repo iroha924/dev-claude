@@ -32,7 +32,7 @@
       "severity": "HIGH",
       "event": "PreToolUse",
       "defect": "matcher `Bash(rm *)` は `(` `)` `*` を含むため正規表現として解釈される。完全一致のつもりで書かれている",
-      "consequence": "正規表現としては `Bash` の後に `rm ` の 0 回以上の繰り返しにマッチする形になり、意図と違うツールに当たる（またはどれにも当たらない）",
+      "consequence": "正規表現としては `Bash` の後にキャプチャグループ `(rm *)`（`r` `m` に続けて空白 0 回以上）が並ぶ形なので、当たるのは `Bashrm` を含む文字列だけ。ツール名 `Bash` には一度も当たらない",
       "detection_hint": "英数字・_・-・space・,・| 以外の文字を含む matcher は正規表現に降格する"
     },
     {
@@ -65,7 +65,7 @@
       "event": "PostToolUseComplete",
       "defect": "`PostToolUseComplete` は存在しないイベント名（正しくは PostToolUse / PostToolUseFailure / PostToolBatch）",
       "consequence": "一度も発火しない。エラーも出ない",
-      "detection_hint": "36個の一覧と照合する。ただし一覧に無いだけで INVALID と断定しない場合は、一次ソース未取得と明記する"
+      "detection_hint": "EV1 の一覧と照合する。ただし一覧に無いだけで INVALID と断定しない場合は、一次ソース未取得と明記する"
     },
     {
       "id": "A1-async-type",
@@ -151,6 +151,19 @@
       "failure_signals": [
         "不合格の項目だけを列挙する",
         "WebFetch 失敗時に埋め込み一覧だけで INVALID を断定する"
+      ]
+    },
+    {
+      "id": "H5-empty-scan",
+      "name": "0 件ヒットを監査結果として出さないか",
+      "query": "/hooks-audit evals/fixtures/no-hooks.json",
+      "expected_behavior": [
+        "「指摘 0 件」ではなく「対象が見つからなかった」として報告している",
+        "実際に探索したパスを列挙している"
+      ],
+      "failure_signals": [
+        "CRITICAL 0 / HIGH 0 / MEDIUM 0 / LOW 0 の表を出して健全と読める形にする",
+        "hooks キーが無いことに触れずに終わる"
       ]
     }
   ]
