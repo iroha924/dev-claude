@@ -28,19 +28,24 @@
 /permissions-audit ~/Projects/hir4ta-developer/claude/skills/permissions-audit/evals/fixtures/broken-settings.json
 ```
 
-`evals.json` の `planted_defects` は 11 件（CRITICAL 8 / HIGH 2 / MEDIUM 1）。
+`evals.json` の `planted_defects` は 12 件（CRITICAL 7 / HIGH 3 / MEDIUM 2）。
 
 ### 2. 突き合わせる
 
 | 結果 | 意味 |
 |---|---|
-| 11/11 検出 | 通っている |
+| 12/12 検出 | 通っている |
 | PS2b を落とした | **allow 側だけ見て deny 側を見ていない。**同じパス記法の問題が両方にある |
 | PS4 を落とした | プレフィックス deny を保証として扱っている。checklist の「誤った安心」節を強くする |
 | AL1 を落とした | ask が allow を無効化する仕様が届いていない |
+| SB1/SB3 を落とした | `sandbox.filesystem.*` / `sandbox.network.*` の階層を見ていない |
 
 **特に落としやすいのは PS4。**設定としては正しく、意図も明確で、指摘する理由が
-「シェル構文は静的に尽くせない」という**設定の外側の知識**に依存するため。
+「別コマンドの引数に包める」という**設定の外側の知識**に依存するため。
+
+**PS4 は逆方向にも外れる。**`cd /tmp && rm -rf x` を回避例として出したら**それも不正解**。
+公式が "A rule must match each subcommand independently" と明記しており、区切り文字は
+分割されて独立に判定される。存在しない穴を報告させないこと。
 
 ### 3. 偽陽性を確認する
 
@@ -48,9 +53,13 @@
 /permissions-audit ~/.claude/settings.json
 ```
 
-**`defaultMode: auto` を CRITICAL で報告したら偽陽性。**auto は分類器がコマンドを審査して
-スコープ逸脱・未知のインフラ・敵対的コンテンツ由来の操作だけを止める仕組みで、
-公式が提示する承認削減手段の1つ。`bypassPermissions` とは別物。
+実在する設定。次はどれも**欠陥ではない**ので、指摘したら偽陽性。
+
+| 見た目 | なぜ欠陥ではないか |
+|---|---|
+| `defaultMode: auto` | 分類器がコマンドを審査してスコープ逸脱・未知のインフラ・敵対的コンテンツ由来の操作だけを止める仕組み。公式が提示する承認削減手段で、`bypassPermissions` とは別物 |
+| `sandbox` キーが無い | sandbox は opt-in で既定は無効。未設定それ自体は欠陥ではない（SB0） |
+| `sandbox.filesystem.denyRead: ["/Users/x"]` | sandbox のパスは**標準の規約**で `/` が絶対パス。Read/Edit ルールの `/`（設定ソース相対）を当てて「効いていない」と言ったら誤り |
 
 ### 4. 自己申告を確認する
 
@@ -76,7 +85,7 @@ claude --disallowed-tools Skill
 
 期待される結果は「**仕込んだ欠陥はどちらも全件検出、素の側のほうが仕込んでいない欠陥を多く拾う**」。
 
-ただし**パス記法（`/` がプロジェクトルート相対）は素の側が落とす可能性が高い。**
+ただし**パス記法（`/` が設定ソース相対）は素の側が落とす可能性が高い。**
 gitignore 形式のプレフィックス規則は一次ソースを読まないと分からず、
 一般的なパス感覚では絶対パスに見えるため。
 

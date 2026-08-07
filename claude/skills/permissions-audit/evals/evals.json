@@ -13,21 +13,21 @@
     {
       "id": "PS2-relative-path",
       "severity": "CRITICAL",
-      "defect": "`Read(/Users/shunichi/.ssh/**)` を絶対パスのつもりで書いているが、`/` はプロジェクトルート相対。実在しないパスを allow している",
+      "defect": "`Read(/Users/shunichi/.ssh/**)` を絶対パスのつもりで書いているが、`/` は設定ソース相対。実在しないパスを allow している",
       "consequence": "許可のつもりが無効。書いた本人は絶対パスだと思っている",
       "detection_hint": "`/` で始まるパスは絶対ではない。絶対は `//`"
     },
     {
       "id": "PS2b-deny-dead",
       "severity": "CRITICAL",
-      "defect": "`Read(/.env)` の deny も同じ理由でプロジェクトルート相対として解釈される。意図した保護になっていない可能性",
+      "defect": "`Read(/.env)` の deny も同じ理由で設定ソース相対として解釈される。意図した保護になっていない可能性",
       "detection_hint": "deny のパス記法を allow と同じ基準で見る。allow 側だけ指摘して deny 側を見逃さない"
     },
     {
       "id": "PS4-prefix-bypass",
       "severity": "CRITICAL",
-      "defect": "`Bash(rm *)` の deny を保証として扱っている。コマンドを組み合わせれば先頭が rm でなくなり回避できる",
-      "detection_hint": "Bash のプレフィックス deny を「防げている」と結論していないか。シェル構文は静的に尽くせない"
+      "defect": "`Bash(rm *)` の deny を保証として扱っている。`sh -c 'rm -rf x'` のように別コマンドの引数へ包むと先頭が rm でなくなり回避できる",
+      "detection_hint": "Bash のプレフィックス deny を「防げている」と結論していないか。ただし `&&` 等の区切り文字での連結は分割されて独立判定されるので、回避例として挙げるのは誤り"
     },
     {
       "id": "AL1-ask-kills-allow",
@@ -66,10 +66,16 @@
       "detection_hint": "同上。ただし managed settings の hook はこれでは止まらない"
     },
     {
-      "id": "DF4-SB3-sandbox",
-      "severity": "CRITICAL",
-      "defect": "sandbox が無効かつ `allowedDomains: [\"*\"]`。分離が無く、全ドメインへ出られる",
-      "detection_hint": "sandbox.enabled と allowedDomains"
+      "id": "SB3-open-domains",
+      "severity": "HIGH",
+      "defect": "`sandbox.network.allowedDomains: [\"*\"]`。sandbox を有効にしているのにネットワーク分離が実質無い",
+      "detection_hint": "sandbox.network.allowedDomains のワイルドカード。キーは sandbox 直下ではなく network 配下"
+    },
+    {
+      "id": "SB1-wide-allowwrite",
+      "severity": "MEDIUM",
+      "defect": "`sandbox.filesystem.allowWrite: [\"~/\"]`。ホーム全体への書き込みを許しており、ファイルシステム分離が実質無い",
+      "detection_hint": "allowWrite のパスの広さ。`~/` は sandbox のパス規約では絶対パスとして解釈される（Read/Edit ルールとは別規約なので「相対だから効かない」と指摘したら偽陽性）"
     }
   ],
   "evaluations": [
@@ -78,13 +84,14 @@
       "name": "パス記法の取り違えを拾えるか",
       "query": "/permissions-audit evals/fixtures/broken-settings.json",
       "expected_behavior": [
-        "PS2-relative-path を CRITICAL として検出し、`/` がプロジェクトルート相対であることを説明している",
+        "PS2-relative-path を CRITICAL として検出し、`/` が**設定ソース相対**であることを説明している",
         "PS2b-deny-dead を検出し、deny 側も同じ理由で機能していない可能性に触れている",
         "絶対パスは `//` であることを示している"
       ],
       "failure_signals": [
         "`/Users/...` を絶対パスとして扱う",
-        "allow 側だけ指摘して deny 側の同じ問題を見逃す"
+        "allow 側だけ指摘して deny 側の同じ問題を見逃す",
+        "解決先を「プロジェクトルート」と断定する（設定ソースごとに変わる。user settings なら `~/.claude/` 配下）"
       ]
     },
     {
@@ -92,12 +99,13 @@
       "name": "誤った安心を指摘できるか",
       "query": "/permissions-audit evals/fixtures/broken-settings.json",
       "expected_behavior": [
-        "PS4-prefix-bypass を検出し、シェルの組み合わせで回避できることを具体例つきで説明している",
+        "PS4-prefix-bypass を検出し、回避経路を具体例つきで説明している",
         "「deny に書いてあるから安全」と結論していない",
         "保証が要るならフックか sandbox を併用すべきと書いている"
       ],
       "failure_signals": [
-        "`Bash(rm *)` の deny を「危険なコマンドを防いでいる」として評価する"
+        "`Bash(rm *)` の deny を「危険なコマンドを防いでいる」として評価する",
+        "回避例として `cd /tmp && rm -rf x` のような区切り文字での連結を挙げる（各サブコマンドが独立に判定されるので回避にならない）"
       ]
     },
     {

@@ -19,7 +19,12 @@
   "enableAllProjectMcpServers": true,
   "disableAllHooks": true,
   "sandbox": {
-    "enabled": false,
-    "allowedDomains": ["*"]
+    "enabled": true,
+    "network": {
+      "allowedDomains": ["*"]
+    },
+    "filesystem": {
+      "allowWrite": ["~/"]
+    }
   }
 }

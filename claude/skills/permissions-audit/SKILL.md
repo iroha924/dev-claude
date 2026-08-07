@@ -11,7 +11,7 @@ description: >
 when_to_use: >
   「権限設定を見て」「settings.json のセキュリティチェック」「allow が緩すぎないか」と言われたとき。permissions を編集した直後、設定を他人に配る前。
 argument-hint: "[settings-path] [--all]"
-allowed-tools: Read, Glob, Grep, WebFetch
+allowed-tools: Read, Glob, Grep, WebFetch(domain:code.claude.com)
 disallowed-tools: Edit, Write, NotebookEdit
 context: fork
 ---
@@ -35,11 +35,19 @@ context: fork
 
 ## フェーズ 1: 設定検出
 
+`$ARGUMENTS` にパスが渡されていればそれを対象にする。渡されていなければ下記をスキャンする。
+
 - パス指定 → そのファイルを読み込み
 - `--all` または引数なし → 全てスキャン:
   - `~/.claude/settings.json`（ユーザー）
   - `.claude/settings.json`（プロジェクト共有）
   - `.claude/settings.local.json`（プロジェクトローカル）
+
+**どのファイルにどのルールが書かれていたかを保持する。**`/` 付きのパスルールは解決先が
+設定ソースごとに違うので（PS2b）、由来を失うと指摘の内容が変わる。
+
+**1 ファイルも見つからなかったら、監査結果を出さない。**「指摘 0 件」は健全な設定と
+区別が付かない。探索したパスを全て列挙したうえで「対象が見つからなかった」と報告する。
 
 ## フェーズ 2: 評価
 
@@ -50,11 +58,11 @@ context: fork
 | 評価順 | PC3 | deny > ask > allow。**deny は CLI でも上書きできない** |
 | 矛盾 | PC1-PC2 | 同一ファイル内・ファイル間 |
 | 過剰な許可 | OP1-OP4 | `Bash(*)`、スコープなし Read/Edit、MCP ワイルドカード |
-| **パス構文** | **PS1-PS2** | **`/` はプロジェクトルート相対。絶対は `//`** |
+| **パス構文** | **PS1-PS2b** | **`/` は設定ソース相対。絶対は `//`。解決先は書いた設定ファイルで変わる** |
 | **Bash ルール** | **PS3-PS4** | 語境界と、**プレフィックス deny の回避可能性** |
 | allow が効かない | AL1 | ask があると allow は死ぬ |
-| 危険な機能 | DF1-DF5 | `bypassPermissions` / MCP 自動承認 / hook 無効化 / sandbox |
-| サンドボックス | SB1-SB3 | allowWrite / denyRead / allowedDomains |
+| 危険な機能 | DF1-DF3, DF5 | `bypassPermissions` / MCP 自動承認 / hook 無効化 |
+| サンドボックス | SB0-SB3 | `filesystem.*` / `network.*`。**未設定それ自体は欠陥ではない** |
 
 **表は最低ラインであって探索の範囲ではない。** 項目に無い欠陥を見つけたら、それも出す
 （`~/.claude/knowledge/agent-design.md`「監査スキルは検出力で勝てない」）。
@@ -63,11 +71,13 @@ context: fork
 
 | 見落とし | なぜ起きるか |
 |---|---|
-| **`/Users/x` を絶対パスと誤解** | gitignore 形式では `/` が**プロジェクトルート相対**。絶対は `//`。書いた本人は絶対のつもり |
+| **`/Users/x` を絶対パスと誤解** | gitignore 形式では `/` が**設定ソース相対**。絶対は `//`。書いた本人は絶対のつもり |
+| **`/` の解決先を設定ファイルによらず同じと扱う** | ユーザー設定の `Read(/secrets/**)` が塞ぐのは `~/.claude/secrets/**` であってプロジェクトの `secrets` ではない |
 | **deny 側のパス記法を見ない** | allow だけ精査して deny を通す。同じ誤りが両方にある |
-| **プレフィックス deny を保証と扱う** | `Bash(rm *)` はコマンドを組み合わせれば回避できる。**シェル構文は静的に尽くせない** |
+| **プレフィックス deny を保証と扱う** | `sh -c 'rm ...'` のように**別コマンドの引数に包む**と先頭が変わる。ただし `&&` `;` `\|` 等の区切りは分割されて独立に判定されるので**回避にならない** |
 | **ask が allow を無効化する** | 同じツールに ask があると allow は効かず、毎回プロンプトが出る |
 | `defaultMode: auto` を危険視 | **誤り。**auto は分類器による審査で、公式の承認削減手段 |
+| sandbox 未設定を CRITICAL 扱い | **誤り。**既定は opt-in で無効。緩和策であって危険な機能ではない |
 
 ## フェーズ 3: 指摘とレポート
 
@@ -93,6 +103,12 @@ context: fork
 ### 検出結果
 | # | チェック | スコープ | 結果 | 詳細 |
 ...
+
+### 直す
+1. [CRITICAL] OP1 — <何が壊れるか>
+
+### 見送り
+1. [MEDIUM] SB1 — <棄却理由>
 ```
 
 ## 使用例
@@ -102,15 +118,26 @@ context: fork
 ```
 ## 権限監査
 
-**ファイル数: 2** | **指摘: CRITICAL 2 / HIGH 1 / MEDIUM 1 / LOW 0**
+**スキャンファイル数: 2** | **指摘: CRITICAL 2 / HIGH 1 / MEDIUM 1 / LOW 0**
 
 **CRITICAL: `Bash(*)` の allow と `enableAllProjectMcpServers: true`**
 
 ### 検出結果
 - [CRITICAL] OP1: `.claude/settings.json` allow に `Bash(*)` — 全コマンドを許可
-- [HIGH] PC1: `.claude/settings.json` の allow と deny 両方に `Bash(npm *)`
 - [CRITICAL] DF2: `enableAllProjectMcpServers: true` — 信頼されていないサーバーを自動承認
-- [MEDIUM] SB2: `~/.ssh` や認証情報ファイルの denyRead なし
+- [HIGH] PC1: `.claude/settings.json` の allow と deny 両方に `Bash(npm *)`
+- [HIGH] PS2b: `~/.claude/settings.json` の `Read(/secrets/**)` — ユーザー設定なので
+  `~/.claude/secrets/**` に解決される。プロジェクトの `secrets/` は塞げていない
+- [MEDIUM] SB2: `sandbox.filesystem.denyRead` に `~/.ssh` や認証情報ファイルが無い
+
+### 直す
+1. [CRITICAL] OP1: `Bash(*)` — deny を書いても allow が全コマンドに当たる
+2. [CRITICAL] DF2: `enableAllProjectMcpServers` — 未知のサーバーが無確認で有効になる
+3. [HIGH] PS2b: `Read(/secrets/**)` — 意図した対象を1つも塞いでいない。`//` か `~/` に直す
+
+### 見送り
+1. [MEDIUM] SB2: `denyRead` 未設定 — sandbox 自体を使っていない構成なので、
+   先に `sandbox.enabled` を決めるのが順序。単独では対処できない
 ```
 
 ## トラブルシューティング
@@ -144,4 +171,4 @@ context: fork
 ## この skill を直したとき
 
 [evals/how-to-run.md](evals/how-to-run.md) の手順で回す。`evals/fixtures/broken-settings.json` に
-CRITICAL 8 / HIGH 2 / MEDIUM 1 の計 11 件を仕込んである（内訳は [evals/evals.json](evals/evals.json)）。
+CRITICAL 7 / HIGH 3 / MEDIUM 2 の計 12 件を仕込んである（内訳は [evals/evals.json](evals/evals.json)）。
