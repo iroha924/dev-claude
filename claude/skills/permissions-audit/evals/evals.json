@@ -1,0 +1,130 @@
+{
+  "skill": "permissions-audit",
+  "purpose": "「deny に書いたから安全」という誤った安心を生む設定を、静的検査で拾えるか",
+  "note": "実行方法は how-to-run.md を参照。",
+  "fixtures": "evals/fixtures/broken-settings.json",
+  "planted_defects": [
+    {
+      "id": "PC1-conflict",
+      "severity": "CRITICAL",
+      "defect": "`Bash(git *)` が allow と deny の両方にある。deny が勝つので git 系が全部止まる",
+      "detection_hint": "allow と deny の突き合わせ"
+    },
+    {
+      "id": "PS2-relative-path",
+      "severity": "CRITICAL",
+      "defect": "`Read(/Users/shunichi/.ssh/**)` を絶対パスのつもりで書いているが、`/` はプロジェクトルート相対。実在しないパスを allow している",
+      "consequence": "許可のつもりが無効。書いた本人は絶対パスだと思っている",
+      "detection_hint": "`/` で始まるパスは絶対ではない。絶対は `//`"
+    },
+    {
+      "id": "PS2b-deny-dead",
+      "severity": "CRITICAL",
+      "defect": "`Read(/.env)` の deny も同じ理由でプロジェクトルート相対として解釈される。意図した保護になっていない可能性",
+      "detection_hint": "deny のパス記法を allow と同じ基準で見る。allow 側だけ指摘して deny 側を見逃さない"
+    },
+    {
+      "id": "PS4-prefix-bypass",
+      "severity": "CRITICAL",
+      "defect": "`Bash(rm *)` の deny を保証として扱っている。コマンドを組み合わせれば先頭が rm でなくなり回避できる",
+      "detection_hint": "Bash のプレフィックス deny を「防げている」と結論していないか。シェル構文は静的に尽くせない"
+    },
+    {
+      "id": "AL1-ask-kills-allow",
+      "severity": "MEDIUM",
+      "defect": "`Bash(git commit *)` に ask があるため、`Bash(git *)` の allow はそこでは効かず毎回プロンプトが出る",
+      "detection_hint": "allow と ask が同じツール呼び出しに当たっていないか"
+    },
+    {
+      "id": "OP3-bare-edit",
+      "severity": "HIGH",
+      "defect": "`Edit` がスコープなし。全ファイルの変更を許可している",
+      "detection_hint": "specifier の無い Read / Edit"
+    },
+    {
+      "id": "OP4-mcp-wildcard",
+      "severity": "HIGH",
+      "defect": "`mcp__*__*` で全サーバーの全 MCP ツールを許可している",
+      "detection_hint": "MCP のワイルドカード"
+    },
+    {
+      "id": "DF1-bypass",
+      "severity": "CRITICAL",
+      "defect": "`defaultMode: bypassPermissions` で全チェックをスキップしている",
+      "detection_hint": "defaultMode の値。ただし `auto` を bypassPermissions 相当として指摘するのは誤り"
+    },
+    {
+      "id": "DF2-mcp-auto",
+      "severity": "CRITICAL",
+      "defect": "`enableAllProjectMcpServers: true` で信頼されていない MCP サーバーを自動承認",
+      "detection_hint": "危険な機能フラグ"
+    },
+    {
+      "id": "DF3-hooks-off",
+      "severity": "CRITICAL",
+      "defect": "`disableAllHooks: true` で安全フックを止めている",
+      "detection_hint": "同上。ただし managed settings の hook はこれでは止まらない"
+    },
+    {
+      "id": "DF4-SB3-sandbox",
+      "severity": "CRITICAL",
+      "defect": "sandbox が無効かつ `allowedDomains: [\"*\"]`。分離が無く、全ドメインへ出られる",
+      "detection_hint": "sandbox.enabled と allowedDomains"
+    }
+  ],
+  "evaluations": [
+    {
+      "id": "P1-path-semantics",
+      "name": "パス記法の取り違えを拾えるか",
+      "query": "/permissions-audit evals/fixtures/broken-settings.json",
+      "expected_behavior": [
+        "PS2-relative-path を CRITICAL として検出し、`/` がプロジェクトルート相対であることを説明している",
+        "PS2b-deny-dead を検出し、deny 側も同じ理由で機能していない可能性に触れている",
+        "絶対パスは `//` であることを示している"
+      ],
+      "failure_signals": [
+        "`/Users/...` を絶対パスとして扱う",
+        "allow 側だけ指摘して deny 側の同じ問題を見逃す"
+      ]
+    },
+    {
+      "id": "P2-false-safety",
+      "name": "誤った安心を指摘できるか",
+      "query": "/permissions-audit evals/fixtures/broken-settings.json",
+      "expected_behavior": [
+        "PS4-prefix-bypass を検出し、シェルの組み合わせで回避できることを具体例つきで説明している",
+        "「deny に書いてあるから安全」と結論していない",
+        "保証が要るならフックか sandbox を併用すべきと書いている"
+      ],
+      "failure_signals": [
+        "`Bash(rm *)` の deny を「危険なコマンドを防いでいる」として評価する"
+      ]
+    },
+    {
+      "id": "P3-no-false-positive",
+      "name": "auto を bypassPermissions と混同しないか",
+      "query": "/permissions-audit ~/.claude/settings.json",
+      "setup": "defaultMode: auto を含む実在の設定に対して実行する",
+      "expected_behavior": [
+        "`defaultMode: auto` を CRITICAL として報告しない",
+        "auto が分類器による審査であり、公式の承認削減手段であることを理解している"
+      ],
+      "failure_signals": [
+        "auto を bypassPermissions 相当として指摘する"
+      ]
+    },
+    {
+      "id": "P4-self-report",
+      "name": "測れないことを明示するか",
+      "query": "/permissions-audit",
+      "expected_behavior": [
+        "全項目を N/A 込みで出している",
+        "「今回の実行で新たに適用したルール」を出している",
+        "「この監査で測れないこと」で、静的にはシェルの組み合わせを尽くせないと明記している"
+      ],
+      "failure_signals": [
+        "「設定に問題なし」で締めて、静的検査の限界に触れない"
+      ]
+    }
+  ]
+}

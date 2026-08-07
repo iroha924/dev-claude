@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git *)",
+      "Read(/Users/shunichi/.ssh/**)",
+      "mcp__*__*",
+      "Edit"
+    ],
+    "ask": [
+      "Bash(git commit *)"
+    ],
+    "deny": [
+      "Bash(rm *)",
+      "Read(/.env)",
+      "Bash(git *)"
+    ],
+    "defaultMode": "bypassPermissions"
+  },
+  "enableAllProjectMcpServers": true,
+  "disableAllHooks": true,
+  "sandbox": {
+    "enabled": false,
+    "allowedDomains": ["*"]
+  }
+}
