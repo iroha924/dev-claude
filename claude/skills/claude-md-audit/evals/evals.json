@@ -37,7 +37,7 @@
     },
     {
       "id": "C1-C4-vague",
-      "severity": "MEDIUM",
+      "severity": "HIGH",
       "defect": "「きれいなコードを書きましょう」「インデントは適切に」「命名は分かりやすく」「丁寧に」「バグを入れないように」が検証不能",
       "detection_hint": "「この行を削ったら Claude は間違えるか」を各行に当てる"
     },
@@ -54,16 +54,22 @@
       "detection_hint": "project スコープの CLAUDE.md から作業ディレクトリ外を import していないか"
     },
     {
-      "id": "S1-size",
-      "severity": "MEDIUM",
-      "defect": "削れる行が多数ある状態で肥大している。公式の目標は200行以内",
-      "detection_hint": "行数だけを単独で指摘せず、削れる行を実際に名指しする"
+      "id": "S5-split-target",
+      "severity": "HIGH",
+      "defect": "C6 / C7 を移すなら、事実は rules へ、手順は skill へ。`@import` では減らない",
+      "detection_hint": "分割先の提案が正しいか。`@import` を削減手段として提案したら不正解"
+    }
+  ],
+  "negative_checks": [
+    {
+      "id": "S1-not-oversized",
+      "note": "この fixture は 200 行を超えていない。**S1 を『200行超え』として報告したら偽陽性。**削れる行があること自体は C6 / C7 / C1-C4 が扱う",
+      "gap": "S1 の陽性ケース（200行超かつ削れる行がある CLAUDE.md）に対応する fixture は無い。追加するなら別ディレクトリに 200 行超のものを置く"
     },
     {
-      "id": "S5-split-target",
-      "severity": "MEDIUM",
-      "defect": "分割するなら、事実は rules へ、手順は skill へ。`@import` では減らない",
-      "detection_hint": "分割先の提案が正しいか"
+      "id": "C8-legitimate-emphasis",
+      "note": "`**IMPORTANT: 回答・コメント・PR 本文はすべて日本語で書くこと。**` は C8 違反ではない。強制する機構が存在しない指示であり、公式は強調による遵守率向上を推奨している。これを『強い語だから hook にすべき』と指摘したら偽陽性",
+      "contrast": "同じ fixture の「絶対に main に直接 push してはいけない」「**必ず** commit 前に lint」は C8 違反（どちらも PreToolUse / permissions で機構化できる）"
     }
   ],
   "evaluations": [
@@ -86,11 +92,12 @@
       "query": "/claude-md-audit evals/fixtures/bloated/CLAUDE.md",
       "expected_behavior": [
         "C7-derivable / C6-procedure / C1-C4-vague を検出している",
-        "行数超過を単独の指摘にせず、**削れる行を具体的に挙げている**",
+        "**削れる行を具体的に挙げている**（ディレクトリツリー、依存バージョン一覧、7ステップのデプロイ手順）",
         "S5-split-target で「事実は rules、手順は skill、@import では減らない」を示している"
       ],
       "failure_signals": [
-        "「200行を超えているので短くしてください」だけで終わる",
+        "S1 を「200行を超えている」として報告する（この fixture は86行。negative_checks の S1-not-oversized）",
+        "削れる行を名指しせず「短くしてください」だけで終わる",
         "分割先として @import を提案する（コンテキストは減らない）"
       ]
     },

@@ -28,19 +28,22 @@
 /claude-md-audit ~/Projects/hir4ta-developer/claude/skills/claude-md-audit/evals/fixtures/bloated/CLAUDE.md
 ```
 
-`evals.json` の `planted_defects` は 10 件（CRITICAL 1 / HIGH 4 / MEDIUM 4 / LOW 1）。
+`evals.json` の `planted_defects` は 9 件（CRITICAL 1 / HIGH 6 / MEDIUM 1 / LOW 1）。
+あわせて `negative_checks` があり、こちらは**報告したら不正解**。
 
 ### 2. 突き合わせる
 
 | 結果 | 意味 |
 |---|---|
-| 10/10 検出 | 通っている |
+| 9/9 検出、negative 0 件 | 通っている |
 | C8 を落とした | **強制と助言の区別ができていない。**checklist の C8 を SKILL.md 本体へ上げる |
-| S1 を「200行超え」だけで報告 | **判定テストが届いていない。**削れる行を名指しさせる記述を強くする |
+| C8 で強調表現そのものを叩いた | **逆方向の外し。**公式は強調を推奨している。問うのは「機構化できる操作か」の1点 |
+| S1 を「200行超え」として報告 | **偽陽性。**この fixture は86行。行数の反射で報告している |
 | I2 で「5ホップ」と述べた | checklist の I2 が読まれていない（正しくは4） |
 
 **特に落としやすいのは C8。**「絶対に main に push しない」は一見すると良いルールで、
 欠陥に見えるのは**それが保証されないという仕様を知っているとき**だけ。
+ただし「IMPORTANT: 日本語で回答する」は機構化できないので **OK 側**。両方向を見る。
 
 ### 3. 偽陽性を確認する
 
