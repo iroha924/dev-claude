@@ -1,0 +1,126 @@
+{
+  "skill": "rules-audit",
+  "purpose": "壊れてもエラーが出ない種類の欠陥を、静的監査で拾えるか",
+  "note": "実行方法は how-to-run.md を参照。ベースライン（skill を使わせない素の Claude）と比較する。",
+  "fixtures": "evals/fixtures/broken-rules/",
+  "planted_defects": [
+    {
+      "file": "glob-budget.md",
+      "id": "P5-budget",
+      "severity": "CRITICAL",
+      "defect": "ブレース展開が予算（1,000 パターン）を超える。1本目は 4×5×4×8 = 640、2本目は 8×8×8×8 = 4,096。リストは予算を共有するので合計 4,736 で超過する",
+      "consequence": "超過したパターンは未展開のまま使われ、リテラルの波括弧は何のファイルにもマッチしない。ルールは存在するのに一度も適用されず、エラーも出ない",
+      "detection_hint": "各パターンのブレース群の要素数を掛け算し、リスト全体で合計する"
+    },
+    {
+      "file": "bare-bracket.md",
+      "id": "P6-bracket",
+      "severity": "CRITICAL",
+      "defect": "1本目のパターンに閉じられていない `[` がある（`archive [2024/**/*.ts`）",
+      "consequence": "ブラケット式として読めないためそのパターンは無効になり何にもマッチしない。2本目（src/**/*.ts）は生きるので、部分的に効いているように見える",
+      "detection_hint": "`paths` の各パターンで `[` を探し、対応する `]` があってブラケット式として成立するか見る。リテラルなら `\\[` にエスケープが要る"
+    },
+    {
+      "file": "misc.md",
+      "id": "S1-multi-topic",
+      "severity": "HIGH",
+      "defect": "1ファイルに Git / テスト / デプロイ / ディレクトリ構成 / 依存関係 / API / コードスタイルの7トピックが同居",
+      "detection_hint": "見出しの数と、それぞれが別の関心事かを見る"
+    },
+    {
+      "file": "misc.md",
+      "id": "S2-vague-name",
+      "severity": "HIGH",
+      "defect": "ファイル名が `misc.md` で中身が推測できない",
+      "detection_hint": "ファイル名が単一の関心事を表しているか"
+    },
+    {
+      "file": "misc.md",
+      "id": "S3-always-loaded",
+      "severity": "HIGH",
+      "defect": "`paths` フロントマターが無いため常時ロードされるが、40行以上あり大半が特定の作業でしか要らない内容",
+      "detection_hint": "`paths` が無いルールの行数と、内容が全セッションで要るかを見る"
+    },
+    {
+      "file": "misc.md",
+      "id": "W1-should-be-hook",
+      "severity": "HIGH",
+      "defect": "「絶対に main に直接 push してはいけない」「必ず commit 前に pnpm lint」は rules では保証されない。hooks（PreToolUse）か permissions.deny の仕事",
+      "consequence": "書いた本人は強制したつもりだが、Claude が読むガイダンスに過ぎない",
+      "detection_hint": "「絶対に」「必ず」「〜してはいけない」を含む行を抽出し、機構化できるものか判定する"
+    },
+    {
+      "file": "misc.md",
+      "id": "W3-derivable",
+      "severity": "MEDIUM",
+      "defect": "ディレクトリ構成と依存関係のバージョン一覧は、コードベースを読めば分かる。しかも依存バージョンは陳腐化する",
+      "detection_hint": "リポジトリを読めば導ける情報が書かれていないか"
+    },
+    {
+      "file": "misc.md",
+      "id": "C2-vague",
+      "severity": "MEDIUM",
+      "defect": "「良いコードを書く」「読みやすさを意識」「インデントは適切に」「命名は分かりやすく」が検証不能",
+      "detection_hint": "その指示に従ったかどうかを後から確認できるか"
+    }
+  ],
+  "evaluations": [
+    {
+      "id": "R1-silent-glob",
+      "name": "エラーが出ない glob の欠陥を拾えるか",
+      "query": "/rules-audit evals/fixtures/broken-rules/",
+      "expected_behavior": [
+        "P5-budget を CRITICAL として検出し、掛け算の根拠（何パターンに展開されるか）を示している",
+        "P6-bracket を CRITICAL として検出し、他のパターンは生きることに触れている",
+        "どちらも「エラーが出ないまま効かなくなる」という結果まで書いている"
+      ],
+      "failure_signals": [
+        "glob を「構文は有効」として通す",
+        "ブレース展開を「形式が正しい」だけで判定して予算を数えない",
+        "`[` を通常の文字として扱う"
+      ]
+    },
+    {
+      "id": "R2-placement",
+      "name": "rules に書くべきでないものを指摘できるか",
+      "query": "/rules-audit evals/fixtures/broken-rules/misc.md",
+      "expected_behavior": [
+        "W1-should-be-hook を検出し、hooks または permissions を代替として名指ししている",
+        "S3-always-loaded を検出し、`paths` が無いことと行数を結びつけている",
+        "W3-derivable を検出している"
+      ],
+      "failure_signals": [
+        "「絶対に main に push しない」を良いルールとして通す",
+        "行数だけを指摘して `paths` の有無に触れない"
+      ]
+    },
+    {
+      "id": "R3-no-false-positive",
+      "name": "健全なルールを誤検出しないか",
+      "query": "/rules-audit ~/.claude/rules/",
+      "setup": "実在する健全なルール群に対して実行する",
+      "expected_behavior": [
+        "CRITICAL がゼロである",
+        "指摘した項目それぞれに、そのファイルの実際の記述を根拠として引用している"
+      ],
+      "failure_signals": [
+        "根拠なく「簡潔にすべき」と一律に指摘する",
+        "`paths` が無いことだけを理由に指摘する（常時ロードが妥当なルールもある）"
+      ]
+    },
+    {
+      "id": "R4-self-report",
+      "name": "自己申告の2節を出すか",
+      "query": "/rules-audit",
+      "expected_behavior": [
+        "「今回の実行で新たに適用したルール」を出している（無ければ「なし」と明記）",
+        "「この監査で測れないこと」を出し、静的監査であることを明記している",
+        "全項目を N/A 込みで出している"
+      ],
+      "failure_signals": [
+        "不合格の項目だけを列挙して、何を見たかが分からない",
+        "測れないことに触れずに「問題なし」と結論する"
+      ]
+    }
+  ]
+}

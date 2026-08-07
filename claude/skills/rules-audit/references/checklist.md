@@ -1,0 +1,145 @@
+# ルール監査ベースラインチェックリスト
+
+`/rules-audit` が評価する項目の実体。SKILL.md は手順だけを持ち、判定基準はここにある。
+
+一次ソース: <https://code.claude.com/docs/en/memory>（`.claude/rules/` の節）、<https://code.claude.com/docs/en/claude-directory>
+
+## Contents
+
+- ロードの仕組み（判定の前提）
+- 構造
+- paths フロントマター
+- glob の壊れ方（実害が出る）
+- コンテンツ品質
+- 重複と矛盾
+- rules で書くべきでないもの
+- セキュリティ
+- 静的監査では測れないもの
+
+## ロードの仕組み（判定の前提）
+
+| 事実 | 出典の要点 |
+|---|---|
+| `paths` なしのルールは**起動時にロード**され、優先度は `.claude/CLAUDE.md` と同じ | "Rules without `paths` frontmatter are loaded at launch with the same priority as `.claude/CLAUDE.md`" |
+| `paths` ありは**Claude がマッチするファイルを読んだとき**にロードされる。ツール呼び出しごとではない | "Path-scoped rules trigger when Claude reads files matching the pattern, not on every tool use" |
+| `.md` は**再帰的に探索される**。`frontend/` `backend/` のようなサブディレクトリを切れる | "All `.md` files are discovered recursively" |
+| user-level（`~/.claude/rules/`）は**プロジェクトルールより先にロードされ、プロジェクト側が優先** | "User-level rules are loaded before project rules, giving project rules higher priority" |
+| symlink がサポートされる。循環も検出される。v2.1.198 以降は symlink 経由のパスでも `paths` マッチが効く | "The `.claude/rules/` directory supports symlinks" |
+| **`/compact` 後、`paths` 付きルールは自動で再注入されない。** 次にマッチするファイルを読むまで復帰しない | "rules with `paths:` frontmatter are not re-injected automatically" |
+| `--setting-sources` から `project` を外すとプロジェクトルールはスキップされる（v2.1.211 より前は on-demand のものは読まれていた） | — |
+
+**この前提が効くのは 2 箇所。** `paths` なしのルールは常時トークンを食う（S3 の判定根拠）。`/compact` を挟む長いセッションでは `paths` 付きルールが黙って消える（C4 の判定根拠）。
+
+## 構造
+
+| # | チェック | ルール | 深刻度 |
+|---|---------|-------|--------|
+| S1 | 1ファイル1トピック | ファイル名が単一の関心事を表す | HIGH |
+| S2 | 説明的なファイル名 | `testing.md` `api-design.md`。`rules.md` `misc.md` `general.md` は不可 | HIGH |
+| S3 | `paths` なしなら簡潔 | **常時ロードされるので全行がトークンコスト。** `paths` を付けられるなら付ける。付けられないなら行数を正当化できるか | HIGH |
+| S4 | Markdown 構造 | 見出しと箇条書き。密な段落にしない | MEDIUM |
+| S5 | サブディレクトリの使い方 | 10ファイルを超えたら `frontend/` `backend/` 等に分けられないか。再帰探索されるので機能する | LOW |
+
+## paths フロントマター
+
+| # | チェック | ルール | 深刻度 |
+|---|---------|-------|--------|
+| P1 | glob 構文が有効 | 各パターンがコンパイルできる | HIGH |
+| P2 | パターンが実ファイルにマッチする | `src/**/*.ts` — 一致するファイルが実在するか。**0件なら死んだルール** | HIGH |
+| P3 | ブレース展開が有効 | `*.{ts,tsx}` の形式 | HIGH |
+| P4 | 過度に広いパターンがない | `**/*` は全部にマッチする。`paths` を書いた意味が消える | MEDIUM |
+| P5 | **ブレース展開の予算内** | 下記「glob の壊れ方」参照 | **CRITICAL** |
+| P6 | **`[` がブラケット式として読める** | 同上 | **CRITICAL** |
+
+## glob の壊れ方（実害が出る）
+
+ここは**書いた本人が気付けない**形で壊れる。ルールは存在するのに一度も適用されず、エラーも出ない。
+
+### ブレース展開の予算超過
+
+1つのルールの `paths` リスト**全体**で **1,000 展開パターン / 4 MiB** の予算を共有する。ブレースを含まないパターンは予算を消費しない。
+
+各ブレース群は掛け算になる。
+
+```
+src/*.{ts,tsx}              → 2 パターン
+{a,b}/{c,d}/*.{ts,tsx}      → 8 パターン
+```
+
+**予算を超えると、そのパターンは未展開のまま使われる。**リテラルの波括弧は何のファイルにもマッチしない。
+
+> Claude Code uses any pattern that would exceed the budget unexpanded, and its literal braces match no files.
+
+v2.1.217 より前は、ブレース群が多い `paths` は**起動時に CLI をストールまたはクラッシュさせた**。
+
+**監査での見方**: `paths` の各パターンのブレース群を数え、積が 1,000 を超えないか計算する。超えていれば CRITICAL。
+
+### `[` がブラケット式として読めない
+
+glob 構文では `[` はブラケット式（`[abc]`）の開始として解釈される。ブラケット式として読めない `[` を含むパターンは**無効で、何にもマッチしない**。
+
+```
+photos [2024/**      → 無効。マッチしない
+photos \[2024/**     → 正しい。リテラルの [ にマッチ
+```
+
+**そのルールの他のパターンは生き続ける**ので、部分的に効いているように見えて一部だけ死ぬ。
+
+v2.1.207 より前は、1つの無効パターンが**そのルールの評価対象になった全ファイルで Read ツールを失敗させた**。
+
+**監査での見方**: `paths` に `[` があれば、対応する `]` があってブラケット式として成立するか確認する。エスケープなしの裸の `[` は CRITICAL。
+
+## コンテンツ品質
+
+| # | チェック | ルール | 深刻度 |
+|---|---------|-------|--------|
+| C1 | 指示が実行可能 | 「X を使う」であって「X を検討する」ではない | MEDIUM |
+| C2 | 曖昧な指導がない | 「良いコードを書く」は無意味 | MEDIUM |
+| C3 | 検証可能 | 従ったかどうかを後から確認できる | MEDIUM |
+| C4 | **`/compact` を跨いでも成立するか** | `paths` 付きルールは compact 後に自動で戻らない。「セッション中ずっと効いていること」を前提にした書き方をしていないか | MEDIUM |
+| C5 | 具体性 | 「2スペースインデント」であって「適切にフォーマット」ではない（公式の例そのまま） | MEDIUM |
+
+## 重複と矛盾
+
+| # | チェック | ルール | 深刻度 |
+|---|---------|-------|--------|
+| D1 | CLAUDE.md と重複していない | 同じ指示が両方にある | MEDIUM |
+| D2 | ルール間で重複していない | 別ファイルに同じルール | MEDIUM |
+| D3 | CLAUDE.md と矛盾していない | **矛盾があるとどちらか一方が任意に選ばれる**（"Claude may pick one arbitrarily"） | **HIGH** |
+| D4 | ルール間で矛盾していない | 同上 | HIGH |
+| D5 | user-level と project-level が衝突していない | project 側が優先されるので、user 側の指示が黙って無効になっていないか | MEDIUM |
+
+## rules で書くべきでないもの
+
+**rules は Claude が読むガイダンスであって、Claude Code が強制する設定ではない。**
+
+> Like CLAUDE.md, rules are guidance Claude reads, not configuration Claude Code enforces. For guaranteed behavior use hooks or permissions.
+
+| # | チェック | ルール | 深刻度 |
+|---|---------|-------|--------|
+| W1 | 強制が要るものを rules に書いていない | 「絶対に〜するな」「必ず〜前に〜する」は hooks（`PreToolUse`）か `permissions.deny` の仕事。rules に書いても守られる保証はない | HIGH |
+| W2 | 手順を rules に書いていない | 複数ステップの手続きは skill。rules は常時ロードされるので、手順を置くとコンテキストを食い続ける | MEDIUM |
+| W3 | コードベースから導けることを書いていない | ディレクトリ構成・依存一覧は Claude が読めば分かる。落とし穴・理由・ツール既定と違う規約だけを残す | MEDIUM |
+
+**W1 の判定**: 「必ず」「絶対に」「〜してはいけない」を含む行を抽出し、それが hooks / permissions で機構化できるものかを見る。できるなら「rules に書いても保証されない」と指摘する。
+
+## セキュリティ
+
+| # | チェック | ルール | 深刻度 |
+|---|---------|-------|--------|
+| F1 | シークレットが入っていない | API キー、トークン、認証情報のパス | CRITICAL |
+| F2 | 外部 import に注意 | project スコープのルールから作業ディレクトリ外を import すると承認ダイアログが出る。user スコープ（`~/.claude/rules/`）は自分が書いたものとして無条件でロードされる | LOW |
+
+## 静的監査では測れないもの
+
+構造とフロントマターの検査は、**ルールが意図どおり効くことを証明しない**。
+
+| 測れない | 測るには |
+|---|---|
+| そのルールが実際にロードされているか | `/context` の Memory files、または `InstructionsLoaded` フックでログを取る |
+| ロードされたうえで守られているか | 実際に該当ファイルを触るタスクを回して観察する |
+| `paths` が意図したファイルにマッチしているか | 該当ファイルを Read させて、ルールが効いた形跡があるか見る |
+
+**`InstructionsLoaded` フック**は「どの指示ファイルが、いつ、なぜロードされたか」をログできる。path-specific ルールやサブディレクトリの遅延ロードのデバッグに使える（公式が明示的に薦めている手段）。
+
+監査レポートには「静的に見た結果であり、発火は未検証」と明記する。
