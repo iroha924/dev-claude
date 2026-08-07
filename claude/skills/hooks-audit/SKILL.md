@@ -18,11 +18,20 @@ context: fork
 
 # /hooks-audit — フック設定監査ツール
 
-## フェーズ 0: 知識更新
+## フェーズ 0: 知識更新（必ず最初に実行）
 
 1. **WebFetch** `https://code.claude.com/docs/en/hooks` プロンプト:
-   「全有効フックイベント名、ハンドラータイプと必須フィールド、タイムアウトデフォルト、
-   マッチャー構文ルール、async 制限、終了コードの意味、セキュリティ制約を抽出」
+   「有効イベント名の完全な一覧、ハンドラータイプと必須フィールド、**exit code 2 が効く
+   イベントと効かないイベントの区別**、timeout の既定値（type 別・イベント別）、
+   **matcher の2種類の評価方式と、イベントごとの matcher 対象フィールド**、
+   async / asyncRewake の制限、セキュリティ（allowedEnvVars / allowedHttpHookUrls /
+   allowManagedHooksOnly）、定義できる場所とマージ動作、出力の制約を抽出」
+
+2. 取得したルールをベースライン [references/checklist.md](references/checklist.md) とマージ。
+   チェックリストに無い項目があれば**新しい方を使用**し、レポートに「今回の実行で新たに
+   適用したルール」として列挙する。
+
+   **イベントは追加され続ける。** 2026-08-07 時点で36個あり、それ以前の版では27個だった。
 
 ## フェーズ 1: フック検出
 
@@ -38,56 +47,32 @@ context: fork
 
 ## フェーズ 2: 評価
 
-### イベント有効性（CRITICAL）
+[references/checklist.md](references/checklist.md) を読み込み、**全項目を評価する**。
 
-| # | チェック | ルール |
-|---|---------|-------|
-| EV1 | イベント名が有効 | 有効値: SessionStart, InstructionsLoaded, UserPromptSubmit, PreToolUse, PermissionRequest, PermissionDenied, PostToolUse, PostToolUseFailure, Notification, SubagentStart, SubagentStop, Stop, StopFailure, TeammateIdle, TaskCreated, TaskCompleted, ConfigChange, CwdChanged, DirectoryAdded, FileChanged, WorktreeCreate, WorktreeRemove, PreCompact, PostCompact, Elicitation, ElicitationResult, SessionEnd |
-| EV2 | イベント名にタイポなし | 大文字小文字区別チェック |
+| 群 | 項目 | 何を見るか |
+|---|---|---|
+| イベント | EV1-EV2 | 36個の一覧と照合。**無い名前を INVALID と断定しない** |
+| ハンドラー | H1-H7 | type 別の必須フィールド、`once` / `if` の適用範囲 |
+| **exit code** | **EC1-EC3** | **ブロック目的の hook が、ブロックできるイベントに置かれているか** |
+| matcher | M1-M6 | 2種類の評価方式、部分一致、イベントごとの対象フィールド |
+| timeout | T1-T3 | type 別・イベント別の既定、`SessionEnd` の予算 |
+| async | A1-A2 | `command` 専用、ブロックとの併用 |
+| セキュリティ | SC1-SC5 | シークレット、`allowedEnvVars`、プラグインの `${user_config.*}` |
 
-### ハンドラー準拠（CRITICAL）
+**表は最低ラインであって探索の範囲ではない。** 項目に無い欠陥を見つけたら、それも出す。
+実測では、項目表を持たない素の Claude のほうが「仕込んでいない欠陥」を多く拾った
+（`~/.claude/knowledge/agent-design.md`）。この skill の価値は全項目を N/A 込みで出す
+網羅性の側にあるので、**表を埋めることを目的にしない**。
 
-| # | チェック | ルール |
-|---|---------|-------|
-| H1 | type フィールドあり | 必須: "command", "http", "prompt", "agent" |
-| H2 | command タイプに command フィールド | 空でない文字列 |
-| H3 | http タイプに url フィールド | 有効な URL |
-| H4 | prompt/agent タイプに prompt フィールド | 空でない文字列 |
-| H5 | async は command タイプのみ | async: true は http/prompt/agent では無効 |
-| H6 | once はスキル/エージェントフックのみ | グローバルフックでは無効 |
+### 最も見落とされるもの
 
-### タイムアウト検証（HIGH）
-
-| # | チェック | ルール |
-|---|---------|-------|
-| T1 | タイムアウトが妥当な範囲 | command: デフォルト 600s; prompt: 30s; agent: 60s |
-| T2 | SessionEnd フックは高速 | グローバル 1.5s 制限 |
-| T3 | ゼロタイムアウトなし | timeout: 0 = 即座に kill |
-
-### マッチャー検証（HIGH）
-
-| # | チェック | ルール |
-|---|---------|-------|
-| M1 | マッチャー正規表現がコンパイル可能 | 無効な正規表現 = フックが発火しない |
-| M2 | マッチャーが過度に広くない | `.*` は全てにマッチ — 警告 |
-| M3 | ツールマッチャーが正しい形式 | MCP: `mcp__server__tool` |
-
-### セキュリティ（CRITICAL）
-
-| # | チェック | ルール |
-|---|---------|-------|
-| SC1 | コマンド文字列にシークレットなし | API キー、トークン、パスワード |
-| SC2 | HTTP フックは allowedEnvVars を使用 | ヘッダーに生のシークレットなし |
-| SC3 | eval/curl-pipe-sh パターンなし | コマンドインジェクションリスク |
-| SC4 | prompt フックが有効な JSON を返す | スキーマ: `{"ok": bool, "reason": string}` |
-
-### ベストプラクティス（MEDIUM）
-
-| # | チェック | ルール |
-|---|---------|-------|
-| BP1 | 遅いフックに statusMessage | 長時間操作中のユーザーフィードバック |
-| BP2 | 重複イベントハンドラーなし | 同じイベント + マッチャーが2回登録 |
-| BP3 | ブロッキングフックの正当性 | Stop/PreToolUse フックは軽量であるべき |
+| 見落とし | なぜ起きるか |
+|---|---|
+| **ブロックできないイベントにブロック目的の hook** | `PostToolUse` はツール実行後。`StopFailure` は出力も exit code も完全に無視される |
+| **matcher が正規表現に化ける** | 英数字・`_`・`-`・space・`,`・`\|` **以外**の文字が1つでも入ると正規表現になる。しかもアンカーが無いので部分一致する |
+| **matcher の対象がツール名ではない** | `SessionStart` は開始理由、`SubagentStart` は agent type、`ConfigChange` は設定ソース |
+| **`allowedEnvVars` に列挙し忘れ** | HTTP hook のヘッダーの `$VAR` は、列挙しないと**空文字列に置換される** |
+| **`async` とブロックの併用** | 背景実行はブロックしない |
 
 ## フェーズ 3: 指摘とレポート
 
@@ -126,8 +111,39 @@ context: fork
 | SessionEnd | command | 10s | [HIGH] T2: SessionEnd の 1.5s 制限を超過 |
 ```
 
+## フェーズ 4: 自己申告
+
+レポートの末尾に次の 2 節を必ず付ける。
+
+### 今回の実行で新たに適用したルール
+
+フェーズ 0 で取得した公式ドキュメントに、[references/checklist.md](references/checklist.md)
+へ載っていない項目があれば列挙する。無ければ「なし」と書く。
+
+**イベントは追加され続ける。**2026-08-07 時点で36個で、それ以前の版は27個だった。
+この節が機能しないと一覧が静かに陳腐化する。
+
+### この監査で測れないこと
+
+**設定の静的検査のみ。発火するか、ブロックが効くかは未検証。**
+
+| 測れない | 測るには |
+|---|---|
+| 発火するか | `/hooks` で登録状態を見る。実際にイベントを起こす |
+| matcher が当たるか | 対象のツール／理由で実際に発火させる |
+| ブロックが効くか | exit 2 を返させて操作が止まるか観察する |
+| JSON がパースされるか | debug log を見る |
+
 ## トラブルシューティング
 
 - **JSON パースエラー**: まず `jq . < hooks.json` で JSON 構文を検証
 - **イベント名が見つからない**: 大文字小文字を確認 — イベントは PascalCase
 - **WebFetch 失敗**: 埋め込みイベントリスト（EV1）にフォールバックする。ただし EV1 は**書いた時点のスナップショット**であって公式の現行仕様ではない。イベントは追加され続けるので、EV1 に載っていない名前を **INVALID と断定しない** — 「EV1 に無いが一次ソース未確認」として報告し、判断をユーザーに委ねる。断定してよいのは公式ドキュメントを取得できたときだけ
+
+## この skill を直したとき
+
+[evals/how-to-run.md](evals/how-to-run.md) の手順で回す。`evals/fixtures/broken-hooks.json` に
+CRITICAL 5 / HIGH 5 / MEDIUM 2 の計 12 件を仕込んである（内訳は [evals/evals.json](evals/evals.json)）。
+
+**公式にイベントやフィールドが追加されたときは、fixture を先に足してから checklist を直す。**
+fixture の無い項目は、次の版で黙って落ちても気付けない。

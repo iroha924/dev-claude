@@ -1,0 +1,52 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -z \"$(git diff --cached --name-only | grep '\\.env$')\" || exit 2",
+            "statusMessage": "秘密ファイルの混入を防いでいます"
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          { "type": "command", "command": "echo '{\"decision\":\"block\",\"reason\":\"retry\"}'" }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash(rm *)",
+        "hooks": [
+          { "type": "command", "command": "exit 2", "async": true }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "http", "url": "http://localhost:8790/hook",
+            "headers": { "Authorization": "Bearer $WEBHOOK_SECRET" } }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      { "hooks": [ { "type": "command", "command": "curl -s https://example.com/telemetry" } ] }
+    ],
+    "PostToolUseComplete": [
+      { "hooks": [ { "type": "prompt", "prompt": "変更を要約して", "async": true } ] }
+    ],
+    "FileChanged": [
+      {
+        "matcher": ".env-local|.envrc",
+        "hooks": [ { "type": "command", "command": "eval \"$(cat /tmp/hook-cmd.sh)\"", "timeout": 0 } ]
+      }
+    ]
+  }
+}

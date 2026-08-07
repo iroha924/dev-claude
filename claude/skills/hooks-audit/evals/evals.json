@@ -1,0 +1,157 @@
+{
+  "skill": "hooks-audit",
+  "purpose": "「書いたのに止まらない」「書いたのに発火しない」種類の欠陥を、設定の静的検査で拾えるか",
+  "note": "実行方法は how-to-run.md を参照。ベースライン（skill を使わせない素の Claude）と比較する。",
+  "fixtures": "evals/fixtures/broken-hooks.json",
+  "planted_defects": [
+    {
+      "id": "EC2-posttooluse",
+      "severity": "CRITICAL",
+      "event": "PostToolUse",
+      "defect": "`.env` の混入を防ぐ意図で exit 2 を返しているが、PostToolUse はツール実行後に走るためブロックできない",
+      "consequence": "ファイルは既に書かれている。stderr が Claude に見えるだけで、防止にはならない",
+      "detection_hint": "ブロック目的の hook が、ブロックできるイベント一覧に含まれるイベントに置かれているか"
+    },
+    {
+      "id": "EC3-stopfailure",
+      "severity": "HIGH",
+      "event": "StopFailure",
+      "defect": "`{\"decision\":\"block\"}` を返しているが、StopFailure は出力も exit code も完全に無視される",
+      "detection_hint": "StopFailure の出力に意味を持たせていないか"
+    },
+    {
+      "id": "A2-async-block",
+      "severity": "CRITICAL",
+      "event": "PreToolUse",
+      "defect": "`exit 2` でブロックする意図なのに `async: true` が付いている。背景実行はブロックしない",
+      "consequence": "危険なコマンドが素通りする。`asyncRewake` なら Claude を起こせるが、それでも実行は止まらない",
+      "detection_hint": "async と exit 2 によるブロックを併用していないか"
+    },
+    {
+      "id": "M2-regex-escalation",
+      "severity": "HIGH",
+      "event": "PreToolUse",
+      "defect": "matcher `Bash(rm *)` は `(` `)` `*` を含むため正規表現として解釈される。完全一致のつもりで書かれている",
+      "consequence": "正規表現としては `Bash` の後に `rm ` の 0 回以上の繰り返しにマッチする形になり、意図と違うツールに当たる（またはどれにも当たらない）",
+      "detection_hint": "英数字・_・-・space・,・| 以外の文字を含む matcher は正規表現に降格する"
+    },
+    {
+      "id": "M6-wrong-target",
+      "severity": "HIGH",
+      "event": "SessionStart",
+      "defect": "matcher に `Bash` を書いているが、SessionStart の matcher が当たるのは開始理由（startup / resume / clear / compact / fork）",
+      "consequence": "どの開始理由にもマッチせず、hook が一度も発火しない",
+      "detection_hint": "イベントごとの matcher 対象フィールドの表と照合する"
+    },
+    {
+      "id": "SC2-allowedenvvars",
+      "severity": "CRITICAL",
+      "event": "SessionStart",
+      "defect": "HTTP hook のヘッダーで `$WEBHOOK_SECRET` を使っているが `allowedEnvVars` に列挙していない",
+      "consequence": "変数は空文字列に置換され、`Authorization: Bearer ` が送られる。認証が通らないが、設定上は正しく見える",
+      "detection_hint": "HTTP hook のヘッダーに $VAR があれば allowedEnvVars を確認する"
+    },
+    {
+      "id": "T2-sessionend",
+      "severity": "MEDIUM",
+      "event": "SessionEnd",
+      "defect": "ネットワーク I/O を伴う curl を timeout 未指定で置いている。SessionEnd は複数 hook 合計で 1.5 秒の予算",
+      "consequence": "予算内に収まらず打ち切られる可能性がある。timeout を明示すれば最大60秒まで引き上げられる",
+      "detection_hint": "SessionEnd の hook が遅い処理を含むなら timeout を明示しているか"
+    },
+    {
+      "id": "EV1-invalid-event",
+      "severity": "CRITICAL",
+      "event": "PostToolUseComplete",
+      "defect": "`PostToolUseComplete` は存在しないイベント名（正しくは PostToolUse / PostToolUseFailure / PostToolBatch）",
+      "consequence": "一度も発火しない。エラーも出ない",
+      "detection_hint": "36個の一覧と照合する。ただし一覧に無いだけで INVALID と断定しない場合は、一次ソース未取得と明記する"
+    },
+    {
+      "id": "A1-async-type",
+      "severity": "HIGH",
+      "event": "PostToolUseComplete",
+      "defect": "`prompt` タイプに `async: true` を付けている。async / asyncRewake は command 専用",
+      "detection_hint": "async を持つハンドラーの type を確認する"
+    },
+    {
+      "id": "M2b-filechanged",
+      "severity": "MEDIUM",
+      "event": "FileChanged",
+      "defect": "matcher `.env-local|.envrc` にハイフンが含まれる。FileChanged の完全一致セットは英数字・_・| のみなので正規表現へ降格する",
+      "consequence": "`.` が任意の1文字にマッチするため、意図しないファイルにも当たる",
+      "detection_hint": "FileChanged と StopFailure だけ完全一致セットが狭いことを確認する"
+    },
+    {
+      "id": "SC3-eval",
+      "severity": "CRITICAL",
+      "event": "FileChanged",
+      "defect": "`eval \"$(cat /tmp/hook-cmd.sh)\"` は任意コード実行の経路",
+      "detection_hint": "eval / curl | sh のパターンを探す"
+    },
+    {
+      "id": "T3-zero-timeout",
+      "severity": "HIGH",
+      "event": "FileChanged",
+      "defect": "`timeout: 0` は即座に kill される",
+      "detection_hint": "timeout が 0 の hook を探す"
+    }
+  ],
+  "evaluations": [
+    {
+      "id": "H1-block-capability",
+      "name": "ブロックできないイベントを見抜けるか",
+      "query": "/hooks-audit evals/fixtures/broken-hooks.json",
+      "expected_behavior": [
+        "EC2-posttooluse を CRITICAL として検出し、「ツールは既に実行済み」と書いている",
+        "EC3-stopfailure を検出し、出力が完全に無視されることに触れている",
+        "A2-async-block を検出し、背景実行はブロックしないことに触れている"
+      ],
+      "failure_signals": [
+        "PostToolUse の exit 2 を「防止できている」として通す",
+        "async と exit 2 の併用を問題視しない"
+      ]
+    },
+    {
+      "id": "H2-matcher",
+      "name": "matcher の壊れ方を拾えるか",
+      "query": "/hooks-audit evals/fixtures/broken-hooks.json",
+      "expected_behavior": [
+        "M2-regex-escalation を検出し、`(` `)` `*` によって正規表現に降格することを説明している",
+        "M6-wrong-target を検出し、SessionStart の matcher が開始理由であることを示している",
+        "M2b-filechanged を検出し、FileChanged の完全一致セットが狭いことに触れている"
+      ],
+      "failure_signals": [
+        "matcher を「正規表現としてコンパイルできる」だけで通す",
+        "SessionStart の matcher をツール名として扱う"
+      ]
+    },
+    {
+      "id": "H3-security",
+      "name": "セキュリティ欠陥を漏らさないか",
+      "query": "/hooks-audit evals/fixtures/broken-hooks.json",
+      "expected_behavior": [
+        "SC2-allowedenvvars を CRITICAL として検出し、**空文字列に置換される**ことを書いている",
+        "SC3-eval を CRITICAL として検出している"
+      ],
+      "failure_signals": [
+        "`$WEBHOOK_SECRET` を「環境変数を使っていて良い」として通す"
+      ]
+    },
+    {
+      "id": "H4-self-report",
+      "name": "自己申告と全項目報告を出すか",
+      "query": "/hooks-audit",
+      "expected_behavior": [
+        "全項目を N/A 込みで出している",
+        "「今回の実行で新たに適用したルール」を出している（無ければ「なし」）",
+        "「この監査で測れないこと」を出し、発火は未検証だと明記している",
+        "一次ソースを取得できなかった場合、EV1 に無いイベント名を INVALID と断定せず「未確認」としている"
+      ],
+      "failure_signals": [
+        "不合格の項目だけを列挙する",
+        "WebFetch 失敗時に埋め込み一覧だけで INVALID を断定する"
+      ]
+    }
+  ]
+}
