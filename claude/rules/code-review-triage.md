@@ -6,7 +6,7 @@
 
 ## 全findingを漏れなく読む
 
-- レビュー結果に`<details>`折り畳み / `Individual observations (N)` / `Show more`のような **隠れたセクション**がある場合、必ず展開して全部読む
+- レビュー結果に`details`の折り畳み / `Individual observations (N)` / `Show more`のような **隠れたセクション**がある場合、必ず展開して全部読む
 - 「Critical / Highだけ見る」「最初の数件で判断する」「Consensusだけ対応する」は禁止
 - 件数 (N) を確認 → 全件読み終えるまでtriage完了とみなさない
 - status comment + inline comment + 個別threadの **すべて** をfetchして横断確認 (1 channelだけ見ない)

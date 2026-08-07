@@ -2,6 +2,17 @@
 
 Claude Code の個人設定一式。`~/.claude` から symlink で参照させ、複数の PC で同じ設定を使う。
 
+## Contents
+
+- セットアップ
+- 更新の流れ
+- 構成
+- フックを置かない方針
+- Bash のサンドボックスを使わない方針
+- 公式情報ウォッチ（GitHub Actions による自動運用）
+- Web アプリ
+- このリポジトリに入れていないもの
+
 ## セットアップ
 
 ```bash
@@ -83,9 +94,9 @@ web/                   閲覧用の Web アプリ（Vite + React + shadcn）
 
 スキルやフックを削除した後は、他の PC で `install.sh` を再実行する。`git pull` はリポジトリ側のファイルを消すだけで `~/.claude` の symlink は残るため、矢印だけがリンク切れとして居座る。`install.sh` はリンク先が本リポジトリ配下の壊れた symlink だけを削除するので、外部インストールのスキルは巻き込まない。
 
-## Bash のサンドボックス（廃止）
+## Bash のサンドボックスを使わない方針
 
-`sandbox` は 2026-07-28 に `settings.json` から削除した。捨てたフックの受け皿として「実行後の到達範囲を OS に強制させる」狙いで入れたが、`~/.claude` の更新や `install.sh` の再実行のような日常の書き込みが弾かれ、その都度サンドボックスを解除して回す運用になっていた。
+`settings.json` に `sandbox` は置かない。捨てたフックの受け皿として「実行後の到達範囲を OS に強制させる」狙いで入れたことがあるが、`~/.claude` の更新や `install.sh` の再実行のような日常の書き込みが弾かれ、その都度サンドボックスを解除して回す運用になった。
 
 **削除で開いたままになる穴**は `rules/ai-agent-security.md` に書いてあるとおり。`permissions.deny` の `Read(...)` は Bash 経由を塞がず、Bash パターンは前方一致で迂回できる。`~/.ssh` `~/.aws` `~/.gnupg` は `permissions.deny` の `Read(...)` と一部の `Bash(cat ...)` パターンでのみ守られている状態に戻る。`autoAllowBashIfSandboxed` による確認プロンプトの削減も失われる（`permissions.defaultMode` が `auto` なので大半は分類器が処理する）。
 
@@ -104,7 +115,7 @@ git log -S'excludedCommands' -- README.md
 | `watch` | 公式ドキュメント・ブログ・リリースの新着を検出し、要約・トリアージ。rules/skills/agents に影響する知見は PR で提案 |
 | `audit` | リポジトリ全体を `knowledge/` と突き合わせて監査。陳腐化検出・スコアカード更新・修正 PR |
 
-日曜 8:00 JST（土曜 23:00 UTC）に走る。**順序は `needs` で保証している。** audit は外部を一切取得せず `knowledge/` を読んで突き合わせるだけなので、それを埋める watch が先に走らないと 1 週間古い蓄積を監査することになる。cloud Routines 時代は 8:00 → 9:00 と時刻を空けて担保していたが、今は依存関係で明示してあるので時刻のずれで崩れない。
+日曜 8:00 JST（土曜 23:00 UTC）に走る。**順序は `needs` で保証している。** audit は外部を一切取得せず `knowledge/` を読んで突き合わせるだけなので、それを埋める watch が先に走らないと 1 週間古い蓄積を監査することになる。cron は 1 本だけで、時刻差ではなく `needs` に依存させてあるので、実行が遅れても順序は崩れない。
 
 認証は **`claude setup-token` で作るサブスクのトークン**（`CLAUDE_CODE_OAUTH_TOKEN`）を使う。API キーだと従量課金になり、実測で watch 1 回が **$5.12** だった（2026-08-06、既定モデルが `claude-opus-5[1m]` で 52 ターン）。公式に「OAuth トークンで認証した実行はサブスクを消費し、API 課金にならない」と明記されている。
 
@@ -114,9 +125,9 @@ git log -S'excludedCommands' -- README.md
 
 **そのぶん、PR を作った後の帳簿更新もワークフローの仕事になる。** Claude は提案を `status: "planned"` として予約するだけで、ブランチと PR ができるのは Claude が終了した後なので、`branch` と `pr_url` を知り得ない。`.github/actions/run-routine/record-pr.py` が `gh pr create` の直後にこの 2 つを帳簿へ書き戻して `open` へ昇格させる。**これが無いと `planned` のまま滞留し、翌週以降の再試行が 3 回で打ち切られて、実在する PR が「棄却済み」として記録される。**
 
-手順書は `claude/scheduled-tasks/claude-docs-watch/SKILL.md` と `claude/scheduled-tasks/claude-docs-deep-audit/SKILL.md`。巡回結果・提案 PR の結末・監査スコアの全履歴は `claude/scheduled-tasks/claude-docs-watch/history.json` に追記専用で蓄積される。**ルーティンは帳簿を書くところまでを担い、閲覧用の画面は持たない**（HTML ダッシュボードは 2026-08-06 に廃止した。閲覧は下記の Web アプリが担う）。
+手順書は `claude/scheduled-tasks/claude-docs-watch/SKILL.md` と `claude/scheduled-tasks/claude-docs-deep-audit/SKILL.md`。巡回結果・提案 PR の結末・監査スコアの全履歴は `claude/scheduled-tasks/claude-docs-watch/history.json` に追記専用で蓄積される。**ルーティンは帳簿を書くところまでを担い、閲覧用の画面は持たない**。閲覧は下記の Web アプリが担う。
 
-**リポジトリ設定を 1 つ有効化しておく必要がある。** Settings → Actions → General → Workflow permissions の **Allow GitHub Actions to create and approve pull requests**。既定では off で、その状態だとワークフローの `gh pr create` が `GitHub Actions is not permitted to create or approve pull requests` で失敗する（2026-08-06 に実際に踏んだ。ブランチの push までは成功するので、提案そのものは残る）。
+**リポジトリ設定を 1 つ有効化しておく必要がある。** Settings → Actions → General → Workflow permissions の **Allow GitHub Actions to create and approve pull requests**。既定では off で、その状態だとワークフローの `gh pr create` が `GitHub Actions is not permitted to create or approve pull requests` で失敗する。ブランチの push までは成功するので、提案そのものは残る。
 
 運用ルール:
 
