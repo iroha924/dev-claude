@@ -49,7 +49,22 @@ managed policy settings（組織）
 | OP1 | `allow` に `Bash(*)` がない | 全シェルコマンドの許可 | HIGH |
 | OP2 | スコープなしの `Read` がない | 無制限のファイル読み取り | HIGH |
 | OP3 | スコープなしの `Edit` がない | 無制限のファイル変更 | HIGH |
-| OP4 | `mcp__*__*` のワイルドカードがない | 全サーバーの全 MCP ツール | HIGH |
+| OP4 | MCP のワイルドカードが**どちらのリストにあるか**で判定を変えている | 下表 | HIGH |
+
+**allow と deny で意味が正反対になる。**「ワイルドカードだから広すぎる」で一律に処理すると、
+allow 側は事実と逆の指摘になる。
+
+| 書いた場所 | `mcp__*` / `mcp__*__*` の効果 |
+|---|---|
+| **allow** | **何も許可しない。**server セグメントは glob 不可で、"An unanchored allow glob ... is skipped with a warning and doesn't auto-approve anything"。指摘は「広すぎる」ではなく**「書いたのに効いていない」** |
+| **deny / ask** | **全 MCP ツールに当たる。**"`mcp__*` matches every MCP tool across all servers"。deny ならこれは意図どおりのことが多い |
+
+allow で広げたいなら server を literal にする（`mcp__github__get_*`）。
+
+| # | チェック | ルール | 深刻度 |
+|---|---|---|---|
+| OP5 | ファイル系の deny を `Edit` / `Read` で書いている | `Write` / `NotebookEdit` / `Glob` / `MultiEdit` にパスルールを書いても**参照されず起動時に警告が出るだけ**。`Edit(docs/**)` が全ファイル編集ツールをカバーする（v2.1.210+） | HIGH |
+| OP6 | `Read` deny だけで変更を止めたつもりでいない | `Read` deny は同じパスの `Edit` も塞ぐが（v2.1.208+）、**`Write` と `NotebookEdit` は塞がない**。変更させたくないパスには `Edit` deny も足す | HIGH |
 
 ## パス構文の落とし穴
 
@@ -96,16 +111,25 @@ deny のつもりのルールが何も守らない。
 | # | チェック | ルール | 深刻度 |
 |---|---|---|---|
 | PS3 | 語境界を意識している | `Bash(ls *)` と `Bash(ls*)` は別物 | HIGH |
-| **PS4** | **プレフィックス deny を回避できる書き方を考慮している** | `Bash(rm *)` を deny しても、`sh -c 'rm -rf x'` や `URL=...; curl $URL` のように**別のコマンドの引数に包む**と先頭が `rm` でなくなる | **CRITICAL** |
+| **PS4** | **プレフィックス deny を回避できる書き方を考慮している** | `Bash(rm *)` を deny しても、**環境ランナーの引数に包む**と内側が見えない。`devbox run rm -rf .` / `npx` / `docker exec` / `direnv exec` / `mise exec` | **CRITICAL** |
 
-**区切り文字での連結は塞がれている。**公式は "Claude Code is aware of shell operators" と明記し、
-`&&` `||` `;` `|` `|&` `&` と改行で分割したうえで **"A rule must match each subcommand
-independently"** としている。つまり `cd /tmp && rm -rf x` は `rm -rf x` が独立に deny 判定される
-ので**回避にならない**。これを回避例として挙げると、存在しない穴のためにフックを足させる。
+**塞がれている経路を回避例として挙げない。**次の 2 つは公式が明示的に対処しており、
+指摘すると存在しない穴のためにフックを足させることになる。
 
-**実際に残る穴は「別コマンドの引数に包む」形**。`sh -c '...'` / `xargs` / 変数展開
-（公式が挙げる `URL=http://github.com && curl $URL`）は区切り文字ではないので、
-中身が静的には見えない。
+| 一見すると回避 | 実際 |
+|---|---|
+| `cd /tmp && rm -rf x` | **回避にならない。**"A rule must match each subcommand independently"。区切り文字は `&&` `\|\|` `;` `\|` `\|&` `&` と改行 |
+| `FOO=bar rm -rf tmp/` | **回避にならない。**"A deny or ask rule matches past any leading assignment"。allow 側だけが未知の変数代入で止まる |
+| `timeout 30 rm -rf x` | **回避にならない。**`timeout` `time` `nice` `nohup` `stdbuf` `command` `builtin` `noglob` とフラグ無し `xargs` は剥がされる |
+
+**実際に残る穴は、剥がされないラッパーの引数に包む形**。公式が名指ししている:
+
+> Development environment runners such as `direnv exec`, `devbox run`, `mise exec`, `npx`, and
+> `docker exec` are not in the list. Because these tools execute their arguments as a command,
+> a rule like `Bash(devbox run *)` matches whatever comes after `run`, including `devbox run rm -rf .`
+
+対処は「ランナーと内側のコマンドを両方含む具体的なルールを 1 つずつ書く」（`Bash(devbox run npm test)`）。
+`sh -c '...'` も同じ形で、剥がされるラッパーの一覧に無い。
 
 **PS4 の判定**: deny に Bash のプレフィックスルールがあるとき、それを「保証」として扱っていないか。
 本当に止めたいならフックか sandbox を併用する。
