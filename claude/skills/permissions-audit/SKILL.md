@@ -35,10 +35,10 @@ context: fork
 
 ## フェーズ 1: 設定検出
 
-`$ARGUMENTS` にパスが渡されていればそれを対象にする。渡されていなければ下記をスキャンする。
+**まず `$ARGUMENTS` を解析する。**空でなければそれが対象パスであり、既定スキャンは行わない。
 
-- パス指定 → そのファイルを読み込み
-- `--all` または引数なし → 全てスキャン:
+- `$ARGUMENTS` がパス → そのファイルだけを読み込み、既定スキャンはしない
+- `$ARGUMENTS` が `--all` または空 → 全てスキャン:
   - `~/.claude/settings.json`（ユーザー）
   - `.claude/settings.json`（プロジェクト共有）
   - `.claude/settings.local.json`（プロジェクトローカル）

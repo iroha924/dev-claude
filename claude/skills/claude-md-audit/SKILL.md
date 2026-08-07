@@ -38,9 +38,9 @@ context: fork
 
 ## フェーズ 1: ファイル検出
 
-`$ARGUMENTS` にパスが渡されていればそれを対象にする。
+**まず `$ARGUMENTS` を解析する。**空でなければそれが対象パスであり、既定スキャンは行わない。
 
-- パス指定 → そのファイルを監査
+- `$ARGUMENTS` がパス → そのファイルだけを監査
 - `--all` → 全 CLAUDE.md 配置場所をスキャン:
   - `./CLAUDE.md`, `./.claude/CLAUDE.md`, **`./CLAUDE.local.md`**
   - git ルートまでの親ディレクトリ（各階層で上の3種）
