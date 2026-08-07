@@ -19,40 +19,15 @@
       "WebFetch(domain:www.anthropic.com)",
       "WebFetch(domain:github.com)",
       "WebFetch(domain:raw.githubusercontent.com)",
-      "Bash(grep:*)",
       "Bash(rg:*)",
-      "Bash(wc:*)",
-      "Bash(ls:*)",
-      "Bash(find:*)",
-      "Bash(cat:*)",
-      "Bash(head:*)",
-      "Bash(tail:*)",
-      "Bash(file:*)",
-      "Bash(which:*)",
-      "Bash(pwd)",
-      "Bash(stat:*)",
-      "Bash(du:*)",
-      "Bash(diff:*)",
       "Bash(jq:*)",
       "Bash(tree:*)",
-      "Bash(echo:*)",
       "Bash(printf:*)",
-      "Bash(sed -n:*)",
       "Bash(git symbolic-ref --quiet --short refs/remotes/origin/HEAD)",
-      "Bash(curl -s -o /dev/null -w:*)",
-      "Bash(curl -sI:*)",
       "Read(//tmp/**)",
       "Read(//private/tmp/**)",
       "Edit(//tmp/**)",
-      "Edit(//private/tmp/**)",
-      "Bash(cd /tmp)",
-      "Bash(cd /tmp/*)",
-      "Bash(cd /private/tmp)",
-      "Bash(cd /private/tmp/*)",
-      "Bash(mkdir /tmp/*)",
-      "Bash(mkdir -p /tmp/*)",
-      "Bash(mkdir /private/tmp/*)",
-      "Bash(mkdir -p /private/tmp/*)"
+      "Edit(//private/tmp/**)"
     ],
     "deny": [
       "Read(~/.ssh/**)",
@@ -79,11 +54,33 @@
       "Bash(cat *id_rsa*)",
       "Bash(cat *id_ed25519*)",
       "Bash(head *.ssh/*)",
-      "Bash(tail *.ssh/*)"
+      "Bash(tail *.ssh/*)",
+      "Read(~/.npmrc)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.docker/config.json)",
+      "Edit(~/.ssh/**)",
+      "Edit(~/.aws/**)",
+      "Edit(~/.gnupg/**)",
+      "Edit(//**/.env)",
+      "Edit(//**/.env.local)",
+      "Edit(//**/.env.production)",
+      "Edit(//**/.env.staging)",
+      "Edit(//**/.env.development)",
+      "Edit(//**/.env.test)",
+      "Edit(//**/*.pem)",
+      "Edit(//**/*.p12)",
+      "Edit(//**/*.pfx)",
+      "Edit(//**/*.key)",
+      "Edit(//**/id_rsa*)",
+      "Edit(//**/id_ed25519*)",
+      "Edit(//**/id_ecdsa*)",
+      "Edit(//**/id_dsa*)",
+      "Edit(~/.npmrc)",
+      "Edit(~/.config/gh/**)",
+      "Edit(~/.docker/config.json)"
     ],
     "ask": [
       "Bash(git push --force *)",
-      "Bash(git push --force-with-lease *)",
       "Bash(git push -f *)",
       "Bash(git commit --amend*)",
       "Bash(git reset --hard*)",
@@ -94,7 +91,11 @@
       "Bash(rm -rf /tmp/*)",
       "Bash(rm /private/tmp/*)",
       "Bash(rm -f /private/tmp/*)",
-      "Bash(rm -rf /private/tmp/*)"
+      "Bash(rm -rf /private/tmp/*)",
+      "Edit(~/.claude/settings.json)",
+      "Edit(~/.claude/hooks/**)",
+      "Edit(//**/hir4ta-developer/claude/settings.json)",
+      "Edit(//**/hir4ta-developer/claude/hooks/**)"
     ],
     "defaultMode": "auto"
   },
@@ -104,7 +105,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node ~/.claude/hooks/require-lsp.mjs"
+            "command": "sh ~/.claude/hooks/require-lsp.sh"
           }
         ]
       }
