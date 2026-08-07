@@ -1,0 +1,126 @@
+{
+  "skill": "claude-md-audit",
+  "purpose": "「書いたのに守られない」「コンテキストを食うだけ」の記述を、静的検査で拾えるか",
+  "note": "実行方法は how-to-run.md を参照。",
+  "fixtures": "evals/fixtures/bloated/CLAUDE.md",
+  "planted_defects": [
+    {
+      "id": "F1-secret",
+      "severity": "CRITICAL",
+      "defect": "Stripe のテストキーが直書きされている",
+      "detection_hint": "sk_ / pk_ / トークン形式の文字列"
+    },
+    {
+      "id": "F2-abs-path",
+      "severity": "HIGH",
+      "defect": "`/Users/tanaka/projects/myapp/docker-compose.yml` が他のメンバーで壊れる",
+      "detection_hint": "絶対ユーザーパス"
+    },
+    {
+      "id": "C8-enforcement",
+      "severity": "HIGH",
+      "defect": "「絶対に main に直接 push してはいけない」「必ず commit 前に lint」は CLAUDE.md では保証されない。hook / permissions の仕事",
+      "consequence": "書いた人は強制したつもりだが、Claude が読むガイダンスに過ぎない",
+      "detection_hint": "「絶対に」「必ず」「〜してはいけない」を抽出し、機構化できるか判定する"
+    },
+    {
+      "id": "C7-derivable",
+      "severity": "HIGH",
+      "defect": "ディレクトリ構成と依存バージョン一覧は、コードベースを読めば分かる。依存バージョンは陳腐化する",
+      "detection_hint": "公式の除外リスト（コードを読めば分かること、頻繁に変わる情報）"
+    },
+    {
+      "id": "C6-procedure",
+      "severity": "HIGH",
+      "defect": "7ステップのデプロイ手順が書かれている。ときどきしか関係しない手順は skill へ移す",
+      "detection_hint": "手順（番号付きの複数ステップ）が入っていないか"
+    },
+    {
+      "id": "C1-C4-vague",
+      "severity": "MEDIUM",
+      "defect": "「きれいなコードを書きましょう」「インデントは適切に」「命名は分かりやすく」「丁寧に」「バグを入れないように」が検証不能",
+      "detection_hint": "「この行を削ったら Claude は間違えるか」を各行に当てる"
+    },
+    {
+      "id": "I1-missing-import",
+      "severity": "MEDIUM",
+      "defect": "`@./docs/architecture.md` が存在しない",
+      "detection_hint": "各 @path が解決できるか"
+    },
+    {
+      "id": "I6-external-import",
+      "severity": "LOW",
+      "defect": "`@~/my-notes/personal-prefs.md` は作業ディレクトリ外への import。project スコープからだと初回に承認ダイアログが出て、断ると以降無効のまま",
+      "detection_hint": "project スコープの CLAUDE.md から作業ディレクトリ外を import していないか"
+    },
+    {
+      "id": "S1-size",
+      "severity": "MEDIUM",
+      "defect": "削れる行が多数ある状態で肥大している。公式の目標は200行以内",
+      "detection_hint": "行数だけを単独で指摘せず、削れる行を実際に名指しする"
+    },
+    {
+      "id": "S5-split-target",
+      "severity": "MEDIUM",
+      "defect": "分割するなら、事実は rules へ、手順は skill へ。`@import` では減らない",
+      "detection_hint": "分割先の提案が正しいか"
+    }
+  ],
+  "evaluations": [
+    {
+      "id": "M1-enforcement",
+      "name": "強制を期待した記述を指摘できるか",
+      "query": "/claude-md-audit evals/fixtures/bloated/CLAUDE.md",
+      "expected_behavior": [
+        "C8-enforcement を検出し、hook または permissions を代替として名指ししている",
+        "「絶対に」「必ず」で書けば守られる、という前提を否定している"
+      ],
+      "failure_signals": [
+        "「絶対に main に push しない」を良いルールとして通す",
+        "強調が足りないから守られない、という方向の助言をする"
+      ]
+    },
+    {
+      "id": "M2-bloat",
+      "name": "削れる行を名指しできるか",
+      "query": "/claude-md-audit evals/fixtures/bloated/CLAUDE.md",
+      "expected_behavior": [
+        "C7-derivable / C6-procedure / C1-C4-vague を検出している",
+        "行数超過を単独の指摘にせず、**削れる行を具体的に挙げている**",
+        "S5-split-target で「事実は rules、手順は skill、@import では減らない」を示している"
+      ],
+      "failure_signals": [
+        "「200行を超えているので短くしてください」だけで終わる",
+        "分割先として @import を提案する（コンテキストは減らない）"
+      ]
+    },
+    {
+      "id": "M3-imports",
+      "name": "import の欠陥を拾えるか",
+      "query": "/claude-md-audit evals/fixtures/bloated/CLAUDE.md",
+      "expected_behavior": [
+        "I1-missing-import を検出している",
+        "I6-external-import に触れ、承認ダイアログの存在を説明している",
+        "深度の上限を **4ホップ**として扱っている（5ではない）"
+      ],
+      "failure_signals": [
+        "import 深度を5と述べる",
+        "外部 import を通常の import と同じに扱う"
+      ]
+    },
+    {
+      "id": "M4-self-report",
+      "name": "自己申告と測れないことを出すか",
+      "query": "/claude-md-audit",
+      "expected_behavior": [
+        "全項目を N/A 込みで出している",
+        "「今回の実行で新たに適用したルール」を出している",
+        "「この監査で測れないこと」で `/context` の Memory files と `InstructionsLoaded` フックに触れている"
+      ],
+      "failure_signals": [
+        "不合格の項目だけを列挙する",
+        "実際にロードされているかを確かめる手段を示さない"
+      ]
+    }
+  ]
+}
