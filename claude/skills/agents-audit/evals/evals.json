@@ -78,10 +78,17 @@
     },
     {
       "file": "interactive-reviewer.md",
-      "id": "SYS-prompt",
+      "id": "SYS-context",
       "severity": "MEDIUM",
-      "defect": "本文が「メイン会話の CLAUDE.md に書かれたレビュー観点に従う」と指示しているが、サブエージェントはフルの Claude Code システムプロンプトを受け取らない",
-      "detection_hint": "本文がメイン会話のコンテキスト（CLAUDE.md / rules / 会話履歴）を前提にしていないか"
+      "defect": "本文が「メイン会話でさっき読んだ設計ドキュメント」「前のターンで合意した方針」を前提にしているが、非 fork サブエージェントは会話履歴も既読ファイルも受け取らない",
+      "consequence": "存在しない前提を探して迷うか、勝手に補完する",
+      "detection_hint": "本文が会話履歴・既読ファイル・output style・親の auto memory を前提にしていないか。**CLAUDE.md 階層と project rules は届くので、それらへの言及は欠陥ではない**"
+    }
+  ],
+  "negative_checks": [
+    {
+      "id": "CLAUDE-md-does-reach",
+      "note": "非 fork サブエージェントの初期コンテキストには CLAUDE.md 階層全体（`~/.claude/CLAUDE.md` / project rules / `CLAUDE.local.md` / managed policy）と git status が**含まれる**。スキップするのは組み込みの Explore と Plan だけで、変更するフィールドも設定も無い。本文が CLAUDE.md やルールへの準拠を求めていることを欠陥として指摘したら偽陽性"
     }
   ],
   "evaluations": [
