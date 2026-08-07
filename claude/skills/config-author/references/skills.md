@@ -9,7 +9,9 @@
 - 段階的開示
 - 作った後
 
-**検査項目の網羅版は `/skill-audit` の `references/checklist.md` にある。**ここは作る側の判断だけを書く。
+**検査項目の網羅版は `/skill-audit` の `checklist.md`（スキル直下）にある。**ここは作る側の判断だけを書く。
+
+一次ソース: <https://code.claude.com/docs/en/skills>、<https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices>
 
 ## 構成を決める
 
@@ -64,8 +66,23 @@ Claude Code 固有の任意フィールド。
 | `argument-hint` | 引数を取るとき。`/` メニューに出る |
 | `disable-model-invocation: true` | **明示起動だけにしたいとき。**description がモデルのコンテキストに載らなくなる |
 | `allowed-tools` / `disallowed-tools` | ツールを制限したいとき |
-| `context: fork` | 会話をフォークして実行したいとき |
+| `context: fork` | 会話をフォークして実行したいとき。**ただし下記の警告を読む** |
 | `model` / `effort` | 固定したいとき。**測らずに固定しない** |
+
+### `context: fork` にはツールフィルタがかかる
+
+**fork したスキルは通常の agent type として走る。**したがってサブエージェントと同じ
+ツールフィルタを受ける。
+
+```
+常に除去される: AskUserQuestion  EndConversation  EnterPlanMode
+                ScheduleWakeup   TaskOutput       WaitForMcpServers  Workflow
+```
+
+**`AskUserQuestion` でユーザーに聞く手順を持つスキルは fork にできない。**書いても除去され、
+エラーも出ずに手順が空振りする。判断が要る箇所でユーザーに確認したいなら、fork にしない。
+
+fork が向くのは「入力を受け取り、調べて、結果を返す」形のタスク（監査・レビュー・調査）。
 
 **`disable-model-invocation: true` を付けたら、description のトリガー語彙に投資しない。**
 公式は「Description not in context, full skill loads when you invoke」と明記している。

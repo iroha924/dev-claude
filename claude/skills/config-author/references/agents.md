@@ -11,6 +11,8 @@
 
 **検査項目の網羅版は `/agents-audit` の `references/checklist.md` にある。**ここは作る側の判断だけを書く。
 
+一次ソース: <https://code.claude.com/docs/en/sub-agents>、<https://code.claude.com/docs/en/claude-directory>
+
 ## そもそも agent にすべきか
 
 **まず「エージェントにしない」を検討する。**

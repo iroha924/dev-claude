@@ -11,12 +11,15 @@
 
 **検査項目の網羅版は `/rules-audit` の `references/checklist.md` にある。**ここは作る側の判断だけを書く。
 
+一次ソース: <https://code.claude.com/docs/en/memory>（`.claude/rules/` の節）、<https://code.claude.com/docs/en/claude-directory>
+
 ## そもそも rule にすべきか
 
 **rule は Claude が読むガイダンスであって、Claude Code が強制する設定ではない。**
 
-> Like CLAUDE.md, rules are guidance Claude reads, not configuration Claude Code enforces.
-> For guaranteed behavior use hooks or permissions.
+> Claude treats them as context, not enforced configuration. To block an action regardless of
+> what Claude decides, use a PreToolUse hook instead.
+> — <https://code.claude.com/docs/en/memory>
 
 | 書きたいこと | 置き場所 |
 |---|---|

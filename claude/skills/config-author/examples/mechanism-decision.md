@@ -21,7 +21,8 @@
 | 独立した調査・並列作業 | agent |
 | 毎回必ず実行すること・絶対に止めること | hook / permissions |
 
-**判断が要る手順はスキル、毎回実行が必須ならフック。**論文の決定ルール。
+**判断が要る手順はスキル、毎回実行が必須ならフック。**
+[Authoring Agent Skills: A Software-Engineering Approach](https://arxiv.org/abs/2607.25032) の決定ルール（図4）。
 
 以下は、この表だけでは決まらなかったケース。
 

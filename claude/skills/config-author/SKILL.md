@@ -1,17 +1,17 @@
 ---
-name: claude-config-author
-description: Claude Code の skill / agent / rule を、公式ガイドラインと一次ソースに沿って新規作成する。どの機構で書くべきか（skill か rule か hook か）の判断から入り、対象別の作り方に従って骨格を埋め、最後に対応する audit スキルで検証するところまで通す。「スキルを作りたい」「サブエージェントを追加したい」「このルールをどこに書くべきか」と言われたとき、または CLAUDE.md が肥大して分割したいときに `/claude-config-author [対象]` で起動。既存の定義を監査するだけなら使わない（/skill-audit /agents-audit /rules-audit を使う）。
+name: config-author
+description: Claude Code の skill / agent / rule を、公式ガイドラインと一次ソースに沿って新規作成する。どの機構で書くべきか（skill か rule か hook か）の判断から入り、対象別の作り方に従って骨格を埋め、最後に対応する audit スキルで検証するところまで通す。「スキルを作りたい」「サブエージェントを追加したい」「このルールをどこに書くべきか」と言われたとき、または CLAUDE.md が肥大して分割したいときに `/config-author [対象]` で起動。既存の定義を監査するだけなら使わない（/skill-audit /agents-audit /rules-audit を使う）。
 argument-hint: [作りたいもの（自然文で可）]
 disable-model-invocation: true
 ---
 
-# claude-config-author — skill / agent / rule を作る
+# config-author — skill / agent / rule を作る
 
 対象: **$ARGUMENTS**（空なら Phase 0 で聞く）
 
 ## このskillが防ぐ失敗
 
-論文が指摘するとおり、**設定の失敗は静かに起きる**。
+**設定の失敗は静かに起きる。**[Authoring Agent Skills: A Software-Engineering Approach](https://arxiv.org/abs/2607.25032) はこう書いている。
 
 > a poorly named or poorly scoped skill fails quietly, either by not being selected or by being selected and then ignored
 
@@ -37,10 +37,12 @@ disable-model-invocation: true
 | **毎回必ず実行すること・絶対に止めること** | **hook / permissions**（このskillの対象外） | rule や CLAUDE.md では**保証されない** |
 
 論文の判断ルール: **判断が要る手順はスキル、毎回実行が必須ならフック。**
+（同論文の図4。スキルは「モデル決定・助言的」、フックは「ランタイム決定・ブロッキング」に置かれる）
 
 公式も同じことを言っている。
 
-> Like CLAUDE.md, rules are guidance Claude reads, not configuration Claude Code enforces. For guaranteed behavior use hooks or permissions.
+> Claude treats them as context, not enforced configuration. To block an action regardless of what Claude decides, use a PreToolUse hook instead.
+> — <https://code.claude.com/docs/en/memory>
 
 **「絶対に」「必ず」を含む要求が来たら、まず hook / permissions で機構化できないかを問う。**
 できるなら、このskillの対象外だと伝えて `/hooks-audit` か settings.json へ誘導する。
@@ -59,6 +61,9 @@ disable-model-invocation: true
 **会話履歴を先に読む。** 「これをスキルにして」と言われた場合、使ったツール・手順の順序・ユーザーが入れた訂正・観測した入出力が既に会話にある。埋まらない部分だけを聞く。
 
 論文の Single Responsibility: **1つのタスククラスに絞る。**
+
+> a skill scoped to one class of task is selected more reliably
+
 複数の関心事が出てきたら分割する。範囲が広いほど選択されにくくなる。
 
 ## Phase 2 — 作る
@@ -129,6 +134,28 @@ Phase 1 の4点目で「作る」と決めた場合のみ。
 | [references/rules.md](references/rules.md) | rule の作り方（paths の書式・壊れ方・置き場所の判断） | rule を作るとき |
 | [assets/skill-skeleton.md](assets/skill-skeleton.md) / [agent](assets/agent-skeleton.md) / [rule](assets/rule-skeleton.md) | 埋めれば形になる骨格 | Phase 2 |
 | [examples/mechanism-decision.md](examples/mechanism-decision.md) | **機構選択の実例。**判断表で決まらなかった4ケースと、間違えたときの直し方 | Phase 0 で迷ったとき |
+
+## 参照した一次ソース
+
+このskillの記述はすべて次から取っている。**内容が古くなっていたら、まずここを取り直す。**
+
+| ソース | 何が書かれているか |
+|---|---|
+| [Authoring Agent Skills: A Software-Engineering Approach](https://arxiv.org/abs/2607.25032) | スキルをソフトウェア成果物として扱う設計原則（Single Responsibility / インタフェースと実装の分離 / 低結合 / トークン経済性）、失敗が静かに起きること、skill と hook の決定ルール |
+| [Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) | description の書き方、段階的開示、自由度の設定、アンチパターン、評価駆動の開発、末尾のチェックリスト |
+| [Extend Claude with skills](https://code.claude.com/docs/en/skills) | Claude Code のフロントマター全フィールド、`disable-model-invocation` の意味、スキルの探索順 |
+| [Create custom subagents](https://code.claude.com/docs/en/sub-agents) | agent のフロントマター16フィールド、背景実行で残るツール、常に除去されるツール、スコープの優先順位 |
+| [How Claude remembers your project](https://code.claude.com/docs/en/memory) | rules の `paths` 書式と評価タイミング、ブレース展開の予算、`[` の扱い、CLAUDE.md との使い分け |
+| [Explore the .claude directory](https://code.claude.com/docs/en/claude-directory) | 各要素の置き場所とロードのタイミング |
+| [Extend Claude Code](https://code.claude.com/docs/en/features-overview) | CLAUDE.md / Skills / subagents / hooks / MCP の使い分け |
+| [anthropics/skills](https://github.com/anthropics/skills) | 公式スキル18本の実構成。`skills/skill-creator/` が作る側の公式実装 |
+| `~/.claude/knowledge/agent-design.md` | 監査スキルの検出力に関する自リポジトリの実測6試行、評価のばらつき |
+
+**公式 `skill-creator` は Claude.ai 向けの文脈が強く、Claude Code のプロジェクトスキルには追従できていない。**
+実測（2026-08-07）: `scripts/quick_validate.py` の `ALLOWED_PROPERTIES` に `disable-model-invocation` /
+`argument-hint` / `context` / `model` / `effort` が無く、Claude Code のスキルを `Unexpected key(s)` で弾く。
+「参照ファイルは300行で目次」という記述も、公式ドキュメントの100行と食い違っている。
+**設計思想は取り込み、スクリプトと数値は使わない。**
 
 ## 原則
 
