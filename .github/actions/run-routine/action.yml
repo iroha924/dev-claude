@@ -111,6 +111,12 @@ runs:
           # 日付は JST。実行環境は UTC で、日曜 8:00 JST の時点ではまだ前日になる。
           # 時分まで入れているのは同日 2 回目の実行で衝突しないため(手順書の
           # `-2` `-3` 連番と同じ目的で、glob 照合には影響しない)。
+          #
+          # `TODAY` は帳簿の書き戻しで「この実行の提案」を選ぶ鍵になる。手順書は予約時に
+          # 同じ `TZ=Asia/Tokyo date +%F` を使うので値が一致する。**ジョブ全体で 40-50 分の
+          # timeout なので JST の日付境界を跨がない**という前提に乗っており、跨いだ場合は
+          # record-pr.py が exit 3 で落として気付けるようにしてある。
+          TODAY="$(TZ=Asia/Tokyo date +%F)"
           BRANCH="claude/${BRANCH_PREFIX}-$(TZ=Asia/Tokyo date +%Y%m%d%H%M)"
           git switch -c "$BRANCH"
           git add -A
@@ -137,15 +143,37 @@ runs:
           # (実測: 2026-08-06 の 2 件が branch も pr_url も空のまま滞留していた)
           #
           # 帳簿は watch と deep-audit の共有。どちらのルーティンも同じファイルへ予約する。
-          git switch main
-          git pull --rebase origin main
+          #
+          # **必ずログへ出す。** 下の書き戻しが落ちたとき、どの PR が作られたのかを
+          # 追う手掛かりがこれ以外に残らない。
+          echo "作成した PR: $PR_URL"
+
+          # **read-modify-write なのでリトライする。** pull と push の間に main へ別の
+          # push が入ると reject され、PR は実在するのに帳簿は planned のまま残る
+          # (この変更が消そうとした状態そのもの)。`concurrency` は同一ワークフローの
+          # 重複しか防がず、人の push・sync.yml・PR マージはこの窓に入れる。
+          # 手順書 (claude-docs-deep-audit/SKILL.md) が帳簿 push に課している
+          # 「rejected なら pull --rebase してやり直す。--force は使わない」と同じ規律。
           HIST='claude/scheduled-tasks/claude-docs-watch/history.json'
-          UPDATED="$(python3 "$GITHUB_ACTION_PATH/record-pr.py" "$HIST" "$BRANCH" "$PR_URL")"
-          if [ "$UPDATED" != "0" ]; then
+          recorded=0
+          for attempt in 1 2 3; do
+            git switch main
+            git pull --rebase origin main
+            UPDATED="$(python3 "$GITHUB_ACTION_PATH/record-pr.py" "$HIST" "$BRANCH" "$PR_URL" "$TODAY" "$ROUTINE")"
+            if [ "$UPDATED" = "0" ]; then
+              echo "帳簿の更新対象なし (${TODAY} 付の planned が無い)"
+              recorded=1
+              break
+            fi
             git add -- "$HIST"
             git commit -m "chore(${ROUTINE}): 提案 PR を帳簿へ記録"
-            git push origin HEAD:main
-          fi
+            if git push origin HEAD:main; then recorded=1; break; fi
+            echo "push が rejected された。${attempt} 回目、rebase してやり直す"
+            git reset --hard origin/main
+          done
+          # **fail-closed。** 書き戻せないまま緑で終わると、PR は実在するのに帳簿が
+          # planned のまま残り、翌週の再試行が 3 回で棄却して提案を失う。
+          [ "$recorded" = "1" ] || { echo "帳簿へ書き戻せなかった: $PR_URL"; exit 1; }
         fi
 
     - name: knowledge を Supabase へ同期する

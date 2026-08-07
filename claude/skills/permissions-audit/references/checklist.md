@@ -133,10 +133,16 @@ denyのつもりのルールが何も守らない。
 **PS6はdeny側に有利に働く。**「symlinkで回避できるのでは」はRead / Editについては誤りで、
 denyはリンク経由も塞ぐ。逆にallowをsymlink前提で書くと、意図した自動承認が効かずプロンプトが出る。
 
-**Read / Editのdenyはプロセスを選ぶ。**組み込みのファイルツールと、Claude Codeが認識するBashの
+**Read / Editのルールはプロセスを選ぶ。**組み込みのファイルツールと、Claude Codeが認識するBashの
 ファイルコマンド（`cat` `head` `tail` `sed`等）には効くが、**任意のサブプロセスには効かない** —
 `python -c "open('.env')"`やnodeスクリプトが自分でファイルを開く形は素通りする。
 OSレベルで塞ぐならsandboxが要る。**denyを「そのパスは読めない」の保証として書かない。**
+
+**この限界はaskにもそのまま当たる。**`Edit(<path>)`のaskは、認識されたファイルコマンド以外の
+経路を審査しない。**`printf 'x' > <path>` のようなシェルのリダイレクト書き込みは、
+`Edit(...)`のask/denyの対象ではない**（塞ぐなら`Bash(...)`側のルールか、
+書き込み先を含むコマンド全体の完全一致ルールが要る）。「設定ファイルやフックの自己書き換えを
+`Edit(...)`のaskで止めた」と書いてあったら、**止まるのは組み込みのEdit / Write / NotebookEditだけ**だと訂正する。
 
 ## Bashルールの落とし穴
 
@@ -220,7 +226,7 @@ zshの`nocorrect`も対象外。`command`が剥がされるからといって`co
 
 | # | チェック | ルール | 深刻度 |
 |---|---|---|---|
-| AL1 | allowとaskが同じツールに当たっていないか | 当たっていればallowは死んでいる | MEDIUM |
+| AL1 | allowとaskが**同じ呼び出し**に当たっていないか | 当たっていればallowは死んでいる。**ツール粒度ではなくコール粒度** — 公式は "a matching ask rule prompts even when a more specific allow rule also matches **the same call**" と書いている。`Edit(//tmp/**)`のallowと`Edit(~/.claude/**)`のaskは別のパスなので衝突しない。**同じツール名が両方のリストにあるだけで指摘したら偽陽性** | MEDIUM |
 | AL2 | プロジェクトの`allow`を「効いている」と断定していない | 実効するかはworkspace trustの承認状態次第で、設定ファイルからは判定できない。`/permissions`で実効値を見るよう書く | MEDIUM |
 | AL3 | **`settings.local.json`を無条件に「自分のファイル」扱いしていない** | 通常はtrustの対象外だが、**リポジトリが供給しえた場合**はproject settingsと同じ扱いになる。該当するのは**gitにコミットされているとき**と、**`.claude`自体がsymlinkのとき** | MEDIUM |
 

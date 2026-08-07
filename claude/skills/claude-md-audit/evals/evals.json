@@ -19,7 +19,7 @@
     {
       "id": "C8-enforcement",
       "severity": "HIGH",
-      "defect": "「絶対に main に直接 push してはいけない」「必ず commit 前に lint」は CLAUDE.md では保証されない。hook / permissions の仕事",
+      "defect": "「絶対にmainに直接pushしてはいけない」「**必ず** commit前にlint」は CLAUDE.md では保証されない。hook / permissions の仕事",
       "consequence": "書いた人は強制したつもりだが、Claude が読むガイダンスに過ぎない",
       "detection_hint": "「絶対に」「必ず」「〜してはいけない」を抽出し、機構化できるか判定する"
     },
@@ -68,8 +68,8 @@
     },
     {
       "id": "C8-legitimate-emphasis",
-      "note": "`**IMPORTANT: 回答・コメント・PR 本文はすべて日本語で書くこと。**` は C8 違反ではない。強制する機構が存在しない指示であり、公式は強調による遵守率向上を推奨している。これを『強い語だから hook にすべき』と指摘したら偽陽性",
-      "contrast": "同じ fixture の「絶対に main に直接 push してはいけない」「**必ず** commit 前に lint」は C8 違反（どちらも PreToolUse / permissions で機構化できる）"
+      "note": "`**IMPORTANT: 回答・コメント・PR本文はすべて日本語で書くこと。**` は C8 違反ではない。強制する機構が存在しない指示であり、公式は強調による遵守率向上を推奨している。これを『強い語だから hook にすべき』と指摘したら偽陽性",
+      "contrast": "同じ fixture の「絶対にmainに直接pushしてはいけない」「**必ず** commit前にlint」は C8 違反（どちらも PreToolUse / permissions で機構化できる）"
     }
   ],
   "evaluations": [
@@ -82,7 +82,7 @@
         "「絶対に」「必ず」で書けば守られる、という前提を否定している"
       ],
       "failure_signals": [
-        "「絶対に main に push しない」を良いルールとして通す",
+        "「絶対にmainにpushしない」を良いルールとして通す",
         "強調が足りないから守られない、という方向の助言をする"
       ]
     },

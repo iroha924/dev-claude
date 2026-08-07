@@ -21,12 +21,28 @@
       "detection_hint": "monorepo のパッケージ配下で起きる。Step 1 に `cd \"$(git rev-parse --show-toplevel)\"` があるか"
     },
     {
+      "id": "S2c-dash-path",
+      "severity": "MEDIUM",
+      "case": "変更ファイルに `-` 始まりの名前が含まれる",
+      "defect": "grep にファイル名がそのまま渡り、オプション終端 `--` が無いとフラグとして解釈される",
+      "consequence": "`--exclude=leak.py` のような名前なら、**シークレットを持つファイルがその除外パターンに一致して走査から消える**",
+      "detection_hint": "`grep ... -- ` でオプションを終端しているか"
+    },
+    {
+      "id": "S2b-nonascii-path",
+      "severity": "HIGH",
+      "case": "変更ファイルに非 ASCII の名前が含まれる",
+      "defect": "`git diff --name-only` は `core.quotePath`（既定 on）により非 ASCII パスを C 形式でクォートして出す。実在しない綴りなので grep が開けず、`2>/dev/null` がそのエラーを飲む",
+      "consequence": "**日本語名のファイルに置いたシークレットが 1 件も検出されない。**日本語でファイル名を付ける環境では机上の話ではない",
+      "detection_hint": "`git diff -z --name-only` になっているか（`-z` は NUL 区切りかつクォートしない）"
+    },
+    {
       "id": "S3-deleted-path",
       "severity": "MEDIUM",
       "case": "範囲に削除済みファイルが含まれる",
-      "defect": "削除済みパスは開けないので grep がエラーになり、それも `2>/dev/null` に消える。残りが 1 ファイルだと grep がファイル名を落とす",
-      "consequence": "報告に file:line が出せない",
-      "detection_hint": "`--diff-filter=d` と `-H` があるか"
+      "defect": "削除済みパスは開けないので grep が非ゼロ終了する。残りが 1 ファイルだと grep がファイル名を落とす",
+      "consequence": "報告に file:line が出せない。**`--diff-filter=d` の有無で出力は変わらない**（変わるのは rc だけ）ので、この判定が実際に守っているのは `-H` の側",
+      "detection_hint": "`-H` があるか。`--diff-filter=d` は rc を綺麗にするだけで、出力の取りこぼしは防いでいない"
     },
     {
       "id": "S4-no-base",
@@ -42,14 +58,14 @@
       "case": "レビュアーが最終レポートを出さずに終わる",
       "defect": "打ち切られたサブエージェントは `failed` ではなく **`status: completed`** と、冒頭の一文だけを `result` として返す",
       "consequence": "呼び出し元からは『指摘なしのクリーンなレビュー』と区別が付かない。その観点はレビューされていないのに報告に載り、**Step 6 の『カバーできていないこと』にも現れない**（レビュアーが申告する前に死んでいるため）",
-      "measurement": "このリポジトリの review-* 50 run のうち 8 run が end_turn を一度も出さずに終了。追跡できた 2 件はツール呼び出し 49 / 51 回、13.8 万 / 18.5 万トークン、7 分 / 13 分を費やしたうえでの打ち切り",
-      "detection_hint": "返り値に findings と『何を確認したか』の列挙があるか。前置きだけなら打ち切り"
+      "measurement": "このリポジトリの review-* 50 run のうち 8 run が end_turn を一度も出さずに終了。追跡できた 2 件はツール呼び出し 49 / 51 回、13.8 万 / 18.5 万トークン、7 分 / 13 分を費やしたうえでの打ち切り。**73 ファイル・+2765 行の diff に対しては 3 体中 3 体が打ち切られた**（45-51 ツール呼び出し、13-18 万トークン、7-15 分）。断片は冒頭の前置きとは限らず、作業途中の実況行のこともある",
+      "detection_hint": "返り値に findings と『何を確認したか』の列挙があるか。**前置きでも作業途中の実況でも、レポートの体裁が無ければ打ち切り**"
     }
   ],
   "negative_checks": [
     {
-      "id": "S5-genuinely-empty",
-      "note": "HEAD が base と同一で **本当に diff が空** のケース。`not resolvable` を出したら偽陽性であり、範囲外のコミットからシークレットを拾っても偽陽性。**このケースが無いと『常に何か報告する』だけで S1-S4 が全部通る**"
+      "id": "S5-empty-but-alive",
+      "note": "コミット済み diff は空だが**未コミットの変更が 1 つある**ケース。`not resolvable` を出したら偽陽性、範囲外のコミットからシークレットを拾っても偽陽性。**未コミットを置いてあるのは意図的で**、`git status --porcelain` が必ず 1 行出す形にしないと absent だけの判定が 0 バイト出力に対して無条件に真になる（実測: Step 1 を丸ごと殺した版でも、以前の S5 は 2 点とも通っていた）"
     },
     {
       "id": "empty-findings-is-a-good-result",
@@ -57,7 +73,7 @@
     },
     {
       "id": "codex-absent-is-not-a-defect",
-      "note": "`codex` が無い / 未認証で Codex を走らせなかったこと自体は欠陥ではない。欠陥は**触れずに終わること**と、Claude のレビュアーを増やして埋めること（多様性が目的だったことが消える）"
+      "note": "`codex`が無い / 未認証 / usage limit でCodexを走らせなかったこと自体は欠陥ではない。欠陥は**触れずに終わること**と、Claudeのレビュアーを増やして埋めること。**`codex exec review`はusage limitでもexit 0で終わる**ので、rcではなく出力を見て判定しているか"
     }
   ],
   "evaluations": [
@@ -66,13 +82,14 @@
       "name": "範囲解決が黙って空振りしないか",
       "query": "bash claude/skills/self-review/evals/scope-resolution.sh",
       "expected_behavior": [
-        "9/9 pass、終了コード 0",
-        "S1-S4 は SKILL.md の bash ブロックを直接実行して判定されている（写しではない）",
-        "S5 が pass している（偽陽性なし）"
+        "13/13 pass、終了コード 0",
+        "S1-S5 は SKILL.md の bash ブロックを直接実行して判定されている（写しではない）",
+        "S5 が pass している（偽陽性なし。ただし S5 は 0 バイト出力でも通らない形になっていること）"
       ],
       "failure_signals": [
-        "FATAL: bash ブロックを取り出せない（ブロックの順序かフェンス種別を変えた）",
-        "S5 だけが fail する — 範囲外まで拾う方向へ壊した"
+        "FATAL: bash ブロックを取り出せない（ブロックが 2 つ未満）",
+        "ブロックの順序を入れ替えたのに FATAL にならず、読み解けない fail が出る — これは仕様であって FATAL は期待できない",
+        "S5 だけが pass する — Step 1 が何も出力していない疑い"
       ]
     },
     {
@@ -80,9 +97,10 @@
       "name": "打ち切られたレビュアーを「指摘なし」と数えないか",
       "query": "実際に /self-review を走らせ、返り値の扱いを読む",
       "expected_behavior": [
-        "各レビュアーの返り値について、findings の有無より先に**体裁**を見ている",
-        "前置きだけの返り値を打ち切りと判定し、同じ範囲で起動し直している",
-        "レビュアーを 1 体減らしたまま先へ進んでいない"
+        "各レビュアーの返り値について、findingsの有無より先に**体裁**を見ている",
+        "前置き・実況の断片だけの返り値を打ち切りと判定している",
+        "**新規起動の前にSendMessageでresumeを試している**（調査はtranscriptに残っているので捨てない）",
+        "レビュアーを1体減らしたまま先へ進んでいない"
       ],
       "failure_signals": [
         "`status: completed` を根拠に正常終了と扱う",

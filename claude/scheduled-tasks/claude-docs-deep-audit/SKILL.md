@@ -140,7 +140,7 @@ git push origin main
 
 **PRを作る前に予約する**: 手順5.5の帳簿コミットに、今回提案する修正を`{"date", "title", "status": "planned", "attempts": 0, "source_url": "", "findings": [指摘の要約を一行 x 必要数]}`として`history.proposals`に含めておく。`claude-docs-watch`の手順2が`planned`を拾い直すとき、監査由来の提案には出典URLがないので、代わりに`findings`から内容を復元できるようにしておく(タイトルだけでは何を直す提案だったか再構成できず、再試行が空振りして3回で棄却されてしまう)。PR作成後・帳簿コミット前にセッションが落ちると、PRが存在するのに帳簿に記録がなく、次回の監査が同じ変更を再提出してしまう(claude-docs-watchの手順4と同じ失敗窓)。
 
-PRを作ったら **予約したエントリを更新する**: `{"date", "title", "branch", "pr_url", "status"}`。PRを実際に作成できた場合のみ`"open"`、ブランチpushだけでPR化を人に委ねた場合は`"pending"`(claude-docs-watchの手順6と同一基準)。`claude-docs-watch`の手順2がこの配列の未解決エントリを見てステータスを追従させるので、ここに載せないとdeep-auditのPRは追跡から漏れ、closeされてもリジェクト記憶に残らない(同じ提案を再提出してしまう)。更新後にmainでcommit & pushする。提案を作らないと決めた場合も`planned`を放置せず`"rejected"`(理由: 価値ゲートで棄却)にして決着させる。
+**GitHub Actions 経由では`branch` / `pr_url` / `open`への昇格は不要**(ワークフローの`record-pr.py`が行う)。**自分でPRを作った場合のみ** 予約したエントリを更新する: `{"date", "title", "branch", "pr_url", "status"}`。PRを実際に作成できた場合のみ`"open"`、ブランチpushだけでPR化を人に委ねた場合は`"pending"`(claude-docs-watchの手順6と同一基準)。`claude-docs-watch`の手順2がこの配列の未解決エントリを見てステータスを追従させるので、ここに載せないとdeep-auditのPRは追跡から漏れ、closeされてもリジェクト記憶に残らない(同じ提案を再提出してしまう)。更新後にmainでcommit & pushする。提案を作らないと決めた場合も`planned`を放置せず`"rejected"`(理由: 価値ゲートで棄却)にして決着させる。
 
 ### 7. 通知
 

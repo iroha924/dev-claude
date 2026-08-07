@@ -89,8 +89,11 @@ WebFetchできるplatform.claude.comとCHANGELOGは累積ページなのでこ�
   **`branch`と`pr_url`を自分で埋めようとしないこと。** この2つを書き込むのはワークフローである
   (`.github/actions/run-routine/record-pr.py`)。ブランチとPRを作るのはこのセッションが終了した後の
   ステップなので、**セッション中にこの値は存在しない**。予約時は空のままにしておく。
-  したがって`planned`が残っているのは「ワークフローがPRを作るところまで到達しなかった」回であり、
-  **PRが実在するのに`planned`のままということは無い**（そうなっていたら書き戻しが壊れている）
+
+  **ただし「`planned`ならPRは無い」とは読まないこと。** 書き戻しは`gh pr create`の後に走るので、
+  その間にステップが落ちれば**PRは実在して`planned`が残る**（ワークフローはリトライしたうえで
+  fail-closedで落ちるが、窓が閉じるわけではない）。下の「再構成する前にPRが既に存在しないか確認する」は
+  この状態のためにあるので、省かないこと
 
   復元の仕方はエントリの出自で分かれる:
 
@@ -179,7 +182,7 @@ git push origin main
 
 8. PR作成ツール(GitHub MCP等)が使えない環境なら、ブランチをpushした上でPR作成URL(`https://github.com/iroha924/hir4ta-developer/pull/new/<ブランチ名>`)を通知の要点に含め、PR化は人に委ねる
 9. **mainに戻る**: `git checkout main`
-10. 手順4で`planned`として登録済みのエントリを更新する(新規追記ではない): `{"date", "title", "source_url", "branch", "pr_url", "status", "attempts"}`。**PRを実際に作成できた場合のみ`"open"`**。この手順の8(ブランチをpushしただけでPR化を人に委ねた場合)は`"pending"`とし、`pr_url`は空にして`branch`を必ず記録する。存在しないPRを`open`として置くと、手順2が永久に照会し続けて解決しない(main側の帳簿なので手順8でコミットされる)
+10. **GitHub Actions 経由ではこの項目は不要**(`--append-system-prompt`が手順6を読み飛ばさせ、`branch` / `pr_url` / `open`への昇格はワークフローの`record-pr.py`が行う)。**自分でブランチを切ってPRを作った場合のみ**、手順4で`planned`として登録済みのエントリを更新する(新規追記ではない): `{"date", "title", "source_url", "branch", "pr_url", "status", "attempts"}`。**PRを実際に作成できた場合のみ`"open"`**。ブランチをpushしただけでPR化を人に委ねた場合は`"pending"`とし、`pr_url`は空にして`branch`を必ず記録する。存在しないPRを`open`として置くと、手順2が永久に照会し続けて解決しない
 
 ### 7. 後始末
 

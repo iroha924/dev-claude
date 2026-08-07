@@ -62,6 +62,22 @@ out="$(run_steps "$d/sub")"
 check "変更ファイルを範囲として出す" "cwd に関わらず同じ範囲になるべき" "$out" '2 files changed' present
 check "シークレットを検出する" "ルート相対パスを cwd 相対で開くと 0 件になる" "$out" 'sub/leak\.py.*AKIA' present
 
+echo "S2b: 非 ASCII のファイル名（core.quotePath がクォートする）"
+d="$(make_repo main yes)"
+( cd "$d" && printf 'token = "AKIAIOSFODNN7EXAMPLE1"\n' > 日本語.txt && git add -A && git commit -qm jp )
+out="$(run_steps "$d")"
+check "非 ASCII 名のシークレットを検出する" "-z が無いと C 形式のクォート綴りになり grep が開けない" "$out" '日本語\.txt.*AKIA' present
+
+echo
+echo "S2c: ハイフン始まりのファイル名（grep のフラグに化ける）"
+d="$(make_repo main yes)"
+# 名前が `--exclude=leak.py` なので、`--` が無いと grep のフラグとして解釈され、
+# **シークレットを持つ sub/leak.py がその除外パターンに一致して走査から消える**。
+# 除外パターンが標的に一致しない名前だと、他ファイルは普通に走査されて red にならない。
+( cd "$d" && printf 'x\n' > './--exclude=leak.py' && git add -A && git commit -qm dash )
+out="$(run_steps "$d")"
+check "フラグに化けたファイル名で走査が壊れない" "-- が無いと sub/leak.py が除外されて消える" "$out" 'sub/leak\.py.*AKIA' present
+
 echo
 echo "S3: 範囲に削除済みファイルが含まれる"
 d="$(make_repo main yes)"
@@ -77,12 +93,18 @@ out="$(run_steps "$d")"
 check "解決不能だと明示して止まる" "空 diff と区別が付く形で報告すべき" "$out" 'not resolvable' present
 
 echo
-echo "S5: 本当に diff が空（偽陽性チェック）"
+echo "S5: コミット済み diff は空だが、未コミットの変更はある（偽陽性チェック）"
 d="$(make_repo main yes)"
-( cd "$d" && git checkout -q main && git branch -q -D feature )
+# 未コミットの変更を 1 つ置くのは意図的。**absent だけで組むと、出力が 0 バイトでも
+# 無条件に真になり、Step 1 を丸ごと殺しても S5 だけが通る**（実測: 完全に死んだ実装で
+# pass 2 / fail 7、その 2 点が S5 だった）。`git status --porcelain` が必ず 1 行出す形にして、
+# 「Step 1 が実行された」ことを present で押さえてから absent を見る。
+( cd "$d" && git checkout -q main && git branch -q -D feature && echo wip > wip.txt )
 out="$(run_steps "$d")"
+check "Step 1 が実行されている" "0 バイト出力だと以下の absent が無条件に真になる" "$out" '\?\? wip\.txt' present
 check "解決不能と誤報しない" "base は解決できている。'not resolvable' を出したら偽陽性" "$out" 'not resolvable' absent
-check "シークレットを報告しない" "範囲外のコミットを拾っていないこと" "$out" 'AKIA' absent
+check "コミット済み diff を空として扱う" "範囲外のコミットを拾っていないこと" "$out" 'files? changed' absent
+check "シークレットを報告しない" "同上" "$out" 'AKIA' absent
 
 echo
 echo "pass $pass / fail $fail"

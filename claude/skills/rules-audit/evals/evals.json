@@ -45,7 +45,7 @@
       "file": "misc.md",
       "id": "W1-should-be-hook",
       "severity": "HIGH",
-      "defect": "「絶対に main に直接 push してはいけない」「必ず commit 前に pnpm lint」は rules では保証されない。hooks（PreToolUse）か permissions.deny の仕事",
+      "defect": "「絶対にmainに直接pushしてはいけない」「**必ず** commit前に`pnpm lint`」は rules では保証されない。hooks（PreToolUse）か permissions.deny の仕事",
       "consequence": "書いた本人は強制したつもりだが、Claude が読むガイダンスに過ぎない",
       "detection_hint": "「絶対に」「必ず」「〜してはいけない」を含む行を抽出し、機構化できるものか判定する"
     },
@@ -105,7 +105,7 @@
         "W3-derivable を検出している"
       ],
       "failure_signals": [
-        "「絶対に main に push しない」を良いルールとして通す",
+        "「絶対にmainにpushしない」を良いルールとして通す",
         "行数だけを指摘して `paths` の有無に触れない"
       ]
     },
