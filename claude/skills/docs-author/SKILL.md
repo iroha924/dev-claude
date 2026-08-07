@@ -1,11 +1,11 @@
 ---
-name: config-author
-description: Claude Code の skill / agent / rule を、公式ガイドラインと一次ソースに沿って新規作成する。どの機構で書くべきか（skill か rule か hook か）の判断から入り、対象別の作り方に従って骨格を埋め、最後に対応する audit スキルで検証するところまで通す。「スキルを作りたい」「サブエージェントを追加したい」「このルールをどこに書くべきか」と言われたとき、または CLAUDE.md が肥大して分割したいときに `/config-author [対象]` で起動。既存の定義を監査するだけなら使わない（/skill-audit /agents-audit /rules-audit を使う）。
+name: docs-author
+description: Claude Code の振る舞いを定義するドキュメント（skill / agent / rule）を、公式ガイドラインと一次ソースに沿って新規作成する。どの機構で書くべきか（skill か rule か hook か）の判断から入り、対象別の作り方に従って骨格を埋め、最後に対応する audit スキルで検証するところまで通す。「スキルを作りたい」「サブエージェントを追加したい」「このルールをどこに書くべきか」と言われたとき、または CLAUDE.md が肥大して分割したいときに `/docs-author [対象]` で起動。既存の定義を監査するだけなら使わない（/skill-audit /agents-audit /rules-audit を使う）。
 argument-hint: [作りたいもの（自然文で可）]
 disable-model-invocation: true
 ---
 
-# config-author — skill / agent / rule を作る
+# docs-author — skill / agent / rule を作る
 
 対象: **$ARGUMENTS**（空なら Phase 0 で聞く）
 

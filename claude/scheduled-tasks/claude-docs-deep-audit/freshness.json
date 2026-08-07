@@ -26,8 +26,6 @@
   "claude/settings.json": "2026-08-06",
   "claude/skills/agents-audit/SKILL.md": "2026-08-06",
   "claude/skills/claude-md-audit/SKILL.md": "2026-08-06",
-  "claude/skills/docs-review/SKILL.md": "2026-08-06",
-  "claude/skills/docs-review/evaluation-criteria.md": "2026-08-06",
   "claude/skills/hooks-audit/SKILL.md": "2026-08-06",
   "claude/skills/permissions-audit/SKILL.md": "2026-08-06",
   "claude/skills/rules-audit/SKILL.md": "2026-08-06",

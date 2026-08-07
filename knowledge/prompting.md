@@ -6,13 +6,12 @@
 added_on: 2026-07-27
 status: 反映済み
 status_detail: |-
-  `claude/CLAUDE.md`「出力の量」「委任」、`claude/rules/code-review-triage.md`「直す基準を先に決める」、`claude/rules/goal-driven-execution.md`「完了報告に添える証拠」。2026-07-28 の週次監査で 3 箇所とも実在を確認。2026-08-01 に skills 側へも展開: audit 6 スキルの独自スコアを廃して「全件報告 → 直す/見送りに仕分け」の 2 パス構成に統一し、`claude/skills/docs-review/SKILL.md` から抑制指示 2 件(「最大 20 件に制限」「偽陰性を偽陽性より優先」)を除去、委任数を対象規模に合わせる表を追加。2026-08-06 に `claude/rules/think-before-coding.md`「混乱時の停止」へ 3 点を反映(一度に一つずつ尋ねる / 設計が変わる質問を先に / 参照実装を渡す)
+  `claude/CLAUDE.md`「出力の量」「委任」、`claude/rules/code-review-triage.md`「直す基準を先に決める」、`claude/rules/goal-driven-execution.md`「完了報告に添える証拠」。2026-07-28 の週次監査で 3 箇所とも実在を確認。2026-08-01 に skills 側へも展開: audit 6 スキルの独自スコアを廃して「全件報告 → 直す/見送りに仕分け」の 2 パス構成に統一し、`claude/skills/docs-review/SKILL.md`（※ 2026-08-07 に未使用のため削除）から抑制指示 2 件(「最大 20 件に制限」「偽陰性を偽陽性より優先」)を除去、委任数を対象規模に合わせる表を追加。2026-08-06 に `claude/rules/think-before-coding.md`「混乱時の停止」へ 3 点を反映(一度に一つずつ尋ねる / 設計が変わる質問を先に / 参照実装を渡す)
 applied_to:
   - claude/CLAUDE.md
   - claude/rules/code-review-triage.md
   - claude/rules/goal-driven-execution.md
   - claude/rules/think-before-coding.md
-  - claude/skills/docs-review/SKILL.md
 source: |-
   [Prompting Claude Opus 5](https://platform.claude.com/docs/ja/build-with-claude/prompt-engineering/prompting-claude-opus-5)(公式ドキュメント、2026-07-27 参照時点)
 ```
