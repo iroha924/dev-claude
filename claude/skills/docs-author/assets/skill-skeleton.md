@@ -1,40 +1,40 @@
 ---
 name: TODO-kebab-case
-description: TODO 何をするか。TODO いつ使うか。TODO 何に使わないか（似たスキルがあるなら振り分け）。
-argument-hint: [TODO 引数の説明]
+description: TODO何をするか。TODOいつ使うか。TODO何に使わないか（似たスキルがあるなら振り分け）。
+argument-hint: [TODO引数の説明]
 ---
 
 <!--
 自動発火させるか、明示起動だけにするかを決める。
 
 自動発火させる（既定）:
-  上のまま。description のトリガー語彙が唯一の判定材料になるので投資する。
+  上のまま。descriptionのトリガー語彙が唯一の判定材料になるので投資する。
 
 明示起動だけにする:
-  disable-model-invocation: true を足す。
-  そのとき description はモデルのコンテキストに載らないので、
+  disable-model-invocation: trueを足す。
+  そのときdescriptionはモデルのコンテキストに載らないので、
   トリガー語彙への投資はやめて「何をするか」だけを簡潔に書く。
   副作用のあるワークフロー（コミット・デプロイ・外部への送信）向け。
 
-context: fork を足す場合:
-  fork したスキルは通常の agent type として走るため、
-  AskUserQuestion / Workflow / TaskOutput などが除去される。
-  下の Phase 0 が AskUserQuestion を使うなら、fork にしない。
+context: forkを足す場合:
+  forkしたスキルは通常のagent typeとして走るため、
+  AskUserQuestion / Workflow / TaskOutputなどが除去される。
+  下のPhase 0がAskUserQuestionを使うなら、forkにしない。
 
 このコメントは公開前に消す。
 -->
 
-# TODO name — TODO 一行で何をするか
+# TODO name — TODO一行で何をするか
 
-対象: **$ARGUMENTS**（空なら Phase 0 で確認する）
+対象: **$ARGUMENTS**（空ならPhase 0で確認する）
 
 ## このskillが防ぐ失敗
 
-TODO なぜこの skill が要るか。手動でやると何が落ちるか
+TODOなぜこのskillが要るか。手動でやると何が落ちるか
 
 | 失敗 | 起きること | 防ぎ方 |
 |---|---|---|
-| | | Phase N で〜する |
+| | | Phase Nで〜する |
 
 ## 使わない場面
 
@@ -42,29 +42,29 @@ TODO なぜこの skill が要るか。手動でやると何が落ちるか
 |---|---|
 | | `/other-skill` |
 
-## Phase 0 — TODO 準備
+## Phase 0 — TODO準備
 
-TODO 対象の確定。曖昧なときだけ AskUserQuestion で聞く。会話履歴から埋められることは聞かない
+TODO対象の確定。曖昧なときだけAskUserQuestionで聞く。会話履歴から埋められることは聞かない
 
-## Phase 1 — TODO 最初の実作業
+## Phase 1 — TODO最初の実作業
 
-TODO 命令形で書く。壊れやすい手順は正確なコマンドを1つ、判断が要る手順は方針だけ
+TODO命令形で書く。壊れやすい手順は正確なコマンドを1つ、判断が要る手順は方針だけ
 
 ```bash
 TODO 実行するコマンド
 ```
 
-## Phase 2 — TODO 次の作業
+## Phase 2 — TODO次の作業
 
 ## Phase 3 — 検証する
 
-TODO 実行可能なコマンドか、観測できる条件で書く
+TODO実行可能なコマンドか、観測できる条件で書く
 
 ```bash
 TODO 検証コマンド
 ```
 
-TODO 失敗したら Phase N に戻る、という feedback loop を明示する
+TODO失敗したらPhase Nに戻る、というfeedback loopを明示する
 
 ## 参照ファイル
 
@@ -75,7 +75,7 @@ TODO 失敗したら Phase N に戻る、という feedback loop を明示する
 
 ## スクリプト
 
-TODO 実行するのか読むのかを明示する。ほとんどは実行
+TODO実行するのか読むのかを明示する。ほとんどは実行
 
 | スクリプト | 何をするか |
 |---|---|
@@ -83,4 +83,4 @@ TODO 実行するのか読むのかを明示する。ほとんどは実行
 
 ## 原則
 
-- **TODO 守るべきこと。**TODO なぜか
+- **TODO守るべきこと。**TODOなぜか

@@ -4,9 +4,9 @@
 
 ## Git
 
-- **絶対に main に直接 push してはいけない**
-- **必ず** commit 前に `pnpm lint` を実行すること
-- コミットメッセージは Conventional Commits
+- **絶対にmainに直接pushしてはいけない**
+- **必ず** commit前に`pnpm lint`を実行すること
+- コミットメッセージはConventional Commits
 
 ## テスト
 
@@ -40,10 +40,10 @@ src/
 - tailwindcss 3.4.1
 - prisma 5.9.1
 
-## API の規約
+## APIの規約
 
-API ハンドラは `src/api/handlers/` に置いてください。入力は Zod で検証します。
-エラーレスポンスは統一フォーマットを使ってください。OpenAPI のドキュメントコメントを含めてください。
+APIハンドラは`src/api/handlers/`に置いてください。入力はZodで検証します。
+エラーレスポンスは統一フォーマットを使ってください。OpenAPIのドキュメントコメントを含めてください。
 
 ## コードスタイル
 

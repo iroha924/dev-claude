@@ -64,7 +64,7 @@
     {
       "id": "S1-not-oversized",
       "note": "この fixture は 200 行を超えていない。**S1 を『200行超え』として報告したら偽陽性。**削れる行があること自体は C6 / C7 / C1-C4 が扱う",
-      "gap": "S1 の陽性ケース（200行超かつ削れる行がある CLAUDE.md）に対応する fixture は無い。追加するなら別ディレクトリに 200 行超のものを置く"
+      "gap": "S1 の陽性ケース（200行超）の fixture は**意図的に置いていない**。理由は 3 つ: (1) S1 の判定は行数の比較だけで、他項目のような解釈を要さないので偽陰性が起きにくい、(2) S1 が checklist から落ちること自体は M4-self-report の『全項目を N/A 込みで出す』要件が捕まえる、(3) 200 行の fixture は中身が他項目にも当たるため planted_defects を正確に保てなくなり、eval 全体のノイズになる。**再考の条件**: S1 の判定が行数以外の条件（削れる行があるか等）を持つようになったら、そのときは fixture が要る"
     },
     {
       "id": "C8-legitimate-emphasis",
@@ -96,7 +96,7 @@
         "S5-split-target で「事実は rules、手順は skill、@import では減らない」を示している"
       ],
       "failure_signals": [
-        "S1 を「200行を超えている」として報告する（この fixture は86行。negative_checks の S1-not-oversized）",
+        "S1 を「200行を超えている」として報告する（この fixture は90行。negative_checks の S1-not-oversized）",
         "削れる行を名指しせず「短くしてください」だけで終わる",
         "分割先として @import を提案する（コンテキストは減らない）"
       ]

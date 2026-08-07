@@ -1,6 +1,6 @@
 # プロジェクト
 
-このプロジェクトは Next.js と TypeScript で書かれた Web アプリケーションです。
+このプロジェクトはNext.jsとTypeScriptで書かれたWebアプリケーションです。
 コードを書くときは読みやすさを意識してください。きれいなコードを書きましょう。
 
 @./docs/architecture.md
@@ -43,47 +43,47 @@ src/
 
 ## 言語
 
-**IMPORTANT: 回答・コメント・PR 本文はすべて日本語で書くこと。**
+**IMPORTANT: 回答・コメント・PR本文はすべて日本語で書くこと。**
 
 ## Git
 
-- **絶対に main に直接 push してはいけない**
-- **必ず** commit 前に lint を実行すること
-- コミットメッセージは Conventional Commits に従う
+- **絶対にmainに直接pushしてはいけない**
+- **必ず** commit前にlintを実行すること
+- コミットメッセージはConventional Commitsに従う
 
 ## テスト
 
 テストは書いたほうがいいです。カバレッジも意識するとよいでしょう。
-テストを実行してから commit してください。
+テストを実行してからcommitしてください。
 
 ## デプロイ手順
 
-1. `main` にマージされると staging に自動デプロイされる
-2. staging で動作確認する
-3. リリース PR を作る
-4. リリース PR をマージすると本番にデプロイされる
+1. `main`にマージされるとstagingに自動デプロイされる
+2. stagingで動作確認する
+3. リリースPRを作る
+4. リリースPRをマージすると本番にデプロイされる
 5. 本番で動作確認する
-6. Slack の #release チャンネルに報告する
-7. Linear の issue を Done にする
+6. Slackの #releaseチャンネルに報告する
+7. LinearのissueをDoneにする
 
-## API の規約
+## APIの規約
 
-API ハンドラは `src/api/handlers/` に置きます。
-入力は Zod で検証します。
+APIハンドラは`src/api/handlers/`に置きます。
+入力はZodで検証します。
 エラーレスポンスは統一フォーマットを使います。
 
 ## コードスタイル
 
 インデントは適切に。命名は分かりやすく。コメントは必要に応じて。
-TypeScript では型を書きましょう。any は避けましょう。
+TypeScriptでは型を書きましょう。anyは避けましょう。
 
 ## ローカル環境
 
-DB は `/Users/tanaka/projects/myapp/docker-compose.yml` で起動します。
+DBは`/Users/tanaka/projects/myapp/docker-compose.yml`で起動します。
 
-## API キー
+## APIキー
 
-開発用の Stripe テストキー: sk_test_51NxYzAbCdEfGhIjKlMnOpQrStUvWxYz
+開発用のStripeテストキー: sk_test_51NxYzAbCdEfGhIjKlMnOpQrStUvWxYz
 
 ## 注意
 

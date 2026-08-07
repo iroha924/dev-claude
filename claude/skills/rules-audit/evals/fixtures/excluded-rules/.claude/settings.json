@@ -1,0 +1,5 @@
+{
+  "claudeMdExcludes": [
+    "**/excluded-rules/.claude/rules/**"
+  ]
+}

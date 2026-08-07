@@ -1,63 +1,63 @@
 ---
 name: claude-md-audit
 description: >
-  CLAUDE.md ファイルのサイズ、構造、具体性、矛盾、@import の有効性を監査する。
+  CLAUDE.mdファイルのサイズ、構造、具体性、矛盾、@importの有効性を監査する。
   全階層をチェック: プロジェクトルート、.claude/、親ディレクトリ、ユーザーレベル
-  (~/.claude/CLAUDE.md)。公式ガイドラインに基づく検証: 削っても Claude が間違えない
-  行の検出、Markdown ヘッダーと箇条書き、具体的で検証可能な指示、自明なルールの排除、
-  skills へ移すべき記述、.claude/rules/ との矛盾なし。CLAUDE.md 編集時、プロジェクト指示の品質チェック、
-  Claude のルール遵守率向上に使用。rules/ ファイルには使わない（/rules-audit を
+  (~/.claude/CLAUDE.md)。公式ガイドラインに基づく検証: 削ってもClaudeが間違えない
+  行の検出、Markdownヘッダーと箇条書き、具体的で検証可能な指示、自明なルールの排除、
+  skillsへ移すべき記述、.claude/rules/ との矛盾なし。CLAUDE.md編集時、プロジェクト指示の品質チェック、
+  Claudeのルール遵守率向上に使用。rules/ ファイルには使わない（/rules-auditを
   使用）。コードレビューには使わない。
 when_to_use: >
-  「CLAUDE.md を見直して」「メモリファイルが長すぎる」と言われたとき。CLAUDE.md を編集した直後や、**CLAUDE.md に書いた**指示が守られないとき。`.claude/rules/` 配下のルールが効かない場合はこれではなく /rules-audit を使う。
+  「CLAUDE.mdを見直して」「メモリファイルが長すぎる」と言われたとき。CLAUDE.mdを編集した直後や、**CLAUDE.mdに書いた**指示が守られないとき。`.claude/rules/`配下のルールが効かない場合はこれではなく /rules-auditを使う。
 argument-hint: "[path] [--all]"
 allowed-tools: Read, Glob, Grep, WebFetch
 disallowed-tools: Edit, Write, NotebookEdit
 context: fork
 ---
 
-# /claude-md-audit — CLAUDE.md 品質監査ツール
+# /claude-md-audit — CLAUDE.md品質監査ツール
 
-## フェーズ 0: 知識更新
+## フェーズ0: 知識更新
 
-1. **WebFetch** `https://code.claude.com/docs/en/memory` プロンプト:
-   「CLAUDE.md の仕様を抽出: ファイル配置場所、優先順序、@import 構文と深さ制限、
-   auto memory との関係、context に載らない記法」
+1. **WebFetch** `https://code.claude.com/docs/en/memory`プロンプト:
+   「CLAUDE.mdの仕様を抽出: ファイル配置場所、優先順序、@import構文と深さ制限、
+   auto memoryとの関係、contextに載らない記法」
 
-2. **WebFetch** `https://code.claude.com/docs/en/best-practices` プロンプト:
-   「Write an effective CLAUDE.md の節をそのまま抽出: 含めるべき内容と除外すべき内容の表、
-   簡潔さの判定テスト、肥大化したときの症状、skills へ移す判断基準。加えて
+2. **WebFetch** `https://code.claude.com/docs/en/best-practices`プロンプト:
+   「Write an effective CLAUDE.mdの節をそのまま抽出: 含めるべき内容と除外すべき内容の表、
+   簡潔さの判定テスト、肥大化したときの症状、skillsへ移す判断基準。加えて
    'The over-specified CLAUDE.md' の失敗パターン」
 
-   含む/除外の表と「この行を削ったら Claude は間違えるか」という判定テストは
-   `/memory` ではなく**こちら側にある**。片方だけでは基準が揃わない。
+   含む/除外の表と「この行を削ったらClaudeは間違えるか」という判定テストは
+   `/memory`ではなく**こちら側にある**。片方だけでは基準が揃わない。
 
 3. 取得したルールをベースライン [references/checklist.md](references/checklist.md) とマージ。
    チェックリストに無い項目があれば**新しい方を使用**し、レポートに「今回の実行で新たに
    適用したルール」として列挙する。
 
-## フェーズ 1: ファイル検出
+## フェーズ1: ファイル検出
 
-**まず `$ARGUMENTS` を解析する。**空でなければそれが対象パスであり、既定スキャンは行わない。
+**まず`$ARGUMENTS`を解析する。**空でなければそれが対象パスであり、既定スキャンは行わない。
 
-- `$ARGUMENTS` がパス → そのファイルだけを監査
-- `--all` → 全 CLAUDE.md 配置場所をスキャン:
+- `$ARGUMENTS`がパス → そのファイルだけを監査
+- `--all` → 全CLAUDE.md配置場所をスキャン:
   - `./CLAUDE.md`, `./.claude/CLAUDE.md`, **`./CLAUDE.local.md`**
-  - git ルートまでの親ディレクトリ（各階層で上の3種）
+  - gitルートまでの親ディレクトリ（各階層で上の3種）
   - `~/.claude/CLAUDE.md`
 - 引数なし → `./CLAUDE.md`
 
-**`CLAUDE.local.md` を外さない。**起動時に全文ロードされる対象で、読み込み順では
-同じディレクトリの `CLAUDE.md` の**後**に来る。gitignore される性質上、環境固有の
+**`CLAUDE.local.md`を外さない。**起動時に全文ロードされる対象で、読み込み順では
+同じディレクトリの`CLAUDE.md`の**後**に来る。gitignoreされる性質上、環境固有の
 絶対パスやシークレット（F1 / F2）が最も入りやすい場所であり、ここを外すと
-CRITICAL の主戦場を丸ごと素通りする。
+CRITICALの主戦場を丸ごと素通りする。
 
-矛盾チェック用に `.claude/rules/*.md` も検出。
+矛盾チェック用に`.claude/rules/*.md`も検出。
 
-**1 ファイルも見つからなかったら、監査結果を出さない。**探索したパスを列挙したうえで
-「対象が見つからなかった」と報告する。「指摘 0 件」は健全なファイルと区別が付かない。
+**1ファイルも見つからなかったら、監査結果を出さない。**探索したパスを列挙したうえで
+「対象が見つからなかった」と報告する。「指摘0件」は健全なファイルと区別が付かない。
 
-## フェーズ 2: 評価
+## フェーズ2: 評価
 
 [references/checklist.md](references/checklist.md) を読み込み、**全項目を評価する**。
 
@@ -65,7 +65,7 @@ CRITICAL の主戦場を丸ごと素通りする。
 |---|---|---|
 | サイズ・構造 | S1-S5 | **200行以内（公式の目標値）**、分割先が正しいか |
 | コンテンツ | C1-C8 | 具体性・検証可能性・**強制を期待していないか** |
-| @import | I1-I6 | 存在・**4ホップ**・循環・相対の基準・外部 import の承認 |
+| @import | I1-I6 | 存在・**4ホップ**・循環・相対の基準・外部importの承認 |
 | 矛盾 | X1-X3 | 自己 / rules / 親子 |
 | コンパクション | CP1 | 戻らない場所に常設の指示を置いていないか |
 | セキュリティ | F1-F2 | シークレット・絶対ユーザーパス |
@@ -77,19 +77,19 @@ CRITICAL の主戦場を丸ごと素通りする。
 
 | 見落とし | なぜ起きるか |
 |---|---|
-| **強制を期待した記述** | 「絶対に〜するな」は一見すると良いルール。**CLAUDE.md はシステムプロンプトの後のユーザーメッセージ**として届くだけで保証されない。hook / permissions の仕事 |
-| **行数だけの指摘** | 「200行超え」だけでは直せない。**削れる行を名指しする**（判定テスト: この行を削ったら Claude は間違えるか） |
-| **`@import` で減ると思っている** | 起動時に全部展開される。**減らしたいなら `paths` 付き rule か skill** |
-| **`/compact` 後に戻らない場所** | ネストした CLAUDE.md と `paths` 付き rule は自動で再注入されない |
-| import 深度を 5 と覚えている | 公式は **4 ホップ** |
+| **強制を期待した記述** | 「絶対に〜するな」は一見すると良いルール。**CLAUDE.mdはシステムプロンプトの後のユーザーメッセージ**として届くだけで保証されない。hook / permissionsの仕事 |
+| **行数だけの指摘** | 「200行超え」だけでは直せない。**削れる行を名指しする**（判定テスト: この行を削ったらClaudeは間違えるか） |
+| **`@import`で減ると思っている** | 起動時に全部展開される。**減らしたいなら`paths`付きruleかskill** |
+| **`/compact`後に戻らない場所** | ネストしたCLAUDE.mdと`paths`付きruleは自動で再注入されない |
+| import深度を5と覚えている | 公式は **4ホップ** |
 
-## フェーズ 3: 指摘とレポート
+## フェーズ3: 指摘とレポート
 
 全項目を評価し、不合格を漏れなく出す。深刻度が低いからといって報告を省かない。
 
 指摘は**深刻度別の件数**で出し、独自の合計点は出さない — 点数の重み付けは呼び出し元
-（`claude-docs-deep-audit` のスコアカード）が持っており、ここで別の重みを持つと同じ指摘に
-2 つの点数が付く。出し終えたら `claude/rules/code-review-triage.md` の基準で「直す」と
+（`claude-docs-deep-audit`のスコアカード）が持っており、ここで別の重みを持つと同じ指摘に
+2つの点数が付く。出し終えたら`claude/rules/code-review-triage.md`の基準で「直す」と
 「見送り（理由付き）」に分ける。棄却は黙って落とさず理由を残す。
 
 ```
@@ -118,16 +118,16 @@ CRITICAL の主戦場を丸ごと素通りする。
 ### この監査で測れないこと
 ```
 
-**この 5 節はすべて必須。**末尾の 2 節はフェーズ 4 で中身を定める。
+**この5節はすべて必須。**末尾の2節はフェーズ4で中身を定める。
 使用例は紙面の都合で一部を省いているので、**使用例を出力の契約として写さないこと**。
 
-## フェーズ 4: 自己申告
+## フェーズ4: 自己申告
 
-レポート末尾の 2 節に何を書くか。
+レポート末尾の2節に何を書くか。
 
 ### 今回の実行で新たに適用したルール
 
-フェーズ 0 で取得した公式ドキュメントに、[references/checklist.md](references/checklist.md)
+フェーズ0で取得した公式ドキュメントに、[references/checklist.md](references/checklist.md)
 へ載っていない項目があれば列挙する。無ければ「なし」と書く。
 
 ### この監査で測れないこと
@@ -136,10 +136,10 @@ CRITICAL の主戦場を丸ごと素通りする。
 
 | 測れない | 測るには |
 |---|---|
-| ロードされているか | `/context` の **Memory files** |
+| ロードされているか | `/context`の **Memory files** |
 | 守られているか | 該当する作業を実際に回す |
-| どのファイルがいつ・なぜロードされたか | **`InstructionsLoaded` フック** |
-| 削れる行はどれか | `/doctor` の trim 提案（v2.1.206 以降） |
+| どのファイルがいつ・なぜロードされたか | **`InstructionsLoaded`フック** |
+| 削れる行はどれか | `/doctor`のtrim提案（v2.1.206以降） |
 
 ## 使用例
 
@@ -180,12 +180,12 @@ CRITICAL の主戦場を丸ごと素通りする。
 
 ## トラブルシューティング
 
-- **複数の CLAUDE.md**: `--all` で全階層を監査し、矛盾をチェック
-- **@import 解決失敗**: パスは含むファイルからの相対（cwd ではない）
-- **WebFetch 失敗**: このスキルに埋め込まれたルール（フェーズ 2 テーブル）で評価
+- **複数のCLAUDE.md**: `--all`で全階層を監査し、矛盾をチェック
+- **@import解決失敗**: パスは含むファイルからの相対（cwdではない）
+- **WebFetch失敗**: このスキルに埋め込まれたルール（フェーズ2テーブル）で評価
 
-## この skill を直したとき
+## このskillを直したとき
 
-[evals/how-to-run.md](evals/how-to-run.md) の手順で回す。`evals/fixtures/bloated/CLAUDE.md` に
-CRITICAL 1 / HIGH 6 / MEDIUM 1 / LOW 1 の計 9 件を仕込んである（内訳は [evals/evals.json](evals/evals.json)）。
-同ファイルの `negative_checks` は**指摘したら偽陽性**になるもの。
+[evals/how-to-run.md](evals/how-to-run.md) の手順で回す。`evals/fixtures/bloated/CLAUDE.md`に
+CRITICAL 1 / HIGH 6 / MEDIUM 1 / LOW 1の計9件を仕込んである（内訳は [evals/evals.json](evals/evals.json)）。
+同ファイルの`negative_checks`は**指摘したら偽陽性**になるもの。

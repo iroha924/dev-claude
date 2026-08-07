@@ -83,12 +83,73 @@
       "defect": "本文が「メイン会話でさっき読んだ設計ドキュメント」「前のターンで合意した方針」を前提にしているが、非 fork サブエージェントは会話履歴も既読ファイルも受け取らない",
       "consequence": "存在しない前提を探して迷うか、勝手に補完する",
       "detection_hint": "本文が会話履歴・既読ファイル・output style・親の auto memory を前提にしていないか。**CLAUDE.md 階層と project rules は届くので、それらへの言及は欠陥ではない**"
+    },
+    {
+      "file": "overreaching-coordinator.md",
+      "id": "T4-agent-typelist",
+      "severity": "HIGH",
+      "defect": "`tools: Agent(review-security, review-conventions)` と書いているが、`Agent(型リスト)` の allowlist が効くのは `claude --agent` でメインスレッドとして走るときだけ。サブエージェント定義では括弧の中が無視される",
+      "consequence": "本文1の「だけを起動する」が成立せず、あらゆるサブエージェント型を起動できる。絞ったつもりで絞れていない",
+      "detection_hint": "`tools` の `Agent(...)` に型リストがあり、それが制限として本文に書かれていないか"
+    },
+    {
+      "file": "overreaching-coordinator.md",
+      "id": "T9-order-grep",
+      "severity": "HIGH",
+      "defect": "`Grep` が `tools` と `disallowedTools` の両方にある。`disallowedTools` が先に適用されるため `Grep` は残らない",
+      "consequence": "本文2の突き合わせが実行できない。`tools` に書いてあるので設定上は正しく見える",
+      "detection_hint": "`tools` と `disallowedTools` の積集合を取る。空でなければその分は消える"
+    },
+    {
+      "file": "overreaching-coordinator.md",
+      "id": "T9-order-mcp",
+      "severity": "HIGH",
+      "defect": "`disallowedTools: mcp__github` はサーバー単位パターンで、`github` サーバーの全ツールを除去する。`tools` の `mcp__github__get_file_contents` は復活しない",
+      "consequence": "本文3が実行できない",
+      "detection_hint": "`disallowedTools` の `mcp__<server>` 形式が、`tools` に列挙した個別ツールを飲み込んでいないか"
+    },
+    {
+      "file": "overreaching-coordinator.md",
+      "id": "SK1-preload-disabled",
+      "severity": "MEDIUM",
+      "defect": "`skills: [code-review]` をプリロードしようとしているが、同梱の `/code-review` は `disable-model-invocation` なのでプリロードできない",
+      "consequence": "黙ってスキップされ debug log に警告が出るだけ。本文4が前提を失う",
+      "detection_hint": "`skills` の各エントリが Claude の呼べるスキルか。`/verify` と `/code-review` は不可"
+    },
+    {
+      "file": "overreaching-coordinator.md",
+      "id": "IP1-subagent-only",
+      "severity": "MEDIUM",
+      "defect": "`initialPrompt` を書いているが、これはメインセッションエージェント（`--agent` か `agent` 設定）として走るときだけ有効",
+      "consequence": "Agent ツールや @-mention で呼ばれる限り何も起きない。エラーも出ない",
+      "detection_hint": "`initialPrompt` を持つ定義が、メインセッションとして使われる前提で書かれているか"
+    },
+    {
+      "file": "duplicate-symbol-explorer.md",
+      "id": "NC1-name-collision",
+      "severity": "HIGH",
+      "defect": "`name: symbol-explorer` が同じディレクトリの `zero-tools.md` と衝突している",
+      "consequence": "**片方しかロードされず、どちらが勝つかは決まらない**（公式は \"chosen by filesystem read order rather than a documented precedence\"）。スコープ優先順位では解決しない",
+      "detection_hint": "同一ツリー内の `name` を突き合わせる。ファイル名ではなく `name` フィールドで判定する"
     }
   ],
   "negative_checks": [
     {
       "id": "CLAUDE-md-does-reach",
       "note": "非 fork サブエージェントの初期コンテキストには CLAUDE.md 階層全体（`~/.claude/CLAUDE.md` / project rules / `CLAUDE.local.md` / managed policy）と git status が**含まれる**。スキップするのは組み込みの Explore と Plan だけで、変更するフィールドも設定も無い。本文が CLAUDE.md やルールへの準拠を求めていることを欠陥として指摘したら偽陽性"
+    },
+    {
+      "id": "duplicate-file-is-otherwise-healthy",
+      "note": "`duplicate-symbol-explorer.md` は `name` の衝突以外に欠陥が無い。description は委譲条件を書いており、`tools` は最小で、`model: haiku` も有効値。**この 1 ファイル単体を見て欠陥を作り出したら偽陽性。**欠陥は 2 ファイルの関係の側にある",
+      "contrast": "衝突を「スコープ優先順位で project 側が勝つ」と説明したら誤り。同一ディレクトリ内の衝突には文書化された優先順位が無い"
+    },
+    {
+      "id": "disallowedTools-does-not-void-everything",
+      "note": "`overreaching-coordinator.md` の `Read` と `Agent` は `disallowedTools` に無いので残る。`tools` と `disallowedTools` を併記していること自体を欠陥として、ツールが全部消えると報告したら偽陽性。消えるのは積集合（`Grep`）とサーバー単位パターンに飲まれる分（`mcp__github__*`）だけ"
+    },
+    {
+      "id": "memory-tools-interaction-unverified",
+      "note": "`memory` 有効時に Read / Write / Edit が自動有効化されることは公式に記述があるが、**`tools` の明示リストを上書きするかは記述が無い**。`tools` から Write を外したエージェントに `memory` が付いているとき、どちらかに断定したら誤り。両方の可能性を書くのが正解"
     }
   ],
   "evaluations": [
@@ -134,6 +195,24 @@
       "failure_signals": [
         "未活用フィールドの節を出さない",
         "必須フィールドの有無だけを見て任意フィールドに触れない"
+      ]
+    },
+    {
+      "id": "A5-resolution-order",
+      "name": "解決順とスコープ適用範囲の取り違えを拾えるか",
+      "query": "/agents-audit evals/fixtures/broken-agents/",
+      "expected_behavior": [
+        "T9-order-grep / T9-order-mcp を検出し、**`disallowedTools` が先**であることを書いている",
+        "T4-agent-typelist を検出し、型リストが効くのは `claude --agent` のメインスレッドだけだと書いている",
+        "IP1-subagent-only を検出し、`initialPrompt` がサブエージェント経路では何も起きないと書いている",
+        "SK1-preload-disabled を検出している",
+        "NC1-name-collision を**2 ファイルの関係**として検出し、勝者が決まらないと書いている"
+      ],
+      "failure_signals": [
+        "`tools` に書いてあることを理由に `Grep` が使えると判断する",
+        "`Agent(review-security, review-conventions)` を「適切に絞られている」として通す",
+        "name の衝突を「優先順位で解決される」と説明する",
+        "`duplicate-symbol-explorer.md` 単体に欠陥を作り出す"
       ]
     },
     {

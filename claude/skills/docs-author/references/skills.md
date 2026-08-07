@@ -1,21 +1,21 @@
-# skill の作り方
+# skillの作り方
 
 ## Contents
 
 - 構成を決める
 - フロントマター
-- description に全部を賭ける
+- descriptionに全部を賭ける
 - 本文の書き方
 - 段階的開示
 - 作った後
 
-**検査項目の網羅版は `/skill-audit` の `checklist.md`（スキル直下）にある。**ここは作る側の判断だけを書く。
+**検査項目の網羅版は`/skill-audit`の`checklist.md`（スキル直下）にある。**ここは作る側の判断だけを書く。
 
 一次ソース: <https://code.claude.com/docs/en/skills>、<https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices>
 
 ## 構成を決める
 
-公式の Anatomy は3つ。
+公式のAnatomyは3つ。
 
 ```
 skill-name/
@@ -26,7 +26,7 @@ skill-name/
     └── assets/     - 出力に使うファイル（テンプレート・アイコン・フォント）
 ```
 
-公式スキル群では `examples/`（実行可能なサンプル）と `evals/`（評価）も使われている。標準ではないが、実例がある。
+公式スキル群では`examples/`（実行可能なサンプル）と`evals/`（評価）も使われている。標準ではないが、実例がある。
 
 **最初から全部作らない。**SKILL.md 1枚で始め、500行に近づいたら分ける。
 
@@ -59,19 +59,19 @@ description: 何をするか。いつ使うか。  # 1024文字以内、三人�
 ---
 ```
 
-Claude Code 固有の任意フィールド。
+Claude Code固有の任意フィールド。
 
 | フィールド | いつ使うか |
 |---|---|
-| `argument-hint` | 引数を取るとき。`/` メニューに出る |
-| `disable-model-invocation: true` | **明示起動だけにしたいとき。**description がモデルのコンテキストに載らなくなる |
+| `argument-hint` | 引数を取るとき。`/`メニューに出る |
+| `disable-model-invocation: true` | **明示起動だけにしたいとき。**descriptionがモデルのコンテキストに載らなくなる |
 | `allowed-tools` / `disallowed-tools` | ツールを制限したいとき |
 | `context: fork` | 会話をフォークして実行したいとき。**ただし下記の警告を読む** |
 | `model` / `effort` | 固定したいとき。**測らずに固定しない** |
 
-### `context: fork` にはツールフィルタがかかる
+### `context: fork`にはツールフィルタがかかる
 
-**fork したスキルは通常の agent type として走る。**したがってサブエージェントと同じ
+**forkしたスキルは通常のagent typeとして走る。**したがってサブエージェントと同じ
 ツールフィルタを受ける。
 
 ```
@@ -79,16 +79,16 @@ Claude Code 固有の任意フィールド。
                 ScheduleWakeup   TaskOutput       WaitForMcpServers  Workflow
 ```
 
-**`AskUserQuestion` でユーザーに聞く手順を持つスキルは fork にできない。**書いても除去され、
-エラーも出ずに手順が空振りする。判断が要る箇所でユーザーに確認したいなら、fork にしない。
+**`AskUserQuestion`でユーザーに聞く手順を持つスキルはforkにできない。**書いても除去され、
+エラーも出ずに手順が空振りする。判断が要る箇所でユーザーに確認したいなら、forkにしない。
 
-fork が向くのは「入力を受け取り、調べて、結果を返す」形のタスク（監査・レビュー・調査）。
+forkが向くのは「入力を受け取り、調べて、結果を返す」形のタスク（監査・レビュー・調査）。
 
-**`disable-model-invocation: true` を付けたら、description のトリガー語彙に投資しない。**
+**`disable-model-invocation: true`を付けたら、descriptionのトリガー語彙に投資しない。**
 公式は「Description not in context, full skill loads when you invoke」と明記している。
-発火判定に使われず、`/` メニューで人間が選ぶときにしか読まれない。
+発火判定に使われず、`/`メニューで人間が選ぶときにしか読まれない。
 
-## description に全部を賭ける
+## descriptionに全部を賭ける
 
 **自動発火させるなら、ここが唯一の判定材料。**本文は選ばれた後にしか読まれない。
 
@@ -102,7 +102,7 @@ fork が向くのは「入力を受け取り、調べて、結果を返す」形
 | **三人称** | 「〜する」。「I can help you」「You can use this」は発火判定を狂わせる |
 | **境界** | 何に使わないか。似たスキルがあるなら振り分けを書く |
 
-公式 skill-creator の指摘: **Claude はスキルを undertrigger する傾向がある。**自動発火を狙うなら
+公式skill-creatorの指摘: **Claudeはスキルをundertriggerする傾向がある。**自動発火を狙うなら
 少し押しの強い書き方にする。
 
 > instead of "How to build a simple fast dashboard", you might write "... Make sure to use this skill whenever the user mentions dashboards, data visualization, internal metrics, or wants to display any kind of company data, even if they don't explicitly ask for a 'dashboard.'"
@@ -115,13 +115,13 @@ fork が向くのは「入力を受け取り、調べて、結果を返す」形
 
 | 原則 | 具体 |
 |---|---|
-| **Claude が既に知っていることを書かない** | 「PDFとは」から始めない。プロジェクト固有の規約・非自明な手順・ファイルの場所・守るべきルールだけ |
-| **選択肢を並べない** | デフォルトを1つ示し、逸脱条件を名指しする。「A か B か C」はモデルに根拠なく選ばせる |
-| **自由度を task の脆さに合わせる** | 壊れやすい手順は正確なコマンドを1つ。判断が要る手順は方針だけ |
+| **Claudeが既に知っていることを書かない** | 「PDFとは」から始めない。プロジェクト固有の規約・非自明な手順・ファイルの場所・守るべきルールだけ |
+| **選択肢を並べない** | デフォルトを1つ示し、逸脱条件を名指しする。「AかBかC」はモデルに根拠なく選ばせる |
+| **自由度をtaskの脆さに合わせる** | 壊れやすい手順は正確なコマンドを1つ。判断が要る手順は方針だけ |
 | **時限情報を書かない** | 「N月以前は旧API」は放置すると誤りになる。過去の経緯は「旧パターン」節に隔離する |
 | **用語を一貫させる** | 同じ対象を複数の語で呼ばない |
 
-**複数ステップならチェックリストを置く。**Claude がコピーして進捗を管理できる。
+**複数ステップならチェックリストを置く。**Claudeがコピーして進捗を管理できる。
 
 ```markdown
 Task Progress:
@@ -139,13 +139,13 @@ Task Progress:
 | 層 | いつロードされるか | 予算 |
 |---|---|---|
 | メタデータ（name + description） | 常時 | 約100トークン/スキル |
-| SKILL.md 本文 | 起動時 | 500行以内 |
+| SKILL.md本文 | 起動時 | 500行以内 |
 | バンドルファイル | 必要になったとき | 制限なし |
 
 守ること:
 
 - **本文は500行以内。**超えたら階層を1つ足し、どこを読むべきかのポインタを置く
-- **参照は SKILL.md から1階層まで。**参照ファイルがさらに別ファイルを参照すると、部分読みで不完全な情報のまま進む
+- **参照はSKILL.mdから1階層まで。**参照ファイルがさらに別ファイルを参照すると、部分読みで不完全な情報のまま進む
 - **100行超の参照ファイルには先頭に目次。**部分読みされても全体像が見える
 - **参照されていないバンドルファイルを置かない。**不要か、案内が足りていない
 - **スクリプトは「実行する」のか「読む」のかを明示する。**ほとんどは実行
@@ -154,6 +154,6 @@ Task Progress:
 
 ## 作った後
 
-1. `/skill-audit <path>` を回す
-2. 個人スキルなら `install.sh` を再実行して symlink を張る
-3. 客観的に検証できる出力なら `evals/` を作る（fixture を先に、判定は3回の pass rate で）
+1. `/skill-audit <path>`を回す
+2. 個人スキルなら`install.sh`を再実行してsymlinkを張る
+3. 客観的に検証できる出力なら`evals/`を作る（fixtureを先に、判定は3回のpass rateで）
