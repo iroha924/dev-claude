@@ -689,6 +689,102 @@
           "note": "2026-07-21 の AI Engineer World's Fair 収録。前回までの巡回で URL 未特定のまま残っていたものを特定。内容(system prompt 短縮など)は既存 knowledge と重複しており新規性なし。公式チャンネル所有かは未確認"
         }
       ]
+    },
+    {
+      "date": "2026-08-09",
+      "items": [
+        {
+          "title": "auto mode が Pro/Max/Team の既定に(2026-08-14〜)。分類器は git status・prompt injection・データ機微度で判断",
+          "url": "https://claude.com/blog/auto-mode-default-in-claude-code",
+          "source": "claude-blog",
+          "triage": "A",
+          "note": "2026-08-07 公開。knowledge/claude-code-features.md に新項目を追加(見送り — 本リポジトリの claude/settings.json は既に defaultMode: auto を設定済みで、既定化はこの選択を後追いするだけ)。claude.com は 403 で本文未取得、WebSearch のスニペットから要点を記載"
+        },
+        {
+          "title": "Claude Code v2.1.224〜226: sandbox deny の末尾スラッシュ抜け穴を修正、subagent 200 体上限を撤廃、self-hosted-runner 追加",
+          "url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
+          "source": "claude-code-releases",
+          "triage": "A",
+          "note": "knowledge/claude-code-features.md に集約エントリを追加(見送り — sandbox deny の抜け穴は既に修正済みの製品側バグで本リポジトリの記述に依存関係なし。200-subagent 上限・self-hosted-runner とも参照・依存先なし)"
+        },
+        {
+          "title": "Claude Managed Agents: session budget / advisor / inference_geo / GitHub リポジトリからの skills 読み込み",
+          "url": "https://platform.claude.com/docs/en/release-notes/overview",
+          "source": "platform-release-notes",
+          "triage": "B",
+          "note": "2026-08-07 付。Managed Agents の機能拡張 4 件で、本リポジトリは Managed Agents を使っていないため既存方針どおり B(2026-07-30/08-01 と同じ判断)"
+        },
+        {
+          "title": "Inference hooks: inline data loss prevention for Claude Enterprise(ブログ版)",
+          "url": "https://claude.com/blog/claude-enterprise-inference-hooks",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "2026-08-05。platform-release-notes 側の同日付エントリ(2026-08-06 に既読・B 判定済み)のブログ版。Enterprise 限定で本リポジトリは対象外"
+        },
+        {
+          "title": "Self-hosted environments for Claude Code",
+          "url": "https://claude.com/blog/run-claude-code-sessions-on-your-own-compute",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "2026-08-06。CHANGELOG v2.1.224 の self-hosted-runner の告知ブログ。Team/Enterprise 向けインフラ機能で本リポジトリの単一ユーザー・ローカル構成には対象外"
+        },
+        {
+          "title": "A guide to cost visibility and control in Claude",
+          "url": "https://claude.com/blog/a-guide-to-cost-visibility-and-control-in-claude",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "2026-08-04。組織向けコスト管理ガイドで開発プラクティスへの含意なし"
+        },
+        {
+          "title": "Millennium and Anthropic are building a digital risk analyst with Claude",
+          "url": "https://claude.com/blog/millennium-and-anthropic-are-building-a-digital-risk-analyst-with-claude",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "2026-08-06。導入事例"
+        },
+        {
+          "title": "Auto mode for Claude Code(旧紹介記事)",
+          "url": "https://claude.com/blog/auto-mode",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "公開日未確認。ベースライン取りこぼし。auto mode の当初の紹介記事で、今回 A 判定した既定化記事(2026-08-07)とは別記事。内容面の新規性は既定化記事側に集約済み"
+        },
+        {
+          "title": "Improving Fable 5 Safeguards(生物学関連セーフガードの調整、誤検出 85% 減)",
+          "url": "https://www.anthropic.com/news/improving-fable-5-s-biology-safeguards",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "公開日未確認(二次情報は 2026-07-30 頃)。分類器のチューニングによる製品安全性の話で、本リポジトリの開発プラクティスには接点がない"
+        },
+        {
+          "title": "Anthropic が Volta Infra と $10B・6 年間の計算資源契約",
+          "url": "",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-08-04 頃(Bloomberg 等の報道)。anthropic.com/news 上に対応する公式記事を確認できず、titles 側に記録した。事業提携で開発プラクティスに接点なし"
+        },
+        {
+          "title": "Higher usage limits for Claude and a compute deal with SpaceX",
+          "url": "https://www.anthropic.com/news/higher-limits-spacex",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "公開日未確認。ベースライン取りこぼし。インフラ提携の発表"
+        },
+        {
+          "title": "Anthropic expands partnership with Google and Broadcom for multiple gigawatts of next-generation compute",
+          "url": "https://www.anthropic.com/news/google-broadcom-partnership-compute",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "公開日未確認。ベースライン取りこぼし。インフラ提携の発表"
+        },
+        {
+          "title": "Anthropic and Amazon expand collaboration for up to 5 gigawatts of new compute",
+          "url": "https://www.anthropic.com/news/anthropic-amazon-compute",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "公開日未確認。ベースライン取りこぼし。インフラ提携の発表"
+        }
+      ]
     }
   ],
   "proposals": [
@@ -756,11 +852,12 @@
     {
       "date": "2026-08-06",
       "title": "週次ディープ監査 2026-08-06: action.yml の帳簿スコープ漏れと permissions の秘密情報保護ギャップを直す",
-      "status": "planned",
+      "status": "rejected",
       "branch": "",
       "pr_url": "",
-      "attempts": 0,
+      "attempts": 1,
       "source_url": "",
+      "reason": "2026-08-09 の週次ウォッチで再検証。findings が挙げた項目(action.yml の LEDGER 限定、settings.json の curl allow 削除・秘密ファイル deny のアンカー、ai-agent-security.md の Read deny 記述訂正・`**/*.tf` 削除、claude-docs-watch/SKILL.md の references/ 言及削除、deep-audit 呼び出し先の明示パス化、skill-audit Phase1 のディレクトリスキャン対応)はすべて現在のコードベースで確認できた。findings が参照していた `claude/skills/docs-review/evaluation-criteria.md` は commit 119fb13 で docs-review ごと削除済みで対象自体が消滅している。新規に作るべき PR は無いため、この提案自体を決着させる(findings は既にこのエントリに記録済みのため再構成は行わない)",
       "findings": [
         "[CRITICAL・main へ直接適用済み(PR 経由でなくバイパス)] .github/actions/run-routine/action.yml の LEDGER='knowledge/ claude/scheduled-tasks/' が claude/scheduled-tasks/ 配下を丸ごと main へ直行させており、各 SKILL.md の「自己更新は PR 経由」という明記済みの方針を無審査ですり抜けさせる設計だった(スキル監査と独立読解の両方で発見)。この日のうちに利用者本人が action.yml を直接修正(LEDGER を json に限定、claude/skills/ の監査スキル 6 種を写す処理を追加、同期ステップを無条件化)しており、この提案ブランチの action.yml 側の変更は古い状態への後退になるため使わない",
         "[CRITICAL・main へ直接適用済み(PR 経由でなくバイパス)] claude/settings.json の permissions.allow に Bash(curl -sI:*) / Bash(curl -s -o /dev/null -w:*) がドメイン無制限で入っており、公式ドキュメントが名指しで警告する Bash ネットワークツールの引数制約の脆弱性(コマンド置換で秘密情報を任意 URL へ送れる)に該当した。2026-08-06 の後続監査実行で allow から削除済みを確認",
@@ -778,11 +875,12 @@
     {
       "date": "2026-08-06",
       "title": "週次ディープ監査 2026-08-06(4回目): 帳簿と実体の乖離を修正し、settings/rules/skills の実在する欠陥を直す",
-      "status": "planned",
+      "status": "rejected",
       "branch": "",
       "pr_url": "",
-      "attempts": 0,
+      "attempts": 1,
       "source_url": "",
+      "reason": "2026-08-09 の週次ウォッチで再検証。settings.json の deny アンカー、ai-agent-security.md の Read deny 記述訂正と `**/*.tf` 削除、evaluation-criteria.md が参照する docs-review はそもそも削除済み(commit 119fb13)、skill-audit Phase1 のディレクトリスキャン対応、think-before-coding.md への 3 原則追記のいずれも現在のコードベースで確認できた。新規に作るべき PR は無いため、この提案自体を決着させる(findings は既にこのエントリに記録済みのため再構成は行わない)",
       "findings": [
         "[MEDIUM] claude/settings.json の permissions.deny が秘密ファイル系(**/.env, **/*.pem, **/id_rsa* 等)をカレントディレクトリ配下しか保護しないパターンだった。公式ドキュメント(code.claude.com/docs/en/permissions)で `Read(**/.env)` は `.env in a parent directory or another project` を保護しないと確認し、`//**/` で filesystem root にアンカーし直した",
         "[HIGH] claude/rules/ai-agent-security.md「5. 権限設定の限界を理解する」が『permissions.deny の Read(...) は Bash 経由の読み取りを塞がない』と書いていたが、公式ドキュメントの現行記載(Read/Edit deny rules apply to ... cat, head, tail, and sed)と食い違っていたため訂正した。任意のサブプロセス(python/node 等)には及ばない旨を残した",

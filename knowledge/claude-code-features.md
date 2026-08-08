@@ -1,5 +1,42 @@
 # claude-code-features — Claude Code の機能
 
+## auto mode が Pro/Max/Team の既定に(2026-08-14〜)。分類器は git status・prompt injection・データ機微度で判断する(2026-08-09)
+
+```yaml
+added_on: 2026-08-09
+status: 見送り
+status_detail: |-
+  `claude/settings.json` は既に `permissions.defaultMode: "auto"` を設定済みで、今回の既定化はこの選択を後追いするだけであり変更不要。`claude/rules/ai-agent-security.md`「2. エージェント実行CIにwrite資格情報を持たせない」の「`bypassPermissions` / auto承認モード」への言及は GitHub Actions 上の untrusted 入力を処理するエージェント実行に関する記述で、ローカルのインタラクティブセッションにおける auto mode 既定化とはスコープが異なり矛盾しない
+source: |-
+  [Auto mode is now the default in Claude Code for Pro, Max, and Team plans](https://claude.com/blog/auto-mode-default-in-claude-code)(2026-08-07)
+unverified_note: |-
+  claude.com 本文はプロキシ 403 のため未取得。以下は WebSearch のスニペット経由の情報で、一次ソースへの直接アクセスでは確認していない
+```
+
+- 2026-08-14 から Pro/Max/Team プランの新規セッションで auto mode が既定になる。Enterprise/API/Bedrock/Google Cloud/Microsoft Foundry は当面 opt-in のまま
+- 分類器はツール呼び出しごとに動作し、破壊的行為の可能性・リスクの高い操作前の git status 確認・prompt injection の兆候・データ機微度のルールを検査する。データ持ち出しなどは「分類器が原則承認しない」カテゴリとされる
+- 分類器がブロックした場合、Claude は安全な代替手段を探すか、ユーザーに直接許可を求める
+- 既定を自分で設定済み(pin 済み)のユーザーは変更されない。未設定のユーザーは一度だけ切り替えの確認を求められることがある
+- CLI では Shift+Tab、デスクトップではドロップダウンでモードを切り替えられる。管理者は managed settings で無効化や既定の固定ができる
+
+## v2.1.224〜226: サンドボックス deny の末尾スラッシュ抜け穴を修正、subagent 200 体上限を撤廃(2026-08-09)
+
+```yaml
+added_on: 2026-08-09
+status: 見送り
+status_detail: |-
+  sandbox filesystem deny の末尾スラッシュ抜け穴は既に修正済みの製品側バグで、`claude/rules/ai-agent-security.md`「5. 権限設定の限界を理解する」は末尾スラッシュの迂回手口を前提にした記述を持たない(アンカーを filesystem root にする話のみ)ため訂正不要。200-subagent 上限の撤廃・`self-hosted-runner` はいずれも本リポジトリの rules/skills/agents が参照・依存していない機能で反映先がない
+source: |-
+  [claude-code CHANGELOG.md](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md)(取得日 2026-08-09、v2.1.224〜v2.1.226)
+```
+
+- v2.1.224: sandbox filesystem deny のエントリが末尾スラッシュ付きだと迂回できてしまうバグを修正
+- v2.1.224: 1 セッションあたりの subagent 起動上限 200 体を撤廃
+- v2.1.224: `claude self-hosted-runner` で Team/Enterprise 向けの self-hosted 環境を追加(claude.com/blog/run-claude-code-sessions-on-your-own-compute で告知)
+- v2.1.224: MCP tool がターン途中で接続したとき、通知なしに繰延されていたバグを修正
+- v2.1.225: gateway の spend-limit を usage warning に反映、`claude agents` に workspace trust プロンプトを追加
+- v2.1.226: バグ修正と信頼性改善(個別の変更点の記載なし)
+
 ## v2.1.221〜223: worktree 隔離の穴と背景タスクの hook バイパスを修正(2026-08-06)
 
 ```yaml
