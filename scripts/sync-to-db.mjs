@@ -1,6 +1,6 @@
 // knowledge/ と帳簿を Supabase へ同期する。git が SSOT で、DB はその投影。
 //
-//   node --env-file-if-exists=.env scripts/sync-to-db.mjs [--dry-run]
+//   bun scripts/sync-to-db.mjs [--dry-run]   (パーサが Bun.YAML を使うので node では動かない)
 //
 // 差分だけ埋め込む: DB にある embed_input と比べて変わったチャンクだけ voyage に投げる。
 // 初回は全件、以降は週次で数件になる。
@@ -21,8 +21,11 @@ const Env = z.object({
   SUPABASE_SECRET_KEY: z.string().min(20),
   VOYAGE_API_KEY: z.string().min(20),
 })
+// --dry-run では要求しない。DB と voyage に触らないのに資格情報を必須にすると、
+// secrets を渡さない検証ステップが起動直後に落ち、パースにも zod 検証にも到達しないまま
+// continue-on-error で緑になる(実測: sync.yml の「パースと検証」が毎回これで空振りしていた)。
 const envParsed = Env.safeParse(process.env)
-if (!envParsed.success) {
+if (!DRY && !envParsed.success) {
   console.error('環境変数が足りません:')
   for (const i of envParsed.error.issues) console.error(`  ${i.path.join('.')}: ${i.message}`)
   console.error('\n.env.example を参照して .env を作るか、CI では secrets を設定すること。')
@@ -30,9 +33,12 @@ if (!envParsed.success) {
 }
 const env = envParsed.data
 
-const db = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
-  auth: { persistSession: false },
-})
+// --dry-run は下の DRY ブロックで終了するので、db と voyage の呼び出しには到達しない。
+const db = DRY
+  ? null
+  : createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+      auth: { persistSession: false },
+    })
 
 // --- voyage -----------------------------------------------------------------
 const EMBED_MODEL = 'voyage-4-large'
