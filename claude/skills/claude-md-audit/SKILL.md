@@ -42,10 +42,13 @@ context: fork
 
 - `$ARGUMENTS`がパス → そのファイルだけを監査
 - `--all` → 全CLAUDE.md配置場所をスキャン:
-  - `./CLAUDE.md`, `./.claude/CLAUDE.md`, **`./CLAUDE.local.md`**
-  - gitルートまでの親ディレクトリ（各階層で上の3種）
+  - `./CLAUDE.md`, `./.claude/CLAUDE.md`, **`./CLAUDE.local.md`**, `./claude/CLAUDE.md`
+  - gitルートまでの親ディレクトリ（各階層で上の4種）
   - `~/.claude/CLAUDE.md`
-- 引数なし → `./CLAUDE.md`
+- 引数なし → `./CLAUDE.md`と`./claude/CLAUDE.md`のうち存在する方
+
+※ `claude/`（ドットなし）も見るのは、設定の実体を`claude/`に置いて`~/.claude/`からsymlinkする
+構成があるため。片側だけだと、呼び出し元が明示パスを渡し損ねた実行が黙って0件で終わる。
 
 **`CLAUDE.local.md`を外さない。**起動時に全文ロードされる対象で、読み込み順では
 同じディレクトリの`CLAUDE.md`の**後**に来る。gitignoreされる性質上、環境固有の

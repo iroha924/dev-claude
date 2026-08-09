@@ -63,6 +63,7 @@ context: fork
   - `~/.claude/settings.json`（ユーザー）
   - `.claude/settings.json`（プロジェクト共有）
   - `.claude/settings.local.json`（プロジェクトローカル）
+  - `claude/settings.json`（実体を`claude/`に置いて`~/.claude/`からsymlinkする構成の側）
 
 **どのファイルにどのルールが書かれていたかを保持する。**`/`付きのパスルールは解決先が
 設定ソースごとに違うので（PS2b）、由来を失うと指摘の内容が変わる。

@@ -32,7 +32,7 @@ description: 週次ディープ監査。rules/skills/agents/CLAUDE.md全体をkn
 
 ### 1. 構造監査(既存スキルの活用)
 
-以下の監査スキルを実行し、指摘を収集する。**`--all`や無引数の既定スキャンに頼らず、明示パスを渡すこと** — `rules-audit`・`permissions-audit`・`hooks-audit`の既定/`--all`スキャン先は`.claude/` `~/.claude/`で、この実行環境(GitHub Actions、`install.sh`未実行)には存在しないパスであり、`--all`のまま呼ぶと0件ヒットで「問題なし」と静かに空振りする(2026-08-06の週次監査で発見):
+以下の監査スキルを実行し、指摘を収集する。**明示パスを渡すこと** — 対象が確定するうえ、`skill-audit claude/scheduled-tasks/`のように既定スキャンに含まれない対象もある:
 
 - `rules-audit claude/rules/`
 - `claude-md-audit claude/CLAUDE.md`(~/.claude/CLAUDE.md相当)
@@ -43,6 +43,8 @@ description: 週次ディープ監査。rules/skills/agents/CLAUDE.md全体をkn
 - `hooks-audit claude/settings.json`(`hooks`セクションのみが対象。`claude/hooks/`配下の本体スクリプトはhooks-auditのスコープ外なので、別途Readで直接レビューする。フック廃止時代にこの一覧から外れており、2026-08-05に`SessionStart`を1つ置いた後も戻っていなかった。フックは1つでも設定を誤ると静かに失敗するので外さない)
 
 スキルが直接呼べない環境なら、各SKILL.mdを読んでチェックリストを自分で適用する。
+
+**対象0件が返ってきたら、同じ明示パスで1回だけ呼び直す。それでも0件なら「空振り」としてスコアカードの`note`と手順7の通知に記録し、次のスキルへ進む。原因の切り分けに入らないこと。** 渡した引数が無視されて既定スキャンに落ちることがあり(2026-08-09の実行で6種中2種が該当。引数自体は届いていることを検証済みで、無視するかはモデル側の判断)、このとき原因を追って再実行を重ねると**ジョブのtimeoutに達して監査の成果が丸ごと失われる**(同実行で50分を使い切り、PRもスコアカードも残らなかった)。各監査スキルの既定スキャン先には`claude/`も入れてあるので、この構成での0件は「対象が無い」ではなく「呼び出しが空振りした」を意味する。1本の空振りより、残り5本の結果を残す方が価値が高い。
 
 GitHub Actionsでの実行に必要な条件は2つあり、どちらも`.github/actions/run-routine/action.yml`にある: `claude/skills/`を`.claude/skills/`へ写していること（写さないと`/name`で解決できない）と、`claude_args`の`--allowedTools`に`Skill`が入っていること（無いと呼び出しが毎回失敗する）。**両方が現在入っている。**
 

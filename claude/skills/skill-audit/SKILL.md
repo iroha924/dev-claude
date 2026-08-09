@@ -52,8 +52,11 @@ context: fork
 `$ARGUMENTS`を解析:
 - `SKILL.md`直下を指すパス、またはその1つ上のディレクトリ(`<dir>/SKILL.md`が存在する) → そのスキル1つだけをレビュー
 - `SKILL.md`を持たないディレクトリ(1階層下に複数の`*/SKILL.md`がある) → そのディレクトリ配下の全スキルをスキャン(`<dir>/*/SKILL.md`)。`.claude/skills/`以外の任意のディレクトリでも同じ扱いにする(例: `skill-audit claude/skills/`、`skill-audit claude/scheduled-tasks/`)
-- `--all` → スキャン: `.claude/skills/*/SKILL.md`, `~/.claude/skills/*/SKILL.md`
-- 引数なし → カレントプロジェクトの`.claude/skills/`
+- `--all` → スキャン: `.claude/skills/*/SKILL.md`, `claude/skills/*/SKILL.md`, `~/.claude/skills/*/SKILL.md`
+- 引数なし → カレントプロジェクトの`.claude/skills/`と`claude/skills/`のうち存在する方
+
+※ `claude/`(ドットなし)も見るのは、設定の実体を`claude/`に置いて`~/.claude/`からsymlinkする
+構成があるため。片側だけだと、呼び出し元が明示パスを渡し損ねた実行が黙って0件で終わる。
 
 ## フェーズ2: 各スキルの評価
 

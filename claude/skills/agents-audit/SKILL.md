@@ -41,8 +41,11 @@ context: fork
 **まず`$ARGUMENTS`を解析する。**空でなければそれが対象パスであり、既定スキャンは行わない。
 
 - `$ARGUMENTS`がパス → そのファイル/ディレクトリだけを監査
-- `--all` → スキャン: `.claude/agents/`, `~/.claude/agents/`
-- 引数なし → `.claude/agents/`
+- `--all` → スキャン: `.claude/agents/`, `claude/agents/`, `~/.claude/agents/`
+- 引数なし → `.claude/agents/`と`claude/agents/`のうち存在する方
+
+※ `claude/`（ドットなし）も見るのは、設定の実体を`claude/`に置いて`~/.claude/`からsymlinkする
+構成があるため。片側だけだと、呼び出し元が明示パスを渡し損ねた実行が黙って0件で終わる。
 
 **0件だったら「問題なし」と結論しない。** 実行環境にそのパスが無いだけの可能性がある。
 実測（2026-08-06の週次監査）: `claude-docs-deep-audit`がGitHub Actionsから`--all`で呼び、

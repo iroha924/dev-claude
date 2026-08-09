@@ -45,8 +45,11 @@ context: fork
 **まず`$ARGUMENTS`を解析する。**空でなければそれが対象パスであり、既定スキャンは行わない。
 
 - `$ARGUMENTS`がパス → そのファイル/ディレクトリだけを監査
-- `--all` → スキャン: `.claude/rules/`, `~/.claude/rules/`
-- 引数なし → `.claude/rules/`
+- `--all` → スキャン: `.claude/rules/`, `claude/rules/`, `~/.claude/rules/`
+- 引数なし → `.claude/rules/`と`claude/rules/`のうち存在する方
+
+※ `claude/`（ドットなし）も見るのは、設定の実体を`claude/`に置いて`~/.claude/`からsymlinkする
+構成があるため。片側だけだと、呼び出し元が明示パスを渡し損ねた実行が黙って0件で終わる。
 
 重複チェック用に`./CLAUDE.md`も読み込む。
 
