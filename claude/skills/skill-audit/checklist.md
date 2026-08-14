@@ -107,11 +107,11 @@ description: I can help you process Excel files.
 | `user-invocable` | `false`で`/`メニューから隠す。Skillツール経由の呼び出しは止まらない |
 | `allowed-tools` | 起動ターン中だけ承認を省く事前承認。次のユーザーメッセージで解除 |
 | `disallowed-tools` | スキル有効中に使用プールから除外するツール。次のユーザーメッセージで解除 |
-| `model` | スキル有効中のモデル。`/model`と同じ値、または`inherit`。**有効範囲は現ターンの残りだけ**でsettingsには保存されず、次のプロンプトでセッションのモデルに戻る。組織の`availableModels` allowlistで除外されている値は無視され、セッションのモデルが維持される |
+| `model` | スキル有効中のモデル。`/model`と同じ値、または`inherit`。**有効範囲は現ターンの残りだけ**でsettingsには保存されず、次のプロンプトでセッションのモデルに戻る。組織の`availableModels` allowlistで除外されている値は無視され、セッションのモデルが維持される。**`context: fork`のときは代わりにfork先サブエージェントのモデルを設定する**（除外値の扱いはsubagentのモデル上書きと同じ規則に従う） |
 | `effort` | スキル有効中のeffort (`low`/`medium`/`high`/`xhigh`/`max`)。既定はセッション継承。機械的な処理を安く回せる |
 | `context` | `fork`で独立したサブエージェント文脈として実行 |
 | `agent` | `context: fork`時のサブエージェント種別。省略時は`general-purpose` |
-| `background` | `context: fork`時のみ有効。`false`で起動ターン内に結果を待つ（既定`true` = バックグラウンド） |
+| `background` | `context: fork`時のみ有効。`false`で起動ターン内に結果を待つ（既定`true` = バックグラウンド）。**v2.1.218以降が必要**で、それ以前はforkが常に起動ターンをブロックしていた |
 | `hooks` | このスキルのライフサイクルに限定したフック |
 | `paths` | globに一致するファイルを扱っているときだけ自動ロード。rulesの`paths`と同形式 |
 | `shell` | `` !`command` ``に使うシェル。`bash`（既定）か`powershell` |
@@ -164,8 +164,9 @@ Unexpected key(s) in SKILL.md frontmatter: argument-hint. Allowed properties are
 - `disable-model-invocation: true`と`paths`は、スケジュールされたルーティンや他スキルが呼び出す構成では使えない。空振りしてもエラーにならず静かに指摘ゼロになる
 - **スキルの探索場所は実行環境で違う。** Cowork sessionとcloud session（Routinesを含む）は**`~/.claude/skills/`を読まない**。読むのは次の2つ: (a) **claude.aiアカウントで有効化したスキル**（対話・スケジュール問わずセッション開始時に同期）、(b) **cloud sessionのみ追加で**、クローンしたリポジトリの`.claude/skills/`。ユーザーレベルにしか置いていないスキルはcloud routineからnot foundになる（各実行が新しいリモートセッションとして始まるため）。Desktop scheduled taskはローカル実行なので通常どおり読む。`~/.claude/skills/*`をリポジトリへのsymlinkで運用していて`.claude/skills/`が無い構成は、cloud routineに載せ替えた瞬間に呼び出しが全滅する
   - 回避策は2つ: **claude.aiアカウントで有効化する**（ただし上の「配布経路で使えるフィールド」の6フィールド制約に当たる）、または **cloud sessionなら**リポジトリの`.claude/skills/`にコミットするか、リポジトリの`.claude/settings.json`が宣言するプラグインに載せる。**ユーザー設定でだけ有効にしたプラグインは転送されない**
+- **ネストした`.claude/skills/`は起動時にロードされない。**作業ディレクトリ配下のサブディレクトリにあるスキルは、Claudeがそのディレクトリ内のファイルを読むか編集した時点で初めて使えるようになる。それまでは補完に出ず、名前でも呼べない。名前が他のスキルと衝突する場合は**ディレクトリ修飾名**になる（`apps/web/.claude/skills/deploy` → `/apps/web:deploy`）。修飾なしで呼ぶとプロジェクトルート側がロードされ、ディレクトリ修飾版の一覧が内容に追記される
 - 背景forkの編集はセッションのチェックポイント外で起きるので`/rewind`で戻せない
-- `context: fork`のとき、スキル側の **`effort`はfork先に伝播する**（2026-08-01に実測）。同一プロンプトのforkを`effort: low`と未指定（セッション`xhigh`）で各2回走らせた結果、low側は35,259 / 35,228トークンでツール呼び出し1回に固定、未指定側は43,834 / 43,342トークンでツール呼び出し3回と6回。群内のばらつき0.09% に対して群間差23%。`model`の伝播は未検証
+- `context: fork`のとき、スキル側の **`effort`はfork先に伝播する**（2026-08-01に実測）。同一プロンプトのforkを`effort: low`と未指定（セッション`xhigh`）で各2回走らせた結果、low側は35,259 / 35,228トークンでツール呼び出し1回に固定、未指定側は43,834 / 43,342トークンでツール呼び出し3回と6回。群内のばらつき0.09% に対して群間差23%。**`model`もfork先へ伝播する** — ただしこちらは実測ではなく公式が明記した仕様で、fork時は「スキル有効中のモデル」ではなく「fork先サブエージェントのモデル」を設定する。したがって`model`をforkに効かせる設計は正当であり、「未検証の仮定」として指摘しない
 
 ## フロントマターセキュリティ
 
@@ -214,7 +215,7 @@ Unexpected key(s) in SKILL.md frontmatter: argument-hint. Allowed properties are
 - `SLASH_COMMAND_TOOL_CHAR_BUDGET`環境変数で固定文字数に上書き可能
 - 予算超過時は、**呼び出し頻度の低いスキルからdescriptionが落とされる**（名前は常に残る）
 - `/doctor`でlistingのコンテキストコストと寄与の大きいスキルが分かる。`/context`のSkills行は予算適用後のサイズ
-- 予算を空けるには`skillOverrides`で低優先度のスキルを`"name-only"`にする
+- 予算を空けるには`skillOverrides`で低優先度のスキルを`"name-only"`にする。値は4種で、`"on"`（既定。`skillOverrides`に無いスキルもこれ扱い） / `"name-only"`（名前だけ残しdescriptionを落とす） / `"user-invocable-only"`（`/`メニューから隠すが名前指定では呼べる。メニュー上の表示は`user-only`） / `"off"`（完全に無効化。v2.1.199以降はRemote ControlとAgent SDKへ広告されるコマンド一覧からも消える）
 - `disable-model-invocation: true` = 予算コスト0（リストから除外）
 
 ## 文字列置換
@@ -222,8 +223,9 @@ Unexpected key(s) in SKILL.md frontmatter: argument-hint. Allowed properties are
 - `$ARGUMENTS`, `$ARGUMENTS[N]`, `$N`, `$name`（`arguments`で宣言した名前）
 - **`$ARGUMENTS`が本文に無くても引数は失われない。**Claude Codeがスキル内容の末尾に`ARGUMENTS: <value>`を追記する。したがって「`argument-hint`を宣言しているのに本文が`$ARGUMENTS`を消費していない」は**破綻ではない** — 指摘するならLOW（追記位置が本文末尾なので、引数を使う手順から遠いと結び付きが弱い）
 - `${CLAUDE_SESSION_ID}`, `${CLAUDE_EFFORT}`, `${CLAUDE_SKILL_DIR}`, `${CLAUDE_PROJECT_DIR}`
+- `${CLAUDE_PLUGIN_ROOT}`（プラグインのインストール先）と`${CLAUDE_PLUGIN_DATA}`（更新をまたいで残る永続データ領域）は**プラグインスキルでのみ置換される**。プラグインでないスキルで使っても展開されないので、リテラルのまま残ることになる
 - `` !`command` ``で動的コンテキスト注入（Claudeが見る前に実行され、出力がplaceholderを置き換える）
-- `${CLAUDE_SKILL_DIR}` / `${CLAUDE_PROJECT_DIR}`が展開されるのは **SKILL.md本文と`allowed-tools`のBashルールのみ**。referenceファイル内では展開されない
+- `${CLAUDE_SKILL_DIR}` / `${CLAUDE_PROJECT_DIR}`が展開されるのは **SKILL.md本文と`allowed-tools`のBashルールのみ**。referenceファイル内では展開されない。プラグインスキルの`${CLAUDE_PLUGIN_ROOT}` / `${CLAUDE_PLUGIN_DATA}`も同じ2箇所。**両方に同じ変数を使うと、同梱スクリプトを承認プロンプトなしで実行できる**
 
 ## スキル内容のライフサイクル
 
