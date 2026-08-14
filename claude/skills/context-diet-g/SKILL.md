@@ -1,5 +1,5 @@
 ---
-name: context-diet
+name: context-diet-g
 description: >
   .claude/rules/ と CLAUDE.md が毎ターン食っているコンテキストを実測し、削減する。
   何がいつロードされるかを frontmatter から計測し、壊れた paths・どこでも発火しない
@@ -16,7 +16,7 @@ argument-hint: "[rules-dir] [--measure-only]"
 allowed-tools: Read, Glob, Grep, Edit, Write, WebFetch, Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/*), Bash(grep *), Bash(git *)
 ---
 
-# /context-diet — ロード量の実測と削減
+# /context-diet-g — ロード量の実測と削減
 
 **目的は行数を減らすことではない。** 任意の 1 タスクで同時に有効になるルールの数 N を下げる。指示数が増えると全指示の同時遵守が大きく落ちるという実証（[references/evidence.md](references/evidence.md) §1）に接続する指標がこれだけで、トークン数はその理論と接続しない。
 
@@ -108,7 +108,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/verify.py --base <変更前の ref>
 ## フェーズ6: 報告
 
 ```
-## context-diet: <rules_dir>
+## context-diet-g: <rules_dir>
 
 **ルール数: {N}** | **常時ロード: {N} ファイル / {N} tok** | **変更: {N} ファイル**
 
