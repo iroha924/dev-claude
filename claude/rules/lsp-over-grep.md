@@ -3,14 +3,7 @@
 `LSP`ツールが使えるファイル（設定済みの言語サーバーがある拡張子）では、**シンボルに関する問いは
 grepより先にLSPを試す**。`LSP`はdeferredツールなので、意識しないと存在ごと忘れる。
 
-**呼ぶ前にロードが要る。** 下表を見て「LSPを使う」と決めた時点で、まずこれを叩く:
-
-```
-ToolSearch({query: "select:LSP", max_results: 3})
-```
-
-これを省くと`LSP`は名前しか見えておらず、呼んでも`InputValidationError`になる。
-「忘れる」の実体はこの1手であり、ロードさえすれば以降はそのセッション中ずっと呼べる。
+呼ぶ前に`ToolSearch({query: "select:LSP"})`が要る（SessionStart hookが毎回注入している）。
 
 | 問い | 使うもの |
 |---|---|
@@ -59,24 +52,13 @@ grepが劣るのは**同名の別物を拾い、別名や再エクスポート�
 
 ## 背景で走るsubagentはLSPを持てない
 
-**調査をsubagentへ渡した時点でgrepへ落ちる。** 公式のsub-agentsドキュメントが挙げる、
-背景subagentが保持するbuilt-inツールの一覧に`LSP`は無い。
+委譲した時点でgrepへ落ちること自体はhookが毎回注入している。ここで押さえるのは配線の話:
 
-> a background subagent keeps every MCP tool but only these built-in tools: `Read`, `Grep`,
-> `Glob`, `Bash`, `PowerShell`, `Edit`, `Write`, `NotebookEdit`, `WebFetch`, `WebSearch`,
-> `TodoWrite`, `Skill`, `ToolSearch`, ... Claude Code removes every other built-in tool from a
-> background subagent, **whether inherited or listed in the `tools` field**
-
-**`tools`へ書いても取り除かれ、エラーも出ない**（`tools`が空集合へ解決しない限り）。
-エージェント定義へ`LSP`を足すと、**書いたのに効かない**状態になる。`Skill`を書き忘れると
-スキルを呼べないのとは向きが逆で、書いても効かない側なので気付けない。
-
-- **シンボルの調査を委譲しない。** 自分でLSPを引く
-- 委譲してよいのは、ファイル横断のgrepと読み込みで足りる調査
-- `.claude/agents/*.md`の`tools`へ`LSP`を足さない
-
-`investigate-before-asking.md`は「必要ならサブエージェントに調査を委譲してでも調べ切る」と
-書いているが、**シンボルの調査はその例外**である。委譲すると精度が下がる。
+- `.claude/agents/*.md`の`tools`へ`LSP`を足さない。**書いても取り除かれ、エラーも出ない**
+  （公式sub-agentsドキュメントのbuilt-in許可リストに`LSP`が無く、`tools`へ書いた分も外される）。
+  `Skill`を書き忘れるとスキルを呼べないのとは向きが逆で、書いた側は効いているつもりになる
+- `investigate-before-asking.md`の「必要ならサブエージェントへ委譲してでも調べ切る」に対する
+  **例外がここ**。シンボルの調査だけは自分で引く
 
 ## サーバーが無いと分かったとき
 
