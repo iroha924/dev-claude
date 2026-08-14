@@ -117,7 +117,15 @@
           }
         ]
       }
-    ]
+    ],
+    "InstructionsLoaded": [{ "hooks": [{ "type": "command", "command": "sh ~/.claude/hooks/claude-watch.sh", "async": true }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "sh ~/.claude/hooks/claude-watch.sh", "async": true }] }],
+    "PreToolUse": [{ "hooks": [{ "type": "command", "command": "sh ~/.claude/hooks/claude-watch.sh", "async": true }] }],
+    "PostToolUseFailure": [{ "hooks": [{ "type": "command", "command": "sh ~/.claude/hooks/claude-watch.sh", "async": true }] }],
+    "PermissionDenied": [{ "hooks": [{ "type": "command", "command": "sh ~/.claude/hooks/claude-watch.sh", "async": true }] }],
+    "SubagentStart": [{ "hooks": [{ "type": "command", "command": "sh ~/.claude/hooks/claude-watch.sh", "async": true }] }],
+    "SubagentStop": [{ "hooks": [{ "type": "command", "command": "sh ~/.claude/hooks/claude-watch.sh", "async": true }] }],
+    "PostCompact": [{ "hooks": [{ "type": "command", "command": "sh ~/.claude/hooks/claude-watch.sh", "async": true }] }]
   },
   "statusLine": {
     "type": "command",
