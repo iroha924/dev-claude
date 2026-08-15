@@ -785,9 +785,81 @@
           "note": "公開日未確認。ベースライン取りこぼし。インフラ提携の発表"
         }
       ]
+    },
+    {
+      "date": "2026-08-16",
+      "items": [
+        {
+          "title": "Claude Code v2.1.227〜233: クロスセッションメッセージング(SendMessage)追加、GitLab統合、subagent forkが既定化、Todo/Task系ツールが既定でツールプールから消え環境変数でオプトインする仕様に",
+          "url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
+          "source": "claude-code-releases",
+          "triage": "A",
+          "note": "knowledge/claude-code-features.md に集約エントリを追加(見送り)。Todo/Task系ツールの既定無効化についてはルール反映を検討し敵対的セルフレビューにかけたが棄却(下記 proposals 参照)。他の変更(GitLab対応・subagent fork既定化・各種sandbox/permissionバグ修正)は本リポジトリの参照・依存先なし"
+        },
+        {
+          "title": "Compliance API がローカルセッション(Cowork/Claude Code)のtranscriptを返すように(Enterprise beta)、anthropic-workspace-idレスポンスヘッダー追加",
+          "url": "https://platform.claude.com/docs/en/release-notes/overview",
+          "source": "platform-release-notes",
+          "triage": "B",
+          "note": "2026-08-11 付。Enterprise限定のコンプライアンス機能とAPIレスポンスヘッダーで、本リポジトリの用途と無関係"
+        },
+        {
+          "title": "Claude Sonnet 5の導入価格($2/$10 per MTok)が正式価格に(2026-09-01予定だった値上げは撤回)",
+          "url": "https://platform.claude.com/docs/en/release-notes/overview",
+          "source": "platform-release-notes",
+          "triage": "B",
+          "note": "2026-08-10 付。モデル非依存方針のため本リポジトリのrules/skills/agentsへの影響なし"
+        },
+        {
+          "title": "Expanding Project Glasswing(Claude Mythosを使った脆弱性発見プログラムを150組織・15か国超へ拡大)",
+          "url": "https://www.anthropic.com/news/expanding-project-glasswing",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-06-02頃(二次情報)。ベースライン取りこぼし。サイバーセキュリティ業界向けプログラムで開発プラクティスに接点なし"
+        },
+        {
+          "title": "Agents for financial services(金融業務向けエージェントテンプレート10種、Claude Cowork/Code/Managed Agentsで提供)",
+          "url": "https://www.anthropic.com/news/finance-agents",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-05-05付。ベースライン取りこぼし。業種特化の製品テンプレートで開発プラクティスに接点なし"
+        },
+        {
+          "title": "Anthropicがデータ生成AIスタートアップDecart AIを約$60億で買収交渉中(未確定)",
+          "url": "",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-08-13頃、Bloomberg/Reuters等の報道。交渉中で合意未成立、anthropic.com/news上に対応する公式記事なし。titlesに未確認記録のみ"
+        },
+        {
+          "title": "Introducing dynamic workflows(Claude CodeのDynamic WorkflowsがGA。CLI/Desktop/VS Code拡張でPro/Max/Team/Enterprise向け)",
+          "url": "https://claude.com/blog/introducing-dynamic-workflows-in-claude-code",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "2026-06頃(二次情報)。ベースライン取りこぼし。2026-07-28に処理済みのfield guide記事(a-harness-for-every-task-dynamic-workflows-in-claude-code、knowledge/agent-design.mdへA反映済み)とは別URLのGA告知だが内容は重複しており追加の知見なし。同時にa-harness-for-every-task-...のURLもseen.urlsへ追記して2026-07-28時点の記帳漏れを補正した"
+        },
+        {
+          "title": "The founder's playbook: Building an AI-native startup",
+          "url": "https://claude.com/blog/the-founders-playbook",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "2026-05-14付。ベースライン取りこぼし。スタートアップ経営論で開発プラクティスに接点なし"
+        }
+      ]
     }
   ],
   "proposals": [
+    {
+      "date": "2026-08-16",
+      "title": "週次ウォッチ 2026-08-16: Todo/Task系ツール既定無効化(CHANGELOG v2.1.233)を根拠に、背景実行ツール一覧3ファイルへ注記を追加する",
+      "status": "rejected",
+      "branch": "",
+      "pr_url": "",
+      "attempts": 0,
+      "source_url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
+      "reason": "敵対的セルフレビューで棄却。ブランチもPRも作っていない。claude-code CHANGELOG v2.1.233の『Todo/task-tracking tools (TaskCreate/Get/Update/List, TodoWrite) are no longer available on Opus 4.8, Sonnet 5, Fable 5, Mythos 5, and newer models; set CLAUDE_CODE_ENABLE_TODO_TOOLS=1 to bring them back』(raw CHANGELOG.mdをcurlで直接確認した一次ソース)を根拠に、claude/skills/agents-audit/references/checklist.md・claude/skills/docs-author/references/agents.md・claude/skills/docs-author/assets/agent-skeleton.mdの3ファイルが持つ『サブエージェントが背景実行で使えるツール一覧』へ、TodoWriteが既定でプールに存在しない場合がある旨の注記を追加する案を検討した。敵対的レビューで次の3点を指摘され棄却: (1) 提案文は『モデル名を書かず、CLIバージョンと環境変数名だけ書く』としたが、CHANGELOG原文はモデル群に紐づく条件付き挙動そのものであり、この書き換えはclaude-docs-watch/SKILL.md手順6ゲート2『モデル非依存の維持』(翻訳できないならナレッジ止まりが正解)が禁じる実体を字面だけ回避する迂回だった、(2) 提案は『背景実行フィルタでも同様に効く』と含意していたが、CHANGELOGはサブエージェントの背景実行フィルタとの相互作用に一言も触れておらず一次ソースを超えた外挿だった、(3) 対象3ファイルが既に持つT7(列挙したツールが空集合に解決されると起動失敗を検知するチェック)が最悪ケースを機構的に検知しており、注記追加による実害削減は限定的だった。CHANGELOG自体の事実はknowledge/claude-code-features.mdのv2.1.227〜233集約エントリに記録済み(見送り)",
+      "findings": []
+    },
     {
       "date": "2026-07-30",
       "title": "dashboard.md セクション 5 に knowledge/ の適用状況 3 値集計とヘッダーのリポジトリリンクを描画先として追記する",

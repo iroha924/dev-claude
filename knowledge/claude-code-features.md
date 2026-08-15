@@ -1,5 +1,23 @@
 # claude-code-features — Claude Code の機能
 
+## v2.1.227〜233: SendMessage によるクロスセッションメッセージング、GitLab 統合、subagent fork 既定化、Todo/Task 系ツールの既定無効化(2026-08-16)
+
+```yaml
+added_on: 2026-08-16
+status: 見送り
+status_detail: |-
+  Todo/Task 系ツールの既定無効化(v2.1.233)について、`claude/skills/agents-audit/references/checklist.md`・`claude/skills/docs-author/references/agents.md`・`claude/skills/docs-author/assets/agent-skeleton.md` の「背景実行で残るツール一覧」への注記追加を検討し、敵対的セルフレビューにかけたが棄却した(詳細は history.json の 2026-08-16 付 proposals を参照)。理由は主に、CHANGELOG 原文がモデル群(Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 等)に紐づく条件付き挙動そのものであり、モデル名を避けてバージョン番号と環境変数名だけで書き換える案は `claude-docs-watch/SKILL.md` 手順6ゲート2「モデル非依存の維持」が禁じる実体を字面だけ回避する迂回になっていたこと。他の変更(`SendMessage` クロスセッションメッセージング・GitLab 統合・subagent fork 既定化・各種 sandbox/permission バグ修正)はいずれも本リポジトリの rules/skills/agents が参照・依存していない機能で反映先がない
+source: |-
+  [claude-code CHANGELOG.md](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md)(取得日 2026-08-16、v2.1.227〜v2.1.233。WebFetch の要約に不審な具体性があったため raw テキストを curl で直接確認した)
+```
+
+- v2.1.227: feature flag 評価のバグ修正、MCP OAuth 改善、sandbox の deny が作業ディレクトリを覆うとき Linux で起動失敗するバグを修正
+- v2.1.228: クロスセッションメッセージング(`SendMessage`)を追加。`@` でプロンプト内から他セッションを名指しできる。workspace trust プロンプトを追加。claude.ai 同期スキルがローカルコマンド/MCP プロンプトを覆い隠さないよう強化。`Agent` ツールを subagent が読んだ内容経由の間接 prompt injection に対して強化
+- v2.1.229: プラグインマーケットプレイスの `command` ソース対応、sandbox の IPv6 リテラルをブラケット化
+- v2.1.231: MCP OAuth 認証のリダイレクト URI 不一致を修正
+- v2.1.232: `subagent_type: "fork"` の subagent forking が既定で有効化(会話と prompt cache を継承)。GitLab トークン系のシークレット redaction と GitLab プラグインマーケットプレイス対応。PowerShell の `$PSDefaultParameterValues` 上書きバグ、Windows Git Bash の Cygwin シンボリックリンク経由の権限バイパス、ネストした git リポジトリが親から信頼を継承するバグ、Linux ファイルシステム sandbox の protected-path バイパスを修正
+- v2.1.233: GitLab MR URL 対応、Windows の NT パスプレフィックス(`\??\`)による UNC パス検証迂回(NTLM 資格情報漏洩ベクタ)を修正。**Todo/task-tracking 系ツール(`TaskCreate`/`Get`/`Update`/`List`、`TodoWrite`)が特定モデル群で既定でツールプールから消え、`CLAUDE_CODE_ENABLE_TODO_TOOLS=1` でオプトインする仕様に変更**
+
 ## auto mode が Pro/Max/Team の既定に(2026-08-14〜)。分類器は git status・prompt injection・データ機微度で判断する(2026-08-09)
 
 ```yaml
