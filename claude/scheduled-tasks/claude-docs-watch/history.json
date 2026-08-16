@@ -968,7 +968,7 @@
     {
       "date": "2026-08-16",
       "title": "週次ディープ監査 2026-08-16: ask の非対称・context7 の二重有効化・スキル 2 本の事実誤りを直す",
-      "status": "open",
+      "status": "merged",
       "branch": "claude/deep-audit-20260816",
       "pr_url": "https://github.com/iroha924/hir4ta-developer/pull/21",
       "attempts": 0,
@@ -981,6 +981,7 @@
         "[MEDIUM・採用] claude/hooks/claude-watch.sh の CLAUDE_WATCH_PORT が未検証のまま URL へ埋まる。@ を含む値で宛先が 127.0.0.1 の外へ移ることを curl -v で実測。到達経路は公式の「設定ファイルの env は信頼していないフォルダでも使われる」「--bare でも project の env は適用される」で確定。claude-watch 側 install.go:25 の同一雛形は未修正(申し送り)",
         "[MEDIUM・採用] claude/CLAUDE.md 44 行の KISS 例外リストが「絶対のルール」を落としており 17 行と相互に上位を主張",
         "[MEDIUM・採用] claude/CLAUDE.md 111 行の前に空行が無く CommonMark の lazy continuation で節の一般化が直前の箇条書きへ畳み込まれる",
+        "[HIGH・採用] /rewind が symlink を復元しない件を rules/claude-code-config.md へ追加。CLAUDE.md の表を書き換える案は claude/rules/ が相対パスで他プロジェクトから解決しないため棄却したが、指摘の核心は到達性(この事実が README にしかなく README は常時ロードされない)だったので、paths が設定ファイル全般に発火するルールへ置いた",
         "[棄却・事実誤認] .claude/rules/autonomous-loop.md の例示削除。kanade-stock/.claude/rules/autonomous-loop.md が実在し AGENTS.md:22,138 と issue-and-pr.md:101 が正本として参照。CLAUDE.md:26 は「プロジェクト側に一覧がある場合」の例示で、監査スキル 2 本が hir4ta-developer 内だけを検索して「存在しない」と報告したもの。一度実装して差し戻した",
         "[棄却・事実誤認] hooks-audit の hooks.json を settings.json へ訂正する案。hooks.json は公式のプラグインフック定義場所として実在し(checklist.md:260 にも表)、eval も evals/fixtures/broken-hooks.json を引数に渡す運用。一度実装して差し戻した",
         "[棄却・YAGNI] .env 派生 deny の .env.*.local / .envrc 追加。find ~/Projects の結果は .env.example 5 / .env 3 / .env.local 1 で対象 0 件。//**/.env.* へ畳む案も 5 リポジトリすべてに実在する .env.example を塞ぐため不採用。一度実装して差し戻した",
