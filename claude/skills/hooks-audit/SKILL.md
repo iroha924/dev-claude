@@ -11,7 +11,7 @@ description: >
 when_to_use: >
   「フック設定を見て」「フックが動かない」「hooksの設定が正しいか」と言われたとき。settings.jsonのhooksを編集した直後。
 argument-hint: "[hooks.json path]"
-allowed-tools: Read, Glob, Grep, Bash(jq *), WebFetch
+allowed-tools: Read, Glob, Grep, Bash(jq *), WebFetch(domain:code.claude.com)
 disallowed-tools: Edit, Write, NotebookEdit
 context: fork
 ---

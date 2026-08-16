@@ -22,6 +22,8 @@ format() {
   local label_color='\033[38;2;168;153;132m'  # gruvbox fg4 — 暖色系のニュートラルグレー
   local used
   used=$(printf '%.0f' "$pct")
+  # 負値だと添字が負になり、bash が配列を末尾から引いて色が壊れる
+  [ "$used" -lt 0 ] && used=0
 
   local idx=$((used / 5))
   [ "$idx" -gt 19 ] && idx=19

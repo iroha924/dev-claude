@@ -10,7 +10,7 @@ description: >
 when_to_use: >
   「rulesを見直して」「ルールが重複している」「pathsが効いていない」と言われたとき。.claude/rules/ にファイルを追加・分割した直後や、**rules/ に書いた**ルールをClaudeが守らないとき。CLAUDE.md本体の指示が守られない場合はこれではなく /claude-md-auditを使う。
 argument-hint: "[rules-dir or file] [--all]"
-allowed-tools: Read, Glob, Grep, WebFetch
+allowed-tools: Read, Glob, Grep, WebFetch(domain:code.claude.com)
 disallowed-tools: Edit, Write, NotebookEdit
 context: fork
 ---

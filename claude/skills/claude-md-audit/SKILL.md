@@ -11,7 +11,7 @@ description: >
 when_to_use: >
   「CLAUDE.mdを見直して」「メモリファイルが長すぎる」と言われたとき。CLAUDE.mdを編集した直後や、**CLAUDE.mdに書いた**指示が守られないとき。`.claude/rules/`配下のルールが効かない場合はこれではなく /rules-auditを使う。
 argument-hint: "[path] [--all]"
-allowed-tools: Read, Glob, Grep, WebFetch
+allowed-tools: Read, Glob, Grep, WebFetch(domain:code.claude.com)
 disallowed-tools: Edit, Write, NotebookEdit
 context: fork
 ---

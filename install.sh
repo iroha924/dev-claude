@@ -28,9 +28,9 @@ for name in CLAUDE.md settings.json statusline.sh agents hooks rules; do
   link "$SRC/$name" "$DST/$name"
 done
 
-# scheduled-tasks/ は張らない。Routine は cloud の git checkout から
-# claude/scheduled-tasks/<name>/SKILL.md をリポジトリ相対で読むので、
-# ローカルの ~/.claude 側は経路に入らない（Claude Code もここをスキルとして読まない）。
+# scheduled-tasks/ は張らない。週次ルーティンは GitHub Actions で走り、
+# .github/actions/run-routine/action.yml が SKILL.md を .claude/skills/ へ写すので、
+# ローカルの ~/.claude 側は経路に入らない。手元で流すときは SKILL.md を直接読ませる。
 
 # knowledge/ はリポジトリ直下（claude/ の外）。公式情報ウォッチが蓄積する
 # ベストプラクティス集を、どの PC のセッションからも参照できるようにする。
