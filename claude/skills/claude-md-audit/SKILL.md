@@ -185,7 +185,7 @@ CRITICALの主戦場を丸ごと素通りする。
 
 - **複数のCLAUDE.md**: `--all`で全階層を監査し、矛盾をチェック
 - **@import解決失敗**: パスは含むファイルからの相対（cwdではない）
-- **WebFetch失敗**: [references/checklist.md](references/checklist.md) 単体で評価し、レポートに「一次ソース未取得」と明記する
+- **WebFetch失敗**: このスキルに埋め込まれたルール（フェーズ2テーブル）で評価
 
 ## このskillを直したとき
 

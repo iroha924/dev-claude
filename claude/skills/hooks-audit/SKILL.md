@@ -10,7 +10,7 @@ description: >
   使わない。
 when_to_use: >
   「フック設定を見て」「フックが動かない」「hooksの設定が正しいか」と言われたとき。settings.jsonのhooksを編集した直後。
-argument-hint: "[settings.json path]"
+argument-hint: "[hooks.json path]"
 allowed-tools: Read, Glob, Grep, Bash(jq *), WebFetch
 disallowed-tools: Edit, Write, NotebookEdit
 context: fork
@@ -165,7 +165,7 @@ EV1にしか無い名前の両方を挙げる。この節が機能しないと�
 
 ## トラブルシューティング
 
-- **JSONパースエラー**: まず`jq . < settings.json`でJSON構文を検証
+- **JSONパースエラー**: まず`jq . < hooks.json`でJSON構文を検証
 - **イベント名が見つからない**: 大文字小文字を確認 — イベントはPascalCase
 - **WebFetch失敗**: 埋め込みイベントリスト（EV1）にフォールバックする。ただしEV1は**書いた時点のスナップショット**であって公式の現行仕様ではない。イベントは追加され続けるので、EV1に載っていない名前を **INVALIDと断定しない** — 「EV1に無いが一次ソース未確認」として報告し、判断をユーザーに委ねる。断定してよいのは公式ドキュメントを取得できたときだけ
 
