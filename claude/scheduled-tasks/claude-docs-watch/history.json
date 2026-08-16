@@ -995,7 +995,7 @@
     {
       "date": "2026-08-16",
       "title": "週次ディープ監査 2026-08-16(2回目): rg --pre による任意コマンド実行の穴を塞ぎ、監査スキルのシークレット取り扱いを定める",
-      "status": "open",
+      "status": "merged",
       "branch": "claude/deep-audit-20260816-2",
       "pr_url": "https://github.com/iroha924/hir4ta-developer/pull/22",
       "attempts": 0,
