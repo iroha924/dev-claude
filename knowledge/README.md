@@ -1,6 +1,6 @@
 # knowledge/ — Claude 開発プラクティスのナレッジベース
 
-`claude-docs-watch`(毎週日曜 8:00 JST)が公式ドキュメント・ブログから蓄積し、その 1 時間後の `claude-docs-deep-audit`(日曜 9:00 JST)が rules/skills/agents/CLAUDE.md への反映状況を検証する、生きたベストプラクティス集。要約の使い捨てを防ぎ、監査のチェックリストの元ネタになる。
+`claude-docs-watch`(毎週日曜 8:00 JST)が公式ドキュメント・ブログから蓄積し、その完了を待って `claude-docs-deep-audit` が rules/skills/agents/CLAUDE.md への反映状況を検証する、生きたベストプラクティス集。要約の使い捨てを防ぎ、監査のチェックリストの元ネタになる。
 
 ## ファイル構成
 
