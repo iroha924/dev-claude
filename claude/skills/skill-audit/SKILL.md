@@ -15,7 +15,7 @@ description: >
 when_to_use: >
   「スキルをレビューして」「SKILL.mdをチェック」「スキルが発火しない」と言われたとき。SKILL.mdを書いた直後、スキルを配布・公開する前。
 argument-hint: "[skill-path or --all] [--fix]"
-allowed-tools: Read, Glob, Grep, WebFetch
+allowed-tools: Read, Glob, Grep, WebFetch(domain:code.claude.com), WebFetch(domain:platform.claude.com)
 disallowed-tools: Edit, Write, NotebookEdit
 context: fork
 ---

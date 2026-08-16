@@ -11,7 +11,7 @@ description: >
 when_to_use: >
   「エージェント定義を見て」「サブエージェントがうまく呼ばれない」「agents/ をチェック」と言われたとき。.claude/agents/ 配下の .mdを追加・編集した直後。委譲が期待通りに起きないときの原因切り分け。
 argument-hint: "[agents-dir or file] [--all]"
-allowed-tools: Read, Glob, Grep, WebFetch
+allowed-tools: Read, Glob, Grep, WebFetch(domain:code.claude.com)
 disallowed-tools: Edit, Write, NotebookEdit
 context: fork
 ---
