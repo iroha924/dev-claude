@@ -101,9 +101,13 @@
       "Edit(~/.claude/statusline.sh)",
       "Edit(~/.claude/skills/**)",
       "Edit(~/.claude/agents/**)",
+      "Edit(~/.claude/rules/**)",
+      "Edit(~/.claude/CLAUDE.md)",
       "Edit(//**/hir4ta-developer/claude/statusline.sh)",
       "Edit(//**/hir4ta-developer/claude/skills/**)",
-      "Edit(//**/hir4ta-developer/claude/agents/**)"
+      "Edit(//**/hir4ta-developer/claude/agents/**)",
+      "Edit(//**/hir4ta-developer/claude/rules/**)",
+      "Edit(//**/hir4ta-developer/claude/CLAUDE.md)"
     ],
     "defaultMode": "auto"
   },
@@ -180,7 +184,6 @@
   },
   "enabledPlugins": {
     "context7@claude-plugins-official": true,
-    "context7-plugin@context7-marketplace": true,
     "code-review@claude-plugins-official": true,
     "iroha@iroha": true,
     "skill-creator@claude-plugins-official": true,

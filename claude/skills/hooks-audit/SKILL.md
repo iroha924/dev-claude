@@ -46,7 +46,7 @@ context: fork
   - `claude/settings.json`（hooksセクション）
   - `~/.claude/settings.json`（hooksセクション）
   - プラグインフック
-  - **スキルとサブエージェントのフロントマター`hooks`** — `.claude/skills/*/SKILL.md`と`.claude/agents/*.md`（`claude/`側の同等パスとユーザーレベルの同等パスも）。ここに書かれたフックはそのスキル/エージェントが有効な間だけ走り、終了時に片付けられる。settings.jsonだけを見ると丸ごと見落とす
+  - **スキルとサブエージェントのフロントマター`hooks`** — `.claude/skills/*/SKILL.md`と`.claude/agents/*.md`（`claude/`側の同等パスとユーザーレベルの同等パスも）。**スキルのフックは呼び出された時点で登録され、以降そのセッションが終わるまで走り続ける**（スキル自身のターンより後のターンでも発火する）。終了時に片付けられるのはサブエージェントのフックだけ。settings.jsonだけを見ると丸ごと見落とす
 
 `settings.json`のフックはサブエージェントの内部でも発火する（`PreToolUse` / `PostToolUse`はサブエージェントのツール呼び出しに対しても走る）。「メイン会話でしか動かない」前提で評価しないこと。
 

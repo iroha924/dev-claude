@@ -65,7 +65,8 @@ Claude Code固有の任意フィールド。
 |---|---|
 | `argument-hint` | 引数を取るとき。`/`メニューに出る |
 | `disable-model-invocation: true` | **明示起動だけにしたいとき。**descriptionがモデルのコンテキストに載らなくなる |
-| `allowed-tools` / `disallowed-tools` | ツールを制限したいとき |
+| `allowed-tools` | **起動ターン中の事前承認**。承認プロンプトを減らすためのもので、ツールは制限されない（列挙しなくても全部呼べる） |
+| `disallowed-tools` | ツールを実際に外したいとき。ただし`context: fork`には伝播しない |
 | `context: fork` | 会話をフォークして実行したいとき。**ただし下記の警告を読む** |
 | `model` / `effort` | 固定したいとき。**測らずに固定しない** |
 
