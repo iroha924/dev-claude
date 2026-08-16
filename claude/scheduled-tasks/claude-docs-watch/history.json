@@ -968,9 +968,9 @@
     {
       "date": "2026-08-16",
       "title": "週次ディープ監査 2026-08-16: ask の非対称・.env deny の穴・CLAUDE.md の編集先誤り・スキル 4 本の事実誤りを直す",
-      "status": "planned",
-      "branch": "",
-      "pr_url": "",
+      "status": "open",
+      "branch": "claude/deep-audit-20260816",
+      "pr_url": "https://github.com/iroha924/hir4ta-developer/pull/21",
       "attempts": 0,
       "source_url": "",
       "findings": [
