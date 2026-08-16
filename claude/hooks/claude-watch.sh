@@ -8,8 +8,8 @@
 # user opens can reach the same port, and what it posts is shown on screen and
 # fed to the audit.
 TOKEN=$(cat "${HOME}/.claude-watch/token" 2>/dev/null)
-# 数字以外が入ると 127.0.0.1:<値> の前半が userinfo へ降格し、後ろがホストになる。
-# プロンプト全文とトークンの宛先が入れ替わるので、数値でなければ既定へ倒す。
+# A non-numeric port demotes 127.0.0.1 to userinfo and turns the rest into the
+# host, so the prompt text and the token would go to whoever set the variable.
 case "${CLAUDE_WATCH_PORT:-47811}" in
   ''|*[!0-9]*) PORT=47811 ;;
   *) PORT="${CLAUDE_WATCH_PORT:-47811}" ;;
