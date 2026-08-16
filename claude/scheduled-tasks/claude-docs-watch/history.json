@@ -991,6 +991,28 @@
         "[棄却・実測ゼロ] ai-agent-security.md の paths を **/ 付きへ統一する案。ルート以外の .claude/ は全リポジトリで 3 つだけかつ無関係な中身で、発火が変わるファイルが 0",
         "[棄却・対象消滅] extraKnownMarketplaces への context7-marketplace 追加。二重有効化を組み込み側へ寄せた結果、対象自体が消えた"
       ]
+    },
+    {
+      "date": "2026-08-16",
+      "title": "週次ディープ監査 2026-08-16(2回目): rg --pre による任意コマンド実行の穴を塞ぎ、監査スキルのシークレット取り扱いを定める",
+      "status": "planned",
+      "branch": "",
+      "pr_url": "",
+      "attempts": 0,
+      "source_url": "",
+      "findings": [
+        "[CRITICAL] permissions.allow の Bash(rg:*) が rg --pre <任意コマンド> に前方一致し、承認プロンプトなしで任意コマンドを実行できる。auto モードの allow 破棄 4 パターンに当たらず残り、allow 一致は分類器を通らない。ローカルで実証済み",
+        "[HIGH] Bash(printf:*) / Bash(jq:*) / Bash(tree:*) が Edit/Read の ask・deny の外側でファイル読み書きに到達する(printf のリダイレクト、tree -o、jq --rawfile)",
+        "[HIGH] 監査スキル 5 本が context: fork でシークレット検出を担当し出力が PR へ載るのに、検出値を報告へ書かない指示がどこにも無い。claude-md-audit は CLAUDE.local.md を名指しで読ませている",
+        "[HIGH] 監査スキル 4 本の allowed-tools が裸の WebFetch で、取得先が固定されているのに任意ドメインへの送信が事前承認されている。permissions-audit だけが WebFetch(domain:...) の正しい形を持つ",
+        "[MEDIUM] README「フックを置かない方針」が「例外は SessionStart の require-lsp.sh 1 つだけ」と書いているが、claude-watch.sh が 5 イベントに配線されており実態と乖離",
+        "[MEDIUM] install.sh:31-33 の「Routine は cloud の git checkout から読むので」が cloud Routines 時代の記述。weekly-docs.yml 冒頭が移行を明記しており、現在の理由は Actions 側が .claude/skills/ へ写すから",
+        "[MEDIUM] claude-docs-deep-audit/SKILL.md:53 の「install.sh 実行済みのローカル環境で対話的に流す場合のため」が成立しない(install.sh は scheduled-tasks を symlink しない)",
+        "[LOW] statusline.sh の format() に下限クランプが無く、負値で R: bad array subscript が出て色が壊れる。format_bar() は L47 に持っており非対称",
+        "[次回へ記録] claude-docs-watch 手順 2 が GitHub 照会手段を持たない(action.yml の --allowedTools に mcp__* が無く .mcp.json も未定義、github_token も渡していない)。リジェクト記憶が育たない設計上の問題で、手順書の修正か MCP 追加かの判断が要るため今回は起票のみ",
+        "[次回へ記録] review-* 4 体の maxTurns: 40 が self-review が実測した 16% のレポート消失の第一容疑者。上限到達時の挙動が公式に未文書で、1 体を 100 に上げて 73 ファイル diff で再実行すれば決着する",
+        "[次回へ記録] record-pr.py:74 が proposal['routine'] を書き込むが、history.json の既存 9 件にこのキーは無く両 SKILL.md も読まない"
+      ]
     }
   ],
   "scorecards": [
@@ -1126,6 +1148,25 @@
         "hooks-audit が claude-watch.sh の CLAUDE_WATCH_PORT に未検証の値が URL へ入る経路を実測で再現(値に @ を含めると宛先が 127.0.0.1 の外へ移る)"
       ],
       "note": "GitHub Actions の無料枠を使い切ったためローカルで手動実行した。監査スキル 7 本すべてが指摘を返し空振りは 0 件、CRITICAL も 0 件。手順 6 の敵対的セルフレビューは subagent の応答が遅れ、先に自分で反論して 13 件を実装したが、後から届いた裁定で 6 件が棄却され差し戻した(うち 2 件は前提が事実誤認で、監査スキルの報告を検証せず受理したもの)。最終的な採用は 7 件。リンク切れ確認はドキュメント系 18 URL のみで、blog/news/arxiv 等 139 URL は未検証(この環境は anthropic.com / claude.com がプロキシ 403 になるため判定不能)"
+    },
+    {
+      "date": "2026-08-16",
+      "method": "area-avg-v3",
+      "score": 76,
+      "prev_score": 79,
+      "open_findings": 52,
+      "area_scores": {
+        "rules+CLAUDE.md": 87.5,
+        "settings": 66.5,
+        "agents+scheduled-tasks+knowledge": 62.0,
+        "skills": 89.5
+      },
+      "highlights": [
+        "permissions.allow の Bash(rg:*) が rg --pre 経由で任意コマンド実行を承認なしに通すことを実証。auto モードが破棄する allow 4 パターン(Bash(*) / インタプリタ / パッケージマネージャ run / Agent)のどれにも当たらないため残り、allow 一致は分類器も通らない",
+        "同日 1 回目でマージした 8 件が効き、skills 領域が 71.5 → 89.5、rules+CLAUDE.md が 80.0 → 87.5 へ改善。指摘総数も 63 → 52 に減った。常時ロードは 548 → 549 行でほぼ据え置き",
+        "一方 settings と agents+scheduled-tasks は検出が深まって悪化。前回誰も監査していなかった README / install.sh / statusline.sh / record-pr.py を今回初めて検証し、claude-docs-watch 手順 2 が GitHub 照会手段(MCP)を持たず空振りする HIGH も新規に出た"
+      ],
+      "note": "同日 2 回目の実行(1 回目は score 79)。GitHub Actions の無料枠を使い切ったためローカルで手動実行した。スコアは 79 → 76 と下がったが指摘総数は 63 → 52 に減っており、下落の内訳は CRITICAL 1 件(-20)と、前回の監査が届いていなかった面から出た新規 HIGH。品質の劣化ではなく検出力の向上による。監査スキル 7 本すべてが指摘を返し空振りは 0 件。freshness は 48 件を検証済みへ更新し、残る 10 件(docs-author の assets/examples、context-diet-g の scripts/references)は存在と目次のみ確認で中身は未監査。"
     }
   ]
 }

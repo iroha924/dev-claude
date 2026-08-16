@@ -1,10 +1,10 @@
 {
   "_comment": "各ファイルを週次監査が最後に検証した日。null は未検証。対象は SKILL.md 手順 4 の定義(claude/** + .github/** + README.md + install.sh から、帳簿 json と claude/skills/*/evals/ を除く)。ファイル単位で持つ — ディレクトリ単位だと参照ファイルを読めていないことが記録に残らない。追跡から消えたパスはエントリを削除する",
   ".github/actions/run-routine/action.yml": "2026-08-16",
-  ".github/actions/run-routine/record-pr.py": null,
+  ".github/actions/run-routine/record-pr.py": "2026-08-16",
   ".github/workflows/sync.yml": "2026-08-16",
   ".github/workflows/weekly-docs.yml": "2026-08-16",
-  "README.md": "2026-08-06",
+  "README.md": "2026-08-16",
   "claude/CLAUDE.md": "2026-08-16",
   "claude/agents/review-adversarial.md": "2026-08-16",
   "claude/agents/review-conventions.md": "2026-08-16",
@@ -56,6 +56,6 @@
   "claude/skills/self-review/SKILL.md": "2026-08-16",
   "claude/skills/skill-audit/SKILL.md": "2026-08-16",
   "claude/skills/skill-audit/checklist.md": "2026-08-16",
-  "claude/statusline.sh": "2026-08-06",
-  "install.sh": "2026-08-06"
+  "claude/statusline.sh": "2026-08-16",
+  "install.sh": "2026-08-16"
 }
