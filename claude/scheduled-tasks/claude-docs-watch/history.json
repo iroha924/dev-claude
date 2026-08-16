@@ -1011,7 +1011,8 @@
         "[LOW] statusline.sh の format() に下限クランプが無く、負値で R: bad array subscript が出て色が壊れる。format_bar() は L47 に持っており非対称",
         "[次回へ記録] claude-docs-watch 手順 2 が GitHub 照会手段を持たない(action.yml の --allowedTools に mcp__* が無く .mcp.json も未定義、github_token も渡していない)。リジェクト記憶が育たない設計上の問題で、手順書の修正か MCP 追加かの判断が要るため今回は起票のみ",
         "[次回へ記録] review-* 4 体の maxTurns: 40 が self-review が実測した 16% のレポート消失の第一容疑者。上限到達時の挙動が公式に未文書で、1 体を 100 に上げて 73 ファイル diff で再実行すれば決着する",
-        "[次回へ記録] record-pr.py:74 が proposal['routine'] を書き込むが、history.json の既存 9 件にこのキーは無く両 SKILL.md も読まない"
+        "[次回へ記録] record-pr.py:74 が proposal['routine'] を書き込むが、history.json の既存 9 件にこのキーは無く両 SKILL.md も読まない",
+        "[次回へ記録・HIGH] 手順 6-5 の敵対的セルフレビューが、どちらの実行経路でも成立しない。GitHub Actions 経路は action.yml の --allowedTools が Read,Write,Edit,Glob,Grep,Bash,WebFetch,WebSearch,TodoWrite,Skill で Agent を含まず、同ファイル自身が『一覧に無いツールは呼び出しが毎回失敗する』と 2026-08-06 の実測付きで明記している。ローカル手動実行では Agent ツールが制約され、2026-08-16 の 2 ラウンドで計 3 体を起動していずれも裁定が返らなかった(idle 通知のみ)。手順 2 が GitHub 照会手段を持たない問題と同型で、どちらもエラーを出さず静かに空振りする。両ラウンドとも実行者自身が 4 観点で反論して代替したが独立性は担保されていない。対処は (a) action.yml の --allowedTools へ Agent を足す (b) 手順 6-5 を『実行者自身が反論し独立性の欠如を通知に明記する』へ書き換える のいずれかで、設計判断が要るため起票のみ"
       ]
     }
   ],
