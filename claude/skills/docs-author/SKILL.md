@@ -1,8 +1,7 @@
 ---
 name: docs-author
-description: Claude Codeの振る舞いを定義するドキュメント（skill / agent / rule）を、公式ガイドラインと一次ソースに沿って新規作成する。どの機構で書くべきか（skillかruleかhookか）の判断から入り、対象別の作り方に従って骨格を埋め、最後に対応するauditスキルで検証するところまで通す。「スキルを作りたい」「サブエージェントを追加したい」「このルールをどこに書くべきか」と言われたとき、またはCLAUDE.mdが肥大して分割したいときに`/docs-author [対象]`で起動。既存の定義を監査するだけなら使わない（/skill-audit /agents-audit /rules-auditを使う）。
-argument-hint: [作りたいもの（自然文で可）]
-disable-model-invocation: true
+description: Claude Codeの振る舞いを定義するドキュメント（skill / agent / rule）を、公式ガイドラインと一次ソースに沿って新規作成する。どの機構で書くべきか（skillかruleかhookか）の判断から入り、対象別の作り方に従って骨格を埋め、最後に対応するauditスキルで検証するところまで通す。**skill / subagent / ruleを新しく作るときは必ずこれを使う** — 「スキルを作りたい」「サブエージェントを追加したい」「このルールをどこに書くべきか」と言われたとき、CLAUDE.mdが肥大して分割したいとき、および自分で新しい定義ファイルを書こうとしたときも、書き始める前に開くこと。既存の定義を監査するだけなら使わない（/skill-audit /agents-audit /rules-auditを使う）。
+argument-hint: "[作りたいもの（自然文で可）]"
 ---
 
 # docs-author — skill / agent / ruleを作る
