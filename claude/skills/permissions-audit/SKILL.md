@@ -168,7 +168,7 @@ context: fork
 
 - **設定が見つからない**: Claude Codeは複数の場所から設定を読む。`--all`で全スキャン
 - **denyが効かない**: managed settingsがオーバーライドしていないか確認。managedは上書き不可
-- **WebFetch失敗**: 埋め込みルール（フェーズ2テーブル）で評価
+- **WebFetch失敗**: [references/checklist.md](references/checklist.md) 単体で評価し、レポートに「一次ソース未取得」と明記する
 
 ## フェーズ4: 自己申告
 

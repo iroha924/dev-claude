@@ -258,7 +258,8 @@ Claude Codeが予算を引き上げ、**最大60秒まで**対応する。
 | `.claude/settings.local.json` | プロジェクト（gitignore） |
 | managed policy settings | 組織 |
 | プラグインの`hooks/hooks.json` | プラグイン有効時 |
-| **skill / agentのfrontmatter** | そのコンポーネントが有効な間だけ |
+| **skillのfrontmatter** | 呼び出し以降そのセッションの間ずっと |
+| **agentのfrontmatter** | そのサブエージェントが動いている間だけ |
 
 **サブエージェントのfrontmatterに書いた`Stop`は`SubagentStop`へ自動変換される。**
 サブエージェント完了時に発火するのはそちらのため。`Stop`と書いたまま

@@ -11,16 +11,18 @@ paths:
   - ".claude/settings.local.json"
   - ".claude/agents/**"
   - ".claude/skills/**"
+  - ".claude/rules/**"
   - "claude/hooks/**"
   - "claude/settings.json"
   - "claude/settings.local.json"
   - "claude/agents/**"
   - "claude/skills/**"
+  - "claude/rules/**"
 ---
 
 # AIエージェントのセキュリティ
 
-コーディングエージェント（Claude Code / GitHub Actions上のAI / MCP連携 / webhook常駐）を**運用する側**のセキュリティ規律。アプリコードの脆弱性ではなく「エージェント基盤そのものが攻撃面になる」問題を扱う。CI / MCP / settings / エージェント定義 / スキル / フックを触るときにロードされる（スキルは`allowed-tools`で自分自身にツールの事前承認を与えられるため、この範囲に入る）。
+コーディングエージェント（Claude Code / GitHub Actions上のAI / MCP連携 / webhook常駐）を**運用する側**のセキュリティ規律。アプリコードの脆弱性ではなく「エージェント基盤そのものが攻撃面になる」問題を扱う。CI / MCP / settings / エージェント定義 / スキル / フック / ルールを触るときにロードされる（スキルは`allowed-tools`で自分自身にツールの事前承認を与えられるため、この範囲に入る。ルールは毎セッション指示として注入されるテキストなので同じく入る）。
 
 **`paths`は`.claude/`と`claude/`の両方を並べてある。**設定を`claude/`に置いて`~/.claude/`からsymlinkする構成と、標準の`.claude/`配置の両方で発火させるため。**片側だけ足すと、もう片方の配置のプロジェクトで黙ってロードされなくなる。**
 
