@@ -293,30 +293,15 @@
   },
   "enabledPlugins": {
     "context7@claude-plugins-official": true,
-    "code-review@claude-plugins-official": true,
-    "iroha@iroha": true,
-    "skill-creator@claude-plugins-official": true,
     "codex@openai-codex": true,
     "gopls-lsp@claude-plugins-official": true,
     "liquid-lsp@claude-plugins-official": true,
     "typescript-lsp@claude-plugins-official": true,
     "frontend-design@claude-plugins-official": true,
-    "github@claude-plugins-official": true
+    "github@claude-plugins-official": true,
+    "code-review@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
-    "claude-community": {
-      "source": {
-        "source": "github",
-        "repo": "anthropics/claude-plugins-community"
-      },
-      "autoUpdate": true
-    },
-    "iroha": {
-      "source": {
-        "source": "github",
-        "repo": "iroha924/iroha"
-      }
-    },
     "openai-codex": {
       "source": {
         "source": "github",
