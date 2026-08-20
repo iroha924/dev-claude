@@ -294,12 +294,12 @@
   "enabledPlugins": {
     "context7@claude-plugins-official": true,
     "codex@openai-codex": true,
-    "gopls-lsp@claude-plugins-official": true,
+    "gopls-lsp@claude-plugins-official": false,
     "liquid-lsp@claude-plugins-official": true,
     "typescript-lsp@claude-plugins-official": true,
     "frontend-design@claude-plugins-official": true,
     "github@claude-plugins-official": true,
-    "code-review@claude-plugins-official": true
+    "code-review@claude-plugins-official": false
   },
   "extraKnownMarketplaces": {
     "openai-codex": {
