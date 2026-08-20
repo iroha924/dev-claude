@@ -1,5 +1,31 @@
 # claude-code-features — Claude Code の機能
 
+## plan mode は独自の Plan Workflow とターン終端規則を持ち、plan file はリポジトリ外にある(2026-08-20)
+
+```yaml
+added_on: 2026-08-20
+status: 反映済み
+status_detail: |-
+  `claude/skills/blueprint/` の設計に反映した。段名を Phase から Step へ改名(組み込みの Phase 1/2 との語の衝突回避)、
+  多案生成を組み込みの Phase 2: Design に乗せる形へ書き換え(自前の並列起動を撤去)、質問ラウンドを
+  `AskUserQuestion` で閉じる規則を明記、plan file が git 管理外である前提で永続化手順を Step 6 に置いた
+applied_to:
+  - claude/skills/blueprint/SKILL.md
+  - claude/skills/blueprint/references/questioning.md
+source: |-
+  インストール済み Claude Code 2.1.237 のバイナリ内システムプロンプト文字列。**公式ドキュメントには載っていない**
+  (`permission-modes` は plan mode の外形しか書かない)。版が上がれば変わりうるので、plan mode を前提にする
+  skill を触るときは取り直す。取り方は `perl -0777 -ne 's/\x00//g; print $1 if /(Plan File Info.{0,2000})/s'`
+  を Claude Code のバイナリへ当てる
+```
+
+- **ターン終端規則**: `your turn should only end with either using the AskUserQuestion tool OR calling ExitPlanMode. Do not stop unless it's for these 2 reasons`。**テキストで質問を並べて止まる経路が無い。**番号付きの質問リストを出す手順は、同じターンを `AskUserQuestion` で閉じないと黙って空振りする
+- `Never ask about plan approval via text or AskUserQuestion` — プラン承認そのものを聞くのは `ExitPlanMode` だけの役割
+- **plan file**: `You should build your plan incrementally by writing to or editing this file. NOTE that this is the only file you are allowed to edit - other than this you are only allowed to take READ-ONLY actions`。既定の置き場所は `~/.claude/plans/` で **git 管理外**。設計書をリポジトリに残すには、承認後に別途書き出す手順が要る
+- **組み込みの Plan Workflow は 2 段**: `Phase 1: Initial Understanding`(Explore サブエージェントのみを並列起動。上限は補間値で、プロンプトは「通常 1 体」を推奨) → `Phase 2: Design`(Plan エージェントを観点別に並列。例示は新機能なら simplicity vs performance vs maintainability、バグ修正なら root cause vs workaround vs prevention、リファクタなら minimal change vs clean architecture)。**skill 側が同じ並列起動を自前で書くと二重になる**うえ、`Phase N` という語がどちらを指すか曖昧になる
+- **Interactive Workshop Option**: `workshop` skill が使えるセッションでは、実質的な決定点があるとき 1 回だけ提案するよう指示されている(無ければ言及もしない)。受け入れると workshop ドキュメントは plan file の隣に置かれ(skill 既定の scratchpad ではない)、plan file が正典のまま各決定を折り返す。**このドキュメントが存在するときだけターン終端の選択肢が 3 つになる**(publish が加わる)
+- **Prototype Artifact Option**: `prototype` skill が使えるセッションでは、リポジトリに変更対象が無い新規プロダクト / UI のときだけ 1 回提案する
+
 ## v2.1.227〜233: SendMessage によるクロスセッションメッセージング、GitLab 統合、subagent fork 既定化、Todo/Task 系ツールの既定無効化(2026-08-16)
 
 ```yaml
