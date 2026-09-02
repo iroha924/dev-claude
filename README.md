@@ -166,8 +166,6 @@ git log -S'excludedCommands' -- README.md
 
 配色は `zellij/themes/gruvbox-develop.kdl`（組み込みの `gruvbox-dark` が土台）。**アクティブなペインのタイトルに背景色を敷いてある** — 組み込みテーマは `frame_selected` の `background` が `0`（背景なし）で、文字色しか変わらず判別しづらいため。
 
-上下のバーは組み込みの `tab-bar` / `status-bar` ではなく **zjstatus** を使う。組み込みには要素の配置を指定する設定が無く、中央寄せができない。`install.sh` が版を固定して取得し、**sha256 で検証**してから置く（`~/.config/zellij/plugins/zjstatus.wasm`）。
-
 キーバインドは **Unlock First**（`Ctrl g` で解除してからモードに入る）。既定の `Default` は `Ctrl b c f g h n o p q s t` の 11 個を奪い、**Claude Code の `Ctrl b` / `Ctrl o` / `Ctrl t` や中断の `Ctrl c` と衝突する**ため。
 
 ### 前提
@@ -178,7 +176,7 @@ zellij 本体は各 PC で入れる（公式の `THIRD_PARTY_INSTALL.md` が案�
 brew install zellij
 ```
 
-`install.sh` は zellij が入っていなければ、レイアウトも wasm の取得もスキップする。
+`install.sh` は zellij が入っていなければレイアウトを張らずにスキップする。
 
 ## このリポジトリに入れていないもの
 
