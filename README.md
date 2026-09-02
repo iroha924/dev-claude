@@ -1,6 +1,8 @@
 # hir4ta-developer
 
-Claude Code の個人設定一式。`~/.claude` から symlink で参照させ、複数の PC で同じ設定を使う。
+Claude Code と Codex の個人設定一式。`~/.claude` と `~/.codex` から symlink で参照させ、複数の PC で同じ設定を使う。
+
+**共通ルールは `AGENTS.md` 1 本**で、両ツールがこれを読む。ツール固有の指示だけを `claude/` と `codex/` に置く。
 
 ## Contents
 
@@ -49,15 +51,18 @@ Claude Code のチェックポイント機能は、**symlink とハードリン�
 ## 構成
 
 ```
+AGENTS.md              両ツール共通のルール（人間が編集するのはここ）
 claude/
-├── CLAUDE.md          グローバル指示（全プロジェクト共通）
+├── CLAUDE.md          Claude 固有の指示。1 行目の @../AGENTS.md で共通ルールを取り込む
 ├── settings.json      権限・プラグイン・言語設定
 ├── statusline.sh      ステータスライン（git の状態・コンテキスト使用量・レート制限を表示）
 ├── agents/            サブエージェント定義
 ├── rules/             常駐ルールと、`paths` で対象ファイルを絞ったルール
 ├── scheduled-tasks/   週次ルーティンの手順書と帳簿
 └── skills/            スキル
-zenn/                  記事投稿のルールと実例（~/.claude へは張らない）
+codex/
+└── agents/            Codex のサブエージェント定義（TOML）
+zenn/                  記事投稿のルールと実例（symlink しない）
 ```
 
 `~/.claude` 側での対応:
@@ -68,6 +73,14 @@ zenn/                  記事投稿のルールと実例（~/.claude へは張�
 | `claude/agents/` `rules/` | ディレクトリごと symlink |
 | `claude/scheduled-tasks/` | 張らない。GitHub Actions がリポジトリ相対で読むので、`~/.claude` 側は経路に入らない |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>` として**スキル個別に** symlink |
+
+`~/.codex` 側での対応:
+
+| リポジトリ側 | `~/.codex` 側 |
+| --- | --- |
+| `AGENTS.md`（リポジトリ直下） | `~/.codex/AGENTS.md` として symlink |
+| `codex/agents/` | ディレクトリごと symlink |
+| `config.toml` | **配らない**。Codex 自身が marketplaces の `last_updated` などを書き換えるので、symlink にすると git が常に汚れる |
 
 `skills` だけディレクトリ単位で張らないのは、`~/.claude/skills` に外部インストールのスキルが同居するため。Skills CLI（`npx skills`）で入れたものは `~/.agents/.skill-lock.json` の hash 管理下にあり、ディレクトリごと置き換えると巻き込んでしまう（現在は `sentry-cli` が該当）。
 

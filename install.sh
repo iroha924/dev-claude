@@ -33,11 +33,23 @@ done
 # ローカルの ~/.claude 側は経路に入らない。手元で流すときは SKILL.md を直接読ませる。
 
 # skills はディレクトリ単位ではなくスキル個別に張る。
-# ~/.claude/skills には外部インストールのスキル（hallmark -> ~/.agents/...）が
-# 同居するため、ディレクトリごと置き換えるとそれを巻き込んでしまう。
+# ~/.claude/skills には Skills CLI（npx skills）で入れた外部スキルが同居するため、
+# ディレクトリごと置き換えるとそれを巻き込んでしまう。
 for d in "$SRC"/skills/*/; do
   link "${d%/}" "$DST/skills/$(basename "$d")"
 done
+
+# Codex 側。共通ルールの AGENTS.md と review エージェントだけを配る。
+# config.toml は配らない — Codex 自身が marketplaces の last_updated などを
+# 書き換えるので、symlink にすると git が常に汚れる。
+CODEX_DST="$HOME/.codex"
+if [ -d "$CODEX_DST" ]; then
+  echo "リンク先: $REPO/AGENTS.md, $REPO/codex"
+  link "$REPO/AGENTS.md" "$CODEX_DST/AGENTS.md"
+  link "$REPO/codex/agents" "$CODEX_DST/agents"
+else
+  echo "  skip : ~/.codex が無いので Codex 分は張らない"
+fi
 
 chmod +x "$SRC/statusline.sh" 2>/dev/null || true
 
