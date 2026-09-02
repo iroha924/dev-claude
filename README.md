@@ -12,6 +12,7 @@ Claude Code と Codex の個人設定一式。`~/.claude` と `~/.codex` から 
 - フックを置かない方針
 - Bash のサンドボックスを使わない方針
 - 公式情報ウォッチ（GitHub Actions による自動運用）
+- develop コマンド（Claude と Codex を並べる）
 - このリポジトリに入れていないもの
 
 ## セットアップ
@@ -62,6 +63,8 @@ claude/
 └── skills/            スキル
 codex/
 └── agents/            Codex のサブエージェント定義（TOML）
+zellij/develop.kdl     開発用の 3 ペインレイアウト
+bin/develop            そのレイアウトで zellij を起動するコマンド
 zenn/                  記事投稿のルールと実例（symlink しない）
 ```
 
@@ -138,6 +141,31 @@ git log -S'excludedCommands' -- README.md
 
 - ルーティンが main へ直接 push するのは帳簿（`state.json`・`history.json`・`freshness.json`）のみ。rules/skills/agents/CLAUDE.md の変更は必ず PR 経由
 - 提案 PR を**マージせず close した場合、その提案は再提出されない**（リジェクト記憶）。理由を PR コメントに残しておくと次回以降の判断材料になる
+
+## develop コマンド（Claude と Codex を並べる）
+
+`develop` を叩くと、叩いたディレクトリで zellij が 3 ペインで開く。
+
+| ペイン | 中身 | 役割 |
+| --- | --- | --- |
+| 左 40% | `claude` | 設計と実装のハブ。issue / Linear / ドキュメントのキャッチアップもここ |
+| 中 35% | `codex` | レビューと第二意見 |
+| 右 25% | シェル | git / テスト / 確認コマンド |
+
+**Claude から Codex への受け渡しは `codex` プラグインが担う**（MCP ではなく CLI を直接叩く）。
+
+- `/codex:transfer` — 現在の Claude セッションを**再開可能な Codex スレッドへ転送**する。返ってくる `codex resume <session-id>` を中央ペインに貼れば、**Claude が拾った issue の背景や設計の経緯を引き継いだ状態**で Codex が始まる
+- `/codex:review` `/codex:adversarial-review` — git 状態に対するレビュー。`--wait` で同期、`--background` で非同期
+- `/codex:status` `/codex:result` `/codex:cancel` — ジョブの確認・取得・中断
+- `/codex:setup --enable-review-gate` — Claude が応答を終えるたびに Codex レビューを挟む（既定は無効。細かいやり取りのたびに待ちが入るので、要所で手動で叩く方が軽い）
+
+zellij 本体は各 PC で入れる（公式の `THIRD_PARTY_INSTALL.md` が案内する方法）。
+
+```bash
+brew install zellij
+```
+
+`install.sh` は zellij が入っていなければレイアウトを張らずにスキップする。
 
 ## このリポジトリに入れていないもの
 

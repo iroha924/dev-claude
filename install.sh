@@ -51,7 +51,17 @@ else
   echo "  skip : ~/.codex が無いので Codex 分は張らない"
 fi
 
-chmod +x "$SRC/statusline.sh" 2>/dev/null || true
+# zellij の develop レイアウトと起動コマンド。
+# zellij 本体は各 PC で `brew install zellij`（未導入ならスキップする）。
+if command -v zellij >/dev/null 2>&1; then
+  mkdir -p "$HOME/.config/zellij/layouts" "$HOME/.local/bin"
+  link "$REPO/zellij/develop.kdl" "$HOME/.config/zellij/layouts/develop.kdl"
+  link "$REPO/bin/develop" "$HOME/.local/bin/develop"
+else
+  echo "  skip : zellij が無いので develop レイアウトは張らない"
+fi
+
+chmod +x "$SRC/statusline.sh" "$REPO/bin/develop" 2>/dev/null || true
 
 # リポジトリから消えたものを指す壊れた symlink を掃除する。
 # git は ~/.claude を触らないので、リポジトリ側でファイルを消しても矢印だけが残る。

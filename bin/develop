@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# 叩いたディレクトリで zellij を 3 ペイン（claude / codex / shell）で開く。
+# レイアウトの実体は zellij/develop.kdl（install.sh が ~/.config/zellij/layouts へ張る）。
+set -euo pipefail
+
+if ! command -v zellij >/dev/null 2>&1; then
+  echo "zellij が見つからない。'brew install zellij' で入れる（公式の THIRD_PARTY_INSTALL.md が案内する方法）" >&2
+  exit 1
+fi
+
+# zellij の中から叩くと入れ子のセッションができて操作が混乱する。
+if [ -n "${ZELLIJ:-}" ]; then
+  echo "すでに zellij の中にいる（session: ${ZELLIJ_SESSION_NAME:-?}）。入れ子になるので起動しない" >&2
+  exit 1
+fi
+
+exec zellij --layout develop "$@"
