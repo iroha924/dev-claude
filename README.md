@@ -69,7 +69,7 @@ zenn/                  記事投稿のルールと実例（~/.claude へは張�
 | `claude/scheduled-tasks/` | 張らない。GitHub Actions がリポジトリ相対で読むので、`~/.claude` 側は経路に入らない |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>` として**スキル個別に** symlink |
 
-`skills` だけディレクトリ単位で張らないのは、`~/.claude/skills` に外部インストールのスキルが同居するため。`hallmark`（`nutlope/hallmark` を `~/.agents/skills/` へインストールしたもの）は `.skill-lock.json` の hash 管理下にあり、ディレクトリごと置き換えると巻き込んでしまう。
+`skills` だけディレクトリ単位で張らないのは、`~/.claude/skills` に外部インストールのスキルが同居するため。Skills CLI（`npx skills`）で入れたものは `~/.agents/.skill-lock.json` の hash 管理下にあり、ディレクトリごと置き換えると巻き込んでしまう（現在は `sentry-cli` が該当）。
 
 ## フックを置かない方針
 
@@ -131,7 +131,7 @@ git log -S'excludedCommands' -- README.md
 | 対象 | 理由 |
 | --- | --- |
 | `~/.claude/project-configs/` | staging 検証用アカウントの**平文パスワード**を含む。ローカル限定 |
-| `~/.claude/skills/hallmark` | 外部 OSS。`.skill-lock.json` で hash 管理されており、更新時に上書きされる |
+| Skills CLI で入れた外部スキル（`sentry-cli` 等） | 外部 OSS。`~/.agents/.skill-lock.json` で hash 管理されており、更新時に上書きされる。削除は `npx skills remove <name> -g` |
 | `~/.claude/projects/<repo>/memory/`（auto memory） | 公式に machine-local と規定されており、そもそも同期できない。下記参照 |
 | `projects/` `sessions/` `history.jsonl` `shell-snapshots/` 等 | Claude Code のランタイム生成物 |
 
