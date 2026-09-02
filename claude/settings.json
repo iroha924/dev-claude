@@ -89,21 +89,7 @@
       "Bash(rm -rf /tmp/*)",
       "Bash(rm /private/tmp/*)",
       "Bash(rm -f /private/tmp/*)",
-      "Bash(rm -rf /private/tmp/*)",
-      "Edit(~/.claude/settings.json)",
-      "Edit(~/.claude/hooks/**)",
-      "Edit(//**/hir4ta-developer/claude/settings.json)",
-      "Edit(//**/hir4ta-developer/claude/hooks/**)",
-      "Edit(~/.claude/statusline.sh)",
-      "Edit(~/.claude/skills/**)",
-      "Edit(~/.claude/agents/**)",
-      "Edit(~/.claude/rules/**)",
-      "Edit(~/.claude/CLAUDE.md)",
-      "Edit(//**/hir4ta-developer/claude/statusline.sh)",
-      "Edit(//**/hir4ta-developer/claude/skills/**)",
-      "Edit(//**/hir4ta-developer/claude/agents/**)",
-      "Edit(//**/hir4ta-developer/claude/rules/**)",
-      "Edit(//**/hir4ta-developer/claude/CLAUDE.md)"
+      "Bash(rm -rf /private/tmp/*)"
     ],
     "defaultMode": "auto"
   },
