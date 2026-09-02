@@ -2,7 +2,7 @@ name: ルーティンを 1 本走らせる
 description: 手順書を Claude に実行させ、出た変更を種類ごとに main か PR へ振り分ける
 
 # watch と audit で手順がまったく同じなので composite action にまとめてある。
-# 2 本のジョブに同じ 6 ステップを書き写すと、片方だけ直して食い違う。
+# 2 本のジョブに同じステップを書き写すと、片方だけ直して食い違う。
 
 inputs:
   routine:
@@ -140,7 +140,7 @@ runs:
           # **read-modify-write なのでリトライする。** pull と push の間に main へ別の
           # push が入ると reject され、PR は実在するのに帳簿は planned のまま残る
           # (この変更が消そうとした状態そのもの)。`concurrency` は同一ワークフローの
-          # 重複しか防がず、人の push・sync.yml・PR マージはこの窓に入れる。
+          # 重複しか防がず、人の push・PR マージはこの窓に入れる。
           # 手順書 (claude-docs-deep-audit/SKILL.md) が帳簿 push に課している
           # 「rejected なら pull --rebase してやり直す。--force は使わない」と同じ規律。
           HIST='claude/scheduled-tasks/claude-docs-watch/history.json'

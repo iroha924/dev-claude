@@ -1,8 +1,7 @@
 {
-  "_comment": "各ファイルを週次監査が最後に検証した日。null は未検証。対象は SKILL.md 手順 4 の定義(claude/** + .github/** + README.md + install.sh から、帳簿 json と claude/skills/*/evals/ を除く)。ファイル単位で持つ — ディレクトリ単位だと参照ファイルを読めていないことが記録に残らない。追跡から消えたパスはエントリを削除する",
+  "_comment": "各ファイルを週次監査が最後に検証した日。null は未検証。対象は SKILL.md 手順 3 の定義(claude/** + .github/** + README.md + install.sh から、帳簿 json と claude/skills/*/evals/ を除く)。ファイル単位で持つ — ディレクトリ単位だと参照ファイルを読めていないことが記録に残らない。追跡から消えたパスはエントリを削除する",
   ".github/actions/run-routine/action.yml": "2026-08-16",
   ".github/actions/run-routine/record-pr.py": "2026-08-16",
-  ".github/workflows/sync.yml": "2026-08-16",
   ".github/workflows/weekly-docs.yml": "2026-08-16",
   "README.md": "2026-08-16",
   "claude/CLAUDE.md": "2026-08-16",
@@ -10,7 +9,6 @@
   "claude/agents/review-conventions.md": "2026-08-16",
   "claude/agents/review-security.md": "2026-08-16",
   "claude/agents/review-validator.md": "2026-08-16",
-  "claude/hooks/require-lsp.sh": "2026-08-16",
   "claude/rules/ai-agent-security.md": "2026-08-16",
   "claude/rules/ci-discipline.md": "2026-08-16",
   "claude/rules/ci-workflow-authoring.md": "2026-08-16",

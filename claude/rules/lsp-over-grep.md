@@ -3,7 +3,7 @@
 `LSP`ツールが使えるファイル（設定済みの言語サーバーがある拡張子）では、**シンボルに関する問いは
 grepより先にLSPを試す**。`LSP`はdeferredツールなので、意識しないと存在ごと忘れる。
 
-呼ぶ前に`ToolSearch({query: "select:LSP"})`が要る（SessionStart hookが毎回注入している）。
+呼ぶ前に`ToolSearch({query: "select:LSP"})`が要る。
 
 | 問い | 使うもの |
 |---|---|
@@ -52,7 +52,7 @@ grepが劣るのは**同名の別物を拾い、別名や再エクスポート�
 
 ## 背景で走るsubagentはLSPを持てない
 
-委譲した時点でgrepへ落ちること自体はhookが毎回注入している。ここで押さえるのは配線の話:
+ここで押さえるのは配線の話:
 
 - `.claude/agents/*.md`の`tools`へ`LSP`を足さない。**書いても取り除かれ、エラーも出ない**
   （公式sub-agentsドキュメントのbuilt-in許可リストに`LSP`が無く、`tools`へ書いた分も外される）。
