@@ -846,6 +846,39 @@
           "note": "2026-05-14付。ベースライン取りこぼし。スタートアップ経営論で開発プラクティスに接点なし"
         }
       ]
+    },
+    {
+      "date": "2026-09-02",
+      "items": [
+        {
+          "title": "Claude Code v2.1.234〜258(25版): Fable 5.1既定化、auto modeのContainment Escape rule、CLAUDE_CODE_SUBAGENT_MODEL_FORCE、permissions.blockReadsOutsideWorkingDirectories等の権限強化系オプション追加",
+          "url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
+          "source": "claude-code-releases",
+          "triage": "B",
+          "note": "前回巡回(2026-08-16)から17日分・25版を一括処理。agents-audit/docs-authorが持つ『背景実行で残るツール一覧』をcode.claude.com/docs/en/sub-agentsの現行記述と突き合わせ完全一致を確認、ListAgentsが背景で外れる点も一致で改訂不要。Bash allowのワイルドカード前置警告(v2.1.246)・defaultMode: bypassPermissionsのプロジェクト設定無視化(v2.1.257)はclaude/settings.jsonの現在値と抵触しない(該当パターンなし、defaultMode: auto)。モデル強制系オプション(CLAUDE_CODE_SUBAGENT_MODEL_FORCE等)はモデル非依存方針のためrules化しない。auto modeのContainment Escape rule追加はupstream側の安全機構強化で本リポジトリの記述と矛盾しない。直接影響ありと判断できる項目なし"
+        },
+        {
+          "title": "Platform release notes 2026-08-18〜09-01: Workbench→playground改称、computer use/browser use tool GA、Files API・Agent Skills API・Admin API user管理のbeta解除、Python SDK v1.0、Claude Fable 5.1/Mythos 5.1発表",
+          "url": "https://platform.claude.com/docs/en/release-notes/overview",
+          "source": "platform-release-notes",
+          "triage": "B",
+          "note": "いずれもClaude Developer Platform(API/SDK)側のEnterprise/開発者向け機能で、本リポジトリはClaude Code CLIのローカル設定でありAPI直接利用はしていないため接点なし"
+        },
+        {
+          "title": "Wellbeing research grants($5M助成)、Model Hardware Standard研究プレビュー、Enterprise Frontier Safeguards、text watermarkingの仕組み解説",
+          "url": "https://www.anthropic.com/news/wellbeing-research-grants",
+          "source": "anthropic-news",
+          "triage": "B",
+          "note": "2026-08-25/08-27/09-01/09-01付。いずれも製品・ガバナンス発表で開発プラクティスへの接点なし。詳細はsource_healthのanthropic-news欄"
+        },
+        {
+          "title": "Claude in Chrome GA、Cowork内蔵ブラウザ、Claude for Teachers K-12提供、computer use/Skills API/Files APIでの本番エージェント構築(claude.com/blog、二次情報)",
+          "url": "",
+          "source": "claude-blog",
+          "triage": "B",
+          "note": "WebSearchのスニペットのみで対応するclaude.com/blogのURLを確定できず、既読urlsへの追加は見送った(次回以降に再試行)。内容自体はplatform-release-notes側で一次確認済みの機能告知でありB判定に影響しない"
+        }
+      ]
     }
   ],
   "proposals": [

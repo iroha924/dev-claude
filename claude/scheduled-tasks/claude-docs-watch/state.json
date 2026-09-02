@@ -1,15 +1,22 @@
 {
-  "last_checked": "2026-08-16",
+  "last_checked": "2026-09-02",
   "seen": {
     "platform-release-notes": {
-      "latest_date": "2026-08-11",
+      "latest_date": "2026-09-01",
       "seen_on_latest_date": [
-        "The Compliance API now returns transcripts of Cowork and Claude Code sessions that run on your users' machines",
-        "We've added the anthropic-workspace-id response header to the Claude API"
+        "Claude Fable 5.1とClaude Mythos 5.1を発表(1M context、$10/$50 per MTok)",
+        "Fable 5.1/Mythos 5.1のプロンプトキャッシュ読み込みが$0.25/MTok",
+        "Fable 5.1/Mythos 5.1でtool_choiceのany/tool指定が400エラーに",
+        "Fable 5.1/Mythos 5.1のthinking blockは同モデル以降でのみ保持され、古いモデルへの再生で欠落",
+        "Fable 5.1/Mythos 5.1/Opus 5でper-message effort変更がベータ提供",
+        "turn-scoped system messagesがベータ提供",
+        "thinking.displayに'updates'値を追加(ベータ)",
+        "Fable 5.1/Mythos 5.1のテキストに透かし、生成画像/動画にC2PA Content Credentials",
+        "Fable 5.1/Mythos 5.1は30日データ保持必須でZDR不可(Fable 5と同様)"
       ]
     },
     "claude-code-releases": {
-      "latest_version": "v2.1.233"
+      "latest_version": "v2.1.258"
     },
     "anthropic-news": {
       "urls": [
@@ -50,7 +57,13 @@
         "https://www.anthropic.com/news/google-broadcom-partnership-compute",
         "https://www.anthropic.com/news/anthropic-amazon-compute",
         "https://www.anthropic.com/news/expanding-project-glasswing",
-        "https://www.anthropic.com/news/finance-agents"
+        "https://www.anthropic.com/news/finance-agents",
+        "https://www.anthropic.com/news/wellbeing-research-grants",
+        "https://www.anthropic.com/news/model-hardware-standard-research-preview",
+        "https://www.anthropic.com/news/enterprise-frontier-safeguards",
+        "https://www.anthropic.com/news/claude-text-watermark",
+        "https://www.anthropic.com/news/responsible-scaling-policy-v3",
+        "https://www.anthropic.com/news/claude-partner-network"
       ],
       "titles": [
         "Anthropic donates another $20 million to Public First Action",
@@ -152,28 +165,28 @@
   "backlog": [],
   "source_health": {
     "platform-release-notes": {
-      "last_success": "2026-08-16",
-      "last_error": "WebFetch は正常。latest_date が 2026-08-07 → 2026-08-11 に進んだ。8/10(Sonnet 5 の導入価格が正式価格化)、8/11(Compliance API のローカルセッション transcript、anthropic-workspace-id ヘッダー)の 3 件を処理、いずれも Enterprise/価格の話で B 判定。8/7 以前(8/5 の Inference hooks・Opus 4.1 retirement 含む)は latest_date 未満のため既読済み"
+      "last_success": "2026-09-02",
+      "last_error": "WebFetch は正常。latest_date が 2026-08-11 → 2026-09-01 に進んだ(前回巡回から 17 日間隔があり 08-18/19/20/26/27、09-01 の 6 日分をまとめて処理)。内容は Workbench→playground改称、computer use/browser use tool の GA、Files API・Agent Skills API・Admin API user管理の beta 解除、Python SDK v1.0、Compliance API 拡大、個人/サービスアカウントキー、Fable 5.1・Mythos 5.1 発表(1M context, per-message effort 等 API ベータ機能群)。いずれも Claude Developer Platform の API/SDK/Enterprise 機能で、本リポジトリ(Claude Code CLI 設定)の rules/skills/agents に矛盾する記述・埋めるべき欠落なし。B 判定"
     },
     "claude-code-releases": {
-      "last_success": "2026-08-16",
-      "last_error": "anthropics/claude-code はセッションのリポジトリスコープ外のため GitHub MCP は使わない(規定)。raw の CHANGELOG.md を curl で直接取得(WebFetch の要約に不審な具体性があったため一次テキストを直接確認)。v2.1.226 → v2.1.233 に進んだ(v2.1.227/228/229/231/232/233 の 6 版、v2.1.230 は欠番)。knowledge/claude-code-features.md に集約エントリを追加(A 判定、見送り)。v2.1.233 の Todo/Task 系ツール既定無効化についてルール反映を検討したが、敵対的セルフレビューでモデル依存の持ち込みと外挿を指摘され棄却(history.proposals 参照)"
+      "last_success": "2026-09-02",
+      "last_error": "anthropics/claude-code はセッションのリポジトリスコープ外のため GitHub MCP は使わない(規定)。WebFetch の要約が version 2.1.257/2.1.258 のみに丸めていたため、raw CHANGELOG.md を curl で直接取得して v2.1.234〜258(25 版)を一次テキストで確認した。agents-audit/docs-author が持つ『背景実行で残るツール一覧』(Read/Grep/Glob/Bash/PowerShell/Edit/Write/NotebookEdit/WebFetch/WebSearch/TodoWrite/Skill/ToolSearch/EnterWorktree/ExitWorktree/Monitor/TaskStop/SendMessage/Artifact)を code.claude.com/docs/en/sub-agents で突き合わせ、完全一致を確認(ListAgents が背景で外れる点も一致)。Bash allow のワイルドカット前置警告(v2.1.246)・defaultMode: bypassPermissions のプロジェクト設定無視化(v2.1.257)は claude/settings.json の現在値(該当パターンなし、defaultMode: auto)と抵触せず。auto mode の Containment Escape rule 追加(v2.1.257、クラウドメタデータ窃取等の自動承認除外)は upstream 側の安全機構強化でこちら側のルール記述と矛盾しない。CLAUDE_CODE_SUBAGENT_MODEL_FORCE 等のモデル強制系オプションはモデル非依存方針のため rules へは反映しない。SendFeedback ツール追加(v2.1.247)は本リポジトリの背景実行ツール一覧の対象外(user向けフィードバック起票で subagent 定義に絡まない)。以上、直接影響ありと判断できる項目なし。B 判定"
     },
     "anthropic-news": {
-      "last_success": "2026-08-16",
-      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。site: クエリと「発表」クエリの 2 本に加え、個別記事名での確認クエリを追加投入。ベースライン取りこぼしの Expanding Project Glasswing(2026-06 頃)と Agents for financial services(2026-05-05)を発見、いずれも B。Decart AI $6B 買収交渉(2026-08-13 報道)は Bloomberg 発でありanthropic.com/news 上に対応記事なし(交渉中で未確定のため公式発表が無いと推測)。titles へ未確認として記録するに留めた"
+      "last_success": "2026-09-02",
+      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。site: クエリを 8 月分・9 月分の 2 本(前回巡回からの間隔が広いため月をまたいで投入)に加え、日付未確認の候補について記事名を指定した確認クエリ 2 本を追加投入。新規発見: wellbeing-research-grants(2026-08-25、AI がwellbeingに与える影響の独立研究への$5M助成)、model-hardware-standard-research-preview(2026-08-27、AIエージェントが物理デバイスを安全に操作する仕様のプレビュー)、enterprise-frontier-safeguards(2026-09-01、ZDRの秘匿性と誤用検知を両立するEnterprise向け機能)、claude-text-watermark(2026-09-01、テキスト透かしの仕組み解説)。いずれも製品/ガバナンス発表で開発プラクティスに接点がなくB。検索ノイズとしてresponsible-scaling-policy-v3(2026-02-24、旧記事)とclaude-partner-network(2026-03-12、旧記事)も見つかったため既読urlsに追加し再処理を防いだ"
     },
     "anthropic-engineering": {
-      "last_success": "2026-08-16",
-      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。site: クエリとトピッククエリ(agent context)の 2 本とも、返った記事 URL は全件が既読で新着なし"
+      "last_success": "2026-09-02",
+      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。site: クエリとトピッククエリ(agent context)の 2 本とも、返った記事 URL は全件が既読(最新は 2026-04-23 postmortem)で新着なし。17 日間隔でも取得経路の異常は確認できず(結果件数・内容とも前回と整合)"
     },
     "claude-blog": {
-      "last_success": "2026-08-16",
-      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。site: クエリと新機能トピッククエリの 2 本で、ベースライン取りこぼしの Introducing dynamic workflows(GA 版、2026-06 頃。2026-07-28 に処理済みの field guide 記事 a-harness-for-every-task-... とは別 URL)と The founder's playbook(2026-05-14)を発見。いずれも B(前者は既存の knowledge/agent-design.md 反映と内容重複、後者は事業内容)"
+      "last_success": "2026-09-02",
+      "last_error": "直接取得は 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。site: クエリと新機能トピッククエリ(2026-08 新機能)の 2 本。二次情報で『Claude in Chrome GA』『Cowork 内蔵ブラウザ』『Claude for Teachers K-12 提供』『computer use/Skills API/Files API での本番エージェント構築』への言及はあったが、対応する claude.com/blog の URL を検索結果から確定できなかった(platform-release-notes 側で同時期の機能自体は一次ソース確認済み)。確定URLなしのため今回は既読urlsへの追加を見送り、次回以降の巡回で URL 確認を再試行する"
     },
     "youtube-anthropic": {
-      "last_success": "2026-08-16",
-      "last_error": "直接取得・RSS とも 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。軸を変えた複数クエリ(一般・カンファレンス トーク)を投げたが、返った動画はいずれも第三者チャンネル・報道系(Bloomberg 等)か既読の公式動画のみで、公式チャンネルの新着は 1 件も確認できなかった。『新着なし』と断定せず『未確認』として扱う(2026-07-27 以降と同型の恒常的な制約)"
+      "last_success": "2026-09-02",
+      "last_error": "直接取得・RSS とも 403(プロキシ)。WebSearch 経由で代替(規定の取得方法)。軸を変えた複数クエリ(公式チャンネル一般、カンファレンストーク)を投げたが、返った動画はいずれも第三者チャンネル・報道系か既読の公式動画(Code with Claude 2026 SF/London/Tokyo基調講演等)のみで、公式チャンネルの新着は今回も 1 件も確認できなかった。『新着なし』と断定せず『未確認』として扱う(2026-07-27 以降と同型の恒常的な制約)"
     }
   },
   "_seen_note": "既読判定は urls の完全一致、または titles の正規化一致(小文字化し記号と空白を除去した上での一致)のいずれか。URL が未確認のまま記録した記事は titles 側に入る"
