@@ -53,7 +53,7 @@ Claude Code のチェックポイント機能は、**symlink とハードリン�
 claude/
 ├── CLAUDE.md          グローバル指示（全プロジェクト共通）
 ├── settings.json      権限・プラグイン・言語設定
-├── statusline.sh      ステータスライン（レート制限とコンテキスト使用量を表示）。未使用 — `settings.json` の `statusLine` は Orca を呼ぶ
+├── statusline.sh      ステータスライン（git の状態・コンテキスト使用量・レート制限を表示）
 ├── agents/            サブエージェント定義
 ├── hooks/             フック本体（下記「フックを置かない方針」の例外 1 つだけ）
 ├── rules/             常駐ルールと、`paths` で対象ファイルを絞ったルール
@@ -90,20 +90,10 @@ web/                   閲覧用の Web アプリ（Vite + React + shadcn）
 
 `CLAUDE.md` の最上位に「KISS は他のすべてのルールに優先する」と書いてある以上、その隣に 669 行のパーサを置いておくのは筋が通らない。**ウォッチ／監査ルーティンがフックの追加を提案してきた場合も、この判断を覆す新しい根拠がない限り採用しない。**
 
-例外は 3 つあり、どれも**コマンドを検査しない**ので上の「終端がない」問題は起きない。
+例外は 2 つあり、どちらも**コマンドを検査しない**ので上の「終端がない」問題は起きない。
 
 - `SessionStart` の `require-lsp.sh`。`LSP` ツールは deferred なので、ロードを促さないと存在ごと忘れて grep に落ちる（実測は `rules/lsp-over-grep.md`）。ルールのテキストに書いても守られなかったので機構へ寄せた。出力は固定
 - `claude-watch.sh`。`InstructionsLoaded` / `UserPromptSubmit` / `SubagentStart` / `SubagentStop` / `PostCompact` の 5 イベントを [claude-watch](https://github.com/iroha924/claude-watch) へ転送して、ルール・スキル・サブエージェントが実際に使われているかを計測する。`async: true` で会話をブロックせず、リスナーが居なければ curl が即あきらめて `exit 0` する
-- Orca の `~/.orca/agent-hooks/claude-hook.sh`。11 イベント（`PreToolUse` / `PostToolUse` / `PostToolUseFailure` / `PermissionRequest` / `Stop` / `StopFailure` / `TeammateIdle` / `SessionStart` / `UserPromptSubmit` / `SubagentStart` / `SubagentStop`）のペイロードを `127.0.0.1` の Orca へ POST する。Orca のインストーラが `settings.json` へ直接書き込むので、**手で足したものではない**
-
-Orca の分だけ `PreToolUse` を含み `async` も付いていないため、上の 2 つとは性質が違う。それでも受け入れているのは次の理由による。
-
-- 検査ではなく転送なので、`--no-verify` パーサのような「1 つ塞ぐと隣が開く」構造を持たない。コマンド文字列を読まない
-- 待ち時間に上限がある。`curl` が `--connect-timeout 0.5 --max-time 1.5`、フック側も `timeout: 10`
-- Orca のペインの外では即 `exit 0` する。`ORCA_AGENT_HOOK_PORT` / `ORCA_AGENT_HOOK_TOKEN` / `ORCA_PANE_KEY` が揃わなければ curl まで到達しない
-- 他の PC では `~/.orca/agent-hooks/claude-hook.sh` が無いので、`settings.json` 側の `[ -f ]` ガードが stdin を捨てて終わる。`install.sh` はこのスクリプトを配らない（Orca 自身が置く）
-
-Orca を使わなくなったらこの 11 エントリは消してよい。消し忘れても上の 3 点目と 4 点目で無害に空振りする。
 
 スキルやフックを削除した後は、他の PC で `install.sh` を再実行する。`git pull` はリポジトリ側のファイルを消すだけで `~/.claude` の symlink は残るため、矢印だけがリンク切れとして居座る。`install.sh` はリンク先が本リポジトリ配下の壊れた symlink だけを削除するので、外部インストールのスキルは巻き込まない。
 
