@@ -20,23 +20,12 @@ inputs:
   claude-oauth-token:
     description: claude setup-token で作るサブスク認証のトークン。API 課金にしないために使う
     required: true
-  supabase-url:
-    required: true
-  supabase-secret-key:
-    required: true
-  voyage-api-key:
-    required: true
 
 # チェックアウトは呼び出し側のジョブで行う。ローカルの composite action は
 # その action.yml 自体がチェックアウト済みでないと見つからないため、ここには置けない。
 runs:
   using: composite
   steps:
-    # 後段の同期で使う。Claude が bun run check を走らせたいときにも要る
-    - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-      with:
-        bun-version-file: .bun-version
-
     - name: 手順書をスキルとして置く
       shell: bash
       # 公式の手順は「リポジトリのスキルは .claude/skills/ に置いて /name で呼ぶ」。
@@ -70,7 +59,7 @@ runs:
           # 「スキルを呼べない」フォールバック経路に落ちる(2026-08-06 の実行で判明)。
           --allowedTools Read,Write,Edit,Glob,Grep,Bash,WebFetch,WebSearch,TodoWrite,Skill
           --max-turns ${{ inputs.max-turns }}
-          --append-system-prompt "この実行は GitHub Actions のバッチである。ファイルの編集だけを行い、git commit / git push / gh pr create は実行しないこと。変更の振り分け(帳簿と knowledge は main、それ以外は PR)はワークフローが後段で行う。手順書に書かれた commit や PR の作成手順は読み飛ばし、それ以外の判断と編集をすべて行うこと。"
+          --append-system-prompt "この実行は GitHub Actions のバッチである。ファイルの編集だけを行い、git commit / git push / gh pr create は実行しないこと。変更の振り分け(帳簿は main、それ以外は PR)はワークフローが後段で行う。手順書に書かれた commit や PR の作成手順は読み飛ばし、それ以外の判断と編集をすべて行うこと。"
 
     - name: 変更を種類ごとに振り分ける
       shell: bash
@@ -93,16 +82,16 @@ runs:
         fi
         git status --porcelain
 
-        # 帳簿と knowledge は main へ直行、それ以外は PR。
+        # 帳簿は main へ直行、それ以外は PR。
         # この境界は README「公式情報ウォッチ」の運用ルールと同じ。
         #
         # **json だけに絞る。** `claude/scheduled-tasks/` を丸ごと入れると同じ階層にある
         # 手順書(SKILL.md)まで main 直行になり、レビューなしで自己更新が入る
         # (2026-08-06 の監査実行で実際に起きた: SKILL.md の 20 行が PR を経ずに main へ)。
-        LEDGER='knowledge/ claude/scheduled-tasks/*/*.json'
+        LEDGER='claude/scheduled-tasks/*/*.json'
         if ! git diff --quiet -- $LEDGER || [ -n "$(git ls-files --others --exclude-standard -- $LEDGER)" ]; then
           git add -- $LEDGER
-          git commit -m "chore(${ROUTINE}): 帳簿と knowledge を更新"
+          git commit -m "chore(${ROUTINE}): 帳簿を更新"
           git push origin HEAD:main
         fi
 
@@ -128,7 +117,7 @@ runs:
               "週次ルーティン(${ROUTINE})が出した提案。" \
               "" \
               "- 実行ログ: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
-              "- 判断の根拠は各差分のコメントと knowledge/ の該当項目を参照" \
+              "- 判断の根拠は各差分のコメントを参照" \
               "" \
               "**マージせず close すると、その提案は再提出されない**(リジェクト記憶)。理由をコメントに残すと次回の判断材料になる。")")"
 
@@ -175,31 +164,3 @@ runs:
           # planned のまま残り、翌週の再試行が 3 回で棄却して提案を失う。
           [ "$recorded" = "1" ] || { echo "帳簿へ書き戻せなかった: $PR_URL"; exit 1; }
         fi
-
-    - name: knowledge を Supabase へ同期する
-      # 上の push は GITHUB_TOKEN 名義なので sync ワークフローが発火しない。
-      # ここで直接走らせて投影を合わせる(発火に頼らず、この場で確定させる)。
-      #
-      # **条件を付けない。** 以前は `if: env.ledger_pushed == '1'` で絞っていたが、
-      # 2026-08-06 の監査実行では帳簿を push したのに同期が走らなかった
-      # (DB の最終同期が watch 実行時のまま)。GITHUB_ENV の伝播と「前ステップが
-      # 失敗するとスキップされる」の 2 つが疑わしいが、ログが途中で切れて確定できなかった。
-      # 同期は git から導出する冪等な処理で、変更ゼロなら 0 トークンで終わる。
-      # 条件で絞る利得より、走らない失敗モードを消す方が価値がある。
-      if: always()
-      shell: bash
-      env:
-        SUPABASE_URL: ${{ inputs.supabase-url }}
-        SUPABASE_SECRET_KEY: ${{ inputs.supabase-secret-key }}
-        VOYAGE_API_KEY: ${{ inputs.voyage-api-key }}
-      run: |
-        # 失敗しても原因が分かるように状態を出す。2026-08-06 の監査実行では
-        # このステップが走らず(DB の最終同期が watch 実行時のまま)、
-        # ログにも理由が出ていなかった。
-        set -euxo pipefail
-        git status --short --branch
-        git rev-parse --abbrev-ref HEAD
-        git fetch origin main
-        git merge --ff-only origin/main
-        bun install --frozen-lockfile
-        bun scripts/sync-to-db.mjs

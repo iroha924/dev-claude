@@ -144,7 +144,7 @@ hooks  mcpServers  permissionMode
 | MP6 | `background`の指定が手順と噛み合う | 背景で消えるツールを手順が要求するなら**手順を変える**。公式が文書化しているのは`background: true`だけで、`false`を書いて前景に固定できるかは**確認できていない**（未設定ならClaudeが選ぶ）。さらに`CLAUDE_CODE_FORK_SUBAGENT=1`のとき`background`は無効化される |
 | MP7 | `isolation: worktree`の必要性 | 並列でファイルを書き換えるとき以外は不要（セットアップコストがかかる） |
 
-**`effort`を測らずに固定しない。** 実測ではmediumとxhighの差は3試行では判定できず、群内のばらつきに埋もれた（`~/.claude/knowledge/agent-design.md`）。
+**`effort`を測らずに固定しない。** 実測ではmediumとxhighの差は3試行では判定できず、群内のばらつきに埋もれた（自リポジトリでの実測）。
 
 ### `permissionMode`は親が勝つことがある
 

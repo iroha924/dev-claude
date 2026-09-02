@@ -5,13 +5,6 @@
 # skill-flow の生成物（そのスキル配下に置かれる単一 HTML）
 claude/skills/**/flow.html
 
-# hir4ta-knowledge (Web アプリ)
-node_modules/
-dist/
-.vercel/
-*.tsbuildinfo
-
-# secret は常にリポジトリの外 (rules/security.md)。キー名だけ .env.example に置く
+# secret は常にリポジトリの外 (rules/security.md)
 .env
 .env.*
-!.env.example

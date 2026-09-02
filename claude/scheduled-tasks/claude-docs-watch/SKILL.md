@@ -10,9 +10,9 @@ description: 公式情報の週次ウォッチ。新着を検出し、要約・�
 したがって呼び出しは`/claude-docs-watch`のまま。nameから`claude`を外してあるのは、
 Agent Skills仕様がnameの予約語として`claude`と`anthropic`を禁じているため。 -->
 
-毎週日曜8:00 JSTに新規セッションで実行される。この回の**後段**で`claude-docs-deep-audit`が走り、その週の新着を`knowledge/`に入れてから監査に渡す。目的は2つ:
+毎週日曜8:00 JSTに新規セッションで実行される。この回の**後段**で`claude-docs-deep-audit`が走る。目的は2つ:
 
-1. Claude関連の公式情報の新着を検出し、要約して`history.json`とナレッジベースに反映する
+1. Claude関連の公式情報の新着を検出し、要約して`history.json`に記録する
 2. 新着が本リポジトリのrules/skills/agents/CLAUDE.mdに影響するなら、具体的な変更をPRで提案する
 
 新着ゼロの回は静かに終わること。無理に提案をひねり出さない。「本当に価値のある提案だけ」が絶対条件。
@@ -21,7 +21,7 @@ Agent Skills仕様がnameの予約語として`claude`と`anthropic`を禁じて
 
 | 対象 | 方法 |
 | --- | --- |
-| `claude/scheduled-tasks/claude-docs-watch/state.json`・`history.json`、`knowledge/` | mainへ直接commit & push(帳簿・蓄積) |
+| `claude/scheduled-tasks/claude-docs-watch/state.json`・`history.json` | mainへ直接commit & push(帳簿) |
 | `claude/rules/` `skills/` `agents/` `hooks/` `CLAUDE.md` `settings.json` | 必ずPR。直接push禁止 |
 
 `history.json`は**追記専用の全履歴**(timeline / proposals / scorecards)。エントリの削除・要約圧縮は禁止。過去の結果を後から見返せることが目的なので、古いからという理由で消さない。
@@ -31,7 +31,7 @@ Agent Skills仕様がnameの予約語として`claude`と`anthropic`を禁じて
 ### 0. 準備
 
 1. `git checkout main && git pull origin main`
-2. **今日の日付をJSTで1回だけ決める**: `TODAY="$(TZ=Asia/Tokyo date +%F)"`。実行環境はUTCで、8:00 JSTの時点ではまだ前日になっている。以降に日付を書き込むフィールドは**すべてこの値を使う**(`history.timeline[].date`、`proposals[].date`、`state.last_checked`、`source_health[].last_success`、`knowledge/`の「追加日」、コミットメッセージ、ブランチ名)。個別に`date`を呼ぶとUTCの前日が混ざり、その日の新着が前日の日付で記録される
+2. **今日の日付をJSTで1回だけ決める**: `TODAY="$(TZ=Asia/Tokyo date +%F)"`。実行環境はUTCで、8:00 JSTの時点ではまだ前日になっている。以降に日付を書き込むフィールドは**すべてこの値を使う**(`history.timeline[].date`、`proposals[].date`、`state.last_checked`、`source_health[].last_success`、コミットメッセージ、ブランチ名)。個別に`date`を呼ぶとUTCの前日が混ざり、その日の新着が前日の日付で記録される
 3. `claude/scheduled-tasks/claude-docs-watch/state.json`(`seen`、`backlog`、`source_health`)と`history.json`(`timeline`、`proposals`、`scorecards`)を読む
 
 ### 1. ソース巡回
@@ -116,37 +116,33 @@ WebFetchできるplatform.claude.comとCHANGELOGは累積ページなのでこ�
 各新着の本文を取得して要約し、トリアージする。取得方法は手順1と同じ制約に従う:
 
 - platform.claude.com / github.comはWebFetchで本文を取得する
-- **anthropic.com / claude.com / youtube.comはWebFetchが403になる**ため、WebSearchで記事タイトルを検索し、検索結果のスニペットと引用元(要約記事・ミラー)から要点を集める。本文を直接読めていないので、knowledge/ に書くときは「未検証注記」欄にその旨を残す(`knowledge/README.md`の項目フォーマット)
-- 一次ソースの本文が取れなかった記事は **S判定にしない**。二次情報だけを根拠にrulesを書き換える提案はしない(CLAUDE.md「評価・分析の誠実性」)。A止まりにして、後日本文が取れたら再評価する
+- **anthropic.com / claude.com / youtube.comはWebFetchが403になる**ため、WebSearchで記事タイトルを検索し、検索結果のスニペットと引用元(要約記事・ミラー)から要点を集める。本文を直接読めていないので、timelineのエントリにその旨を残す
+- 一次ソースの本文が取れなかった記事は **S判定にしない**。二次情報だけを根拠にrulesを書き換える提案はしない(CLAUDE.md「評価・分析の誠実性」)。B止まりにして、後日本文が取れたら再評価する
 - YouTubeはトランスクリプトが取れる範囲で。取れなければタイトルと説明文のみでB扱い
 
 トリアージ:
 
 - **S: 直接影響** — rules/skills/agents/CLAUDE.mdの記述と矛盾する、または明確な欠落を埋める知見。例: 新モデルの推奨プロンプト形式、skillsの新仕様、deprecated告知
-- **A: 蓄積価値** — 今すぐ反映するものはないが、開発プラクティスとして重要な知見
-- **B: 記録のみ** — タイムラインに載せるだけ(製品発表、事例紹介、自リポジトリに関係しない話題)
+- **B: 記録のみ** — タイムラインに載せるだけ(製品発表、事例紹介、自リポジトリに関係しない話題、今すぐ反映するものがない知見)
 
 判断に迷ったら低い方に倒す。Sを乱発しない。
 
-### 4. ナレッジベース更新とバックログ消化
+### 4. 帳簿への記録とバックログ消化
 
-A判定のものを`knowledge/README.md`のフォーマットに従って該当トピックのファイルに追記する。出典リンクのない要点を書かない。既存項目と重複する場合は追記ではなく既存項目を更新する。
+**バックログ消化**: `state.backlog`に未処理の記事があれば、新着処理とは別に毎回3〜5件を取得・要約してtimelineに反映し、backlogから外す(実行が週1回なので、日次時代の1〜2件のままだと消化が7倍遅くなる)。取得できなかったものは`attempts`を増やし、3回失敗したら「取得不能」としてbacklogから外してtimelineに記録する。
 
-**バックログ消化**: `state.backlog`に未処理の記事があれば、新着処理とは別に毎回3〜5件を取得・要約してknowledge/ に反映し、backlogから外す(実行が週1回なので、日次時代の1〜2件のままだと消化が7倍遅くなる)。取得できなかったものは`attempts`を増やし、3回失敗したら「取得不能」としてbacklogから外してtimelineに記録する。
+backlogからエントリを外す変更と、それに対応するtimelineへの追記は**必ず同じコミットに入れる**(手順5でまとめてcommitされる)。片方だけが残ると、消化済み扱いなのに要約が残っていない状態になる。
 
-backlogからエントリを外す変更と、それに対応する`knowledge/`への追記は**必ず同じコミットに入れる**(手順5でまとめてcommitされる)。片方だけが残ると、消化済み扱いなのに知見が残っていない状態になる。
-
-**タイムラインの追記もここで行う**: 今回処理した全アイテム(S/A/Bとバックログ消化分)のエントリを`history.timeline`に追記する。`state.seen`の更新と同じコミットに入れるため。既読マークだけが先にpushされ、その後セッションが落ちると、そのアイテムは二度と新着として現れずタイムラインからも永久に欠落する(history.jsonは追記専用で後から復元する手段がない)。
+**タイムラインの追記もここで行う**: 今回処理した全アイテム(S/Bとバックログ消化分)のエントリを`history.timeline`に追記する。`state.seen`の更新と同じコミットに入れるため。既読マークだけが先にpushされ、その後セッションが落ちると、そのアイテムは二度と新着として現れずタイムラインからも永久に欠落する(history.jsonは追記専用で後から復元する手段がない)。
 
 **S判定は先に`history.proposals`へ予約する**: S判定したアイテムは、PRを作る前にこの時点で`{"date", "title", "source_url", "status": "planned", "attempts": 0}`として`history.proposals`に登録する。理由は既読マークと同じで、`state.seen`をpushした後・PRを作る前にセッションが落ちると、そのアイテムは新着として再検出されないまま提案も残らず、rulesに反映すべき知見が永久に失われるため。`planned`が残っていれば手順2が拾い直せる。
 
 ### 5. 帳簿をmainに確定させる
 
-ここまでの`knowledge/`・`state.json`・`history.json`の変更を **mainでcommit & pushする**。新着の有無に関わらず毎回通る手順。提案ブランチを切る前にここを通すことで、帳簿と提案が同じコミットに混ざらない、提案ブランチに帳簿が置き去りにならない、を機構で担保する。
+ここまでの`state.json`・`history.json`の変更を **mainでcommit & pushする**。新着の有無に関わらず毎回通る手順。提案ブランチを切る前にここを通すことで、帳簿と提案が同じコミットに混ざらない、提案ブランチに帳簿が置き去りにならない、を機構で担保する。
 
 ```bash
-git add knowledge/ \
-  claude/scheduled-tasks/claude-docs-watch/state.json \
+git add claude/scheduled-tasks/claude-docs-watch/state.json \
   claude/scheduled-tasks/claude-docs-watch/history.json
 git commit -m "chore(docs-watch): ${TODAY} の巡回結果"
 git push origin main
@@ -154,7 +150,7 @@ git push origin main
 
 **ディレクトリ丸ごと`git add`しないこと。** `claude/scheduled-tasks/claude-docs-watch/`には`SKILL.md`も入っており、丸ごとstagingすると自己更新（下記「自己更新」節でPR経由と定めているもの）がmainへ直行してしまう。main直行が許されているのは`state.json`と`history.json`の2ファイルだけ。GitHub Actions経由の実行では`.github/actions/run-routine/action.yml`のLEDGERが`*/*.json`にスコープされているため、この注意を破っても実害は出ない(2026-08-06修正)。ただしローカルで手動実行する場合はこの手順自体が唯一の歯止めなので、引き続き個別ファイルを列挙する。
 
-変更がなければcommitは不要(`git status`がクリーンなら次へ)。この時点で作業ツリーはクリーンになっている。**`git status`に上記2ファイルと`knowledge/`以外の変更が残っていたら、それはPRに載せるべきもの**なので、手順6で扱う。
+変更がなければcommitは不要(`git status`がクリーンなら次へ)。この時点で作業ツリーはクリーンになっている。**`git status`に上記2ファイル以外の変更が残っていたら、それはPRに載せるべきもの**なので、手順6で扱う。
 
 ### 6. S判定: 提案の作成とPR
 
@@ -163,8 +159,8 @@ git push origin main
 **成果物はPRだけで、Issueは作らない。** PRは「マージかclose」で決着してリジェクト記憶に残るが、Issueには決着の機構がなくopenのまま溜まる。代償として「問題は明確だが解決策が複数あり、どれを採るか人の判断が要る」型の指摘は下の1(具体化)を通れず、ここからは出てこない(実例: 監査のスコア算出式にCRITICALの項が無い欠陥は2回の監査を通過し、人がIssue #13として起票した)。この型を拾いたくなったときは、Issueを作れるようにする前に「解決策を1つ選んで提案してよい」と価値ゲートを緩める方を先に検討する。
 
 1. **具体化**: 「どのファイルのどの記述が、出典のどの記述を根拠に、どう変わるべきか」を書き出す。これが言えない提案は捨てる
-2. **モデル非依存の維持**: rules/skills/agents/CLAUDE.mdにモデル名・モデル固有挙動を書き込む提案はしない(このリポジトリはモデル依存を意図的に排除している)。モデル固有の知見はknowledge/ に隔離し、rulesへ反映する場合はモデルが変わっても成立する原則に翻訳する。翻訳できないならナレッジ止まりが正解。skillsフロントマターの`model:`はティア別名(sonnet等)のみ可、フルモデルIDの固定は不可
-3. **フックを追加しない**: このリポジトリは`PreToolUse`フックを意図的に廃止している(理由はREADME「フックを置かない方針」)。公式に新しいフックイベントが増えても、それ自体はフック導入の根拠にならない。フック関連の知見は`knowledge/claude-code-features.md`に記録するだけに留める。判断を覆すには「ルールのテキストと`permissions`では防げない実害が実際に起きた」という具体的な事実が要る
+2. **モデル非依存の維持**: rules/skills/agents/CLAUDE.mdにモデル名・モデル固有挙動を書き込む提案はしない(このリポジトリはモデル依存を意図的に排除している)。モデル固有の知見は、モデルが変わっても成立する原則に翻訳できるときだけrulesへ反映する。翻訳できないならtimelineへの記録に留める。skillsフロントマターの`model:`はティア別名(sonnet等)のみ可、フルモデルIDの固定は不可
+3. **フックを追加しない**: このリポジトリは`PreToolUse`フックを意図的に廃止している(理由はREADME「フックを置かない方針」)。公式に新しいフックイベントが増えても、それ自体はフック導入の根拠にならない。フック関連の知見はtimelineに記録するだけに留める。判断を覆すには「ルールのテキストと`permissions`では防げない実害が実際に起きた」という具体的な事実が要る
 4. **リジェクト記憶**: `history.proposals`のうち`status: "rejected"`のものと、`claude/docs-watch-` **および`claude/deep-audit-`** で始まる過去のclosed(unmerged)PRのタイトルを確認する。同種の提案は再提出しない。週次監査の提案ブランチは`claude/deep-audit-*`なので、片方だけを見ると帳簿に載る前にcloseされた監査由来の提案を取りこぼす
 5. **敵対的セルフレビュー**: 提案を1つのファイル(`/tmp/proposals-${TODAY}.md`)へ番号付きで書き出し、`proposal-challenge /tmp/proposals-${TODAY}.md`を実行する。反論に耐えた提案だけ残し、棄却された分は理由ごと`history.proposals`の`findings`へ記録する
 

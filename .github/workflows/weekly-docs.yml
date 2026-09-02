@@ -4,7 +4,7 @@ name: 週次の公式情報ウォッチと監査
 # プロンプトが git で版管理され、実行ログが Actions に残り、順序が明示になる。
 #
 # **順序は needs で保証する。** cloud Routines では 8:00 → 9:00 と 1 時間空けることで
-# 「watch が knowledge/ を埋めてから audit が突き合わせる」を担保していた。
+# 「watch が帳簿を埋めてから audit が走る」を担保していた。
 # ここでは audit が watch の完了を待つので、時刻のずれで順序が崩れることがない。
 #
 # **Claude に資格情報を渡さない。** Claude はファイルを編集するだけで、commit / push /
@@ -34,7 +34,7 @@ jobs:
     if: inputs.only != 'audit'
     runs-on: ubuntu-latest
     permissions:
-      contents: write # 帳簿と knowledge/ を main へ、提案はブランチへ
+      contents: write # 帳簿を main へ、提案はブランチへ
       pull-requests: write # 提案 PR
       id-token: write # action の既定の GitHub App 認証に要る(公式ドキュメント)
       actions: read
@@ -52,13 +52,11 @@ jobs:
           branch-prefix: docs-watch
           max-turns: '120'
           claude-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          supabase-url: ${{ secrets.SUPABASE_URL }}
-          supabase-secret-key: ${{ secrets.SUPABASE_SECRET_KEY }}
-          voyage-api-key: ${{ secrets.VOYAGE_API_KEY }}
 
   audit:
     needs: watch
-    # watch が失敗しても監査は走らせる。突き合わせ対象が 1 週間前の knowledge/ でも成立する。
+    # watch が失敗しても監査は走らせる。監査はリポジトリ全体を公式ドキュメントと突き合わせるので、
+    # watch の結果に依存しない。
     # schedule 実行では inputs.only が空なので、この条件は真になる。
     if: ${{ always() && inputs.only != 'watch' }}
     runs-on: ubuntu-latest
@@ -80,6 +78,3 @@ jobs:
           branch-prefix: deep-audit
           max-turns: '150'
           claude-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          supabase-url: ${{ secrets.SUPABASE_URL }}
-          supabase-secret-key: ${{ secrets.SUPABASE_SECRET_KEY }}
-          voyage-api-key: ${{ secrets.VOYAGE_API_KEY }}

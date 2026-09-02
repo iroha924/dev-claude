@@ -122,7 +122,7 @@ Phase 1の4点目で「作る」と決めた場合のみ。
 
 **判定は1回では出さない。** 同じ入力を3回回してpass rateで見る。探索的な判断作業は
 ばらつきが大きく、1回の比較では`effort`やモデルの差すら判定できない
-（`~/.claude/knowledge/agent-design.md`の実測）。
+（自リポジトリでの実測）。
 
 ## 参照ファイル
 
@@ -148,7 +148,6 @@ Phase 1の4点目で「作る」と決めた場合のみ。
 | [Explore the .claude directory](https://code.claude.com/docs/en/claude-directory) | 各要素の置き場所とロードのタイミング |
 | [Extend Claude Code](https://code.claude.com/docs/en/features-overview) | CLAUDE.md / Skills / subagents / hooks / MCPの使い分け |
 | [anthropics/skills](https://github.com/anthropics/skills) | 公式スキル18本の実構成。`skills/skill-creator/`が作る側の公式実装 |
-| `~/.claude/knowledge/agent-design.md` | 監査スキルの検出力に関する自リポジトリの実測6試行、評価のばらつき |
 
 **公式`skill-creator`はClaude.ai向けの文脈が強く、Claude Codeのプロジェクトスキルには追従できていない。**
 実測（2026-08-07）: `scripts/quick_validate.py`の`ALLOWED_PROPERTIES`に`disable-model-invocation` /

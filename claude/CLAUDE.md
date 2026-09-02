@@ -115,11 +115,6 @@ Claude Code / Claude APIについて答えるときは**記憶から答えない
 - 入っている版の**型定義を読むのが最速で最も確実**（docより実物が新しいことがある）
 - 公式スキル（`supabase`等）があるなら先に開く。そこに現行の落とし穴が集まっている
 
-- `~/.claude/knowledge/`に公式情報ウォッチが蓄積した出典付きベストプラクティス集がある
-  （prompting / context-engineering / agent-design / claude-code-features / models）。
-  プロンプト設計・エージェント設計・Claude Code活用の判断で迷ったら該当トピックを開く。
-  これも**常駐させない**。必要になった時だけ読む
-
 ## 知見をどこに書くか
 
 auto memory（Claudeが自動保存するメモ）は**そのマシンにしか残らない**。複数PCで同じ設定を使っているので、置き場所を意識的に選ぶ:
@@ -127,7 +122,6 @@ auto memory（Claudeが自動保存するメモ）は**そのマシンにしか�
 | 内容 | 置き場所 |
 |---|---|
 | 全プロジェクトに効く恒久的な規範 | `~/.claude/rules/`または`~/.claude/CLAUDE.md`（git管理） |
-| 出典付きの一般的ベストプラクティス | `~/.claude/knowledge/`（git管理） |
 | そのリポジトリ固有の事実（ビルドコマンド、環境の癖、デバッグの勘所） | auto memoryまたは そのプロジェクトの`CLAUDE.md` |
 | そのマシン固有の事情 | auto memoryまたは`CLAUDE.local.md` |
 
