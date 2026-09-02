@@ -90,10 +90,9 @@ web/                   閲覧用の Web アプリ（Vite + React + shadcn）
 
 `CLAUDE.md` の最上位に「KISS は他のすべてのルールに優先する」と書いてある以上、その隣に 669 行のパーサを置いておくのは筋が通らない。**ウォッチ／監査ルーティンがフックの追加を提案してきた場合も、この判断を覆す新しい根拠がない限り採用しない。**
 
-例外は 2 つあり、どちらも**コマンドを検査しない**ので上の「終端がない」問題は起きない。
+例外は 1 つだけで、**コマンドを検査しない**ので上の「終端がない」問題は起きない。
 
 - `SessionStart` の `require-lsp.sh`。`LSP` ツールは deferred なので、ロードを促さないと存在ごと忘れて grep に落ちる（実測は `rules/lsp-over-grep.md`）。ルールのテキストに書いても守られなかったので機構へ寄せた。出力は固定
-- `claude-watch.sh`。`InstructionsLoaded` / `UserPromptSubmit` / `SubagentStart` / `SubagentStop` / `PostCompact` の 5 イベントを [claude-watch](https://github.com/iroha924/claude-watch) へ転送して、ルール・スキル・サブエージェントが実際に使われているかを計測する。`async: true` で会話をブロックせず、リスナーが居なければ curl が即あきらめて `exit 0` する
 
 スキルやフックを削除した後は、他の PC で `install.sh` を再実行する。`git pull` はリポジトリ側のファイルを消すだけで `~/.claude` の symlink は残るため、矢印だけがリンク切れとして居座る。`install.sh` はリンク先が本リポジトリ配下の壊れた symlink だけを削除するので、外部インストールのスキルは巻き込まない。
 

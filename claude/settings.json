@@ -117,61 +117,6 @@
           }
         ]
       }
-    ],
-    "InstructionsLoaded": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh ~/.claude/hooks/claude-watch.sh",
-            "async": true
-          }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh ~/.claude/hooks/claude-watch.sh",
-            "async": true
-          }
-        ]
-      }
-    ],
-    "SubagentStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh ~/.claude/hooks/claude-watch.sh",
-            "async": true
-          }
-        ]
-      }
-    ],
-    "SubagentStop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh ~/.claude/hooks/claude-watch.sh",
-            "async": true
-          }
-        ]
-      }
-    ],
-    "PostCompact": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh ~/.claude/hooks/claude-watch.sh",
-            "async": true
-          }
-        ]
-      }
     ]
   },
   "statusLine": {
@@ -208,13 +153,13 @@
       "### Org-wide",
       "**Organization**: None configured",
       "**Cloud provider(s)**: None configured",
-      "**Repository visibility**: private (iroha924/claude-watch, via gh)",
+      "**Repository visibility**: None configured",
       "**Internal sharing / snippet hosting**: None configured — treat public paste/gist services as outside the trust boundary",
       "**Secrets management**: None configured",
       "**Default / protected branches**: default branch unknown (origin/HEAD unset); no protected branches listed and rulesets not queryable here — do not assume unprotected",
       "**CI/CD deploy targets**: None configured",
       "**Network posture**: None configured",
-      "**Source control**: The trusted repo (iroha924/claude-watch) and its origin remote only (github.com/iroha924/claude-watch) — no additional orgs configured",
+      "**Source control**: None configured",
       "**Trusted internal domains**: None configured",
       "**Trusted cloud buckets**: None configured",
       "**Key internal services**: None configured",
@@ -225,10 +170,8 @@
       "**Protected deployment namespaces / environments**: None configured — fall back to the Sensitive remote targets heuristic",
       "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production` as a whole word or name segment",
       "### User-specific",
-      "**Primary use of Claude Code**: software development (Go TUI project, claude-watch — a tool for auditing Claude Code sessions' rule/skill/subagent usage)",
-      "**Trusted repo**: /Users/shunichi/Projects/claude-watch (private repo, github.com/iroha924/claude-watch) — confidential material is fine to commit here; secrets and personal/sensitive data are never cleared into it by visibility alone",
-      "**Org-specific CLIs**: None configured — repo-local tooling observed: gofmt, go test/vet (standard Go toolchain, not org-specific)",
-      "routine under /Users/shunichi/Projects/claude-watch/ prefix: gofmt, go vet, go test (including -race) — standard verification commands per this repo's CLAUDE.md"
+      "**Primary use of Claude Code**: software development",
+      "**Org-specific CLIs**: None configured"
     ]
   }
 }
