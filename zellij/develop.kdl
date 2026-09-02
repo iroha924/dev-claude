@@ -7,9 +7,21 @@
 //
 // 起動は `develop`（bin/develop）。cwd を書いていないので、叩いたディレクトリで 3 つとも開く。
 // close_on_exit を付けていないのは、誤って抜けてもペインを残して復帰できるようにするため。
+//
+// 上下のバーは組み込みの tab-bar / status-bar ではなく zjstatus を使う。
+// 組み込みには要素の配置を指定する設定が無く、中央寄せができないため。
+// wasm は install.sh がバージョン固定で取得する。色は gruvbox。
 layout {
     pane size=1 borderless=true {
-        plugin location="tab-bar"
+        plugin location="file:~/.config/zellij/plugins/zjstatus.wasm" {
+            format_left   ""
+            format_center "{tabs}"
+            format_right  "#[fg=#928374,bg=#282828] {session} "
+            format_space  "#[bg=#282828]"
+
+            tab_normal    "#[fg=#928374,bg=#3c3836] {name} "
+            tab_active    "#[fg=#282828,bg=#b8bb26,bold] {name} "
+        }
     }
     pane split_direction="vertical" {
         pane name="claude" size="40%" focus=true command="claude"
@@ -17,6 +29,25 @@ layout {
         pane name="shell" size="25%"
     }
     pane size=1 borderless=true {
-        plugin location="status-bar"
+        plugin location="file:~/.config/zellij/plugins/zjstatus.wasm" {
+            format_left   ""
+            format_center "{mode}"
+            format_right  ""
+            format_space  "#[bg=#282828]"
+
+            // 既定は locked（キーバインドで Unlock First を選んでいるため）。
+            // 解除キーを出しておかないと、どのモードにも入れないように見える。
+            mode_locked        "#[fg=#928374,bg=#282828] LOCKED  #[fg=#a89984,bold]Ctrl g#[fg=#928374,normal] で解除 "
+            mode_normal        "#[fg=#282828,bg=#b8bb26,bold] NORMAL "
+            mode_pane          "#[fg=#282828,bg=#8ec07c,bold] PANE "
+            mode_tab           "#[fg=#282828,bg=#83a598,bold] TAB "
+            mode_resize        "#[fg=#282828,bg=#fabd2f,bold] RESIZE "
+            mode_move          "#[fg=#282828,bg=#d3869b,bold] MOVE "
+            mode_scroll        "#[fg=#282828,bg=#fe8019,bold] SCROLL "
+            mode_search        "#[fg=#282828,bg=#fe8019,bold] SEARCH "
+            mode_session       "#[fg=#282828,bg=#d3869b,bold] SESSION "
+            mode_rename_tab    "#[fg=#282828,bg=#83a598,bold] RENAME TAB "
+            mode_rename_pane   "#[fg=#282828,bg=#8ec07c,bold] RENAME PANE "
+        }
     }
 }

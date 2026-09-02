@@ -55,7 +55,27 @@ fi
 # zellij 本体は各 PC で `brew install zellij`（未導入ならスキップする）。
 if command -v zellij >/dev/null 2>&1; then
   mkdir -p "$HOME/.config/zellij/layouts" "$HOME/.local/bin"
+  mkdir -p "$HOME/.config/zellij/themes" "$HOME/.config/zellij/plugins"
+  link "$REPO/zellij/config.kdl" "$HOME/.config/zellij/config.kdl"
   link "$REPO/zellij/develop.kdl" "$HOME/.config/zellij/layouts/develop.kdl"
+  link "$REPO/zellij/themes/gruvbox-develop.kdl" "$HOME/.config/zellij/themes/gruvbox-develop.kdl"
+
+  # zjstatus（上下バー）。組み込みの tab-bar / status-bar には配置指定が無く中央寄せできない。
+  # wasm は 4MB あるのでリポジトリへは入れず、版を固定して取得し hash で検証する。
+  ZJSTATUS_VERSION="v0.25.0"
+  ZJSTATUS_SHA256="282ceab219e56e1908c9fac33907241fe6c3e1ef7d85faab3e5f438cef87b8fe"
+  ZJSTATUS_WASM="$HOME/.config/zellij/plugins/zjstatus.wasm"
+  if [ ! -f "$ZJSTATUS_WASM" ] || [ "$(shasum -a 256 "$ZJSTATUS_WASM" | cut -d" " -f1)" != "$ZJSTATUS_SHA256" ]; then
+    echo "  取得 : zjstatus $ZJSTATUS_VERSION"
+    curl -fsSL -o "$ZJSTATUS_WASM.tmp" \
+      "https://github.com/dj95/zjstatus/releases/download/$ZJSTATUS_VERSION/zjstatus.wasm"
+    if [ "$(shasum -a 256 "$ZJSTATUS_WASM.tmp" | cut -d" " -f1)" != "$ZJSTATUS_SHA256" ]; then
+      rm -f "$ZJSTATUS_WASM.tmp"
+      echo "  ERROR: zjstatus の hash が一致しない。取得を中止した" >&2
+      exit 1
+    fi
+    mv "$ZJSTATUS_WASM.tmp" "$ZJSTATUS_WASM"
+  fi
   link "$REPO/bin/develop" "$HOME/.local/bin/develop"
 else
   echo "  skip : zellij が無いので develop レイアウトは張らない"

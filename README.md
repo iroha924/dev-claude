@@ -63,7 +63,10 @@ claude/
 └── skills/            スキル
 codex/
 └── agents/            Codex のサブエージェント定義（TOML）
-zellij/develop.kdl     開発用の 3 ペインレイアウト
+zellij/
+├── config.kdl         zellij 本体の設定（キーバインドとテーマ指定）
+├── develop.kdl        開発用の 3 ペインレイアウト
+└── themes/            gruvbox ベースの配色
 bin/develop            そのレイアウトで zellij を起動するコマンド
 zenn/                  記事投稿のルールと実例（symlink しない）
 ```
@@ -159,13 +162,23 @@ git log -S'excludedCommands' -- README.md
 - `/codex:status` `/codex:result` `/codex:cancel` — ジョブの確認・取得・中断
 - `/codex:setup --enable-review-gate` — Claude が応答を終えるたびに Codex レビューを挟む（既定は無効。細かいやり取りのたびに待ちが入るので、要所で手動で叩く方が軽い）
 
+### 見た目
+
+配色は `zellij/themes/gruvbox-develop.kdl`（組み込みの `gruvbox-dark` が土台）。**アクティブなペインのタイトルに背景色を敷いてある** — 組み込みテーマは `frame_selected` の `background` が `0`（背景なし）で、文字色しか変わらず判別しづらいため。
+
+上下のバーは組み込みの `tab-bar` / `status-bar` ではなく **zjstatus** を使う。組み込みには要素の配置を指定する設定が無く、中央寄せができない。`install.sh` が版を固定して取得し、**sha256 で検証**してから置く（`~/.config/zellij/plugins/zjstatus.wasm`）。
+
+キーバインドは **Unlock First**（`Ctrl g` で解除してからモードに入る）。既定の `Default` は `Ctrl b c f g h n o p q s t` の 11 個を奪い、**Claude Code の `Ctrl b` / `Ctrl o` / `Ctrl t` や中断の `Ctrl c` と衝突する**ため。
+
+### 前提
+
 zellij 本体は各 PC で入れる（公式の `THIRD_PARTY_INSTALL.md` が案内する方法）。
 
 ```bash
 brew install zellij
 ```
 
-`install.sh` は zellij が入っていなければレイアウトを張らずにスキップする。
+`install.sh` は zellij が入っていなければ、レイアウトも wasm の取得もスキップする。
 
 ## このリポジトリに入れていないもの
 
