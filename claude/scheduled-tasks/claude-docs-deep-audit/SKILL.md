@@ -95,7 +95,7 @@ SKILL.mdがPRを経ずmainへ入った、`--allowedTools`に`Skill`が無くス�
 
 `area-avg-v1`は第2領域が`hooks+settings`だった。フック廃止に伴い`settings`単独になったため`v2`に上げた。`v3`は式にCRITICALの項を足したもの — 手順1が呼ぶ監査スキルはいずれもCRITICALを出すのに項が無く、**CRITICALだけが出た領域が満点100になっていた**。重みはHIGHの5倍で、1件で80点まで落ちる。`v4`は第3領域から`knowledge`を外したもの — knowledge/ を廃止したため。異なる`method`のエントリ同士でスコアを比較しない。
 
-`SessionStart`を1つだけ例外で置いてあるが(README「フックを置かない方針」)、領域は`settings`に含めて扱い`hooks+settings`には戻さない。1ファイルのために領域定義を変えない。
+フックは現在1つも置いていない(README「フックを置かない方針」)。領域は`settings`単独のままにし、`hooks+settings`には戻さない。将来フックを1つ置いたとしても、1ファイルのために領域定義を変えない。
 
 結果を`claude/scheduled-tasks/claude-docs-watch/history.json`(リポジトリルートからの相対パス)の`scorecards`配列に**追記**する(置き換え禁止): `{"date", "method", "score", "prev_score", "open_findings", "area_scores": {...}, "highlights": [一行 x 最大3]}`。`prev_score`は`method`が同じ直前エントリの`score`(なければnull)。
 

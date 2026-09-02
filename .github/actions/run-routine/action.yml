@@ -92,7 +92,19 @@ runs:
         if ! git diff --quiet -- $LEDGER || [ -n "$(git ls-files --others --exclude-standard -- $LEDGER)" ]; then
           git add -- $LEDGER
           git commit -m "chore(${ROUTINE}): 帳簿を更新"
-          git push origin HEAD:main
+          # **リトライする。** チェックアウトから push までの間に人や別ジョブが main へ
+          # push すると non-fast-forward で reject され、`set -e` でジョブごと落ちる。
+          # 2026-09-02 の deep-audit 実行で実際に起きた: 47 分かけた監査の帳簿と提案が
+          # 両方失われ、PR も作られなかった。手順書が帳簿 push に課している
+          # 「rejected なら pull --rebase してやり直す。--force は使わない」と同じ規律。
+          for attempt in 1 2 3; do
+            git push origin HEAD:main && break
+            if [ "$attempt" = 3 ]; then
+              echo "帳簿を main へ push できなかった (3 回 rejected)"
+              exit 1
+            fi
+            git pull --rebase origin main
+          done
         fi
 
         # 残りがあれば提案として PR にする
