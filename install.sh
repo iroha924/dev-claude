@@ -28,10 +28,6 @@ for name in CLAUDE.md settings.json statusline.sh agents rules; do
   link "$SRC/$name" "$DST/$name"
 done
 
-# scheduled-tasks/ は張らない。週次ルーティンは GitHub Actions で走り、
-# .github/actions/run-routine/action.yml が SKILL.md を .claude/skills/ へ写すので、
-# ローカルの ~/.claude 側は経路に入らない。手元で流すときは SKILL.md を直接読ませる。
-
 # skills はディレクトリ単位ではなくスキル個別に張る。
 # ~/.claude/skills には Skills CLI（npx skills）で入れた外部スキルが同居するため、
 # ディレクトリごと置き換えるとそれを巻き込んでしまう。

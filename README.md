@@ -11,7 +11,7 @@ Claude Code と Codex の個人設定一式。`~/.claude` と `~/.codex` から 
 - 構成
 - フックを置かない方針
 - Bash のサンドボックスを使わない方針
-- 公式情報ウォッチ（GitHub Actions による自動運用）
+- 設定の監査（手で叩く）
 - develop コマンド（Claude と Codex を並べる）
 - このリポジトリに入れていないもの
 
@@ -53,13 +53,14 @@ Claude Code のチェックポイント機能は、**symlink とハードリン�
 
 ```
 AGENTS.md              両ツール共通のルール（人間が編集するのはここ）
+.claude/
+└── skills/            このリポジトリ専用のスキル（設定の監査 2 本）。配らない
 claude/
 ├── CLAUDE.md          Claude 固有の指示。1 行目の @../AGENTS.md で共通ルールを取り込む
 ├── settings.json      権限・プラグイン・言語設定
 ├── statusline.sh      ステータスライン（git の状態・コンテキスト使用量・レート制限を表示）
 ├── agents/            サブエージェント定義
 ├── rules/             常駐ルールと、`paths` で対象ファイルを絞ったルール
-├── scheduled-tasks/   週次ルーティンの手順書と帳簿
 └── skills/            スキル
 codex/
 └── agents/            Codex のサブエージェント定義（TOML）
@@ -77,7 +78,7 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 | --- | --- |
 | `claude/CLAUDE.md` 他のファイル | 同名の symlink |
 | `claude/agents/` `rules/` | ディレクトリごと symlink |
-| `claude/scheduled-tasks/` | 張らない。GitHub Actions がリポジトリ相対で読むので、`~/.claude` 側は経路に入らない |
+| `.claude/skills/` | 張らない。プロジェクトスキルなので、このリポジトリで `claude` を起動したときだけ見える |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>` として**スキル個別に** symlink |
 
 `~/.codex` 側での対応:
@@ -128,33 +129,34 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 git log -S'excludedCommands' -- README.md
 ```
 
-## 公式情報ウォッチ（GitHub Actions による自動運用）
+## 設定の監査（手で叩く）
 
-`.github/workflows/weekly-docs.yml` が週 1 回、このリポジトリを最新のベストプラクティスに追従させる:
+この設定を最新のベストプラクティスへ追従させる仕事は、プロジェクトスキル 2 本に置いてある。**定期実行はしない** — 思い立ったときに `claude` を立ち上げて叩く。
 
-| ジョブ | 役割 |
+| スキル | 見るもの |
 | --- | --- |
-| `watch` | 公式ドキュメント・ブログ・リリースの新着を検出し、要約・トリアージ。rules/skills/agents に影響する知見は PR で提案 |
-| `audit` | リポジトリ全体を公式ドキュメントと突き合わせて監査。構造監査・陳腐化検出・スコアカード更新・修正 PR |
+| `/deep-latest` | **外**。公式ドキュメントを毎回取り直し、廃止された機構・使えるのに使っていない新フィールド・標準機能の自前再実装・リンク切れ・モデル依存の混入を突き合わせる |
+| `/deep-audit` | **内**。既存の監査スキル 5 種を明示パスで束ね、それらが個別には見ない層（呼び出し元を失ったファイル、ルール同士の矛盾、README と実態の食い違い、常駐コンテキストの量）を上乗せする |
 
-日曜 8:00 JST（土曜 23:00 UTC）に走る。**順序は `needs` で保証している。** 監査の内容自体は watch の結果に依存しないが、両者が同じ帳簿（`history.json`）へ追記するので直列化する。cron は 1 本だけで、時刻差ではなく `needs` に依存させてあるので、実行が遅れても順序は崩れない。
+実体は `.claude/skills/<name>/SKILL.md`。**`claude/skills/` ではなくリポジトリ直下の `.claude/skills/` に置いてある** — 監査対象がこのリポジトリ自身なので、他のプロジェクトへ配る意味がない。`install.sh` は触らず、ここで `claude` を起動したときだけ `/name` で見える。
 
-認証は **`claude setup-token` で作るサブスクのトークン**（`CLAUDE_CODE_OAUTH_TOKEN`）を使う。API キーだと従量課金になり、実測で watch 1 回が **$5.12** だった（2026-08-06、既定モデルが `claude-opus-5[1m]` で 52 ターン）。公式に「OAuth トークンで認証した実行はサブスクを消費し、API 課金にならない」と明記されている。
+どちらも**帳簿を持たない**。前回何を見たかは記録せず、毎回いまの状態だけを見る。成果物は 2 つ:
 
-**Claude に資格情報を渡していない。** Claude はファイルを編集するだけで、commit / push / PR 作成はワークフローの bash が行う（`claude/rules/ai-agent-security.md` の「推論する層と資格情報を持つ層を分離する」）。公式の action が「起動されたブランチ以外へ push しない」「PR は作らない」をシステムプロンプトで強制しているため、Claude 側に任せても成立しないという事情も重なる。
+- 耐えた指摘を反映した**作業ツリーの変更**。commit も push もしないので、`git diff` を見て採否を決めるのは人
+- 指摘・棄却理由・できなかったことを載せた **Artifact のレポート**。棄却の理由が残るのはここだけ
 
-手順の実体は `claude/scheduled-tasks/<name>/SKILL.md` の 1 つだけ。ワークフローがそれを `.claude/skills/` へ写して `/<name>` として起動する（公式の「リポジトリのスキルは `.claude/skills/` に置く」に従うため）。`--append-system-prompt` で「commit / push / PR はしない」を伝えているので、手順書の該当節は読み飛ばされる。
+指摘は価値ゲート（具体化・モデル非依存の維持・フックを追加しない）と `proposal-challenge` による敵対的セルフレビューを通す。**指摘ゼロは正しい結果**で、無理に提案をひねり出さない。
 
-**そのぶん、PR を作った後の帳簿更新もワークフローの仕事になる。** Claude は提案を `status: "planned"` として予約するだけで、ブランチと PR ができるのは Claude が終了した後なので、`branch` と `pr_url` を知り得ない。`.github/actions/run-routine/record-pr.py` が `gh pr create` の直後にこの 2 つを帳簿へ書き戻して `open` へ昇格させる。**これが無いと `planned` のまま滞留し、翌週以降の再試行が 3 回で打ち切られて、実在する PR が「棄却済み」として記録される。**
+### 週次の GitHub Actions を廃止した経緯
 
-手順書は `claude/scheduled-tasks/claude-docs-watch/SKILL.md` と `claude/scheduled-tasks/claude-docs-deep-audit/SKILL.md`。巡回結果・提案 PR の結末・監査スコアの全履歴は `claude/scheduled-tasks/claude-docs-watch/history.json` に追記専用で蓄積される。**ルーティンは帳簿を書くところまでを担い、閲覧用の画面は持たない**。結果は Actions のログと PR、帳簿 JSON を直接読む。
+元は `.github/workflows/weekly-docs.yml` が日曜 8:00 JST に同じ 2 本を無人で回し、提案を PR にしていた。廃止したのは、**無人であることのために払っていたコストが、監査そのものより大きかった**から。
 
-**リポジトリ設定を 1 つ有効化しておく必要がある。** Settings → Actions → General → Workflow permissions の **Allow GitHub Actions to create and approve pull requests**。既定では off で、その状態だとワークフローの `gh pr create` が `GitHub Actions is not permitted to create or approve pull requests` で失敗する。ブランチの push までは成功するので、提案そのものは残る。
+- 既読状態（`state.json`）・全履歴（`history.json`）・検証日（`freshness.json`）の 3 帳簿
+- 提案の `planned` → `open` → `merged` / `rejected` 昇格と、PR が実在するのに棄却される事故を塞ぐための再試行カウンタ
+- Claude は PR ができた後の branch と URL を知り得ないので、ワークフロー側から帳簿へ書き戻す `record-pr.py`
+- Claude に資格情報を渡さないための、推論する層と commit / push する層の分離
 
-運用ルール:
-
-- ルーティンが main へ直接 push するのは帳簿（`state.json`・`history.json`・`freshness.json`）のみ。rules/skills/agents/CLAUDE.md の変更は必ず PR 経由
-- 提案 PR を**マージせず close した場合、その提案は再提出されない**（リジェクト記憶）。理由を PR コメントに残しておくと次回以降の判断材料になる
+人がその場にいるなら、どれも要らない。採否はその場で決まり、棄却の記憶は人が持つ。**戻したくなったら、この 4 つを全部作り直すことになる**ことを先に見積もる。
 
 ## develop コマンド（Claude と Codex を並べる）
 

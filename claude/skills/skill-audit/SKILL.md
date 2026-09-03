@@ -51,9 +51,9 @@ context: fork
 
 `$ARGUMENTS`を解析:
 - `SKILL.md`直下を指すパス、またはその1つ上のディレクトリ(`<dir>/SKILL.md`が存在する) → そのスキル1つだけをレビュー
-- `SKILL.md`を持たないディレクトリ(1階層下に複数の`*/SKILL.md`がある) → そのディレクトリ配下の全スキルをスキャン(`<dir>/*/SKILL.md`)。`.claude/skills/`以外の任意のディレクトリでも同じ扱いにする(例: `skill-audit claude/skills/`、`skill-audit claude/scheduled-tasks/`)
+- `SKILL.md`を持たないディレクトリ(1階層下に複数の`*/SKILL.md`がある) → そのディレクトリ配下の全スキルをスキャン(`<dir>/*/SKILL.md`)。`.claude/skills/`以外の任意のディレクトリでも同じ扱いにする(例: `skill-audit claude/skills/`、`skill-audit .claude/skills/`)
 - `--all` → スキャン: `.claude/skills/*/SKILL.md`, `claude/skills/*/SKILL.md`, `~/.claude/skills/*/SKILL.md`
-- 引数なし → カレントプロジェクトの`.claude/skills/`と`claude/skills/`のうち存在する方
+- 引数なし → カレントプロジェクトの`.claude/skills/`と`claude/skills/`。**両方あれば両方を対象にする**(この設定リポジトリのように、配布用と当リポジトリ専用が同居する構成がある)
 
 ※ `claude/`(ドットなし)も見るのは、設定の実体を`claude/`に置いて`~/.claude/`からsymlinkする
 構成があるため。片側だけだと、呼び出し元が明示パスを渡し損ねた実行が黙って0件で終わる。
@@ -146,9 +146,9 @@ context: fork
 
 **全項目を評価し、不合格を漏れなく出す。** 深刻度が低いからといって報告を省かない — 何を直すかの判断は次の節でやる別の仕事であり、ここで抑制すると実在する指摘が消える。
 
-出すのは**深刻度別の件数と指摘そのもの**で、独自の合計点は出さない。点数の重み付けは呼び出し元（`claude-docs-deep-audit`のスコアカード）が持っており、ここで別の重みを持つと同じ指摘に2つの点数が付く。該当しない項目はN/Aとし、件数に数えない。
+出すのは**深刻度別の件数と指摘そのもの**で、独自の合計点は出さない。合計点は指摘の中身を隠し、呼び出し元（`deep-audit`）が指摘を横断して裁定するときに邪魔になる。該当しない項目はN/Aとし、件数に数えない。
 
-※ 呼び出し元のスコアカードの式にはCRITICALの項がない。CRITICALを出したときは、件数内訳に加えて**レポート冒頭で名指しする**（集計に埋もれさせない）。
+※ CRITICALを出したときは、件数内訳に加えて**レポート冒頭で名指しする**（集計に埋もれさせない）。
 
 指摘を出し終えたら、`claude/rules/code-review-triage.md`の基準で2つに分ける:
 

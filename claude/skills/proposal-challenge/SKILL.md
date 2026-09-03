@@ -1,13 +1,13 @@
 ---
 name: proposal-challenge
 description: >
-  週次監査やウォッチが出した修正提案の一覧に対し、「この変更は不要・有害・時期尚早である」と
+  監査が出した修正提案の一覧に対し、「この変更は不要・有害・時期尚早である」と
   反論して棄却/存続を裁定する。KISS/YAGNI違反、出典の読み違え、既存の仕組みによる重複、
   モデル依存の持ち込みの4観点で反証を試み、耐えたものだけを存続させる。提案リストのファイル
   パスを引数に取り、そのテキストだけを見て判断する。コードのバグ finding には使わない
   （再現で裁定する review-validator を使用）。コードレビューそのものにも使わない。
 when_to_use: >
-  `claude-docs-watch` / `claude-docs-deep-audit` の手順6で、提案をPRにする前に。提案を捨てる
+  `deep-audit` / `deep-latest` の価値ゲートで、提案を作業ツリーへ反映する前に。提案を捨てる
   理由を探したいとき。
 argument-hint: "[提案リストのファイルパス]"
 allowed-tools: Read, Glob, Grep, WebFetch(domain:code.claude.com), WebFetch(domain:platform.claude.com)
