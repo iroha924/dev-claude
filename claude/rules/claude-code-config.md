@@ -1,11 +1,6 @@
----
-paths:
-  - "**/.claude/**"
-  - "**/CLAUDE.md"
-  - "claude/**"
----
-
 # Claude Codeの設定を変える前に
+
+`paths`を付けていないのは、**Writeが先行Readを要さない**ためである。paths付きにすると、新規fileを直接Writeするsessionでは下の「symlinkの実体側を開く」が一度も載らない。
 
 skills / rules / agents / hooks / settings.json / CLAUDE.mdを評価・変更するときは、**公式ドキュメントより先に設定リポジトリ直下の`README.md`を開く**。
 

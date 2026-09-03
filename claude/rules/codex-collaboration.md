@@ -58,23 +58,10 @@ codex-talk [--resume] [--write] <prompt-file>
 **hook で塞がないのは、シェル構文の面に終端が無いからである**（設定リポジトリ `README.md`「フックを置く条件」）。
 `status` / `result` / `cancel` は会話ではないので直接使ってよい。
 
-`--background` は持たない。companion の background job は受付だけを返し、応答は別の job log へ行く。
-
 ## 落とし穴
 
-すべて実測。**症状が「動いているように見える」ものばかりなので、確認を省かない。**
-
-- **exit code を信じない。**backend エラーでも版によっては exit 0 を返す（`codex-cli` 0.152.1 は exit 0、0.153.0 は exit 1）。
-  **出力に `ERROR:` と `Turn failed.` が無いことを毎回確認する**
-- **`codex login status` が `Logged in`、`setup --json` が `ready: true` でも実行だけ失敗することがある**
-  （backend が 404 を返し続ける状態が起きた）。切り分けは短い `task` を実際に投げる。`setup` は疎通を見ていない
-- **`timeout` で `codex-talk` を殺しても Codex 側の job は走り続ける。**次の `--resume` が
-  `Task ... is still running` で弾かれる。`status` で確認し `cancel <job-id>` で落とす
-- **Codex CLI を更新したら `codex app-server` と `app-server-broker.mjs` を落とす。**起動時のバイナリを掴み続けるため、
-  更新後も旧版で動く。症状は `failed to spawn code-mode host .../<旧version>/bin/codex-code-mode-host` で、
-  **shell を使う task だけが落ちる**（短い応答は通るので原因を見誤る）
-- 長い議論は Bash 側の `timeout` を延ばす。300 秒でも足りないことがある
-- `| tail` や `| head` で繋がない。バッファされ、進捗が見えないまま終わったように見える
+**失敗の説明は `codex-talk` 自身が出す。**stale な常駐プロセス、走り続けている job、backend 障害の
+切り分け手順は、失敗した瞬間に stderr へ出るので、ここには書かない。
 
 **Codex の沈黙を合意に読み替えない。**復旧しないなら、議論できなかったことと判断を人間へ上げる。
 

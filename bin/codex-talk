@@ -64,4 +64,26 @@ fi
 } >> "$LOG"
 
 cat "$OUT"
+
+# 落とし穴は rule ではなくここで説明する。呼び忘れる skill より確実で、
+# 実際に失敗した瞬間にだけ出るので常時コンテキストを食わない。
+if [ "$rc" -ne 0 ]; then
+  {
+    echo
+    echo "codex-talk: 失敗した。よくある原因は次の3つで、いずれも「動いているように見える」形で出る。"
+    echo "  1. Codex CLI を更新した後、常駐プロセスが旧版のまま"
+    echo "     症状: failed to spawn code-mode host .../<旧version>/bin/codex-code-mode-host"
+    echo "     shell を使う task だけ落ちる。次で落とす:"
+    echo "       ps aux | grep -E 'codex app-server|app-server-broker' | grep -v grep"
+    echo "  2. 前の job が走ったまま（timeout で codex-talk を殺しても Codex 側は生き続ける）"
+    echo "     症状: Task ... is still running"
+    echo "       node \"$COMPANION\" status   # job-id を確認"
+    echo "       node \"$COMPANION\" cancel <job-id>"
+    echo "  3. backend 障害。login status と setup が正常でも実行だけ落ちる"
+    echo "     短い prompt で投げ直して切り分ける。setup は疎通を見ていない"
+    echo
+    echo "Codex の沈黙を合意に読み替えない。復旧しないなら人間へ上げる。"
+  } >&2
+fi
+
 exit "$rc"
