@@ -77,20 +77,6 @@
       "Read(~/.config/gcloud/**)",
       "Edit(~/.config/gcloud/**)"
     ],
-    "ask": [
-      "Bash(git push --force *)",
-      "Bash(git push -f *)",
-      "Bash(git commit --amend*)",
-      "Bash(git reset --hard*)",
-      "Bash(bash /tmp/*)",
-      "Bash(bash /private/tmp/*)",
-      "Bash(rm /tmp/*)",
-      "Bash(rm -f /tmp/*)",
-      "Bash(rm -rf /tmp/*)",
-      "Bash(rm /private/tmp/*)",
-      "Bash(rm -f /private/tmp/*)",
-      "Bash(rm -rf /private/tmp/*)"
-    ],
     "defaultMode": "auto"
   },
   "statusLine": {
