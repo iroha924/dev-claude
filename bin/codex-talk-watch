@@ -1,18 +1,34 @@
-#!/usr/bin/env bash
-# develop の中ペイン。Claude と Codex の会話を流し続ける。
-# レイアウトから直接 tail を呼ばずスクリプトにしてあるのは、kdl の command が
-# シェルを通さないため。ここなら ~ の展開も初期表示も普通に書ける。
-set -euo pipefail
+#!/usr/bin/env python3
+"""develop の中ペイン。Claude と Codex の会話を流し続ける。
 
-LOG="${CODEX_TALK_LOG:-$HOME/.claude/codex-talk.log}"
-mkdir -p "$(dirname "$LOG")"
-touch "$LOG"
+レイアウトから直接 tail を呼ばずスクリプトにしてあるのは、kdl の command がシェルを通さないため。
+ここなら ~ の展開も初期表示も普通に書ける。
+"""
 
-echo "Claude <-> Codex 会話ログ"
-echo "$LOG"
-echo
-echo "Claude が codex-talk で Codex を呼ぶたびに、往復がここへ流れる。"
-echo "人間が打つコマンドは無い。"
-echo
+from __future__ import annotations
 
-exec tail -f "$LOG"
+import os
+import sys
+from pathlib import Path
+
+RESET = "\033[0m"
+DIM = "\033[38;2;124;111;100m"
+CLAUDE = "\033[38;2;254;128;25m"  # orange
+CODEX = "\033[38;2;131;165;152m"  # blue
+
+log = Path(os.environ.get("CODEX_TALK_LOG", Path.home() / ".claude/codex-talk.log"))
+log.parent.mkdir(parents=True, exist_ok=True)
+log.touch()
+
+print(f"{CLAUDE}Claude{RESET} {DIM}<->{RESET} {CODEX}Codex{RESET} 会話ログ")
+print(f"{DIM}{log}{RESET}")
+print()
+print(f"{DIM}Claude が codex-talk で Codex を呼ぶたびに、往復がここへ流れる。")
+print(f"人間が打つコマンドは無い。{RESET}")
+print()
+
+# exec は未フラッシュの stdout を捨てる。パイプへ繋がると block buffering になるので、
+# 明示しないと上の見出しが丸ごと消える（実測）。
+sys.stdout.flush()
+
+os.execvp("tail", ["tail", "-f", str(log)])

@@ -1,89 +1,116 @@
-#!/usr/bin/env bash
-# Claude が Codex と話すための唯一の入口。
-# 往復をそのまま ~/.claude/codex-talk.log へ追記するので、develop の中ペインで
-# 人間が会話を読める。companion を直接叩くとログに残らないため、hook が直接呼び出しを拒否する。
-#
-# 使い方:
-#   codex-talk [--resume] [--write] <prompt-file>
-#
-# prompt は必ず file で渡す。引数に長文を埋めるとクォートで壊れ、履歴も追えない。
-#
-# --background は持たない。companion の background job は受付だけを返し、応答は別の
-# job log へ行くため、中ペインに返答が出ない。長い議論は呼び出し側の timeout を延ばす。
-set -euo pipefail
+#!/usr/bin/env python3
+"""Claude が Codex と話すための唯一の入口。
 
-LOG="${CODEX_TALK_LOG:-$HOME/.claude/codex-talk.log}"
-COMPANION="$HOME/.claude/plugins/marketplaces/openai-codex/plugins/codex/scripts/codex-companion.mjs"
+往復をそのまま ~/.claude/codex-talk.log へ追記するので、develop の中ペインで人間が会話を読める。
+companion を直接叩くとログに残らない。規範は rules/codex-collaboration.md が持つ。
 
-if [ ! -f "$COMPANION" ]; then
-  echo "codex-talk: companion が無い ($COMPANION)。codex プラグインを入れる" >&2
-  exit 1
-fi
+使い方:
+  codex-talk [--resume] [--write] <prompt-file>
 
-opts=()
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --resume)     opts+=(--resume-last); shift ;;
-    --write)      opts+=(--write); shift ;;
-    --) shift; break ;;
-    -*) echo "codex-talk: 未知のoption $1" >&2; exit 2 ;;
-    *) break ;;
-  esac
-done
+prompt は必ず file で渡す。引数に長文を埋めるとクォートで壊れ、履歴も追えない。
 
-PROMPT_FILE="${1:?Usage: codex-talk [--resume] [--write] <prompt-file>}"
-[ -f "$PROMPT_FILE" ] || { echo "codex-talk: prompt file が無い: $PROMPT_FILE" >&2; exit 2; }
+--background は持たない。companion の background job は受付だけを返し、応答は別の job log へ
+行くため、中ペインに返答が出ない。長い議論は呼び出し側の timeout を延ばす。
+"""
 
-mkdir -p "$(dirname "$LOG")"
-ts() { date '+%Y-%m-%d %H:%M:%S'; }
+from __future__ import annotations
 
-{
-  printf '\n======== %s  Claude -> Codex ========\n' "$(ts)"
-  cat "$PROMPT_FILE"
-  printf '\n'
-} >> "$LOG"
+import argparse
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
 
-OUT="$(mktemp)"
-trap 'rm -f "$OUT"' EXIT
+HOME = Path.home()
+LOG = Path(os.environ.get("CODEX_TALK_LOG", HOME / ".claude/codex-talk.log"))
+COMPANION = HOME / ".claude/plugins/marketplaces/openai-codex/plugins/codex/scripts/codex-companion.mjs"
 
-set +e
-node "$COMPANION" task ${opts[@]+"${opts[@]}"} "$(cat "$PROMPT_FILE")" < /dev/null > "$OUT" 2>&1
-rc=$?
-set -e
+RESET = "\033[0m"
+# gruvbox。statusline と同じパレットで揃える。
+# 発言者ごとに背景色を変えて帯にし、境目を一目で分かるようにする。
+CLAUDE_BAR = "\033[48;2;254;128;25m\033[38;2;40;40;40m\033[1m"   # orange
+CODEX_BAR = "\033[48;2;131;165;152m\033[38;2;40;40;40m\033[1m"   # blue
 
-# companion は失敗しても 0 を返すことがある。本文の signature で判定する。
-if grep -qE '^\[codex\] Turn failed\.|^ERROR: ' "$OUT"; then
-  rc=1
-fi
+BAR_WIDTH = 72
 
-{
-  printf '\n======== %s  Codex -> Claude ========\n' "$(ts)"
-  # 進捗行を落として本文だけ残す。ログは人間が読むもの。
-  grep -vE '^\[codex\] (Running command|Command completed|Turn started|Turn completed|Thread ready|Starting|Resuming|Assistant message captured)' "$OUT" || true
-  printf '\n'
-} >> "$LOG"
+# companion の進捗行。人間が読む会話ではないので落とす。
+# 列挙式にすると新しい種類が出たとき素通りするので、prefix で丸ごと落とす。
+PROGRESS = re.compile(r"^\[codex\] ")
 
-cat "$OUT"
 
-# 落とし穴は rule ではなくここで説明する。呼び忘れる skill より確実で、
-# 実際に失敗した瞬間にだけ出るので常時コンテキストを食わない。
-if [ "$rc" -ne 0 ]; then
-  {
-    echo
-    echo "codex-talk: 失敗した。よくある原因は次の3つで、いずれも「動いているように見える」形で出る。"
-    echo "  1. Codex CLI を更新した後、常駐プロセスが旧版のまま"
-    echo "     症状: failed to spawn code-mode host .../<旧version>/bin/codex-code-mode-host"
-    echo "     shell を使う task だけ落ちる。次で落とす:"
-    echo "       ps aux | grep -E 'codex app-server|app-server-broker' | grep -v grep"
-    echo "  2. 前の job が走ったまま（timeout で codex-talk を殺しても Codex 側は生き続ける）"
-    echo "     症状: Task ... is still running"
-    echo "       node \"$COMPANION\" status   # job-id を確認"
-    echo "       node \"$COMPANION\" cancel <job-id>"
-    echo "  3. backend 障害。login status と setup が正常でも実行だけ落ちる"
-    echo "     短い prompt で投げ直して切り分ける。setup は疎通を見ていない"
-    echo
-    echo "Codex の沈黙を合意に読み替えない。復旧しないなら人間へ上げる。"
-  } >&2
-fi
+def bar(color: str, speaker: str) -> str:
+    label = f"  {speaker}   {datetime.now():%H:%M:%S}  "
+    return f"{color}{label.ljust(BAR_WIDTH)}{RESET}"
 
-exit "$rc"
+
+def append(text: str) -> None:
+    LOG.parent.mkdir(parents=True, exist_ok=True)
+    with LOG.open("a") as f:
+        f.write(text)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Codex と話す")
+    parser.add_argument("--resume", action="store_true", help="直前のスレッドを継続する")
+    parser.add_argument("--write", action="store_true", help="Codex に編集させる")
+    parser.add_argument("prompt_file", help="prompt を書いた file")
+    args = parser.parse_args()
+
+    if not COMPANION.is_file():
+        print(f"codex-talk: companion が無い ({COMPANION})。codex プラグインを入れる", file=sys.stderr)
+        return 1
+
+    prompt_path = Path(args.prompt_file)
+    if not prompt_path.is_file():
+        print(f"codex-talk: prompt file が無い: {prompt_path}", file=sys.stderr)
+        return 2
+    prompt = prompt_path.read_text()
+
+    append(f"\n{bar(CLAUDE_BAR, 'CLAUDE  ->  CODEX')}\n\n{prompt.rstrip()}\n")
+
+    cmd = ["node", str(COMPANION), "task"]
+    if args.resume:
+        cmd.append("--resume-last")
+    if args.write:
+        cmd.append("--write")
+    cmd.append(prompt)
+
+    proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    out = proc.stdout + proc.stderr
+    rc = proc.returncode
+
+    # companion は失敗しても 0 を返すことがある。本文の signature で判定する。
+    if re.search(r"^\[codex\] Turn failed\.|^ERROR: ", out, re.MULTILINE):
+        rc = 1
+
+    body = "\n".join(l for l in out.splitlines() if not PROGRESS.match(l)).strip()
+    append(f"\n{bar(CODEX_BAR, 'CODEX  ->  CLAUDE')}\n\n{body}\n")
+
+    sys.stdout.write(out)
+
+    # 落とし穴の説明はここで出す。呼び忘れる skill より確実で、
+    # 実際に失敗した瞬間にだけ出るので常時コンテキストを食わない。
+    if rc != 0:
+        print(
+            "\ncodex-talk: 失敗した。よくある原因は次の3つで、いずれも「動いているように見える」形で出る。\n"
+            "  1. Codex CLI を更新した後、常駐プロセスが旧版のまま\n"
+            "     症状: failed to spawn code-mode host .../<旧version>/bin/codex-code-mode-host\n"
+            "     shell を使う task だけ落ちる。次で落とす:\n"
+            "       ps aux | grep -E 'codex app-server|app-server-broker' | grep -v grep\n"
+            "  2. 前の job が走ったまま（timeout で codex-talk を殺しても Codex 側は生き続ける）\n"
+            "     症状: Task ... is still running\n"
+            f'       node "{COMPANION}" status\n'
+            f'       node "{COMPANION}" cancel <job-id>\n'
+            "  3. backend 障害。login status と setup が正常でも実行だけ落ちる\n"
+            "     短い prompt で投げ直して切り分ける。setup は疎通を見ていない\n"
+            "\nCodex の沈黙を合意に読み替えない。復旧しないなら人間へ上げる。",
+            file=sys.stderr,
+        )
+
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

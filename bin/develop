@@ -1,25 +1,38 @@
-#!/usr/bin/env bash
-# 叩いたディレクトリで zellij を 3 ペイン（claude / codex / shell）で開く。
-# レイアウトの実体は zellij/develop.kdl（install.sh が ~/.config/zellij/layouts へ張る）。
-set -euo pipefail
+#!/usr/bin/env python3
+"""叩いたディレクトリで zellij を 3 ペイン（claude / codex-talk / shell）で開く。
 
-if ! command -v zellij >/dev/null 2>&1; then
-  echo "zellij が見つからない。'brew install zellij' で入れる（公式の THIRD_PARTY_INSTALL.md が案内する方法）" >&2
-  exit 1
-fi
+レイアウトの実体は zellij/develop.kdl（install.py が ~/.config/zellij/layouts へ張る）。
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import sys
+from pathlib import Path
+
+if not shutil.which("zellij"):
+    print(
+        "zellij が見つからない。'brew install zellij' で入れる"
+        "（公式の THIRD_PARTY_INSTALL.md が案内する方法）",
+        file=sys.stderr,
+    )
+    sys.exit(1)
 
 # zellij の中から叩くと入れ子のセッションができて操作が混乱する。
-if [ -n "${ZELLIJ:-}" ]; then
-  echo "すでに zellij の中にいる（session: ${ZELLIJ_SESSION_NAME:-?}）。入れ子になるので起動しない" >&2
-  exit 1
-fi
+if os.environ.get("ZELLIJ"):
+    session = os.environ.get("ZELLIJ_SESSION_NAME", "?")
+    print(f"すでに zellij の中にいる（session: {session}）。入れ子になるので起動しない", file=sys.stderr)
+    sys.exit(1)
 
 # develop で立てた開発は必ず Claude + Codex の協働にする。
 # SessionStart hook がこの変数を見て、Claude 側へ協働モードを注入する。
 # zellij の子プロセスへそのまま継承されるので ~/.zshrc は触らない。
-export CLAUDE_CODEX_PAIR=1
+os.environ["CLAUDE_CODEX_PAIR"] = "1"
 
 # 中ペインが tail する会話ログ。develop のたびに空にして、前回の会話を混ぜない。
-: > "$HOME/.claude/codex-talk.log"
+log = Path(os.environ.get("CODEX_TALK_LOG", Path.home() / ".claude/codex-talk.log"))
+log.parent.mkdir(parents=True, exist_ok=True)
+log.write_text("")
 
-exec zellij --layout develop "$@"
+os.execvp("zellij", ["zellij", "--layout", "develop", *sys.argv[1:]])
