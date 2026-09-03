@@ -51,13 +51,11 @@ else
   echo "  skip : ~/.codex が無いので Codex 分は張らない"
 fi
 
-# agmsg（Claude と Codex の相互メッセージング）。実体は ~/.agents/skills/agmsg/ で、
-# 本リポジトリの管理外にある。新しい PC では別途インストールが要る。
-if [ ! -d "$HOME/.agents/skills/agmsg" ]; then
-  echo "  skip : agmsg が無い。'npx agmsg' か https://github.com/fujibee/agmsg の install.sh で入れる"
-elif [ ! -x "$HOME/.agents/bin/codex" ]; then
-  echo "  note : agmsg の Codex shim が未導入。~/.agents/skills/agmsg/scripts/drivers/types/codex/codex-shim-install.sh install で入れる"
-fi
+# codex-talk。Claude が Codex と話す唯一の入口で、往復を develop の中ペインへ流す。
+# zellij と無関係に使うので、zellij の有無に関わらず張る。
+mkdir -p "$HOME/.local/bin"
+link "$REPO/bin/codex-talk" "$HOME/.local/bin/codex-talk"
+link "$REPO/bin/codex-talk-watch" "$HOME/.local/bin/codex-talk-watch"
 
 # zellij の develop レイアウトと起動コマンド。
 # zellij 本体は各 PC で `brew install zellij`（未導入ならスキップする）。
@@ -72,7 +70,7 @@ else
   echo "  skip : zellij が無いので develop レイアウトは張らない"
 fi
 
-chmod +x "$SRC/statusline.sh" "$REPO/bin/develop" 2>/dev/null || true
+chmod +x "$SRC/statusline.sh" "$REPO/bin/develop" "$REPO/bin/codex-talk" "$REPO/bin/codex-talk-watch" 2>/dev/null || true
 
 # リポジトリから消えたものを指す壊れた symlink を掃除する。
 # git は ~/.claude を触らないので、リポジトリ側でファイルを消しても矢印だけが残る。

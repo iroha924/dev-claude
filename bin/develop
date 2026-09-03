@@ -14,13 +14,12 @@ if [ -n "${ZELLIJ:-}" ]; then
   exit 1
 fi
 
-# agmsg の Codex monitor shim を実バイナリより前に置く。これが無いと codex ペインは
-# 監視されず、Claude からのメッセージがリアルタイムに届かない（turn モードへ落ちる）。
-# ~/.zshrc は触らない。ここで足せば zellij の子プロセスへそのまま継承される。
-if [ -x "$HOME/.agents/bin/codex" ]; then
-  export PATH="$HOME/.agents/bin:$PATH"
-else
-  echo "  note: agmsg の Codex shim が無い。codex ペインは monitor モードにならない" >&2
-fi
+# develop で立てた開発は必ず Claude + Codex の協働にする。
+# SessionStart hook がこの変数を見て、Claude 側へ協働モードを注入する。
+# zellij の子プロセスへそのまま継承されるので ~/.zshrc は触らない。
+export CLAUDE_CODEX_PAIR=1
+
+# 中ペインが tail する会話ログ。develop のたびに空にして、前回の会話を混ぜない。
+: > "$HOME/.claude/codex-talk.log"
 
 exec zellij --layout develop "$@"

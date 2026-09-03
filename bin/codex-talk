@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Claude が Codex と話すための唯一の入口。
+# 往復をそのまま ~/.claude/codex-talk.log へ追記するので、develop の中ペインで
+# 人間が会話を読める。companion を直接叩くとログに残らないため、hook が直接呼び出しを拒否する。
+#
+# 使い方:
+#   codex-talk [--resume] [--write] <prompt-file>
+#
+# prompt は必ず file で渡す。引数に長文を埋めるとクォートで壊れ、履歴も追えない。
+#
+# --background は持たない。companion の background job は受付だけを返し、応答は別の
+# job log へ行くため、中ペインに返答が出ない。長い議論は呼び出し側の timeout を延ばす。
+set -euo pipefail
+
+LOG="${CODEX_TALK_LOG:-$HOME/.claude/codex-talk.log}"
+COMPANION="$HOME/.claude/plugins/marketplaces/openai-codex/plugins/codex/scripts/codex-companion.mjs"
+
+if [ ! -f "$COMPANION" ]; then
+  echo "codex-talk: companion が無い ($COMPANION)。codex プラグインを入れる" >&2
+  exit 1
+fi
+
+opts=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --resume)     opts+=(--resume-last); shift ;;
+    --write)      opts+=(--write); shift ;;
+    --) shift; break ;;
+    -*) echo "codex-talk: 未知のoption $1" >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+
+PROMPT_FILE="${1:?Usage: codex-talk [--resume] [--write] <prompt-file>}"
+[ -f "$PROMPT_FILE" ] || { echo "codex-talk: prompt file が無い: $PROMPT_FILE" >&2; exit 2; }
+
+mkdir -p "$(dirname "$LOG")"
+ts() { date '+%Y-%m-%d %H:%M:%S'; }
+
+{
+  printf '\n======== %s  Claude -> Codex ========\n' "$(ts)"
+  cat "$PROMPT_FILE"
+  printf '\n'
+} >> "$LOG"
+
+OUT="$(mktemp)"
+trap 'rm -f "$OUT"' EXIT
+
+set +e
+node "$COMPANION" task ${opts[@]+"${opts[@]}"} "$(cat "$PROMPT_FILE")" < /dev/null > "$OUT" 2>&1
+rc=$?
+set -e
+
+# companion は失敗しても 0 を返すことがある。本文の signature で判定する。
+if grep -qE '^\[codex\] Turn failed\.|^ERROR: ' "$OUT"; then
+  rc=1
+fi
+
+{
+  printf '\n======== %s  Codex -> Claude ========\n' "$(ts)"
+  # 進捗行を落として本文だけ残す。ログは人間が読むもの。
+  grep -vE '^\[codex\] (Running command|Command completed|Turn started|Turn completed|Thread ready|Starting|Resuming|Assistant message captured)' "$OUT" || true
+  printf '\n'
+} >> "$LOG"
+
+cat "$OUT"
+exit "$rc"

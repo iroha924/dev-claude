@@ -135,13 +135,12 @@
     ]
   },
   "hooks": {
-    "PreToolUse": [
+    "SessionStart": [
       {
-        "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "jq -c 'if ((.tool_input.command // \"\") | test(\"codex-companion\\\\.mjs|codex[ \\t]+exec\")) and (((.tool_input.command // \"\") | test(\"<\")) | not) then {hookSpecificOutput:{hookEventName:\"PreToolUse\",permissionDecision:\"deny\",permissionDecisionReason:\"Codex を stdin を開いたまま起動すると入力待ちでセッションが止まる。< /dev/null を付けるか、プロンプトを file にして < file で渡す。rules/codex-collaboration.md\"}} else empty end'",
+            "command": "[ \"${CLAUDE_CODEX_PAIR:-}\" = \"1\" ] && jq -nc --arg c 'このセッションは develop 経由で起動された Claude + Codex の協働モードである。rules/codex-collaboration.md のフローを必ず適用する。実装方針と設計判断は codex-talk で Codex と議論し、合意してから実装へ進む。人間へ返すのは同ruleが定める4点だけで、設計の選択で人間へ返さない。' '{hookSpecificOutput:{hookEventName:\"SessionStart\",additionalContext:$c}}' || true",
             "timeout": 5
           }
         ]

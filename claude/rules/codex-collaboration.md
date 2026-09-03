@@ -7,6 +7,7 @@ Claude と Codex が議論して設計・実装を進める。**人間は PM で
 - 人間へ上げるのは4つだけ
 - フロー
 - 議論のさせ方
+- いつ協働するか
 - 起動経路
 - 落とし穴
 - Codex が使えないとき
@@ -50,38 +51,51 @@ Codex の指摘も誤っていることがあり、従うと正しかったも�
 
 合意は成果物へ残す。**PR 本文に採った案と棄却した案を1行ずつ書く。**残さないなら決めていないのと同じである。
 
+## いつ協働するか
+
+| 起動 | 扱い |
+|---|---|
+| `develop`（zellij 3ペイン） | **必ず協働する。**`CLAUDE_CODEX_PAIR=1` が立ち、SessionStart hook が協働モードを注入する |
+| 素の `claude` | 任意。判断が割れたときや、独立した観点が要るときに呼ぶ |
+
+プロジェクト側が常時協働を要求するなら、それに従う。
+
 ## 起動経路
 
+**Codex を呼ぶ入口は `codex-talk` だけである。**往復が `~/.claude/codex-talk.log` へ追記され、
+`develop` の中ペインがそれを流す。人間はそこで会話を読む。
+
 ```
-CODEX="$HOME/.claude/plugins/marketplaces/openai-codex/plugins/codex/scripts/codex-companion.mjs"
+codex-talk [--resume] [--write] <prompt-file>
 ```
 
-| 用途 | command |
+| option | 意味 |
 |---|---|
-| 議論・調査（書き込みなし） | `node "$CODEX" task "<prompt>"` |
-| 議論の継続 | `node "$CODEX" task --resume-last "<prompt>"` |
-| 実装を任せる | `node "$CODEX" task --write "<prompt>"` |
-| 公式 review baseline | `node "$CODEX" review --base <ref> --background` |
-| 設計・方針への挑戦 review | `node "$CODEX" adversarial-review --base <ref>` |
-| background job の状態・結果・中止 | `node "$CODEX" status` / `result` / `cancel` |
+| なし | 読み取りだけ。議論と調査はこれ |
+| `--resume` | 直前のスレッドを継続する。**議論の往復はこれを使い、毎回フルコンテキストを渡し直さない**（実測: 同一スレッドで文脈が保持される） |
+| `--write` | Codex に編集させる |
 
-**スラッシュコマンドの `/codex:review` 等は frontmatter が `disable-model-invocation: true` で
-モデルからは起動できない。止まるのはスラッシュコマンドという経路だけで、上表の script は
-同じ runtime を同じ引数で叩く。人間に打ってもらう必要はない。**
+**prompt は必ず file で渡す。**引数に長文を埋めるとクォートで壊れ、履歴も追えない。
 
-`Agent(subagent_type: "codex:codex-rescue")` も使えるが `task` へ転送するだけで、
-**既定が `--write`** である。読み取りだけさせたいなら明示する。上表を直接叩くほうが確実。
+**`codex-companion.mjs task` と `codex exec` を直接叩かない。**通っても会話がログに残らず、
+中ペインが空になる。**これを hook で塞がないのは、シェル構文の面に終端が無いからである**
+（設定リポジトリ `README.md`「フックを置く条件」）。`status` / `result` / `cancel` は
+会話ではないので直接使ってよい。
+
+`--background` は持たない。companion の background job は受付だけを返し、応答は別の job log へ行くため、
+中ペインに返答が出ない。長い議論は呼び出し側の timeout を延ばす。
 
 ## 落とし穴
 
 - **exit code を信じない。**backend エラーで失敗しても版によっては exit 0 を返す
   （実測: `codex-cli` 0.152.1 は exit 0、0.153.0 は exit 1）。
   **出力に `ERROR:` と `Turn failed.` が無いことを毎回確認する**
-- **stdin を塞ぐと入力待ちで止まる。**`< /dev/null` を付けるか、プロンプトを file にして `< file` で渡す。
-  書き忘れは `settings.json` の `PreToolUse` hook が deny するので、止まる前に弾かれる
 - **`| tail` や `| head` で繋がない。**バッファされ、進捗が見えないまま終わったように見える
-- **出力は file へ落とす。**議論の記録が残り、長い出力でコンテキストを潰さない
-- 長い議論は `--background` にし、`status` と `result` で回収する
+- **出力は file へ落とす。**長い応答でコンテキストを潰さない
+- 長い議論は Bash 側の `timeout` を延ばす。実測で 300 秒でも足りないことがある
+- **`timeout` で `codex-talk` を殺しても Codex 側の job は走り続ける。**切れるのは呼び出し側だけで、
+  次の `--resume` が `Task ... is still running` で弾かれる。
+  `codex-companion.mjs status` で確認し、`cancel <job-id>` で落とす（この2つは会話ではないので直接叩いてよい）
 - **Codex CLI を更新したら常駐プロセスを落とす。**`codex app-server` と `app-server-broker.mjs` は
   起動時のバイナリを掴み続けるため、更新後も旧版で動く。症状は
   `failed to spawn code-mode host .../<旧version>/bin/codex-code-mode-host` で、

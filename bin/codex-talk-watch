@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# develop の中ペイン。Claude と Codex の会話を流し続ける。
+# レイアウトから直接 tail を呼ばずスクリプトにしてあるのは、kdl の command が
+# シェルを通さないため。ここなら ~ の展開も初期表示も普通に書ける。
+set -euo pipefail
+
+LOG="${CODEX_TALK_LOG:-$HOME/.claude/codex-talk.log}"
+mkdir -p "$(dirname "$LOG")"
+touch "$LOG"
+
+echo "Claude <-> Codex 会話ログ"
+echo "$LOG"
+echo
+echo "Claude が codex-talk で Codex を呼ぶたびに、往復がここへ流れる。"
+echo "人間が打つコマンドは無い。"
+echo
+
+exec tail -f "$LOG"
