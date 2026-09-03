@@ -376,7 +376,7 @@ Agent(review-validator, prompt: "<finding 1 件: ファイル、行、失敗シ�
 [evals/how-to-run.md](evals/how-to-run.md) の手順で回す。仕込んだ欠陥と判定の一覧は [evals/evals.json](evals/evals.json) にある。範囲解決は機械判定できる:
 
 ```bash
-bash claude/skills/self-review/evals/scope-resolution.sh
+python3 claude/skills/self-review/evals/scope-resolution.py
 ```
 
 このスクリプトは **SKILL.mdの`# eval: scope` / `# eval: secrets` / `# eval: rules`で始まるbashブロックをその場で抜き出して実行する**ので、ブロックを書き換えれば次回は新しい版が試される。写しを持たないため乖離しない。新しいブロックを判定に載せたいときは、`# eval: <名前>`を1行目に置いてスクリプト側に`block <名前>`を足す。

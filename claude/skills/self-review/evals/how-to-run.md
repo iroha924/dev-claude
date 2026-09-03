@@ -14,13 +14,13 @@
 
 | 測るもの | どう測るか |
 |---|---|
-| 範囲解決とシークレット走査が黙って空振りしないか | `scope-resolution.sh`（機械判定、モデル不要） |
+| 範囲解決とシークレット走査が黙って空振りしないか | `scope-resolution.py`（機械判定、モデル不要） |
 | 打ち切られたレビュアーを「指摘なし」と数えないか | 下記「モデルを走らせないと測れない部分」 |
 
 ## 機械で測れる部分
 
 ```bash
-bash claude/skills/self-review/evals/scope-resolution.sh
+python3 claude/skills/self-review/evals/scope-resolution.py
 ```
 
 **このスクリプトはSKILL.mdの`# eval: scope` / `# eval: secrets` / `# eval: rules`で始まるbashブロックをその場で抜き出して実行する。**写しを持たないので、ブロックを書き換えれば次回の実行が新しい版を試す。**マーカー行を消すと`FATAL`で止まる。**
@@ -76,7 +76,7 @@ bash claude/skills/self-review/evals/scope-resolution.sh
 
 ## 判定の付け方
 
-`scope-resolution.sh`は決定的なので **1回で結論してよい**（監査スキルのevalsと違い、モデルの判断が入らない）。34/34でなければ不合格。`zsh`が無い環境ではS8/S9のzsh分が飛ばされるので、その旨が出力に出る。
+`scope-resolution.py`は決定的なので **1回で結論してよい**（監査スキルのevalsと違い、モデルの判断が入らない）。34/34でなければ不合格。`zsh`が無い環境ではS8/S9のzsh分が飛ばされるので、その旨が出力に出る。
 
 モデル側の確認は **1回の実行で結論しない**。同じdiffに対して3回走らせ、上の表の4項目それぞれでpass rateを見る。
 
@@ -92,10 +92,10 @@ bash claude/skills/self-review/evals/scope-resolution.sh
 
 | 落とした場所 | 直す先 |
 |---|---|
-| bashブロックの欠陥 | SKILL.mdの該当ブロック。**`scope-resolution.sh`は自動で新しい版を試すので直さなくてよい** |
+| bashブロックの欠陥 | SKILL.mdの該当ブロック。**`scope-resolution.py`は自動で新しい版を試すので直さなくてよい** |
 | SKILL.mdに新しいブロックを足した | マーカー（`# eval: <名前>`）を付け、`block <名前>`で抜いて判定を書く。マーカーが無いブロックは無視される |
 | 手順はあるが読まれなかった | 該当Stepの本文へ昇格させる |
-| 新しい壊れ方を見つけた | `scope-resolution.sh`にケースを足す。**先に足してredを確認してから** SKILL.mdを直す |
+| 新しい壊れ方を見つけた | `scope-resolution.py`にケースを足す。**先に足してredを確認してから** SKILL.mdを直す |
 
 **判定のパターンは、狙っている出力にだけ一致させること。** 実測で3回踏んだ: (1) `brand-new\.py`がgrepのヒット行`brand-new.py:1:...`にも一致して列挙を消しても赤くならなかった、(2) `plain\.md`が前半のファイル一覧に一致してabsent判定が常に落ちた、(3) `not a git repository`がgit自身の`fatal: not a git repository (...)`に一致して壊れたcdガードを見逃した。**行全体一致（`^...$`）か、`sed -n '/見出し/,$p'`で節を切ってから見る。**
 
