@@ -14,4 +14,13 @@ if [ -n "${ZELLIJ:-}" ]; then
   exit 1
 fi
 
+# agmsg の Codex monitor shim を実バイナリより前に置く。これが無いと codex ペインは
+# 監視されず、Claude からのメッセージがリアルタイムに届かない（turn モードへ落ちる）。
+# ~/.zshrc は触らない。ここで足せば zellij の子プロセスへそのまま継承される。
+if [ -x "$HOME/.agents/bin/codex" ]; then
+  export PATH="$HOME/.agents/bin:$PATH"
+else
+  echo "  note: agmsg の Codex shim が無い。codex ペインは monitor モードにならない" >&2
+fi
+
 exec zellij --layout develop "$@"

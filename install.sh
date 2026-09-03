@@ -55,6 +55,8 @@ fi
 # 本リポジトリの管理外にある。新しい PC では別途インストールが要る。
 if [ ! -d "$HOME/.agents/skills/agmsg" ]; then
   echo "  skip : agmsg が無い。'npx agmsg' か https://github.com/fujibee/agmsg の install.sh で入れる"
+elif [ ! -x "$HOME/.agents/bin/codex" ]; then
+  echo "  note : agmsg の Codex shim が未導入。~/.agents/skills/agmsg/scripts/drivers/types/codex/codex-shim-install.sh install で入れる"
 fi
 
 # zellij の develop レイアウトと起動コマンド。
