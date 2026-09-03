@@ -19,6 +19,8 @@ paths:
 
 CI設定そのものを書き換えるときの原則。CIの結果をどう信用するかは`rules/ci-discipline.md`。
 
+**プロジェクトが独自のworkflow規約を持つなら、そちらが優先する**（`AGENTS.md`「ルールの適用範囲」）。
+
 ## CI上で実走できない変更はmergeしない
 
 - workflowが`pull_request.base.sha`をcheckoutする設計の場合、PR headのコード変更 (新API endpoint、新request shape等) は **merge後の次PRで初めて実走** する
