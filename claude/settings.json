@@ -133,5 +133,19 @@
       "**Primary use of Claude Code**: software development",
       "**Org-specific CLIs**: None configured"
     ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -c 'if ((.tool_input.command // \"\") | test(\"codex-companion\\\\.mjs|codex[ \\t]+exec\")) and (((.tool_input.command // \"\") | test(\"<\")) | not) then {hookSpecificOutput:{hookEventName:\"PreToolUse\",permissionDecision:\"deny\",permissionDecisionReason:\"Codex を stdin を開いたまま起動すると入力待ちでセッションが止まる。< /dev/null を付けるか、プロンプトを file にして < file で渡す。rules/codex-collaboration.md\"}} else empty end'",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
   }
 }

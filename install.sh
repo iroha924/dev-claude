@@ -51,6 +51,12 @@ else
   echo "  skip : ~/.codex が無いので Codex 分は張らない"
 fi
 
+# agmsg（Claude と Codex の相互メッセージング）。実体は ~/.agents/skills/agmsg/ で、
+# 本リポジトリの管理外にある。新しい PC では別途インストールが要る。
+if [ ! -d "$HOME/.agents/skills/agmsg" ]; then
+  echo "  skip : agmsg が無い。'npx agmsg' か https://github.com/fujibee/agmsg の install.sh で入れる"
+fi
+
 # zellij の develop レイアウトと起動コマンド。
 # zellij 本体は各 PC で `brew install zellij`（未導入ならスキップする）。
 if command -v zellij >/dev/null 2>&1; then

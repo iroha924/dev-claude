@@ -36,9 +36,7 @@
 
 `codex@openai-codex` プラグインは **MCP サーバーではない**。`node scripts/codex-companion.mjs` 経由で Codex CLI を Bash で叩く wrapper であり、`claude mcp list` に codex は出ない。MCP を使っているのは Codex 側（`~/.codex/config.toml` の `mcp_servers`）で、向きが逆である。**「プラグインが繋がっている」を「MCP で呼べる」と読み替えない。**
 
-- `/codex:review` と `/codex:adversarial-review` は frontmatter が `disable-model-invocation: true` である。**自分からは起動できない**ので、必要なら人間に `/codex:review --background --base <ref>` を打ってもらう。差分の規模を見て background 実行してくれる
-- 自分で CLI を叩くときは `< /dev/null` を付け、出力は file へ落とす。`| tail` や `| head` で繋がない。**stdin を塞ぐと入力待ちで止まり、パイプはバッファされて進捗が見えないまま終わったように見える**（実測: 両方でハングさせた）
-- `codex:codex-rescue` は Agent tool から起動できる委任経路だが `task` 専用であり、review には使わない。**既定が `--write` なので、読み取りだけさせたいなら明示する**
+協働フロー、起動経路、落とし穴の正本は `rules/codex-collaboration.md` である（`paths` なしで常時ロードされる）。ここには重複して書かない。
 
 ## Claude Code のドキュメント参照
 
