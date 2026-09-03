@@ -19,10 +19,16 @@ Claude Code と Codex の個人設定一式。`~/.claude` と `~/.codex` から 
 
 ```bash
 git clone git@github.com:iroha924/hir4ta-developer.git ~/Projects/hir4ta-developer
-~/Projects/hir4ta-developer/install.sh
+~/Projects/hir4ta-developer/install.py
 ```
 
-`install.sh` は `~/.claude` 配下に symlink を張る。既に実体のファイル・ディレクトリがある場合は `*.bak-<timestamp>` に退避してから張るので、既存環境で実行しても壊れない。
+`install.py` は `~/.claude` 配下へ配備する。既に実体のファイル・ディレクトリがある場合は `*.bak-<timestamp>` に退避してから張るので、既存環境で実行しても壊れない。
+
+**`CLAUDE.md` と `rules/` だけは symlink ではなく実体ファイルで配備する。** Cowork セッションは working directory の外を指す symlink の `~/.claude/CLAUDE.md` と `~/.claude/rules/` を**エラーを出さずにスキップする**（公式 memory ページの Warning）。symlink のままだとデスクトップ側で共通規範が一枚も載らない。`CLAUDE.md` は `@../AGENTS.md` を展開した生成物にしてある — Cowork は user scope から作業ディレクトリ外へ解決する import も同様にスキップするため、リンクを外すだけでは `AGENTS.md` が落ちる。
+
+配備した `CLAUDE.md` と `rules/` は**生成物であって正本ではない**。`~/.claude` 側を編集しても git に入らず、次の配備で消える。`~/.claude/.hir4ta-manifest.json` の hash で検出して停止するので、黙って失われることはない（捨ててよいなら `--force`）。
+
+`git pull` のたびに手で叩かなくてよいように、`install.py` は `core.hooksPath` を `githooks/` へ向ける。`post-merge` / `post-rewrite` / `post-checkout` / `post-commit` が実体配備だけを再実行する。**この 1 回の実行が bootstrap を兼ねている** — `.git/hooks` は git 管理外なので clone 直後には存在しない。
 
 ## 更新の流れ
 
@@ -115,11 +121,11 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 
 個人用グローバル設定には、この条件を満たすものが今のところ無い。**プロジェクトリポジトリは自分の基準で判断してよい** — 例として nomophyl は `scripts/agent-hooks/block-main-writes.ts`（main への直接書き込みを拒否）と `scripts/agent-hooks/surface-path-rules.ts`（変更パスに対応するルールを提示）を持つ。
 
-スキルやフックを削除した後は、他の PC で `install.sh` を再実行する。`git pull` はリポジトリ側のファイルを消すだけで `~/.claude` の symlink は残るため、矢印だけがリンク切れとして居座る。`install.sh` はリンク先が本リポジトリ配下の壊れた symlink だけを削除するので、外部インストールのスキルは巻き込まない。
+スキルやフックを削除した後は、他の PC で `install.py` を再実行する。`git pull` はリポジトリ側のファイルを消すだけで `~/.claude` の symlink は残るため、矢印だけがリンク切れとして居座る。`install.py` はリンク先が本リポジトリ配下の壊れた symlink だけを削除するので、外部インストールのスキルは巻き込まない。
 
 ## Bash のサンドボックスを使わない方針
 
-`settings.json` に `sandbox` は置かない。捨てたフックの受け皿として「実行後の到達範囲を OS に強制させる」狙いで入れたことがあるが、`~/.claude` の更新や `install.sh` の再実行のような日常の書き込みが弾かれ、その都度サンドボックスを解除して回す運用になった。
+`settings.json` に `sandbox` は置かない。捨てたフックの受け皿として「実行後の到達範囲を OS に強制させる」狙いで入れたことがあるが、`~/.claude` の更新や `install.py` の再実行のような日常の書き込みが弾かれ、その都度サンドボックスを解除して回す運用になった。
 
 **削除で開いたままになる穴**は `rules/ai-agent-security.md` に書いてあるとおり。`permissions.deny` の `Read(...)` は Bash 経由を塞がず、Bash パターンは前方一致で迂回できる。`~/.ssh` `~/.aws` `~/.gnupg` は `permissions.deny` の `Read(...)` と一部の `Bash(cat ...)` パターンでのみ守られている状態に戻る。`autoAllowBashIfSandboxed` による確認プロンプトの削減も失われる（`permissions.defaultMode` が `auto` なので大半は分類器が処理する）。
 
@@ -138,7 +144,7 @@ git log -S'excludedCommands' -- README.md
 | `/deep-latest` | **外**。公式ドキュメントを毎回取り直し、廃止された機構・使えるのに使っていない新フィールド・標準機能の自前再実装・リンク切れ・モデル依存の混入を突き合わせる |
 | `/deep-audit` | **内**。既存の監査スキル 5 種を明示パスで束ね、それらが個別には見ない層（呼び出し元を失ったファイル、ルール同士の矛盾、README と実態の食い違い、常駐コンテキストの量）を上乗せする |
 
-実体は `.claude/skills/<name>/SKILL.md`。**`claude/skills/` ではなくリポジトリ直下の `.claude/skills/` に置いてある** — 監査対象がこのリポジトリ自身なので、他のプロジェクトへ配る意味がない。`install.sh` は触らず、ここで `claude` を起動したときだけ `/name` で見える。
+実体は `.claude/skills/<name>/SKILL.md`。**`claude/skills/` ではなくリポジトリ直下の `.claude/skills/` に置いてある** — 監査対象がこのリポジトリ自身なので、他のプロジェクトへ配る意味がない。`install.py` は触らず、ここで `claude` を起動したときだけ `/name` で見える。
 
 どちらも**帳簿を持たない**。前回何を見たかは記録せず、毎回いまの状態だけを見る。成果物は 2 つ:
 
@@ -189,7 +195,7 @@ zellij 本体は各 PC で入れる（公式の `THIRD_PARTY_INSTALL.md` が案�
 brew install zellij
 ```
 
-`install.sh` は zellij が入っていなければレイアウトを張らずにスキップする。
+`install.py` は zellij が入っていなければレイアウトを張らずにスキップする。
 
 ## このリポジトリに入れていないもの
 

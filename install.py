@@ -1,0 +1,299 @@
+#!/usr/bin/env python3
+"""設定を ~/.claude、~/.codex、~/.local/bin、~/.config/zellij へ配備する。
+
+新しい PC では clone 後にこれを 1 回叩けばよい。何度実行しても安全。
+
+CLAUDE.md と rules/ だけを実体ファイルとして配備し、残りは symlink にする。
+Cowork セッションは working directory の外を指す symlink の ~/.claude/CLAUDE.md と
+~/.claude/rules/ をスキップするため、全部 symlink にするとデスクトップ側で
+共通規範が一枚も載らない。エラーは出ないので気付けない。
+
+CLAUDE.md は @import を展開した生成物にする。Cowork は user scope から作業ディレクトリ外へ
+解決する import もスキップするため、リンクを外すだけでは AGENTS.md が落ちる。
+
+配備した CLAUDE.md と rules/ は生成物であって正本ではない。~/.claude 側を編集しても
+git に入らず、次の配備で消える。manifest の hash で検出して停止する。
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent
+SRC = REPO / "claude"
+HOME = Path.home()
+DST = HOME / ".claude"
+MANIFEST = DST / ".hir4ta-manifest.json"
+
+# 実体で配備するもの。Cowork が symlink を拒否する 2 つだけに絞る。
+# skills は公式に live reload を持つので symlink のままにする価値がある。
+MATERIALIZED = ("CLAUDE.md", "rules")
+SYMLINKED = ("settings.json", "statusline.py", "agents")
+
+IMPORT_RE = re.compile(r"^@(\S+)\s*$")
+
+
+def rel(path: Path) -> str:
+    try:
+        return str(path.relative_to(HOME))
+    except ValueError:
+        return str(path)
+
+
+def digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def link(src: Path, dst: Path) -> None:
+    """dst -> src の symlink を張る。既存の実体は退避する。"""
+    if dst.is_symlink():
+        dst.unlink()
+    elif dst.exists():
+        backup = dst.with_name(f"{dst.name}.bak-{datetime.now():%Y%m%d%H%M%S}")
+        shutil.move(str(dst), str(backup))
+        print(f"  退避 : {rel(dst)} -> {backup.name}")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.symlink_to(src)
+    print(f"  link : {rel(dst)}")
+
+
+def expand_imports(path: Path, seen: set[Path] | None = None) -> str:
+    """`@relative/path` 行を対象ファイルの中身へ置き換える。
+
+    Cowork が user scope の外部 import をスキップするため、配備時に解決しておく。
+    """
+    seen = seen or set()
+    resolved = path.resolve()
+    if resolved in seen:
+        raise SystemExit(f"import が循環している: {path}")
+    seen.add(resolved)
+
+    out: list[str] = []
+    for line in path.read_text().splitlines():
+        m = IMPORT_RE.match(line)
+        if not m:
+            out.append(line)
+            continue
+        target = (path.parent / m.group(1)).resolve()
+        if not target.is_file():
+            raise SystemExit(f"import 先が無い: {target}（{path} が参照）")
+        out.append(expand_imports(target, seen))
+    return "\n".join(out)
+
+
+def load_manifest() -> dict[str, str]:
+    if not MANIFEST.is_file():
+        return {}
+    try:
+        return json.loads(MANIFEST.read_text()).get("deployed", {})
+    except (json.JSONDecodeError, OSError):
+        return {}
+
+
+def check_local_edits(manifest: dict[str, str]) -> list[str]:
+    """配備後に書き換えられた生成物を挙げる。上書きは黙って消すことになるので止める。"""
+    edited = []
+    for name, recorded in manifest.items():
+        current = DST / name
+        if not current.is_file():
+            continue
+        if digest(current) != recorded:
+            edited.append(name)
+    return edited
+
+
+def materialize(force: bool) -> dict[str, str]:
+    """CLAUDE.md と rules/ を実体ファイルとして配備し、新しい manifest を返す。"""
+    manifest = load_manifest()
+    edited = check_local_edits(manifest)
+    if edited and not force:
+        print("配備先が編集されている。上書きすると失われるので中止した:", file=sys.stderr)
+        for name in edited:
+            print(f"  {rel(DST / name)}", file=sys.stderr)
+        print(
+            "\n正本は "
+            f"{rel(SRC)} 側にある。編集をそちらへ移してから再実行するか、"
+            "捨ててよいなら --force を付ける。",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+
+    new_manifest: dict[str, str] = {}
+
+    # CLAUDE.md: import を展開した生成物。symlink だと Cowork が丸ごと落とす。
+    claude_md = DST / "CLAUDE.md"
+    if claude_md.is_symlink():
+        claude_md.unlink()
+    body = expand_imports(SRC / "CLAUDE.md")
+    header = (
+        "<!-- 生成物。正本は "
+        f"{SRC / 'CLAUDE.md'} と {REPO / 'AGENTS.md'}。"
+        "ここを編集しても git に入らず、次の install.py で消える。 -->\n\n"
+    )
+    claude_md.write_text(header + body + "\n")
+    new_manifest["CLAUDE.md"] = digest(claude_md)
+    print(f"  配備 : {rel(claude_md)}（@import 展開済み）")
+
+    # rules/: ディレクトリごと実体で置く。消えた rule を配備先へ残さない。
+    rules_dst = DST / "rules"
+    if rules_dst.is_symlink():
+        rules_dst.unlink()
+    rules_dst.mkdir(parents=True, exist_ok=True)
+
+    wanted = {p.name for p in (SRC / "rules").glob("*.md")}
+    for stale in rules_dst.glob("*.md"):
+        if stale.name not in wanted:
+            stale.unlink()
+            print(f"  削除 : {rel(stale)}（正本から消えている）")
+
+    for rule in sorted((SRC / "rules").glob("*.md")):
+        dest = rules_dst / rule.name
+        shutil.copyfile(rule, dest)
+        new_manifest[f"rules/{rule.name}"] = digest(dest)
+    print(f"  配備 : {rel(rules_dst)}/ （{len(wanted)} 件）")
+
+    MANIFEST.write_text(json.dumps({"deployed": new_manifest}, ensure_ascii=False, indent=2) + "\n")
+    return new_manifest
+
+
+def install_git_hooks() -> None:
+    """core.hooksPath をリポジトリ内へ向け、pull/checkout 後に再配備させる。
+
+    .git/hooks は git 管理外なので clone 直後には存在しない。core.hooksPath を
+    install.py 自身が設定することで、この 1 回を bootstrap にする。
+    """
+    hooks_dir = REPO / "githooks"
+    hooks_dir.mkdir(exist_ok=True)
+
+    # post-checkout は第3引数が 1（branch 切替）のときだけ走らせる。
+    # ファイル単位の checkout で毎回配備すると無駄が多い。
+    bodies = {
+        "post-merge": "",
+        "post-rewrite": "",
+        "post-commit": "",
+        "post-checkout": '[ "${3:-0}" = "1" ] || exit 0\n',
+    }
+    for name, guard in bodies.items():
+        hook = hooks_dir / name
+        hook.write_text(
+            "#!/usr/bin/env bash\n"
+            "# install.py が生成。設定の実体を ~/.claude へ再配備する。\n"
+            "set -euo pipefail\n"
+            f"{guard}"
+            'exec python3 "$(git rev-parse --show-toplevel)/install.py" --deploy-only\n'
+        )
+        hook.chmod(0o755)
+
+    subprocess.run(
+        ["git", "-C", str(REPO), "config", "core.hooksPath", "githooks"],
+        check=True,
+    )
+    print("  hooks: core.hooksPath -> githooks（pull/checkout/commit 後に再配備）")
+
+
+def deploy_symlinks() -> None:
+    for name in SYMLINKED:
+        link(SRC / name, DST / name)
+
+    # skills はディレクトリ単位ではなくスキル個別に張る。
+    # ~/.claude/skills には Skills CLI（npx skills）で入れた外部スキルが同居するため、
+    # ディレクトリごと置き換えるとそれを巻き込んでしまう。
+    (DST / "skills").mkdir(parents=True, exist_ok=True)
+    for skill in sorted(p for p in (SRC / "skills").iterdir() if p.is_dir()):
+        link(skill, DST / "skills" / skill.name)
+
+    # Codex 側。共通ルールの AGENTS.md と review エージェントだけを配る。
+    # config.toml は配らない — Codex 自身が marketplaces の last_updated などを
+    # 書き換えるので、symlink にすると git が常に汚れる。
+    codex_dst = HOME / ".codex"
+    if codex_dst.is_dir():
+        print(f"リンク先: {REPO / 'AGENTS.md'}, {REPO / 'codex'}")
+        link(REPO / "AGENTS.md", codex_dst / "AGENTS.md")
+        link(REPO / "codex" / "agents", codex_dst / "agents")
+    else:
+        print("  skip : ~/.codex が無いので Codex 分は張らない")
+
+    # codex-talk。Claude が Codex と話す唯一の入口で、往復を develop の中ペインへ流す。
+    # zellij と無関係に使うので、zellij の有無に関わらず張る。
+    local_bin = HOME / ".local" / "bin"
+    local_bin.mkdir(parents=True, exist_ok=True)
+    link(REPO / "bin" / "codex-talk", local_bin / "codex-talk")
+    link(REPO / "bin" / "codex-talk-watch", local_bin / "codex-talk-watch")
+
+    # zellij の develop レイアウトと起動コマンド。
+    # zellij 本体は各 PC で `brew install zellij`（未導入ならスキップする）。
+    if shutil.which("zellij"):
+        (HOME / ".config/zellij/layouts").mkdir(parents=True, exist_ok=True)
+        (HOME / ".config/zellij/themes").mkdir(parents=True, exist_ok=True)
+        link(REPO / "zellij/config.kdl", HOME / ".config/zellij/config.kdl")
+        link(REPO / "zellij/develop.kdl", HOME / ".config/zellij/layouts/develop.kdl")
+        link(
+            REPO / "zellij/themes/gruvbox-develop.kdl",
+            HOME / ".config/zellij/themes/gruvbox-develop.kdl",
+        )
+        link(REPO / "bin/develop", local_bin / "develop")
+    else:
+        print("  skip : zellij が無いので develop レイアウトは張らない")
+
+    for script in (SRC / "statusline.py", REPO / "bin/develop",
+                   REPO / "bin/codex-talk", REPO / "bin/codex-talk-watch"):
+        if script.is_file():
+            script.chmod(0o755)
+
+
+def prune_broken_links() -> None:
+    """リポジトリから消えたものを指す壊れた symlink を掃除する。
+
+    git は ~/.claude を触らないので、リポジトリ側でファイルを消しても矢印だけが残る。
+    リンク先が REPO 配下のものだけを対象にする（外部インストールを巻き込まないため）。
+    """
+    for parent in (DST, DST / "skills"):
+        if not parent.is_dir():
+            continue
+        for entry in parent.iterdir():
+            if not entry.is_symlink() or entry.exists():
+                continue
+            if str(REPO) in os.readlink(entry):
+                entry.unlink()
+                print(f"  削除 : {rel(entry)} (リンク先が存在しない)")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--deploy-only",
+        action="store_true",
+        help="実体配備だけ行う（git hook から呼ばれる）",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="配備先のローカル編集を捨てて上書きする",
+    )
+    args = parser.parse_args()
+
+    DST.mkdir(parents=True, exist_ok=True)
+
+    if args.deploy_only:
+        materialize(args.force)
+        return
+
+    print(f"リンク先: {SRC}")
+    deploy_symlinks()
+    materialize(args.force)
+    install_git_hooks()
+    prune_broken_links()
+    print("完了。Claude Code を再起動すると反映される。")
+
+
+if __name__ == "__main__":
+    main()
