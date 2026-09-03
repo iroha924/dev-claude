@@ -82,6 +82,11 @@ CODEX="$HOME/.claude/plugins/marketplaces/openai-codex/plugins/codex/scripts/cod
 - **`| tail` や `| head` で繋がない。**バッファされ、進捗が見えないまま終わったように見える
 - **出力は file へ落とす。**議論の記録が残り、長い出力でコンテキストを潰さない
 - 長い議論は `--background` にし、`status` と `result` で回収する
+- **Codex CLI を更新したら常駐プロセスを落とす。**`codex app-server` と `app-server-broker.mjs` は
+  起動時のバイナリを掴み続けるため、更新後も旧版で動く。症状は
+  `failed to spawn code-mode host .../<旧version>/bin/codex-code-mode-host` で、
+  **shell を使う task だけが落ちる**（短い応答は通るので原因を見誤る）。
+  `ps aux | grep "codex app-server"` で見つけて kill すれば、次の呼び出しで新版が起動する
 
 ## Codex が使えないとき
 
