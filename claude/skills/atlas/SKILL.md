@@ -134,7 +134,8 @@ node ${CLAUDE_SKILL_DIR}/bin/atlas.mjs validate <型> <入力.json> --json
 ```
 [fit/height] "alb" の高さが足りない。必要 87px に対し 76px。
   対象: {"id":"alb","needed":87,"available":76}
-  直し方: size を [190, 87] へ広げる / sublabel を外す
+  直し方: size を [190, 87] へ広げる
+  直し方: sublabel を外す
 ```
 
 **1 回の修正で 1 つの診断だけ直す。** まとめて直すと、どれが効いたか分からなくなる。

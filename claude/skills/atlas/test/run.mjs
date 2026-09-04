@@ -18,6 +18,7 @@ import { compile as compileDataflow } from '../renderers/dataflow/compile.mjs';
 import { compile as compileLifecycle } from '../renderers/lifecycle/compile.mjs';
 import { toSvg } from '../renderers/shared/scene.mjs';
 import { toExcalidraw } from '../renderers/shared/excalidraw.mjs';
+import { normalize } from '../scripts/normalize-svg.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const COMPILE = { architecture: compileArchitecture, skill: compileSkill, workflow: compileWorkflow, sequence: compileSequence, dataflow: compileDataflow, lifecycle: compileLifecycle };
@@ -96,6 +97,38 @@ for (const [file, type] of EXAMPLES) {
   check(`  image の fileId が files に存在する`, doc.elements.filter((e) => e.type === 'image').every((e) => doc.files[e.fileId]));
   check(`  同じ入力から同じ .excalidraw が出る`, JSON.stringify(doc) === JSON.stringify(toExcalidraw(COMPILE[type](read(file)).scene)));
 }
+
+// アイコンの取り込みは「見つけたら失敗」。**脅威は 1 つずつ試す。**
+// 複数を 1 つの入力へ混ぜると、別の理由で拒否されたのを塞げた証拠と読み違える
+// （実測: script と onclick が素通りしていたのに、同じ入力の <image> で拒否されて気付かなかった）。
+const SVG_THREATS = {
+  'script 要素': '<script>alert(1)</script><rect width="10" height="10"/>',
+  'ルートのイベントハンドラ': null, // svg タグ側に付けるので下で個別に組む
+  '要素のイベントハンドラ': '<rect onclick="alert(1)" width="10" height="10"/>',
+  'style の @import': '<style>@import url(https://evil.example/x.css);</style><rect width="10" height="10"/>',
+  'style の外部 url': '<style>.a{fill:url(https://evil.example/x)}</style><rect class="a" width="10" height="10"/>',
+  'javascript: スキーム': '<rect width="10" height="10" fill="url(javascript:alert(1))"/>',
+  '外部 image': '<image href="https://evil.example/x.png" width="10" height="10"/>',
+  '外部 use': '<use href="https://evil.example/x#a"/><rect width="10" height="10"/>',
+  'foreignObject': '<foreignObject width="10" height="10"><b>x</b></foreignObject>',
+};
+const wrap = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">${body}</svg>`;
+for (const [name, body] of Object.entries(SVG_THREATS)) {
+  const src = body === null
+    ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" onload="alert(1)"><rect width="10" height="10"/></svg>'
+    : wrap(body);
+  let rejected = false;
+  try { normalize(src, 'threat:x'); } catch { rejected = true; }
+  check(`アイコン取り込みが ${name} を拒否する`, rejected);
+}
+// 正当な入力まで巻き添えにしていないこと。GCP の 95 ファイルがこの形
+let ok = true;
+try { normalize(wrap('<style>.cls-1{fill:#f00}</style><rect class="cls-1" width="10" height="10"/>'), 'ok:x'); } catch { ok = false; }
+check('CSS クラスで色を持つ正当な SVG は通る', ok);
+// DOCTYPE は svgo が実体を展開するのでパーサへ渡す前に落とす
+let doctypeRejected = false;
+try { normalize('<!DOCTYPE svg [<!ENTITY x "y">]>' + wrap('<rect width="10" height="10"/>'), 'dt:x'); } catch { doctypeRejected = true; }
+check('アイコン取り込みが DOCTYPE / ENTITY を拒否する', doctypeRejected);
 
 // アイコンは使う分だけ読む。索引を丸ごと図へ持ち込んでいないこと
 const html = toSvg(COMPILE.architecture(read('examples/web-app.architecture.json')).scene);

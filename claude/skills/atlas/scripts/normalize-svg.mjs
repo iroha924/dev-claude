@@ -85,16 +85,36 @@ function policy(violations, removed) {
   };
 }
 
+// svgo の removeScripts / removeStyleElement は policy プラグインより先に走るので、
+// script と on* と <style> は policy が AST を訪れる時点で既に消えている。
+// つまり「見つけたら失敗」にならず、黙って除去されて成功していた（実測で 4/6 が素通り）。
+// これらは生テキストの段階で見る。
+//
+// <style> の存在そのものは拒否しない。svgo の inlineStyles が .cls-N を属性へ畳んだ後に
+// 空の <style> が残る仕組みで、GCP の 95 ファイルがその形だから。中身だけを見る。
+function rawTextViolations(svgText) {
+  const found = [];
+  if (/<!DOCTYPE/i.test(svgText) || /<!ENTITY/i.test(svgText)) found.push('DOCTYPE または ENTITY 宣言');
+  if (/<script[\s>]/i.test(svgText)) found.push('<script> 要素');
+  const handler = svgText.match(/\son[a-z]+\s*=/i);
+  if (handler) found.push(`イベントハンドラ ${handler[0].trim()}`);
+  if (/javascript\s*:/i.test(svgText)) found.push('javascript: スキーム');
+  for (const block of svgText.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)) {
+    if (/@import/i.test(block[1])) found.push('<style> 内の @import');
+    for (const [, target] of block[1].matchAll(URL_TARGET)) {
+      if (!target.trim().startsWith('#')) found.push(`<style> 内の外部 url(${target.trim().slice(0, 40)})`);
+    }
+  }
+  return found;
+}
+
 /**
  * @returns {{ viewBox: string, body: string, removed: string[] }}
  * @throws 能動コンテンツ・外部参照・実体宣言を 1 件でも見つけたら投げる
  */
 export function normalize(svgText, iconId) {
-  // svgo は実体参照を展開するので、パーサへ渡す前に宣言ごと拒否する
-  // （実測: <!DOCTYPE svg [<!ENTITY xxe "PWNED">]> の中身が本文へ展開された）。
-  if (/<!DOCTYPE/i.test(svgText) || /<!ENTITY/i.test(svgText)) {
-    throw new Error('DOCTYPE または ENTITY 宣言を含む');
-  }
+  const raw = rawTextViolations(svgText);
+  if (raw.length) throw new Error(raw.slice(0, 4).join(' / '));
 
   const violations = [];
   const removed = [];
