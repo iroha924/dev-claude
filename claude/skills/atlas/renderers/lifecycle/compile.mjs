@@ -140,8 +140,20 @@ export function compile(ir) {
     }
   }
 
+  // 同じ 2 状態を行き来する遷移は、そのままだと同じ線の上に乗る。1 本の線の両端に矢が付き、
+  // 2 つのラベルがその脇に並ぶので、どちらの向きの出来事なのかが読めなくなる
+  // （実測: 支払い待ち ⇄ 支払い失敗 が 62px 完全に重なっていた）。向きごとに横へずらす。
+  const pairs = new Map();
+  for (const t of transitions) {
+    const key = [t.from, t.to].sort().join('\u0000');
+    pairs.set(key, (pairs.get(key) || 0) + 1);
+  }
+  const lateral = (t) => (t.from === t.to || pairs.get([t.from, t.to].sort().join('\u0000')) < 2
+    ? 0 : (t.from < t.to ? -11 : 11));
+
   for (const t of transitions) {
     const { s, d } = t;
+    const off = lateral(t);
     let raw;
     if (s.id === d.id) {
       raw = [[s.x + s.w, s.y + s.h / 2], [s.x + s.w + 34, s.y + s.h / 2], [s.x + s.w + 34, s.y - 22], [s.x + s.w / 2, s.y - 22], [s.x + s.w / 2, s.y]];
@@ -155,17 +167,19 @@ export function compile(ir) {
         const edgeY = above
           ? Math.min(s.y, d.y, ...blockers.map((o) => o.y)) - 26
           : Math.max(s.y + s.h, d.y + d.h, ...blockers.map((o) => o.y + o.h)) + 26;
-        const sx = s.x + s.w / 2; const dx = d.x + d.w / 2;
-        raw = [[sx, above ? s.y : s.y + s.h], [sx, edgeY], [dx, edgeY], [dx, above ? d.y : d.y + d.h]];
+        const sx = s.x + s.w / 2 + off; const dx = d.x + d.w / 2 + off;
+        raw = [[sx, above ? s.y : s.y + s.h], [sx, edgeY + off], [dx, edgeY + off], [dx, above ? d.y : d.y + d.h]];
       } else {
-        raw = [[rightward ? s.x + s.w : s.x, s.y + s.h / 2], [rightward ? d.x : d.x + d.w, d.y + d.h / 2]];
+        raw = [[rightward ? s.x + s.w : s.x, s.y + s.h / 2 + off], [rightward ? d.x : d.x + d.w, d.y + d.h / 2 + off]];
       }
     } else {
       const down = d.y > s.y;
       const sy = down ? s.y + s.h : s.y;
       const dy = down ? d.y : d.y + d.h;
       const sx = s.x + s.w / 2; const dx = d.x + d.w / 2;
-      raw = sx === dx ? [[sx, sy], [dx, dy]] : [[sx, sy], [sx, (sy + dy) / 2], [dx, (sy + dy) / 2], [dx, dy]];
+      raw = sx === dx
+        ? [[sx + off, sy], [dx + off, dy]]
+        : [[sx, sy], [sx, (sy + dy) / 2 + off], [dx, (sy + dy) / 2 + off], [dx, dy]];
     }
     t.points = roundCorners(raw);
   }

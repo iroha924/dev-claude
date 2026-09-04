@@ -4,7 +4,8 @@
     "title": "キャッシュミスの往復",
     "subtitle": "一度目の要求が永続層まで届き、二度目は返らない",
     "views": [
-      { "id": "miss", "label": "一度目", "focus": ["client", "api", "cache", "db"], "note": "キャッシュに無く、DB まで行って書き戻す。" }
+      { "id": "miss", "label": "取りに行く", "focus": ["msg-0", "msg-1", "msg-2", "msg-3", "msg-4"], "note": "キャッシュを見て、無いので DB まで取りに行く。" },
+      { "id": "warm", "label": "返して温める", "focus": ["msg-5", "msg-6", "msg-7"], "note": "組み替えて返し、次に備えてキャッシュへ書き戻す。" }
     ]
   },
   "participants": [

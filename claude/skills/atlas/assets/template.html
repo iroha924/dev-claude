@@ -130,7 +130,12 @@ text{dominant-baseline:middle;pointer-events:none}
 /* 注目した関係の線を流すのは、時間と順序が主軸の型だけ。
    architecture は空間と依存が主軸で時間軸を持たないので動かさない。 */
 @keyframes atlas-flow{to{stroke-dashoffset:-28}}
-#atlas-svg.flow .lit path.edge.is-stroke{stroke-dasharray:9 5;animation:atlas-flow .7s linear infinite}
+/* 破線は線の種類（戻り・非同期）が意味を運ぶので、流すときも自前の刻みを保つ。
+   一律に 9 5 を被せると、戻りの線と行きの線が動いている間だけ同じ見た目になる。 */
+/* lit は線そのものに付く。子孫セレクタで書くと path の中の path を探すことになり、
+   一致するものが無いまま静かに何も起きない */
+#atlas-svg.flow path.edge.is-stroke.lit{animation:atlas-flow .7s linear infinite}
+#atlas-svg.flow path.edge.is-stroke.lit:not(.is-dashed){stroke-dasharray:9 5}
 @keyframes atlas-fade{from{opacity:0}}
 .revealing path.is-stroke:not(.is-dashed){stroke-dasharray:var(--len);stroke-dashoffset:0;
   animation:atlas-draw var(--dur) ease-out var(--delay) both}
@@ -255,25 +260,31 @@ function neighbourhood(nodeId) {
   for (const e of edgesOf.get(nodeId) || []) {
     ids.add(e.id); ids.add(`${e.id}-arrow`); ids.add(e.from); ids.add(e.to);
   }
-  for (const g of SEM.groups) if (g.wraps.includes(nodeId)) ids.add(g.id);
+  // 相手の所属も残す。相手のノードだけ点けて所属名を沈めると、
+  // 「次に誰へ渡るか」の答えが半分になる（実測: workflow で送り先のレーン名だけが沈んだ）
+  for (const g of SEM.groups) if (g.wraps.some((id) => ids.has(id))) ids.add(g.id);
   return ids;
 }
 // ホバーで周りを沈めるかは型で決まる。順序や段が全体で意味を持つ図
 // （sequence / dataflow）は俯瞰して読むものなので、触っただけで周りが消えるのは害になる。
 // 読み筋の切り替えは**明示的な操作**なので、どの型でも従来どおり沈める。
 let pinned = null;
+let activeView = null;
 if (SEM.focus !== 'none') {
   for (const n of SEM.nodes) {
     for (const el of byOwner.get(n.id) || []) {
       el.style.pointerEvents = 'all';
-      el.addEventListener('pointerenter', () => { if (!pinned) light(neighbourhood(n.id)); });
-      el.addEventListener('pointerleave', () => { if (!pinned) light(null); });
+      el.addEventListener('pointerenter', () => { if (!pinned && !activeView) light(neighbourhood(n.id)); });
+      el.addEventListener('pointerleave', () => { if (!pinned && !activeView) light(null); });
     }
   }
   stage.addEventListener('click', (e) => {
     // 操作 UI は stage の中にあるので、読み筋のボタンを押すとここまで上がってきて
     // 章が点けた強調を即座に消してしまう（実測: ホバーを持つ 4 型で読み筋が効かなかった）
     if (e.target.closest?.('#panel, #views, #legend')) return;
+    // 読み筋が出ているあいだは、図の外を押すと読み筋ごと閉じる。
+    // ここを素通しにすると、押されたままのボタンと空の図が残る
+    if (activeView) { setView(null); return; }
     const owner = e.target.closest?.('[data-owner]')?.dataset.owner;
     const node = SEM.nodes.find((n) => n.id === owner);
     if (!node) { pinned = null; light(null); return; }
@@ -285,18 +296,36 @@ if (SEM.focus !== 'none') {
 /* ---- 読み筋 ---- */
 const viewsBar = document.getElementById('views');
 const note = document.getElementById('note');
-let activeView = null;
+
+// focus に何を並べたかで粒度が決まる。**関係を 1 本でも名指ししたら、名指しした関係だけ**を点ける。
+// 両方の端が入っている関係を足す規則と混ぜると、同じ 2 者のあいだの別の関係まで点いてしまい、
+// 「一度目」「二度目」のような順序の切り出しが書けなくなる（実測: 参加者 4 人を並べた
+// sequence の読み筋が、8 本のやりとり全部を点けて絞り込みにならなかった）。
+function idsFor(view) {
+  const named = new Set(view.focus);
+  const byEdge = SEM.edges.some((e) => named.has(e.id));
+  const ids = new Set(named);
+  for (const e of SEM.edges) {
+    if (!(byEdge ? named.has(e.id) : named.has(e.from) && named.has(e.to))) continue;
+    ids.add(e.id); ids.add(`${e.id}-arrow`); ids.add(e.from); ids.add(e.to);
+  }
+  for (const g of SEM.groups) if (g.wraps.some((id) => ids.has(id))) ids.add(g.id);
+  return ids;
+}
+
+function setView(id) {
+  activeView = id;
+  const v = (SEM.views || []).find((x) => x.id === id);
+  for (const b of viewsBar.children) b.setAttribute('aria-pressed', String(b.dataset.view === id));
+  pinned = null;
+  light(v ? idsFor(v) : null);
+  note.textContent = v ? v.note || '' : '';
+}
+
 for (const v of SEM.views || []) {
   const b = document.createElement('button');
-  b.type = 'button'; b.textContent = v.label; b.setAttribute('aria-pressed', 'false');
-  b.addEventListener('click', () => {
-    activeView = activeView === v.id ? null : v.id;
-    for (const other of viewsBar.children) other.setAttribute('aria-pressed', String(other === b && activeView === v.id));
-    if (!activeView) { pinned = null; light(null); note.textContent = ''; return; }
-    const ids = new Set(v.focus);
-    for (const e of SEM.edges) if (ids.has(e.from) && ids.has(e.to)) { ids.add(e.id); ids.add(`${e.id}-arrow`); }
-    pinned = null; light(ids); note.textContent = v.note || '';
-  });
+  b.type = 'button'; b.textContent = v.label; b.dataset.view = v.id; b.setAttribute('aria-pressed', 'false');
+  b.addEventListener('click', () => setView(activeView === v.id ? null : v.id));
   viewsBar.appendChild(b);
 }
 

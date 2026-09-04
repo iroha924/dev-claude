@@ -51,7 +51,10 @@ export function labelSpot(points, offset = 14) {
   let best = 0, bestLen = -1;
   for (let i = 0; i < points.length - 1; i += 1) {
     const len = Math.hypot(points[i + 1][0] - points[i][0], points[i + 1][1] - points[i][1]);
-    if (len > bestLen) { bestLen = len; best = i; }
+    // 同じ長さなら行き先に近いほうを採る。分岐した 2 本は根元の区間を共有するので、
+    // 最初に見つけた最長を採ると両方の見出しが同じ場所を基準にし、衝突をよけた先で
+    // 左右が入れ替わる（実測: 「安定」が切り戻す側、「異常」が完了側に付いた）
+    if (len >= bestLen) { bestLen = len; best = i; }
   }
   const [ax, ay] = points[best]; const [bx, by] = points[best + 1];
   const len = Math.hypot(bx - ax, by - ay) || 1;

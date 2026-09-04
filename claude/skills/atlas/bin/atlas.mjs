@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { toSvg } from '../renderers/shared/scene.mjs';
+import { toSvg, readability } from '../renderers/shared/scene.mjs';
 import { search } from '../renderers/shared/icons.mjs';
 import { cssVariables } from '../renderers/shared/palette.mjs';
 
@@ -63,7 +63,13 @@ async function runCompile(type, file) {
   const { ir, error } = readIr(type, file);
   if (error) return { ok: false, problems: [error] };
   const { compile } = await load();
-  return compile(ir);
+  const result = compile(ir);
+  // 幾何が決まらないと測れないので、型ごとの検証を通ったあとで見る
+  if (result.ok) {
+    const tooSmall = readability(result.scene);
+    if (tooSmall) return { ok: false, problems: [tooSmall] };
+  }
+  return result;
 }
 
 function report(result, json) {

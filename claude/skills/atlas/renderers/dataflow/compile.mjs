@@ -221,8 +221,10 @@ export function compile(ir) {
     scene: {
       meta: { ...ir.meta, type: 'dataflow', viewBox },
       semantics: {
-        // 段が一方向で線が交差しない。俯瞰して読む図なので沈めない
-        focus: 'none',
+        // 段は一方向でも、行をまたぐ線は同じ縦の通り道を逆向きに共有する（実測: 2 行 2 段の
+        // 最小の図で、2 本が x も y 区間も完全に一致した）。重なった線は 1 本にしか見えないので、
+        // どこから来てどこへ行くかは一点から辿れないと読めない。データは流れるので線も流す。
+        focus: 'flow',
         nodes: nodes.map((n) => ({ id: n.id, label: n.label, kind: n.kind, bbox: [n.x, n.y, n.w, n.h] })),
         edges: edges.map((e) => ({ id: e.id, from: e.from, to: e.to, label: e.label || null })),
         groups: stages.map((st, i) => ({ id: `stage-${i}`, label: st.label, wraps: nodes.filter((n) => n.stageIdx === i).map((n) => n.id) })),

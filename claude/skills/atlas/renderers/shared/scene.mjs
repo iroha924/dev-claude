@@ -142,6 +142,34 @@ export function icon(id, iconId, { x, y, size }) {
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// 全体表示で文字が読めるか。**数ではなく出た図を測る。**
+// 列やノードの数で代用すると、ラベルが長い図を見逃す（実測: 列の上限ちょうどの
+// workflow が 7.4px になり、上限の根拠だった「これなら読める」が成り立っていなかった）。
+//
+// 前提は 1440 x 900 の窓。見出しを引いた舞台が 1440 x 760 で、テンプレートの fit と
+// 同じ 0.94 を掛ける。この前提を変えるならテンプレートの fit も一緒に動かす。
+const STAGE = [1440, 760];
+const READABLE_PX = 9;
+
+export function readability(scene) {
+  const [w, h] = scene.meta.viewBox;
+  const k = Math.min(STAGE[0] / w, STAGE[1] / h) * 0.94;
+  const sizes = scene.primitives.filter((p) => p.kind === 'text').map((p) => p.size);
+  if (!sizes.length) return null;
+  const at = Math.min(...sizes) * k;
+  if (at >= READABLE_PX) return null;
+  return {
+    code: 'layout/unreadable-at-fit',
+    message: `全体表示にすると一番小さい文字が ${at.toFixed(1)}px になる。${READABLE_PX}px を下回ると開いた時点で読めない。`,
+    subject: { viewBox: [w, h], scale: Number(k.toFixed(3)), smallestPx: Number(at.toFixed(1)), need: READABLE_PX },
+    supportedFixes: [
+      '図が横長すぎる。列や段を減らして正方形へ寄せる',
+      'ラベルと note を短くする（幅は一番長い文字列で決まる）',
+      '話を 2 枚に分ける',
+    ],
+  };
+}
+
 export function toSvg(scene) {
   const [w, h] = scene.meta.viewBox;
   const out = [`<svg id="atlas-svg" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(scene.meta.title)}">`];

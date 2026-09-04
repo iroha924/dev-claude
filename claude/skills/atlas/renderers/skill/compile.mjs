@@ -80,19 +80,26 @@ function lateralRoute(s, t, forward, lane, blockers = []) {
 //   1. 列の外側へ出てから縦に落ちる。真下へ落とすと、同じ列に積まれたノードを貫通する
 //   2. 線ごとに別のレーンへ振る。同じ高さに重ねると何本あるか読めない
 //   3. 走る高さは枠と枠の間。枠の縁に重ねると枠の一部に見える
-function wrapRoute(s, t, lane, all) {
+function wrapRoute(s, t, lane, all, claimed) {
   const colOf = (n) => all.filter((o) => o.band === n.band && o.col === n.col);
-  const from = s.y + s.h / 2;
-  const to = t.y + t.h / 2;
+  // 同じノードへ戻る線が複数あるなら、辺の別々の場所へ入れる。中心へ揃えると
+  // 手前で合流して 1 本になり、何本戻ってきているのか読めない
+  const from = s.port ?? s.y + s.h / 2;
+  const to = t.port ?? t.y + t.h / 2;
   const top = s.bandTop + FRAME_TITLE + s.bandH + FRAME_PAD;
   const y = top + 22 + lane * 20;
 
   // 縦に走る x は**両方の帯で**空いていること。帯ごとに x を振り直すので、
   // 片方の帯の列から決めた x が、もう片方の帯の別のノードと重なる
   // （実測: 帯 1 の列から決めた立ち上がりが帯 2 の "HTML を返す" を貫通した）。
+  // 既に通した縦の通り道も避ける。同じ列へ戻る線どうしは同じ x を選ぶので、
+  // レーンで高さを分けても立ち上がりが重なり、長いほうが短いほうを丸ごと隠す
+  // （実測: 同じノードへ戻る 2 本が 420px 完全に重なった）。
+  const overlapsY = (a, b, c, d) => Math.min(a, b) < Math.max(c, d) && Math.max(a, b) > Math.min(c, d);
   const freeX = (want, [lo, hi]) => {
     const blocks = (x) => all.some((n) => x > n.x - 14 && x < n.x + n.w + 14
-      && Math.min(lo, hi) < n.y + n.h && Math.max(lo, hi) > n.y);
+      && overlapsY(lo, hi, n.y, n.y + n.h))
+      || claimed.some((c) => Math.abs(c.x - x) < 18 && overlapsY(lo, hi, c.lo, c.hi));
     if (!blocks(want)) return want;
     for (let d = 20; d < 900; d += 20) {
       if (!blocks(want + d)) return want + d;
@@ -101,8 +108,13 @@ function wrapRoute(s, t, lane, all) {
     return want;
   };
   const sx = freeX(Math.max(...colOf(s).map((n) => n.x + n.w)) + 26, [from, y]);
+  claimed.push({ x: sx, lo: from, hi: y });
   const tx = freeX(Math.min(...colOf(t).map((n) => n.x)) - 26, [y, to]);
-  return [[s.x + s.w, from], [sx, from], [sx, y], [tx, y], [tx, to], [t.x, to]];
+  claimed.push({ x: tx, lo: y, hi: to });
+  // 立ち上がりが行き先の右側に回り込むことがある。そのまま左の縁へ向かわせると
+  // 箱の上を横切って反対側から矢が刺さるので、近いほうの縁へ入れる
+  const enter = tx < t.x ? t.x : t.x + t.w;
+  return [[s.x + s.w, from], [sx, from], [sx, y], [tx, y], [tx, to], [enter, to]];
 }
 
 export function compile(ir) {
@@ -244,6 +256,7 @@ export function compile(ir) {
     maxX = Math.max(maxX, x - COL_GAP);
     top += FRAME_TITLE + bandH + FRAME_PAD + BAND_GAP;
   }
+  // ノードの範囲。線とラベルは列の外へ回り込むので、経路を決めたあとで広げ直す
   const viewBox = [Math.ceil(maxX + MARGIN), Math.ceil(top - BAND_GAP + MARGIN)];
 
   // 段の枠は帯ごとに切る。帯をまたぐ 1 枚の枠にすると見出しが二重に出る。
@@ -317,9 +330,10 @@ export function compile(ir) {
       && n.y < bottom && n.y + n.h > top);
   };
 
+  const claimedX = [];
   for (const e of edges) {
     const raw = e.sameCol ? verticalRoute(e.s, e.t)
-      : e.wrapped ? wrapRoute(e.s, e.t, e.wrapLane ?? 0, nodes)
+      : e.wrapped ? wrapRoute({ ...e.s, port: e.sPort }, { ...e.t, port: e.tPort }, e.wrapLane ?? 0, nodes, claimedX)
         : lateralRoute({ ...e.s, port: e.sPort }, { ...e.t, port: e.tPort }, e.forward, e.lane ?? 0, blockersFor(e));
     // 丸めた結果を points にする。検証と描画で別の幾何を持たない
     e.points = roundCorners(raw);
@@ -380,6 +394,19 @@ export function compile(ir) {
     }
   }
   primitives.push(...labels);
+
+  // 帯をまたぐ線は列の外側へ立ち上がるので、ノードだけで決めた枠からはみ出す。
+  // 枠の外は黙って切れるので、回り込んだ線とその見出しのぶんを足す
+  for (const e of edges) {
+    for (const [px, py] of e.points) {
+      viewBox[0] = Math.max(viewBox[0], Math.ceil(px + MARGIN));
+      viewBox[1] = Math.max(viewBox[1], Math.ceil(py + MARGIN));
+    }
+  }
+  for (const r of placed) {
+    viewBox[0] = Math.max(viewBox[0], Math.ceil(r.x + r.w + MARGIN));
+    viewBox[1] = Math.max(viewBox[1], Math.ceil(r.y + r.h + MARGIN));
+  }
 
   return {
     ok: true,

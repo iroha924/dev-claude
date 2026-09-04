@@ -16,7 +16,7 @@ import { compile as compileWorkflow } from '../renderers/workflow/compile.mjs';
 import { compile as compileSequence } from '../renderers/sequence/compile.mjs';
 import { compile as compileDataflow } from '../renderers/dataflow/compile.mjs';
 import { compile as compileLifecycle } from '../renderers/lifecycle/compile.mjs';
-import { toSvg } from '../renderers/shared/scene.mjs';
+import { toSvg, readability } from '../renderers/shared/scene.mjs';
 import { normalize } from '../scripts/normalize-svg.mjs';
 import { measure } from '../renderers/shared/text.mjs';
 import { segmentHitsRect } from '../renderers/shared/geometry.mjs';
@@ -95,6 +95,64 @@ for (const [file, type] of EXAMPLES) {
     }
   }
   check(`  線が無関係なノードを横切らない`, crossings.length === 0, [...new Set(crossings)].slice(0, 4).join(' / '));
+
+  // 別々の関係が同じ通り道を共有すると、重なった区間は 1 本にしか見えない。
+  // 点で交わるのは読めるが、長さを持って重なると 2 本あること自体が消える
+  // （実測: 2 行 2 段の dataflow で、逆向きの 2 本が x も y 区間も完全に一致した）。
+  const runs = [];
+  for (const p of a.scene.primitives) {
+    if (p.kind !== 'path' || p.source?.shape !== 'polyline') continue;
+    if (!a.scene.semantics.edges.some((x) => x.id === p.owner)) continue;
+    const pts = p.source.points;
+    for (let i = 0; i < pts.length - 1; i += 1) runs.push({ owner: p.owner, a: pts[i], b: pts[i + 1] });
+  }
+  const overlaps = [];
+  const cross = (ox, oy, px, py) => ox * py - oy * px;
+  for (let i = 0; i < runs.length; i += 1) {
+    for (let j = i + 1; j < runs.length; j += 1) {
+      const u = runs[i]; const v = runs[j];
+      if (u.owner === v.owner) continue;
+      const du = [u.b[0] - u.a[0], u.b[1] - u.a[1]];
+      const dv = [v.b[0] - v.a[0], v.b[1] - v.a[1]];
+      const len = Math.hypot(...du);
+      if (len < 1) continue;
+      if (Math.abs(cross(du[0], du[1], dv[0], dv[1])) > 1) continue;           // 平行でない
+      if (Math.abs(cross(du[0], du[1], v.a[0] - u.a[0], v.a[1] - u.a[1])) > len) continue; // 同じ直線上にない
+      const t = (q) => ((q[0] - u.a[0]) * du[0] + (q[1] - u.a[1]) * du[1]) / (len * len);
+      const lo = Math.max(0, Math.min(t(v.a), t(v.b)));
+      const hi = Math.min(1, Math.max(t(v.a), t(v.b)));
+      // 片端だけを共有する合流は、矢の手前で少し並走するのが普通の書き方なので許す。
+      // 両端を共有する往復と、端を共有しない他人どうしは、重なった時点で 2 本と読めない
+      const eu = a.scene.semantics.edges.find((x) => x.id === u.owner);
+      const ev = a.scene.semantics.edges.find((x) => x.id === v.owner);
+      const shared = [eu.from, eu.to].filter((z) => z === ev.from || z === ev.to).length;
+      if ((hi - lo) * len > (shared === 1 ? 80 : 6)) overlaps.push(`${u.owner} と ${v.owner} が ${Math.round((hi - lo) * len)}px`);
+    }
+  }
+  check(`  関係の線どうしが長さを持って重ならない`, overlaps.length === 0, [...new Set(overlaps)].slice(0, 4).join(' / '));
+
+  // 枠の外に出たものは黙って切れる。ノードの範囲だけで枠を決めると、
+  // 列の外へ回り込んだ線とその見出しが消える
+  const [vw, vh] = a.scene.meta.viewBox;
+  const outside = [];
+  const box = (owner, x, y, w, h) => {
+    if (x < -4 || y < -4 || x + w > vw + 4 || y + h > vh + 4) outside.push(owner);
+  };
+  for (const p of a.scene.primitives) {
+    if (p.source?.points) for (const [x, y] of p.source.points) box(p.owner, x, y, 0, 0);
+    else if (p.kind === 'rect') box(p.owner, p.x, p.y, p.w, p.h);
+    else if (p.kind === 'icon') box(p.owner, p.x, p.y, p.size, p.size);
+    else if (p.kind === 'text') {
+      const w = Math.max(...p.lines.map((l) => measure(l, p.size, p.weight)));
+      const left = p.anchor === 'middle' ? p.x - w / 2 : p.anchor === 'end' ? p.x - w : p.x;
+      box(p.owner, left, p.y - p.size, w, p.size * p.lines.length * 1.4);
+    }
+  }
+  check(`  すべての描画が枠の中に収まる`, outside.length === 0, [...new Set(outside)].slice(0, 5).join(' / '));
+
+  // 同梱の例は「この型はこう描く」の手本なので、開いた瞬間に読めないものを置かない
+  const small = readability(a.scene);
+  check(`  全体表示で文字が読める`, !small, small?.message || '');
 }
 
 // ホバーの挙動は型ごとに違う。ブラウザが要るので動作そのものはここでは見られないが、
@@ -102,7 +160,8 @@ for (const [file, type] of EXAMPLES) {
 const FOCUS_MODE = {
   architecture: 'focus', // 線が交差するので辿れると助かる。時間軸は無いので動かさない
   workflow: 'flow', lifecycle: 'flow', skill: 'flow',
-  sequence: 'none', dataflow: 'none', // 俯瞰して読む図。ホバーで周りを沈めると読めなくなる
+  dataflow: 'flow', // 行をまたぐ線が同じ通り道を共有するので、一点から辿れないと読めない
+  sequence: 'none', // 順序そのものが中身。俯瞰を壊すと読めなくなる唯一の型
 };
 for (const [file, type] of EXAMPLES) {
   const result = COMPILE[type](read(file));
