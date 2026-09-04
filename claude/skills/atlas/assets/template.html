@@ -127,7 +127,7 @@ text{dominant-baseline:middle;pointer-events:none}
 /* 描かれていく演出。**静的な状態が最終形**で、そこから逆向きに動かす。
    アニメーションが走らない環境（フレームを作れない headless など）でも図は完成形で出る。 */
 @keyframes atlas-draw{from{stroke-dashoffset:var(--len)}}
-/* 時間と順序が主軸の型だけ、注目した関係の線を流す。
+/* 注目した関係の線を流すのは、時間と順序が主軸の型だけ。
    architecture は空間と依存が主軸で時間軸を持たないので動かさない。 */
 @keyframes atlas-flow{to{stroke-dashoffset:-28}}
 #atlas-svg.flow .lit path.edge.is-stroke{stroke-dasharray:9 5;animation:atlas-flow .7s linear infinite}
@@ -244,21 +244,29 @@ function neighbourhood(nodeId) {
   for (const g of SEM.groups) if (g.wraps.includes(nodeId)) ids.add(g.id);
   return ids;
 }
+// ホバーで周りを沈めるかは型で決まる。順序や段が全体で意味を持つ図
+// （sequence / dataflow）は俯瞰して読むものなので、触っただけで周りが消えるのは害になる。
+// 読み筋の切り替えは**明示的な操作**なので、どの型でも従来どおり沈める。
 let pinned = null;
-for (const n of SEM.nodes) {
-  for (const el of byOwner.get(n.id) || []) {
-    el.style.pointerEvents = 'all';
-    el.addEventListener('pointerenter', () => { if (!pinned) light(neighbourhood(n.id)); });
-    el.addEventListener('pointerleave', () => { if (!pinned) light(null); });
+if (SEM.focus !== 'none') {
+  for (const n of SEM.nodes) {
+    for (const el of byOwner.get(n.id) || []) {
+      el.style.pointerEvents = 'all';
+      el.addEventListener('pointerenter', () => { if (!pinned) light(neighbourhood(n.id)); });
+      el.addEventListener('pointerleave', () => { if (!pinned) light(null); });
+    }
   }
+  stage.addEventListener('click', (e) => {
+    // 操作 UI は stage の中にあるので、読み筋のボタンを押すとここまで上がってきて
+    // 章が点けた強調を即座に消してしまう（実測: ホバーを持つ 4 型で読み筋が効かなかった）
+    if (e.target.closest?.('#panel, #views, #legend')) return;
+    const owner = e.target.closest?.('[data-owner]')?.dataset.owner;
+    const node = SEM.nodes.find((n) => n.id === owner);
+    if (!node) { pinned = null; light(null); return; }
+    pinned = pinned === node.id ? null : node.id;
+    light(pinned ? neighbourhood(pinned) : null);
+  });
 }
-stage.addEventListener('click', (e) => {
-  const owner = e.target.closest?.('[data-owner]')?.dataset.owner;
-  const node = SEM.nodes.find((n) => n.id === owner);
-  if (!node) { pinned = null; light(null); return; }
-  pinned = pinned === node.id ? null : node.id;
-  light(pinned ? neighbourhood(pinned) : null);
-});
 
 /* ---- 読み筋 ---- */
 const viewsBar = document.getElementById('views');
@@ -391,7 +399,7 @@ document.getElementById('btn-out').addEventListener('click', () => { const r = s
 
 document.getElementById('meta').textContent =
   `${SEM.source ? `${SEM.source}  ·  ` : ''}ノード ${SEM.nodes.length} / 関係 ${SEM.edges.length}`;
-if (SEM.motion === 'flow') svg.classList.add('flow');
+if (SEM.focus === 'flow') svg.classList.add('flow');
 paint();
 fit();
 // flex のレイアウトが確定する前に測ると stage の高さが 0 になる。

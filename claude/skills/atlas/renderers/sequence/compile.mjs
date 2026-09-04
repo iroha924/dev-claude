@@ -180,7 +180,8 @@ export function compile(ir) {
     scene: {
       meta: { ...ir.meta, type: 'sequence', viewBox },
       semantics: {
-        motion: 'flow',
+        // 順序が中身なので、ホバーで周りを沈めると読めなくなる。メッセージは y 順に並び交差しない
+        focus: 'none',
         nodes: heads.map((h) => ({ id: h.id, label: h.label, kind: h.kind || 'backend', bbox: [h.x, top, h.w, HEAD_H] })),
         edges: messages.map((m) => ({ id: m.id, from: heads[m.from].id, to: heads[m.to].id, label: m.label || null })),
         groups: [],

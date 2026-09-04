@@ -97,6 +97,19 @@ for (const [file, type] of EXAMPLES) {
   check(`  線が無関係なノードを横切らない`, crossings.length === 0, [...new Set(crossings)].slice(0, 4).join(' / '));
 }
 
+// ホバーの挙動は型ごとに違う。ブラウザが要るので動作そのものはここでは見られないが、
+// どの型がどの挙動を宣言しているかは押さえる。
+const FOCUS_MODE = {
+  architecture: 'focus', // 線が交差するので辿れると助かる。時間軸は無いので動かさない
+  workflow: 'flow', lifecycle: 'flow', skill: 'flow',
+  sequence: 'none', dataflow: 'none', // 俯瞰して読む図。ホバーで周りを沈めると読めなくなる
+};
+for (const [file, type] of EXAMPLES) {
+  const result = COMPILE[type](read(file));
+  check(`${type} のホバーは ${FOCUS_MODE[type]}`, result.ok && result.scene.semantics.focus === FOCUS_MODE[type],
+    result.ok ? `宣言は ${result.scene.semantics.focus}` : '');
+}
+
 // アイコンの取り込みは「見つけたら失敗」。**脅威は 1 つずつ試す。**
 // 複数を 1 つの入力へ混ぜると、別の理由で拒否されたのを塞げた証拠と読み違える
 // （実測: script と onclick が素通りしていたのに、同じ入力の <image> で拒否されて気付かなかった）。

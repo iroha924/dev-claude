@@ -386,8 +386,8 @@ export function compile(ir) {
     scene: {
       meta: { ...ir.meta, type: 'skill', viewBox },
       semantics: {
-        // 時間と順序が主軸の型なので、注目したときに前後の矢印を流す
-        motion: 'flow',
+        // 戻り線と帯またぎがあり、次にどこへ行くかを辿らせたい
+        focus: 'flow',
         nodes: nodes.map((n) => ({ id: n.id, label: n.label, kind: n.kind, bbox: [n.x, n.y, n.w, n.h] })),
         edges: edges.map((e) => ({ id: e.id, from: e.from, to: e.to, label: e.label || null })),
         groups: stages.map((s) => ({ id: s.id, label: s.label, wraps: nodes.filter((n) => n.stage === s.label).map((n) => n.id) })),

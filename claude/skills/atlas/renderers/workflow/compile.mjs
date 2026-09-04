@@ -224,7 +224,8 @@ export function compile(ir) {
     scene: {
       meta: { ...ir.meta, type: 'workflow', viewBox },
       semantics: {
-        motion: 'flow',
+        // レーンをまたぐ受け渡しは目で追いにくい。関わる線を流して行き先を示す
+        focus: 'flow',
         nodes: nodes.map((n) => ({ id: n.id, label: n.label, kind: n.kind, bbox: [n.x, n.y, n.w, n.h] })),
         edges: edges.map((e) => ({ id: e.id, from: e.from, to: e.to, label: e.label || null })),
         groups: lanes.map((l, i) => ({ id: `lane-${i}`, label: l.label, wraps: nodes.filter((n) => n.laneIdx === i).map((n) => n.id) })),

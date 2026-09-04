@@ -204,7 +204,8 @@ export function compile(ir) {
     scene: {
       meta: { ...ir.meta, type: 'lifecycle', viewBox },
       semantics: {
-        motion: 'flow',
+        // 遷移は交差し戻りもある。ここから何が起こりうるかを辿らせる
+        focus: 'flow',
         nodes: states.map((s) => ({ id: s.id, label: s.label, kind: s.kind, bbox: [s.x, s.y, s.w, s.h] })),
         edges: transitions.map((t) => ({ id: t.id, from: t.from, to: t.to, label: t.label || null })),
         groups: [],

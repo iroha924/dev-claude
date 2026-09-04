@@ -221,7 +221,8 @@ export function compile(ir) {
     scene: {
       meta: { ...ir.meta, type: 'dataflow', viewBox },
       semantics: {
-        motion: 'flow',
+        // 段が一方向で線が交差しない。俯瞰して読む図なので沈めない
+        focus: 'none',
         nodes: nodes.map((n) => ({ id: n.id, label: n.label, kind: n.kind, bbox: [n.x, n.y, n.w, n.h] })),
         edges: edges.map((e) => ({ id: e.id, from: e.from, to: e.to, label: e.label || null })),
         groups: stages.map((st, i) => ({ id: `stage-${i}`, label: st.label, wraps: nodes.filter((n) => n.stageIdx === i).map((n) => n.id) })),

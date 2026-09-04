@@ -243,6 +243,8 @@ export function compile(ir) {
     scene: {
       meta: { ...ir.meta, type: 'architecture', viewBox },
       semantics: {
+        // 線が交差するので一点から辿れると助かる。ただし空間と依存に時間軸は無いので動かさない
+        focus: 'focus',
         nodes: nodes.map((n) => ({ id: n.id, label: n.label, kind: n.kind || 'backend', bbox: [n.x, n.y, n.w, n.h] })),
         edges: edges.map((e) => ({ id: e.id, from: e.from.id, to: e.to.id, label: e.label || null })),
         groups: groups.map((g) => ({ id: g.id, label: g.label, wraps: g.wraps })),
