@@ -6,7 +6,7 @@
 // 箱の所有者はレンダラー（measure → size → place）。architecture とは逆。
 import { measure, wrap } from '../shared/text.mjs';
 import * as scene from '../shared/scene.mjs';
-import { roundCorners, arrowhead, labelSpot } from '../shared/geometry.mjs';
+import { roundCorners, arrowhead, placeLabel } from '../shared/geometry.mjs';
 
 export const LIMITS = {
   nodes: 18,
@@ -180,6 +180,8 @@ export function compile(ir) {
 
   const primitives = [];
   const labels = [];
+  // ラベルはノードも避ける。箱の縁に重なれば同じく読めない
+  const placed = nodes.map((n) => ({ x: n.x, y: n.y, w: n.w, h: n.h }));
   lanes.forEach((lane, i) => {
     primitives.push(...scene.roundedRect(`lane-${i}`, 'lane', [MARGIN, laneTop[i], viewBox[0] - MARGIN * 2, laneHeights[i]], { cls: 'lane', radius: 10, strength: 0.5 }));
     primitives.push(...scene.text(`lane-${i}`, 'lane-label', {
@@ -192,8 +194,8 @@ export function compile(ir) {
     primitives.push(...scene.polyline(e.id, 'edge', e.points, { cls: `edge${e.style === 'dashed' ? ' edge-dashed' : ''}`, dashed: e.style === 'dashed' }));
     primitives.push(...scene.polygon(`${e.id}-arrow`, 'arrow', arrowhead(e.points), { cls: 'arrow' }));
     if (e.label) {
-      const [lx, ly] = labelSpot(e.points, 13);
       const w = measure(e.label, 11.5) + 10;
+      const [lx, ly] = placeLabel(e.points, w, 18, placed);
       labels.push(...scene.plainRect(e.id, 'edge-label-bg', [lx - w / 2, ly - 9, w, 18], { cls: 'edge-label-bg' }));
       labels.push(...scene.text(e.id, 'edge-label', { x: lx, y: ly, lines: [e.label], size: 11.5, anchor: 'middle', cls: 'edge-label' }));
     }

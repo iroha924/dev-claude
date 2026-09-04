@@ -8,7 +8,7 @@
 import { measure, wrap, widestLine, SAFETY } from '../shared/text.mjs';
 import * as scene from '../shared/scene.mjs';
 import { suggest as suggestIcon } from '../shared/icons.mjs';
-import { roundCorners, arrowhead, labelSpot, rectsOverlap, segmentHitsRect } from '../shared/geometry.mjs';
+import { roundCorners, arrowhead, placeLabel, rectsOverlap, segmentHitsRect } from '../shared/geometry.mjs';
 
 export const LIMITS = {
   // archify が通常生成で使っている上限と同じ。これを超えると LLM が全体構造を見失い、
@@ -205,6 +205,8 @@ export function compile(ir) {
   // 短い関係のラベルが後から描かれるノードに覆われる（実測で HTTPS と SQL が消えた）。
   const primitives = [];
   const labels = [];
+  // ラベルはノードも避ける。箱の縁に重なれば同じく読めない
+  const placed = nodes.map((n) => ({ x: n.x, y: n.y, w: n.w, h: n.h }));
   for (const g of groups) {
     primitives.push(...scene.rect(g.id, `group-${g.kind || 'region'}`, [g.x, g.y, g.w, g.h], { cls: `group group-${g.kind || 'region'}`, filled: true, dashed: g.kind === 'security', strength: 0.7 }));
     primitives.push(...scene.text(g.id, 'group-label', { x: g.x + 14, y: g.y + 15, lines: [g.label], size: 12, weight: 600, cls: 'group-label' }));
@@ -213,8 +215,8 @@ export function compile(ir) {
     primitives.push(...scene.polyline(e.id, 'edge', e.points, { cls: `edge edge-${e.style || 'solid'}`, dashed: e.style === 'dashed' }));
     primitives.push(...scene.polygon(`${e.id}-arrow`, 'arrow', arrowhead(e.points), { cls: 'arrow' }));
     if (e.label) {
-      const [lx, ly] = labelSpot(e.points);
       const w = measure(e.label, 11.5) + 10;
+      const [lx, ly] = placeLabel(e.points, w, 18, placed);
       labels.push(...scene.plainRect(e.id, 'edge-label-bg', [lx - w / 2, ly - 9, w, 18], { cls: 'edge-label-bg' }));
       labels.push(...scene.text(e.id, 'edge-label', { x: lx, y: ly, lines: [e.label], size: 11.5, anchor: 'middle', cls: 'edge-label' }));
     }

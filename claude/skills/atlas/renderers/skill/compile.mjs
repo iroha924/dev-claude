@@ -7,7 +7,7 @@
 // 順序は measure → size → place → ports/routes → labels/arrowheads → validate → rough materialize。
 import { measure, wrap } from '../shared/text.mjs';
 import * as scene from '../shared/scene.mjs';
-import { roundCorners, arrowhead, labelSpot } from '../shared/geometry.mjs';
+import { roundCorners, arrowhead, placeLabel } from '../shared/geometry.mjs';
 
 export const LIMITS = {
   // これを超えるのは粒度が細かすぎるサイン。図は手順の骨格を運ぶもので、SKILL.md の写しではない。
@@ -307,6 +307,8 @@ export function compile(ir) {
 
   const primitives = [];
   const labels = [];
+  // ラベルはノードも避ける。箱の縁に重なれば同じく読めない
+  const placed = nodes.map((n) => ({ x: n.x, y: n.y, w: n.w, h: n.h }));
   // 帯の番号。俯瞰したとき、どの順で読むかを最初に示す
   if (bands.length > 1) {
     for (let i = 0; i < bands.length; i += 1) {
@@ -326,8 +328,8 @@ export function compile(ir) {
     primitives.push(...scene.polyline(e.id, 'edge', e.points, { cls: `edge${e.forward || e.sameCol ? '' : ' edge-back'}`, dashed: !e.forward && !e.sameCol }));
     primitives.push(...scene.polygon(`${e.id}-arrow`, 'arrow', arrowhead(e.points), { cls: 'arrow' }));
     if (e.label) {
-      const [lx, ly] = labelSpot(e.points, 13);
       const w = measure(e.label, 11.5) + 10;
+      const [lx, ly] = placeLabel(e.points, w, 18, placed);
       labels.push(...scene.plainRect(e.id, 'edge-label-bg', [lx - w / 2, ly - 9, w, 18], { cls: 'edge-label-bg' }));
       labels.push(...scene.text(e.id, 'edge-label', { x: lx, y: ly, lines: [e.label], size: 11.5, anchor: 'middle', cls: 'edge-label' }));
     }
