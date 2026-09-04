@@ -229,6 +229,31 @@ def deploy_symlinks() -> None:
     link(REPO / "bin" / "codex-talk", local_bin / "codex-talk")
     link(REPO / "bin" / "codex-talk-watch", local_bin / "codex-talk-watch")
 
+    # dev は Go + bubbletea。バイナリは git へ入れず、ここでビルドして直接置く
+    # （symlink 対象が無いので prune の対象にもならない）。
+    if shutil.which("go"):
+        target = local_bin / "dev"
+        # 旧版の symlink や別実装が残っていると go build が「object file でない」と拒否する。
+        if target.exists() or target.is_symlink():
+            target.unlink()
+        r = subprocess.run(
+            ["go", "build", "-o", str(target), "./cmd/dev"],
+            cwd=str(REPO), capture_output=True, text=True,
+        )
+        if r.returncode == 0:
+            print(f"  build: {rel(target)}")
+        else:
+            print(f"  ERROR: dev のビルドに失敗した\n{r.stderr.strip()}", file=sys.stderr)
+    else:
+        print("  skip : go が無いので dev をビルドできない（brew install go）", file=sys.stderr)
+
+    # Ghostty。左 Option を Alt として送る設定だけを配る（zellij の Alt キーが届かないため）。
+    if shutil.which("ghostty") or Path("/Applications/Ghostty.app").exists():
+        (HOME / ".config/ghostty").mkdir(parents=True, exist_ok=True)
+        link(REPO / "ghostty/config", HOME / ".config/ghostty/config")
+    else:
+        print("  skip : Ghostty が無いので設定は張らない")
+
     # zellij の dev レイアウトと起動コマンド。
     # zellij 本体は各 PC で `brew install zellij`（未導入ならスキップする）。
     if shutil.which("zellij"):
@@ -240,12 +265,10 @@ def deploy_symlinks() -> None:
             REPO / "zellij/themes/gruvbox-dev.kdl",
             HOME / ".config/zellij/themes/gruvbox-dev.kdl",
         )
-        link(REPO / "bin/dev", local_bin / "dev")
     else:
         print("  skip : zellij が無いので dev レイアウトは張らない")
 
-    for script in (SRC / "statusline.py", REPO / "bin/dev",
-                   REPO / "bin/codex-talk", REPO / "bin/codex-talk-watch"):
+    for script in (SRC / "statusline.py", REPO / "bin/codex-talk", REPO / "bin/codex-talk-watch"):
         if script.is_file():
             script.chmod(0o755)
 

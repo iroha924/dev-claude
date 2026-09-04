@@ -1,0 +1,6 @@
+# Ghostty の設定。install.py が ~/.config/ghostty/config へ張る。
+
+# 左 Option を Alt として送る。zellij のペイン移動（Alt h/l）と detach（Alt e）が
+# これ無しでは届かず、macOS の既定では `˙` `¬` が入力されるだけになる（実測）。
+# 右 Option は既定のまま残すので、Option での特殊文字入力は右手側で続けられる。
+macos-option-as-alt = left
