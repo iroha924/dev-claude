@@ -57,7 +57,6 @@ h1{margin:0;font-size:1.15rem;font-weight:700;letter-spacing:.01em}
 .lane-label{fill:var(--ink-faint)}
 .lifeline.is-stroke{stroke:var(--ink-faint);stroke-width:1;stroke-dasharray:5 6;opacity:.7}
 .msg-label{fill:var(--ink-soft)}
-.msg-return.is-stroke,.msg-async.is-stroke{stroke-dasharray:7 5}
 .node-reference.is-stroke{stroke-dasharray:7 5}
 .node-script.is-hatch{stroke:var(--ink-faint);opacity:.3}
 [data-owner].on-terminal{fill:var(--on-terminal)}
@@ -65,14 +64,15 @@ h1{margin:0;font-size:1.15rem;font-weight:700;letter-spacing:.01em}
 .node-note{fill:var(--ink-soft)}
 .stage.is-fill{fill:var(--group-fill)} .stage.is-stroke{stroke:var(--ink-faint);stroke-width:1}
 .stage-label{fill:var(--ink-faint);letter-spacing:.06em}
-.edge-back.is-stroke{stroke-dasharray:6 5}
+.edge-back.is-stroke{stroke-dasharray:6 5;--dash-period:11px}
+[data-owner]:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .group.is-fill{fill:var(--group-fill)} .group.is-stroke{stroke:var(--ink-faint);stroke-width:1.1}
 .group-security.is-stroke{stroke:var(--security)}
 .group-label{fill:var(--ink-faint);letter-spacing:.06em}
 .icon-pad.is-fill{fill:var(--pad-fill)} .icon-pad.is-stroke{stroke:none}
 .edge.is-stroke{stroke:var(--ink-soft);stroke-width:1.5}
 .edge-emphasis.is-stroke{stroke:var(--ink);stroke-width:2}
-.edge-dashed.is-stroke{stroke-dasharray:7 6}
+.edge-dashed.is-stroke{stroke-dasharray:7 6;--dash-period:13px}
 .arrow.is-fill{fill:var(--ink-soft)} .arrow.is-stroke{stroke:var(--ink-soft);stroke-width:1}
 .edge-label{fill:var(--ink-soft)}
 .edge-label-bg{fill:var(--paper);stroke:none}
@@ -89,8 +89,6 @@ text{dominant-baseline:middle;pointer-events:none}
 #panel button{font:inherit;font-size:.8rem;color:var(--ink);background:none;cursor:pointer;
   border:1px solid transparent;border-radius:.4rem;padding:.3rem .6rem}
 #panel button:hover{background:color-mix(in srgb,var(--ink) 9%,transparent)}
-#panel button[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 14%,transparent);
-  border-color:color-mix(in srgb,var(--ink) 22%,transparent)}
 #views{position:absolute;left:.9rem;bottom:.9rem;display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
 #views button{font:inherit;font-size:.8rem;color:var(--ink-soft);background:color-mix(in srgb,var(--paper) 85%,transparent);
   border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:999px;padding:.3rem .75rem;cursor:pointer}
@@ -128,13 +126,15 @@ text{dominant-baseline:middle;pointer-events:none}
 @keyframes atlas-draw{from{stroke-dashoffset:var(--len)}}
 /* 注目した関係の線を流すのは、時間と順序が主軸の型だけ。
    architecture は空間と依存が主軸で時間軸を持たないので動かさない。 */
-@keyframes atlas-flow{to{stroke-dashoffset:-28}}
+/* 動かす距離は刻みの整数倍でないと、1 周ごとに模様が飛ぶ。
+   線ごとに刻みが違うので、dasharray を書く場所で周期も宣言する */
+@keyframes atlas-flow{to{stroke-dashoffset:calc(-2 * var(--dash-period,14px))}}
 /* 破線は線の種類（戻り・非同期）が意味を運ぶので、流すときも自前の刻みを保つ。
    一律に 9 5 を被せると、戻りの線と行きの線が動いている間だけ同じ見た目になる。 */
 /* lit は線そのものに付く。子孫セレクタで書くと path の中の path を探すことになり、
    一致するものが無いまま静かに何も起きない */
 #atlas-svg.flow path.edge.is-stroke.lit{animation:atlas-flow .7s linear infinite}
-#atlas-svg.flow path.edge.is-stroke.lit:not(.is-dashed){stroke-dasharray:9 5}
+#atlas-svg.flow path.edge.is-stroke.lit:not(.is-dashed){stroke-dasharray:9 5;--dash-period:14px}
 @keyframes atlas-fade{from{opacity:0}}
 .revealing path.is-stroke:not(.is-dashed){stroke-dasharray:var(--len);stroke-dashoffset:0;
   animation:atlas-draw var(--dur) ease-out var(--delay) both}
@@ -270,27 +270,46 @@ function neighbourhood(nodeId) {
 let pinned = null;
 let activeView = null;
 if (SEM.focus !== 'none') {
+  // ポインタを使えないと注目に届かない。所有者ごとに要素を包み直すと重なりの順が変わるので、
+  // **ノードごとに最初の 1 つだけ**を焦点の対象にする。描画順はそのまま。
+  svg.setAttribute('role', 'group');
   for (const n of SEM.nodes) {
-    for (const el of byOwner.get(n.id) || []) {
+    const own = byOwner.get(n.id) || [];
+    own.forEach((el, i) => {
       el.style.pointerEvents = 'all';
       el.addEventListener('pointerenter', () => { if (!pinned && !activeView) light(neighbourhood(n.id)); });
       el.addEventListener('pointerleave', () => { if (!pinned && !activeView) light(null); });
-    }
+      if (i) return;
+      el.setAttribute('tabindex', '0');
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-label', n.label);
+      el.addEventListener('focus', () => { if (!pinned && !activeView) light(neighbourhood(n.id)); });
+      el.addEventListener('blur', () => { if (!pinned && !activeView) light(null); });
+      el.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        if (activeView) return;
+        pinned = pinned === n.id ? null : n.id;
+        light(pinned ? neighbourhood(pinned) : null);
+      });
+    });
   }
-  stage.addEventListener('click', (e) => {
-    // 操作 UI は stage の中にあるので、読み筋のボタンを押すとここまで上がってきて
-    // 章が点けた強調を即座に消してしまう（実測: ホバーを持つ 4 型で読み筋が効かなかった）
-    if (e.target.closest?.('#panel, #views, #legend')) return;
-    // 読み筋が出ているあいだは、図の外を押すと読み筋ごと閉じる。
-    // ここを素通しにすると、押されたままのボタンと空の図が残る
-    if (activeView) { setView(null); return; }
-    const owner = e.target.closest?.('[data-owner]')?.dataset.owner;
-    const node = SEM.nodes.find((n) => n.id === owner);
-    if (!node) { pinned = null; light(null); return; }
-    pinned = pinned === node.id ? null : node.id;
-    light(pinned ? neighbourhood(pinned) : null);
-  });
 }
+
+// 読み筋はどの型にもあるので、閉じる操作も型で分けない。
+// ホバーを持つ型の中に置くと、sequence だけ図の外を押しても閉じなくなる。
+stage.addEventListener('click', (e) => {
+  // 操作 UI は stage の中にあるので、読み筋のボタンを押すとここまで上がってきて
+  // 章が点けた強調を即座に消してしまう（実測: ホバーを持つ 4 型で読み筋が効かなかった）
+  if (e.target.closest?.('#panel, #views, #legend')) return;
+  if (activeView) { setView(null); return; }
+  if (SEM.focus === 'none') return;
+  const owner = e.target.closest?.('[data-owner]')?.dataset.owner;
+  const node = SEM.nodes.find((n) => n.id === owner);
+  if (!node) { pinned = null; light(null); return; }
+  pinned = pinned === node.id ? null : node.id;
+  light(pinned ? neighbourhood(pinned) : null);
+});
 
 /* ---- 読み筋 ---- */
 const viewsBar = document.getElementById('views');
@@ -400,8 +419,13 @@ function standaloneSvg() {
   const resolveInkSoft = resolve('ink-soft');
   const computed = getComputedStyle(document.body);
   probe.remove();
+  // **操作 UI だけを外し、それ以外は全部持っていく。**
+  // 図の側を名前で拾う形にすると、拾い漏れた規則が黙って落ちて誤った色で描かれる
+  // （実測: .lane が落ちて workflow のレーンが SVG 既定の黒塗りになり、
+  // .lifeline と .msg-label も消えていた）。落ちて困るのは図の側なので、除外側を列挙する。
+  const CHROME = /#(panel|views|legend|note|stage)\b|^\s*(body|header|html)\b|^\s*\.(sub|meta)\b/;
   const sheet = [...document.styleSheets[0].cssRules]
-    .filter((r) => r.selectorText && /^[.#]?(is-|node|edge|arrow|group|stage|icon|band|text)/.test(r.selectorText.trim().replace(/^[.#]/, '')))
+    .filter((r) => r.selectorText && !CHROME.test(r.selectorText))
     .map((r) => r.cssText).join('\n');
 
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
@@ -441,10 +465,12 @@ document.getElementById('btn-svg').addEventListener('click', () => {
 });
 document.getElementById('btn-png').addEventListener('click', () => {
   const [w, h] = SEM.viewBox;
+  // 題の帯のぶん、書き出す SVG は図より高い。canvas を図の高さのままにすると下端が切れる
+  const H = h + TITLE_BAND;
   const scale = 2;
   const img = new Image();
   img.onload = () => {
-    const canvas = Object.assign(document.createElement('canvas'), { width: w * scale, height: h * scale });
+    const canvas = Object.assign(document.createElement('canvas'), { width: w * scale, height: H * scale });
     const ctx = canvas.getContext('2d');
     ctx.scale(scale, scale);
     ctx.drawImage(img, 0, 0);

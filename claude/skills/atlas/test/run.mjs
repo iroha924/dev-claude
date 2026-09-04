@@ -155,6 +155,38 @@ for (const [file, type] of EXAMPLES) {
   check(`  全体表示で文字が読める`, !small, small?.message || '');
 }
 
+// 書き出しの CSS は名前で拾うのではなく操作 UI だけを除く形にしてある。除外が行きすぎると
+// 図の規則が黙って落ち、SVG 既定の色で描かれる（実測: .lane が落ちて workflow の
+// レーンが黒く潰れた）。ブラウザ無しで確かめるため、テンプレートから除外規則そのものを取り出す。
+{
+  const tpl = fs.readFileSync(path.join(ROOT, 'assets/template.html'), 'utf8');
+  const literal = tpl.match(/const CHROME = (\/.+\/);/);
+  check('書き出しの除外規則がテンプレートにある', Boolean(literal));
+  if (literal) {
+    const chrome = new RegExp(literal[1].slice(1, -1));
+    const styleBlock = tpl.slice(tpl.indexOf('<style>'), tpl.indexOf('</style>'));
+    // 1 行に複数の規則が並ぶので } で切る。@media / @keyframes の中身は入れ子なので見ない
+    const styled = new Set(); const kept = new Set();
+    for (const chunk of styleBlock.split('}')) {
+      const sel = chunk.slice(chunk.lastIndexOf(';') + 1, chunk.indexOf('{')).trim();
+      if (!sel || sel.startsWith('@') || sel.includes('{')) continue;
+      for (const m of sel.matchAll(/\.([a-z][\w-]*)/g)) {
+        styled.add(m[1]);
+        if (!chrome.test(sel)) kept.add(m[1]);
+      }
+    }
+    const used = new Set();
+    for (const [file, type] of EXAMPLES) {
+      const r = COMPILE[type](read(file));
+      if (!r.ok) continue;
+      for (const p of r.scene.primitives) for (const c of String(p.cls || '').split(/\s+/)) if (c) used.add(c);
+    }
+    // 規則が無いクラスは意味の目印なので対象外。**規則があるのに落ちるもの**だけを見る
+    const lost = [...used].filter((c) => styled.has(c) && !kept.has(c));
+    check('図が使うクラスの規則が書き出しから落ちない', lost.length === 0, lost.join(' / '));
+  }
+}
+
 // ホバーの挙動は型ごとに違う。ブラウザが要るので動作そのものはここでは見られないが、
 // どの型がどの挙動を宣言しているかは押さえる。
 const FOCUS_MODE = {

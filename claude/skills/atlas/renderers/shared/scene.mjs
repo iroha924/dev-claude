@@ -170,6 +170,26 @@ export function readability(scene) {
   };
 }
 
+// primitive の所有者はノードと関係の id で、読み筋とホバーはその id で図形を選ぶ。
+// 重なると別のものが一緒に点くので、図全体で一意でなければならない。
+export function ownerCollisions(scene) {
+  const seen = new Map();
+  const dup = [];
+  for (const [kind, list] of [['ノード', scene.semantics.nodes], ['関係', scene.semantics.edges]]) {
+    for (const x of list) {
+      if (seen.has(x.id)) dup.push(`"${x.id}"（${seen.get(x.id)} と ${kind}）`);
+      else seen.set(x.id, kind);
+    }
+  }
+  if (!dup.length) return null;
+  return {
+    code: 'input/duplicate-id',
+    message: `id が重複している: ${dup.join(' / ')}。読み筋とホバーは id で図形を選ぶので、重なると別のものが一緒に点く。`,
+    subject: { duplicates: dup },
+    supportedFixes: ['重複した id を付け直す', 'id を書かずに自動採番へ任せる'],
+  };
+}
+
 export function toSvg(scene) {
   const [w, h] = scene.meta.viewBox;
   const out = [`<svg id="atlas-svg" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(scene.meta.title)}">`];

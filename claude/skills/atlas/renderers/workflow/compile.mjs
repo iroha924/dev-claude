@@ -197,7 +197,7 @@ export function compile(ir) {
     primitives.push(...scene.polygon(`${e.id}-arrow`, 'arrow', arrowhead(e.points), { cls: 'arrow' }));
     if (e.label) {
       const w = measure(e.label, EDGE_PX) + LABEL_PAD;
-      const [lx, ly] = placeLabel(e.points, w, LABEL_H, placed);
+      const [lx, ly] = placeLabel(e.points, w, LABEL_H, placed, viewBox);
       labels.push(...scene.plainRect(e.id, 'edge-label-bg', [lx - w / 2, ly - LABEL_H / 2, w, LABEL_H], { cls: 'edge-label-bg' }));
       labels.push(...scene.text(e.id, 'edge-label', { x: lx, y: ly, lines: [e.label], size: EDGE_PX, anchor: 'middle', cls: 'edge-label' }));
     }

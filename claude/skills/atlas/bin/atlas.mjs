@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { toSvg, readability } from '../renderers/shared/scene.mjs';
+import { toSvg, readability, ownerCollisions } from '../renderers/shared/scene.mjs';
 import { search } from '../renderers/shared/icons.mjs';
 import { cssVariables } from '../renderers/shared/palette.mjs';
 
@@ -64,10 +64,10 @@ async function runCompile(type, file) {
   if (error) return { ok: false, problems: [error] };
   const { compile } = await load();
   const result = compile(ir);
-  // 幾何が決まらないと測れないので、型ごとの検証を通ったあとで見る
+  // どちらも組み上がったシーンを見るので、型ごとの検証を通ったあとで判定する
   if (result.ok) {
-    const tooSmall = readability(result.scene);
-    if (tooSmall) return { ok: false, problems: [tooSmall] };
+    const late = [ownerCollisions(result.scene), readability(result.scene)].filter(Boolean);
+    if (late.length) return { ok: false, problems: late };
   }
   return result;
 }

@@ -145,11 +145,20 @@ export function compile(ir) {
   // （実測: 支払い待ち ⇄ 支払い失敗 が 62px 完全に重なっていた）。向きごとに横へずらす。
   const pairs = new Map();
   for (const t of transitions) {
+    if (t.from === t.to) continue;
     const key = [t.from, t.to].sort().join('\u0000');
-    pairs.set(key, (pairs.get(key) || 0) + 1);
+    if (!pairs.has(key)) pairs.set(key, []);
+    pairs.get(key).push(t);
   }
-  const lateral = (t) => (t.from === t.to || pairs.get([t.from, t.to].sort().join('\u0000')) < 2
-    ? 0 : (t.from < t.to ? -11 : 11));
+  // 本数ぶんに割って振り分ける。向きだけで決めると、同じ向きの 2 本が同じ側に乗って
+  // また 1 本に見える（実測: a→b を 2 本置くと座標が完全に一致した）
+  const offsets = new Map();
+  for (const list of pairs.values()) {
+    if (list.length < 2) continue;
+    list.sort((a, b) => (a.from < a.to ? 0 : 1) - (b.from < b.to ? 0 : 1));
+    list.forEach((t, i) => offsets.set(t.id, (i - (list.length - 1) / 2) * 22));
+  }
+  const lateral = (t) => offsets.get(t.id) || 0;
 
   for (const t of transitions) {
     const { s, d } = t;
@@ -194,7 +203,7 @@ export function compile(ir) {
     primitives.push(...scene.polygon(`${t.id}-arrow`, 'arrow', arrowhead(t.points), { cls: 'arrow' }));
     if (t.label) {
       const w = measure(t.label, EDGE_PX) + LABEL_PAD;
-      const [lx, ly] = placeLabel(t.points, w, LABEL_H, placed);
+      const [lx, ly] = placeLabel(t.points, w, LABEL_H, placed, viewBox);
       labels.push(...scene.plainRect(t.id, 'edge-label-bg', [lx - w / 2, ly - LABEL_H / 2, w, LABEL_H], { cls: 'edge-label-bg' }));
       labels.push(...scene.text(t.id, 'edge-label', { x: lx, y: ly, lines: [t.label], size: EDGE_PX, anchor: 'middle', cls: 'edge-label' }));
     }

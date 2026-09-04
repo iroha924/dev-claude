@@ -63,20 +63,26 @@ export function labelSpot(points, offset = 14) {
 
 // 置いたラベルの矩形を覚えておき、重なるなら直交方向へずらす。
 // 重なったラベルは両方読めなくなるので、線から少し離れる方がまし。
-export function placeLabel(points, w, h, placed, offset = 13) {
+export function placeLabel(points, w, h, placed, bounds = null, offset = 13) {
   const [ax, ay] = points[0];
   const [bx, by] = points[points.length - 1];
   const len = Math.hypot(bx - ax, by - ay) || 1;
   const nx = -(by - ay) / len, ny = (bx - ax) / len;
   const base = labelSpot(points, offset);
+  // 枠の外は黙って切れる。よけた先が外なら、重なってでも中に置くほうがまし
+  const inside = (box) => !bounds
+    || (box.x >= 0 && box.y >= 0 && box.x + box.w <= bounds[0] && box.y + box.h <= bounds[1]);
   for (const step of [0, 1, -1, 2, -2, 3, -3]) {
     const x = base[0] + nx * step * (h + 4);
     const y = base[1] + ny * step * (h + 4);
     const box = { x: x - w / 2, y: y - h / 2, w, h };
+    if (!inside(box)) continue;
     if (!placed.some((q) => rectsOverlap(box, q, 2))) { placed.push(box); return [x, y]; }
   }
-  placed.push({ x: base[0] - w / 2, y: base[1] - h / 2, w, h });
-  return base;
+  const cx = bounds ? Math.min(Math.max(base[0], w / 2), bounds[0] - w / 2) : base[0];
+  const cy = bounds ? Math.min(Math.max(base[1], h / 2), bounds[1] - h / 2) : base[1];
+  placed.push({ x: cx - w / 2, y: cy - h / 2, w, h });
+  return [cx, cy];
 }
 
 const rectsOverlap = (a, b, gap = 0) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap
