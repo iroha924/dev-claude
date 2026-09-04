@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 import { toSvg } from '../renderers/shared/scene.mjs';
 import { search } from '../renderers/shared/icons.mjs';
 import { cssVariables } from '../renderers/shared/palette.mjs';
-import { toExcalidraw } from '../renderers/shared/excalidraw.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -24,7 +23,6 @@ function usage() {
   return `使い方:
   atlas validate <type> <input.json> [--json]     検証だけ行う。診断を返す
   atlas render   <type> <input.json> <out.html>   検証を通ったものだけを描く
-  atlas export   <type> <input.json> <out.excalidraw>   excalidraw.com で開いて手で直せる形
   atlas icons    <語> [--provider aws|azure|gcp|logo] [--json]
   atlas doctor
 
@@ -114,18 +112,6 @@ async function main() {
     const result = await runCompile(type, input);
     report(result, json);
     if (!result.ok) process.exitCode = 1;
-    return;
-  }
-
-  if (command === 'export') {
-    const [type, input, output] = positional;
-    if (!type || !input || !output) { console.error(usage()); process.exitCode = 1; return; }
-    const result = await runCompile(type, input);
-    if (!result.ok) { report(result, json); process.exitCode = 1; return; }
-    const doc = toExcalidraw(result.scene);
-    fs.writeFileSync(output, `${JSON.stringify(doc)}\n`);
-    const out = { ok: true, output: path.resolve(output), elements: doc.elements.length, files: Object.keys(doc.files).length, bytes: fs.statSync(output).size };
-    console.log(json ? JSON.stringify(out, null, 2) : `${out.output}  要素 ${out.elements} / 画像 ${out.files}  ${(out.bytes / 1024).toFixed(0)}KB`);
     return;
   }
 

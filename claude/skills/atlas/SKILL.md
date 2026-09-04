@@ -154,14 +154,6 @@ node ${CLAUDE_SKILL_DIR}/bin/atlas.mjs render <型> <入力.json> <出力.html>
 出力先は**ユーザーが指定した場所**。指定が無ければスクラッチパッドへ置き、パスを返す。
 
 HTML の書き出しボタンから **SVG**（単体で開ける。色は焼き込まれる）と **PNG**（2 倍）が落とせる。
-**手で仕上げたいと言われたら `.excalidraw` を出す。**
-
-```bash
-node ${CLAUDE_SKILL_DIR}/bin/atlas.mjs export <型> <入力.json> <出力.excalidraw>
-```
-
-図形として書き出すので excalidraw.com で開いて掴んで動かせる。アイコンは埋め込まれる。
-読み筋とホバーは HTML だけの機能で、`.excalidraw` には載らない。
 
 ## Step 5 — 目で見る
 

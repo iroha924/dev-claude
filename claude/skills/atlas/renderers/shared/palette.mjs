@@ -1,7 +1,6 @@
 // 配色の正本。**ここ以外に色を書かない。**
 //
-// HTML は CSS 変数として受け取り、.excalidraw は具体値を焼き込む。二か所に書くと、
-// 書き出した図と画面の図で色が食い違う。
+// 色をここ以外へ書くと、テンプレートの CSS と食い違う。
 //
 // 彩度を落としたアースカラー。紙とインクの手触りに寄せてある。
 export const PALETTE = {
@@ -41,6 +40,3 @@ export function cssVariables() {
     .map(([name, [light, dark]]) => `  --${name}: light-dark(${light}, ${dark});`)
     .join('\n');
 }
-
-/** ライトの具体値。書き出し先が CSS 変数を持てないときに使う */
-export const light = (name) => PALETTE[name]?.[0] || '#000000';
