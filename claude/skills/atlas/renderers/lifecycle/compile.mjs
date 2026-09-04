@@ -8,6 +8,7 @@
 //   - terminal から出ていく遷移があれば、終端ではない
 import { measure, wrap } from '../shared/text.mjs';
 import * as scene from '../shared/scene.mjs';
+import { PAD_X, PAD_Y, LINE_H, NOTE_H, LABEL_PX as EDGE_PX, LABEL_PAD, LABEL_H } from '../shared/spacing.mjs';
 import { roundCorners, arrowhead, placeLabel } from '../shared/geometry.mjs';
 
 export const LIMITS = {
@@ -29,10 +30,6 @@ const LABEL_PX = 15;
 const NOTE_PX = 12;
 const MIN_W = 140;
 const MAX_W = 210;
-const PAD_X = 18;
-const PAD_Y = 14;
-const LINE_H = 21;
-const NOTE_H = 17;
 const COL_GAP = 108;
 const ROW_GAP = 62;
 const MARGIN = 44;
@@ -181,10 +178,10 @@ export function compile(ir) {
     primitives.push(...scene.polyline(t.id, 'edge', t.points, { cls: 'edge' }));
     primitives.push(...scene.polygon(`${t.id}-arrow`, 'arrow', arrowhead(t.points), { cls: 'arrow' }));
     if (t.label) {
-      const w = measure(t.label, 11.5) + 10;
-      const [lx, ly] = placeLabel(t.points, w, 18, placed);
-      labels.push(...scene.plainRect(t.id, 'edge-label-bg', [lx - w / 2, ly - 9, w, 18], { cls: 'edge-label-bg' }));
-      labels.push(...scene.text(t.id, 'edge-label', { x: lx, y: ly, lines: [t.label], size: 11.5, anchor: 'middle', cls: 'edge-label' }));
+      const w = measure(t.label, EDGE_PX) + LABEL_PAD;
+      const [lx, ly] = placeLabel(t.points, w, LABEL_H, placed);
+      labels.push(...scene.plainRect(t.id, 'edge-label-bg', [lx - w / 2, ly - LABEL_H / 2, w, LABEL_H], { cls: 'edge-label-bg' }));
+      labels.push(...scene.text(t.id, 'edge-label', { x: lx, y: ly, lines: [t.label], size: EDGE_PX, anchor: 'middle', cls: 'edge-label' }));
     }
   }
   for (const s of states) {

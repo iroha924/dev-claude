@@ -7,6 +7,7 @@
 // 順序は measure → size → place → ports/routes → labels/arrowheads → validate → rough materialize。
 import { measure, wrap } from '../shared/text.mjs';
 import * as scene from '../shared/scene.mjs';
+import { PAD_X, PAD_Y, LINE_H, NOTE_H, LABEL_PX as EDGE_PX, LABEL_PAD, LABEL_H, FRAME_TITLE, FRAME_PAD } from '../shared/spacing.mjs';
 import { roundCorners, arrowhead, placeLabel } from '../shared/geometry.mjs';
 
 export const LIMITS = {
@@ -32,15 +33,9 @@ const LABEL_PX = 15;
 const NOTE_PX = 12;
 const MIN_W = 150;
 const MAX_W = 250;
-const PAD_X = 18;
-const PAD_Y = 14;
-const LINE_H = 21;
-const NOTE_H = 17;
 const COL_GAP = 104;
 const ROW_GAP = 34;
 const STAGE_GAP = 46;
-const STAGE_PAD = 20;
-const STAGE_TITLE = 26;
 // 左端は帯の番号のぶんだけ広く取る。段の枠と重なると番号が読めない。
 const MARGIN = 40;
 const BAND_NO_GUTTER = 30;
@@ -85,7 +80,7 @@ function lateralRoute(s, t, forward, lane, blockers = []) {
 function wrapRoute(s, t) {
   const sx = s.x + s.w, sy = s.y + s.h / 2;
   const tx = t.x, ty = t.y + t.h / 2;
-  const gap = (s.bandTop + STAGE_TITLE + s.bandH + t.bandTop) / 2;
+  const gap = (s.bandTop + FRAME_TITLE + s.bandH + t.bandTop) / 2;
   return [[sx, sy], [sx + 30, sy], [sx + 30, gap], [tx - 30, gap], [tx - 30, ty], [tx, ty]];
 }
 
@@ -213,7 +208,7 @@ export function compile(ir) {
       if (prevStage !== undefined && stage !== prevStage) x += STAGE_GAP;
       prevStage = stage;
       const colW = Math.max(...col.map((n) => n.w));
-      let y = top + STAGE_TITLE + (bandH - heightOf(c)) / 2;
+      let y = top + FRAME_TITLE + (bandH - heightOf(c)) / 2;
       for (const n of col) {
         n.x = x + (colW - n.w) / 2;
         n.y = y;
@@ -225,7 +220,7 @@ export function compile(ir) {
       x += colW + COL_GAP;
     }
     maxX = Math.max(maxX, x - COL_GAP);
-    top += STAGE_TITLE + bandH + STAGE_PAD + BAND_GAP;
+    top += FRAME_TITLE + bandH + FRAME_PAD + BAND_GAP;
   }
   const viewBox = [Math.ceil(maxX + MARGIN), Math.ceil(top - BAND_GAP + MARGIN)];
 
@@ -234,12 +229,12 @@ export function compile(ir) {
   for (const name of stageNames) {
     for (const band of [...new Set(nodes.filter((n) => n.stage === name).map((n) => n.band))]) {
       const members = nodes.filter((n) => n.stage === name && n.band === band);
-      const sx = Math.min(...members.map((n) => n.x)) - STAGE_PAD;
+      const sx = Math.min(...members.map((n) => n.x)) - FRAME_PAD;
       stages.push({
         id: `stage-${stages.length}`, label: name, x: sx, y: members[0].bandTop,
-        w: Math.max(...members.map((n) => n.x + n.w)) + STAGE_PAD - sx,
+        w: Math.max(...members.map((n) => n.x + n.w)) + FRAME_PAD - sx,
         // 下端の余白。取らないと一番背の高い列のノードが枠の下辺に接する
-        h: STAGE_TITLE + members[0].bandH + STAGE_PAD,
+        h: FRAME_TITLE + members[0].bandH + FRAME_PAD,
       });
     }
   }
@@ -316,7 +311,7 @@ export function compile(ir) {
       const first = nodes.find((n) => n.band === i);
       if (!first) continue;
       primitives.push(...scene.text(`band-${i}`, 'band-no', {
-        x: MARGIN / 2, y: first.bandTop + STAGE_TITLE + first.bandH / 2,
+        x: MARGIN / 2, y: first.bandTop + FRAME_TITLE + first.bandH / 2,
         lines: [String(i + 1)], size: 22, weight: 700, anchor: 'middle', cls: 'band-no',
       }));
     }
@@ -329,10 +324,10 @@ export function compile(ir) {
     primitives.push(...scene.polyline(e.id, 'edge', e.points, { cls: `edge${e.forward || e.sameCol ? '' : ' edge-back'}`, dashed: !e.forward && !e.sameCol }));
     primitives.push(...scene.polygon(`${e.id}-arrow`, 'arrow', arrowhead(e.points), { cls: 'arrow' }));
     if (e.label) {
-      const w = measure(e.label, 11.5) + 10;
-      const [lx, ly] = placeLabel(e.points, w, 18, placed);
-      labels.push(...scene.plainRect(e.id, 'edge-label-bg', [lx - w / 2, ly - 9, w, 18], { cls: 'edge-label-bg' }));
-      labels.push(...scene.text(e.id, 'edge-label', { x: lx, y: ly, lines: [e.label], size: 11.5, anchor: 'middle', cls: 'edge-label' }));
+      const w = measure(e.label, EDGE_PX) + LABEL_PAD;
+      const [lx, ly] = placeLabel(e.points, w, LABEL_H, placed);
+      labels.push(...scene.plainRect(e.id, 'edge-label-bg', [lx - w / 2, ly - LABEL_H / 2, w, LABEL_H], { cls: 'edge-label-bg' }));
+      labels.push(...scene.text(e.id, 'edge-label', { x: lx, y: ly, lines: [e.label], size: EDGE_PX, anchor: 'middle', cls: 'edge-label' }));
     }
   }
   for (const n of nodes) {

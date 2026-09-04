@@ -6,6 +6,7 @@
 // 箱の所有者はレンダラー（measure → size → place）。architecture とは逆。
 import { measure, wrap } from '../shared/text.mjs';
 import * as scene from '../shared/scene.mjs';
+import { PAD_X, PAD_Y, LINE_H, NOTE_H, LABEL_PX as EDGE_PX, LABEL_PAD, LABEL_H } from '../shared/spacing.mjs';
 import { roundCorners, arrowhead, placeLabel } from '../shared/geometry.mjs';
 
 export const LIMITS = {
@@ -31,10 +32,6 @@ const LABEL_PX = 15;
 const NOTE_PX = 12;
 const MIN_W = 148;
 const MAX_W = 240;
-const PAD_X = 18;
-const PAD_Y = 14;
-const LINE_H = 21;
-const NOTE_H = 17;
 const COL_GAP = 88;
 const ROW_GAP = 28;
 const LANE_PAD = 22;
@@ -194,10 +191,10 @@ export function compile(ir) {
     primitives.push(...scene.polyline(e.id, 'edge', e.points, { cls: `edge${e.style === 'dashed' ? ' edge-dashed' : ''}`, dashed: e.style === 'dashed' }));
     primitives.push(...scene.polygon(`${e.id}-arrow`, 'arrow', arrowhead(e.points), { cls: 'arrow' }));
     if (e.label) {
-      const w = measure(e.label, 11.5) + 10;
-      const [lx, ly] = placeLabel(e.points, w, 18, placed);
-      labels.push(...scene.plainRect(e.id, 'edge-label-bg', [lx - w / 2, ly - 9, w, 18], { cls: 'edge-label-bg' }));
-      labels.push(...scene.text(e.id, 'edge-label', { x: lx, y: ly, lines: [e.label], size: 11.5, anchor: 'middle', cls: 'edge-label' }));
+      const w = measure(e.label, EDGE_PX) + LABEL_PAD;
+      const [lx, ly] = placeLabel(e.points, w, LABEL_H, placed);
+      labels.push(...scene.plainRect(e.id, 'edge-label-bg', [lx - w / 2, ly - LABEL_H / 2, w, LABEL_H], { cls: 'edge-label-bg' }));
+      labels.push(...scene.text(e.id, 'edge-label', { x: lx, y: ly, lines: [e.label], size: EDGE_PX, anchor: 'middle', cls: 'edge-label' }));
     }
   }
   for (const n of nodes) {

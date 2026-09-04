@@ -7,6 +7,7 @@
 // 関係のラベルは**形式と量**を運ぶ（`Avro 1.2M/日`）。ここが他の型と違う。
 import { measure, wrap } from '../shared/text.mjs';
 import * as scene from '../shared/scene.mjs';
+import { PAD_X, PAD_Y, LINE_H, NOTE_H, ICON, ICON_INSET, LABEL_PX as EDGE_PX, LABEL_PAD, LABEL_H, FRAME_TITLE, FRAME_PAD } from '../shared/spacing.mjs';
 import { suggest as suggestIcon } from '../shared/icons.mjs';
 import { roundCorners, arrowhead, placeLabel } from '../shared/geometry.mjs';
 
@@ -29,15 +30,8 @@ const LABEL_PX = 15;
 const NOTE_PX = 12;
 const MIN_W = 150;
 const MAX_W = 230;
-const PAD_X = 18;
-const PAD_Y = 14;
-const LINE_H = 21;
-const NOTE_H = 17;
 const STAGE_GAP = 96;
 const ROW_GAP = 34;
-const STAGE_PAD = 20;
-const STAGE_TITLE = 28;
-const ICON = 26;
 const MARGIN = 40;
 
 export function compile(ir) {
@@ -91,7 +85,7 @@ export function compile(ir) {
           near.length ? near.map((c) => `icon を "${c}" にする`) : ['atlas icons <語> で引き直す', 'icon を外す']);
       }
     }
-    const iconRoom = raw.icon ? ICON + 8 : 0;
+    const iconRoom = raw.icon ? ICON + ICON_INSET : 0;
     const natural = measure(raw.label, LABEL_PX, 600) + PAD_X * 2 + iconRoom;
     const w = Math.min(MAX_W, Math.max(MIN_W, Math.ceil(natural)));
     const inner = w - PAD_X * 2 - iconRoom;
@@ -122,9 +116,9 @@ export function compile(ir) {
 
   const rowHeights = rows.map((r) => Math.max(...nodes.filter((n) => n.row === r).map((n) => n.h), 60));
   const rowTop = new Map();
-  let y = MARGIN + STAGE_TITLE;
+  let y = MARGIN + FRAME_TITLE;
   rows.forEach((r, i) => { rowTop.set(r, y); y += rowHeights[i] + ROW_GAP; });
-  const bodyH = y - ROW_GAP - (MARGIN + STAGE_TITLE);
+  const bodyH = y - ROW_GAP - (MARGIN + FRAME_TITLE);
 
   const stageWidths = stages.map((_, i) => Math.max(160, ...nodes.filter((n) => n.stageIdx === i).map((n) => n.w)));
   const stageX = [];
@@ -132,7 +126,7 @@ export function compile(ir) {
   stages.forEach((_, i) => { stageX.push(x); x += stageWidths[i] + STAGE_GAP; });
   // 枠の下端に余白を取る。取らないと一番背の高いノードが枠の下辺に接し、
   // 行の中で上下中央寄せしているぶん枠を突き破って見える
-  const frameH = STAGE_TITLE + bodyH + STAGE_PAD;
+  const frameH = FRAME_TITLE + bodyH + FRAME_PAD;
   const viewBox = [Math.ceil(x - STAGE_GAP + MARGIN), Math.ceil(MARGIN * 2 + frameH)];
 
   for (const n of nodes) {
@@ -184,7 +178,7 @@ export function compile(ir) {
   // ノードも避ける対象に入れる。ラベル同士だけ見ても、箱の縁に重なれば同じく読めない
   const placedLabels = nodes.map((n) => ({ x: n.x, y: n.y, w: n.w, h: n.h }));
   stages.forEach((st, i) => {
-    primitives.push(...scene.roundedRect(`stage-${i}`, 'stage', [stageX[i] - STAGE_PAD, MARGIN, stageWidths[i] + STAGE_PAD * 2, frameH], { cls: 'stage', radius: 12, strength: 0.5 }));
+    primitives.push(...scene.roundedRect(`stage-${i}`, 'stage', [stageX[i] - FRAME_PAD, MARGIN, stageWidths[i] + FRAME_PAD * 2, frameH], { cls: 'stage', radius: 12, strength: 0.5 }));
     primitives.push(...scene.text(`stage-${i}`, 'stage-label', {
       x: stageX[i] + stageWidths[i] / 2, y: MARGIN + 15, lines: [st.label], size: 12.5, weight: 600, anchor: 'middle', cls: 'stage-label',
     }));
@@ -193,23 +187,24 @@ export function compile(ir) {
     primitives.push(...scene.polyline(e.id, 'edge', e.points, { cls: `edge${e.style === 'dashed' ? ' edge-dashed' : ''}`, dashed: e.style === 'dashed' }));
     primitives.push(...scene.polygon(`${e.id}-arrow`, 'arrow', arrowhead(e.points), { cls: 'arrow' }));
     if (e.label) {
-      const w = measure(e.label, 11.5) + 10;
-      const [lx, ly] = placeLabel(e.points, w, 18, placedLabels);
-      labels.push(...scene.plainRect(e.id, 'edge-label-bg', [lx - w / 2, ly - 9, w, 18], { cls: 'edge-label-bg' }));
-      labels.push(...scene.text(e.id, 'edge-label', { x: lx, y: ly, lines: [e.label], size: 11.5, anchor: 'middle', cls: 'edge-label' }));
+      const w = measure(e.label, EDGE_PX) + LABEL_PAD;
+      const [lx, ly] = placeLabel(e.points, w, LABEL_H, placedLabels);
+      labels.push(...scene.plainRect(e.id, 'edge-label-bg', [lx - w / 2, ly - LABEL_H / 2, w, LABEL_H], { cls: 'edge-label-bg' }));
+      labels.push(...scene.text(e.id, 'edge-label', { x: lx, y: ly, lines: [e.label], size: EDGE_PX, anchor: 'middle', cls: 'edge-label' }));
     }
   }
   for (const n of nodes) {
     primitives.push(...scene.roundedRect(n.id, 'node', [n.x, n.y, n.w, n.h], { cls: `node node-${n.kind}`, radius: 6 }));
     if (n.icon) {
-      const iy = n.y + 8;
-      const icon = scene.icon(n.id, n.icon, { x: n.x + n.w - ICON - 8, y: iy, size: ICON });
-      if (!icon[0].opaque) primitives.push(...scene.rect(`${n.id}-pad`, 'icon-pad', [n.x + n.w - ICON - 12, iy - 4, ICON + 8, ICON + 8], { cls: 'icon-pad', strength: 1.3 }));
+      const iy = n.y + ICON_INSET;
+      const ix = n.x + n.w - ICON - ICON_INSET;
+      const icon = scene.icon(n.id, n.icon, { x: ix, y: iy, size: ICON });
+      if (!icon[0].opaque) primitives.push(...scene.rect(`${n.id}-pad`, 'icon-pad', [ix - 4, iy - 4, ICON + 8, ICON + 8], { cls: 'icon-pad', strength: 1.3 }));
       primitives.push(...icon);
     }
     // アイコンは右上にいるので、その幅を除いた領域の中央へ寄せる。
     // ノードの全幅で中央寄せすると、ラベルがアイコン側へはみ出して重なる
-    const textCx = n.x + (n.w - (n.icon ? ICON + 8 : 0)) / 2;
+    const textCx = n.x + (n.w - (n.icon ? ICON + ICON_INSET : 0)) / 2;
     const blockH = n.lines.length * LINE_H + n.noteLines.length * NOTE_H;
     let ty = n.y + n.h / 2 - blockH / 2 + LINE_H / 2;
     primitives.push(...scene.text(n.id, 'node-label', { x: textCx, y: ty, lines: n.lines, size: LABEL_PX, weight: 600, anchor: 'middle', lineHeight: LINE_H, cls: 'node-label' }));

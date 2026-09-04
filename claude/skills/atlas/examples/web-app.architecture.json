@@ -4,8 +4,8 @@
     "title": "配信基盤の構成",
     "subtitle": "リクエストが端末から永続層へ届くまで",
     "viewBox": [
-      1230,
-      620
+      1420,
+      720
     ],
     "views": [
       {
@@ -39,12 +39,12 @@
       "label": "利用者",
       "sublabel": "ブラウザ / モバイル",
       "pos": [
-        40,
-        260
+        44,
+        286
       ],
       "size": [
-        150,
-        80
+        174,
+        96
       ]
     },
     {
@@ -54,12 +54,12 @@
       "sublabel": "エッジ配信",
       "icon": "aws:cloud-front",
       "pos": [
-        250,
-        260
+        275,
+        286
       ],
       "size": [
-        190,
-        80
+        214,
+        96
       ]
     },
     {
@@ -69,12 +69,12 @@
       "sublabel": "S3 + OAI",
       "icon": "aws:simple-storage-service",
       "pos": [
-        250,
-        430
+        275,
+        473
       ],
       "size": [
-        190,
-        80
+        214,
+        96
       ]
     },
     {
@@ -84,12 +84,12 @@
       "sublabel": "HTTPS :443",
       "icon": "aws:elastic-load-balancing",
       "pos": [
-        500,
-        260
+        550,
+        286
       ],
       "size": [
-        210,
-        80
+        234,
+        96
       ]
     },
     {
@@ -99,12 +99,12 @@
       "sublabel": "ECS Fargate",
       "icon": "aws:elastic-container-service",
       "pos": [
-        750,
-        260
+        825,
+        286
       ],
       "size": [
-        190,
-        80
+        214,
+        96
       ]
     },
     {
@@ -114,12 +114,12 @@
       "sublabel": "ElastiCache",
       "icon": "aws:elasti-cache",
       "pos": [
-        750,
-        90
+        825,
+        99
       ],
       "size": [
-        190,
-        80
+        214,
+        96
       ]
     },
     {
@@ -129,12 +129,12 @@
       "sublabel": "RDS Multi-AZ",
       "icon": "aws:rds",
       "pos": [
-        990,
-        260
+        1089,
+        286
       ],
       "size": [
-        190,
-        80
+        214,
+        96
       ]
     },
     {
@@ -144,12 +144,12 @@
       "sublabel": "SQS",
       "icon": "aws:simple-queue-service",
       "pos": [
-        750,
-        430
+        825,
+        473
       ],
       "size": [
-        190,
-        80
+        214,
+        96
       ]
     },
     {
@@ -159,12 +159,12 @@
       "sublabel": "Lambda",
       "icon": "aws:lambda",
       "pos": [
-        990,
-        430
+        1089,
+        473
       ],
       "size": [
-        190,
-        80
+        214,
+        96
       ]
     }
   ],

@@ -7,6 +7,7 @@
 // route を決めた後に箱の大きさを変えない。
 import { measure, wrap, widestLine, SAFETY } from '../shared/text.mjs';
 import * as scene from '../shared/scene.mjs';
+import { PAD_X, PAD_Y, LINE_H, NOTE_H, ICON_GAP, LABEL_PX as EDGE_PX, LABEL_PAD, LABEL_H, FRAME_TITLE, FRAME_PAD } from '../shared/spacing.mjs';
 import { suggest as suggestIcon } from '../shared/icons.mjs';
 import { roundCorners, arrowhead, placeLabel, rectsOverlap, segmentHitsRect } from '../shared/geometry.mjs';
 
@@ -24,14 +25,11 @@ export const KIND_LABELS = {
   cloud: 'マネージド', security: '認証 / 認可', queue: 'キュー / ストリーム', external: '外部',
 };
 
-const DEFAULT_SIZE = [156, 76];
+const DEFAULT_SIZE = [168, 88];
+// この型ではアイコンが主役なので、他の型（26px）より大きく取る
+const ICON = 44;
 const LABEL_PX = 15.5;
 const SUB_PX = 12.5;
-const PAD = 14;
-const ICON = 42;
-const ICON_GAP = 12;
-const GROUP_PAD = 26;
-const GROUP_TITLE = 22;
 
 const sideOf = (from, to) => {
   const dx = (to.cx - from.cx), dy = (to.cy - from.cy);
@@ -90,8 +88,8 @@ export function compile(ir) {
           near.length ? near.map((c) => `icon を "${c}" にする`) : ['atlas icons <語> で引き直す', 'icon を外す']);
       }
     }
-    const textLeft = x + PAD + (n.hasIcon ? ICON + ICON_GAP : 0);
-    const textWidth = x + w - PAD - textLeft;
+    const textLeft = x + PAD_X + (n.hasIcon ? ICON + ICON_GAP : 0);
+    const textWidth = x + w - PAD_X - textLeft;
     n.textLeft = textLeft;
     n.textWidth = textWidth;
     n.labelLines = wrap(raw.label, LABEL_PX, textWidth, { weight: 600, maxLines: 2 });
@@ -106,10 +104,10 @@ export function compile(ir) {
         [`size を [${Math.ceil(w + need - textWidth) + 4}, ${h}] へ広げる`, 'label を短くする', 'icon を外す']);
     }
     const textHeight = n.labelLines.length * 21 + n.subLines.length * 17;
-    if (textHeight + PAD * 2 > h || (n.hasIcon && ICON + PAD * 2 > h + 8)) {
-      fail('fit/height', `"${raw.id}" の高さが足りない。必要 ${Math.ceil(textHeight + PAD * 2)}px に対し ${h}px。`,
-        { id: raw.id, needed: Math.ceil(textHeight + PAD * 2), available: h },
-        [`size を [${w}, ${Math.ceil(textHeight + PAD * 2)}] へ広げる`, 'sublabel を外す']);
+    if (textHeight + PAD_Y * 2 > h || (n.hasIcon && ICON + PAD_Y * 2 > h + 8)) {
+      fail('fit/height', `"${raw.id}" の高さが足りない。必要 ${Math.ceil(textHeight + PAD_Y * 2)}px に対し ${h}px。`,
+        { id: raw.id, needed: Math.ceil(textHeight + PAD_Y * 2), available: h },
+        [`size を [${w}, ${Math.ceil(textHeight + PAD_Y * 2)}] へ広げる`, 'sublabel を外す']);
     }
   }
 
@@ -130,9 +128,9 @@ export function compile(ir) {
     const missing = g.wraps.filter((id) => !byId.has(id));
     if (missing.length) fail('input/unknown-ref', `グループ "${g.label}" が存在しないノード ${missing.join(', ')} を含む。`, { group: g.label, missing }, ['wraps の id を実在するノードに直す']);
     if (!members.length) return null;
-    const pad = g.pad ?? GROUP_PAD;
+    const pad = g.pad ?? FRAME_PAD;
     const x = Math.min(...members.map((n) => n.x)) - pad;
-    const y = Math.min(...members.map((n) => n.y)) - pad - GROUP_TITLE;
+    const y = Math.min(...members.map((n) => n.y)) - pad - FRAME_TITLE;
     const w = Math.max(...members.map((n) => n.x + n.w)) + pad - x;
     const h = Math.max(...members.map((n) => n.y + n.h)) + pad - y;
     return { id: `group-${gi}`, ...g, x, y, w, h };
@@ -215,17 +213,17 @@ export function compile(ir) {
     primitives.push(...scene.polyline(e.id, 'edge', e.points, { cls: `edge edge-${e.style || 'solid'}`, dashed: e.style === 'dashed' }));
     primitives.push(...scene.polygon(`${e.id}-arrow`, 'arrow', arrowhead(e.points), { cls: 'arrow' }));
     if (e.label) {
-      const w = measure(e.label, 11.5) + 10;
-      const [lx, ly] = placeLabel(e.points, w, 18, placed);
-      labels.push(...scene.plainRect(e.id, 'edge-label-bg', [lx - w / 2, ly - 9, w, 18], { cls: 'edge-label-bg' }));
-      labels.push(...scene.text(e.id, 'edge-label', { x: lx, y: ly, lines: [e.label], size: 11.5, anchor: 'middle', cls: 'edge-label' }));
+      const w = measure(e.label, EDGE_PX) + LABEL_PAD;
+      const [lx, ly] = placeLabel(e.points, w, LABEL_H, placed);
+      labels.push(...scene.plainRect(e.id, 'edge-label-bg', [lx - w / 2, ly - LABEL_H / 2, w, LABEL_H], { cls: 'edge-label-bg' }));
+      labels.push(...scene.text(e.id, 'edge-label', { x: lx, y: ly, lines: [e.label], size: EDGE_PX, anchor: 'middle', cls: 'edge-label' }));
     }
   }
   for (const n of nodes) {
     primitives.push(...scene.rect(n.id, 'node', [n.x, n.y, n.w, n.h], { cls: `node node-${n.kind || 'backend'}` }));
     if (n.hasIcon) {
       const iy = n.y + (n.h - ICON) / 2;
-      const ix = n.x + PAD;
+      const ix = n.x + PAD_X;
       const prim = scene.icon(n.id, n.icon, { x: ix, y: iy, size: ICON });
       // 自前の背景を持たないアイコンは紙色に溶ける。そこにだけ手書きの下敷きを敷く。
       if (!prim[0].opaque) primitives.push(...scene.rect(`${n.id}-pad`, 'icon-pad', [ix - 5, iy - 5, ICON + 10, ICON + 10], { cls: 'icon-pad', strength: 1.3 }));
