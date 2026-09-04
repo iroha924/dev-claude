@@ -2,7 +2,7 @@
 name: atlas
 description: >
   システム構成やスキルの手順を、excalidraw 風の手書きタッチで描かれた単一 HTML の図に起こす。
-  AWS / Azure / Google Cloud の公式アイコンと主要 OSS のロゴを 3270 個同梱していて、
+  AWS / Azure / Google Cloud の公式アイコンと主要 OSS のロゴを同梱していて、
   EC2・RDS・S3・Cloud Run・AKS のような実サービスをアイコン付きで置ける。
   自然言語の説明・貼られた Mermaid・コードベースの調査結果から typed JSON を書き、
   レンダラーが座標つきの診断を返して直しながら仕上げる。生成物は外部参照ゼロで自己完結し、
@@ -45,7 +45,7 @@ allowed-tools: Read, Glob, Grep, Write, AskUserQuestion, Bash(node ${CLAUDE_SKIL
 
 ## Step 1 — アイコンを引く（architecture のみ）
 
-**id を記憶で書かない。** 必ず CLI で引く。索引は 486KB あるので読み込まない。
+**id を記憶で書かない。** 必ず CLI で引く。索引は大きいので読み込まず、CLI 越しに引く。
 
 ```bash
 node ${CLAUDE_SKILL_DIR}/bin/atlas.mjs icons ec2
@@ -65,12 +65,12 @@ node ${CLAUDE_SKILL_DIR}/bin/atlas.mjs icons kubernetes --provider gcp --json
 
 型ごとの書き方は必要になったときだけ読む。
 
-| 型 | 読むもの |
-|---|---|
-| `architecture` | [references/architecture.md](references/architecture.md) |
-| `skill` | [references/skill.md](references/skill.md) |
+| 型 | 書き方 | 通っている例 |
+|---|---|---|
+| `architecture` | [references/architecture.md](references/architecture.md) | [examples/web-app.architecture.json](examples/web-app.architecture.json) |
+| `skill` | [references/skill.md](references/skill.md) | [examples/skill-flow.skill.json](examples/skill-flow.skill.json) |
 
-**例をそのまま真似ない。** `examples/` は形の参考であって、事実の写し元ではない。
+**例をそのまま真似ない。** 例は形の参考であって、事実の写し元ではない。
 
 ### 両方に効く原則
 
@@ -148,6 +148,17 @@ Chrome が無ければ `open <出力先>` を案内し、**目視は未実施だ
 - アイコンは公式のものを**視覚的に同一のまま**使う（DOM は正規化してある）。
   ライセンスと取得元は `icons/index.json` の `providers` にある
 
+## 同梱物が欠けているとき
+
+Step 3 や Step 4 が原因の分かりにくい失敗を出したら、まず疎通を見る。
+
+```bash
+node ${CLAUDE_SKILL_DIR}/bin/atlas.mjs doctor
+```
+
+アイコン索引・テンプレート・rough.js・各コンパイラの存在を 1 コマンドで検査する。
+欠けているものがあれば非ゼロで終わる。
+
 ## 使わない場面
 
 | やりたいこと | 使うもの |
@@ -157,6 +168,7 @@ Chrome が無ければ `open <出力先>` を案内し、**目視は未実施だ
 | スキルを監査する | `skill-audit` |
 | 画面・UI の見た目を作る | `design` / `frontend-design` |
 | グラフ・チャートを描く | `dataviz` |
+| スキルの手順を図にする | **atlas の `skill` 型を使う。** `skill-flow` は atlas へ統合する途中で、まだ残っているが新規には使わない |
 | 未実装の 4 型を描く | `archify`（`npx skills add tt-a1i/archify -g`） |
 
 ## アイコンを更新する
