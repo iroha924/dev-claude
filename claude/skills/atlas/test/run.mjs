@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { compile as compileArchitecture } from '../renderers/architecture/compile.mjs';
 import { compile as compileSkill } from '../renderers/skill/compile.mjs';
 import { toSvg } from '../renderers/shared/scene.mjs';
+import { toExcalidraw } from '../renderers/shared/excalidraw.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const COMPILE = { architecture: compileArchitecture, skill: compileSkill };
@@ -56,6 +57,25 @@ for (const [file, type] of [['examples/web-app.architecture.json', 'architecture
     a.scene.semantics.nodes.every((n) => Object.keys(n).sort().join() === 'bbox,id,kind,label'),
     'semantics に幾何が漏れている');
   check(`  すべての primitive が所有者を持つ`, a.scene.primitives.every((p) => p.owner));
+}
+
+// .excalidraw は excalidraw の型定義が要求する項目を全部持っていること。
+// 1 つでも欠けると開いた先で落ちるが、こちらでは気付けない。
+const EXCALIDRAW_REQUIRED = ['id', 'x', 'y', 'width', 'height', 'angle', 'strokeColor', 'backgroundColor',
+  'fillStyle', 'strokeWidth', 'strokeStyle', 'roundness', 'roughness', 'opacity', 'seed', 'version',
+  'versionNonce', 'isDeleted', 'groupIds', 'frameId', 'boundElements', 'updated', 'link', 'locked', 'type'];
+
+for (const [file, type] of [['examples/web-app.architecture.json', 'architecture'], ['examples/atlas.skill.json', 'skill']]) {
+  const result = COMPILE[type](read(file));
+  if (!result.ok) continue;
+  const doc = toExcalidraw(result.scene);
+  const missing = new Set();
+  for (const el of doc.elements) for (const k of EXCALIDRAW_REQUIRED) if (!(k in el)) missing.add(`${el.type}.${k}`);
+  check(`${path.basename(file)} の .excalidraw に必須項目が揃う`, missing.size === 0, [...missing].join(', '));
+  check(`  座標が有限`, doc.elements.every((e) => [e.x, e.y, e.width, e.height].every(Number.isFinite)));
+  check(`  矢印は原点から始まる`, doc.elements.filter((e) => e.type === 'arrow').every((e) => e.points[0][0] === 0 && e.points[0][1] === 0));
+  check(`  image の fileId が files に存在する`, doc.elements.filter((e) => e.type === 'image').every((e) => doc.files[e.fileId]));
+  check(`  同じ入力から同じ .excalidraw が出る`, JSON.stringify(doc) === JSON.stringify(toExcalidraw(COMPILE[type](read(file)).scene)));
 }
 
 // アイコンは使う分だけ読む。索引を丸ごと図へ持ち込んでいないこと

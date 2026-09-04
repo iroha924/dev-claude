@@ -7,31 +7,7 @@
 <style>
 :root{
   color-scheme: light dark;
-  --paper:      light-dark(#f6f1e6, #1b1814);
-  --ink:        light-dark(#241f18, #f2ecdd);
-  --ink-soft:   light-dark(#5f5849, #b8ae9a);
-  --ink-faint:  light-dark(#8c8474, #7d7462);
-  --line:       light-dark(#3b342a, #cdc4b2);
-  --node-fill:  light-dark(#ffffff, #262019);
-  --group-fill: light-dark(rgba(160,150,130,.10), rgba(200,190,165,.06));
-  --pad-fill:   light-dark(rgba(120,108,88,.20), rgba(220,210,190,.16));
-  --frontend:   light-dark(#2f6f7d, #7fc7d6);
-  --backend:    light-dark(#3f6b45, #8fc79a);
-  --database:   light-dark(#5b4a8a, #b6a5e6);
-  --cloud:      light-dark(#8a6320, #e0b463);
-  --security:   light-dark(#8c3a45, #e08e99);
-  --queue:      light-dark(#8a5326, #e0a271);
-  --external:   light-dark(#6b6355, #a89e8b);
-  --grid:       light-dark(rgba(120,108,88,.10), rgba(220,210,190,.055));
-  /* skill 型のノードの塗り。彩度を落としたアースカラーで、種別を色で読ませる */
-  --f-step:     light-dark(#ccd5d9, #38434a);
-  --f-decision: light-dark(#e5d3a6, #574828);
-  --f-reference:light-dark(#ded7c9, #423d33);
-  --f-script:   light-dark(#d4c8d1, #453d47);
-  --f-agent:    light-dark(#c2d0b6, #3a4a36);
-  --f-gate:     light-dark(#e0c1b2, #513630);
-  --f-terminal: light-dark(#3a352c, #e8e1d2);
-  --on-terminal:light-dark(#f4efe6, #1f1d18);
+__PALETTE__
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);
@@ -150,6 +126,8 @@ __SVG__
     <button id="btn-replay" type="button">再生</button>
     <button id="btn-fit" type="button">全体</button>
     <button id="btn-legend" type="button" aria-controls="legend" aria-expanded="false">凡例</button>
+    <button id="btn-svg" type="button">SVG</button>
+    <button id="btn-png" type="button">PNG</button>
     <button id="btn-theme" type="button"></button>
     <button id="btn-in" type="button" aria-label="拡大">＋</button>
     <button id="btn-out" type="button" aria-label="縮小">−</button>
@@ -301,6 +279,73 @@ if (!(SEM.legend || []).length) legendBtn.hidden = true;
 legendBtn.addEventListener('click', () => {
   legendEl.hidden = !legendEl.hidden;
   legendBtn.setAttribute('aria-expanded', String(!legendEl.hidden));
+});
+
+/* ---- 書き出し。見えているものをそのまま出す ----
+   色は CSS 変数で持っているので、単体ファイルにするには解決済みの値を焼き込む。
+   焼き込まないと、開いた先に変数が無くて真っ黒な図になる。 */
+const EXPORT_VARS = ['paper', 'ink', 'ink-soft', 'ink-faint', 'line', 'node-fill', 'group-fill',
+  'pad-fill', 'frontend', 'backend', 'database', 'cloud', 'security', 'queue', 'external',
+  'f-step', 'f-decision', 'f-reference', 'f-script', 'f-agent', 'f-gate', 'f-terminal', 'on-terminal'];
+
+function standaloneSvg() {
+  const clone = svg.cloneNode(true);
+  const [w, h] = SEM.viewBox;
+  clone.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  clone.setAttribute('width', w);
+  clone.setAttribute('height', h);
+  clone.classList.remove('has-focus', 'revealing');
+  clone.querySelector('g').removeAttribute('transform');
+  for (const el of clone.querySelectorAll('[style]')) el.removeAttribute('style');
+  for (const el of clone.querySelectorAll('.lit')) el.classList.remove('lit');
+
+  // カスタムプロパティは getComputedStyle が宣言のまま返すので、light-dark() が解決されない。
+  // color として一度読ませると解決済みの値になる（実測: そうしないと単体 SVG が常にライトになる）。
+  const probe = document.createElement('span');
+  probe.style.display = 'none';
+  document.body.appendChild(probe);
+  const resolve = (name) => { probe.style.color = `var(--${name})`; return getComputedStyle(probe).color; };
+  const vars = EXPORT_VARS.map((v) => `--${v}:${resolve(v)}`).join(';');
+  const paper = resolve('paper');
+  const computed = getComputedStyle(document.body);
+  probe.remove();
+  const sheet = [...document.styleSheets[0].cssRules]
+    .filter((r) => r.selectorText && /^[.#]?(is-|node|edge|arrow|group|stage|icon|band|text)/.test(r.selectorText.trim().replace(/^[.#]/, '')))
+    .map((r) => r.cssText).join('\n');
+
+  const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+  style.textContent = `svg{${vars};background:var(--paper);font-family:${computed.fontFamily || 'sans-serif'}}\n${sheet}`;
+  clone.insertBefore(style, clone.firstChild);
+  const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  bg.setAttribute('width', w); bg.setAttribute('height', h);
+  bg.setAttribute('fill', paper);
+  clone.insertBefore(bg, style.nextSibling);
+  return new XMLSerializer().serializeToString(clone);
+}
+
+function download(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const baseName = (document.title || 'atlas').replace(/[\\/:*?"<>|\s]+/g, '-');
+document.getElementById('btn-svg').addEventListener('click', () => {
+  download(new Blob([standaloneSvg()], { type: 'image/svg+xml' }), `${baseName}.svg`);
+});
+document.getElementById('btn-png').addEventListener('click', () => {
+  const [w, h] = SEM.viewBox;
+  const scale = 2;
+  const img = new Image();
+  img.onload = () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: w * scale, height: h * scale });
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+    ctx.drawImage(img, 0, 0);
+    canvas.toBlob((blob) => download(blob, `${baseName}.png`), 'image/png');
+  };
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(standaloneSvg())}`;
 });
 
 const themeBtn = document.getElementById('btn-theme');

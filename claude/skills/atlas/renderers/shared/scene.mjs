@@ -32,9 +32,13 @@ const HAND = 1.1;
 // stroke の有無で判定すると、ハッチが輪郭として扱われてラベルを潰す。
 const SET_CLASS = { fillPath: 'is-fill', fillSketch: 'is-hatch', path: 'is-stroke' };
 
-function roughPaths(drawable, { id, role, cls }) {
+// rough のパスからは元が矩形だったのか多角形だったのか復元できない。
+// .excalidraw のように図形として書き出す先が要るので、最初のパスへ元の形を残す。
+// 別配列に持つと同じ幾何が二か所に出て、いずれ食い違う。
+function roughPaths(drawable, { id, role, cls, source }) {
   // toPaths() は sets と同じ順に返る。順序が描画順そのものなので保つ。
   return generator.toPaths(drawable).map((p, i) => ({
+    ...(i === 0 && source ? { source } : {}),
     kind: 'path',
     owner: id,
     role,
@@ -58,7 +62,7 @@ export function rect(id, role, [x, y, w, h], { cls = role, filled = true, hachur
     roughness: HAND * strength,
     bowing: HAND * 0.9 * strength,
     seed: seedFor(id, role),
-  }), { id, role, cls });
+  }), { id, role, cls, source: { shape: 'rect', x, y, w, h, radius: 0, dashed, hachure } });
 }
 
 // 角丸。rough.js に角丸矩形は無いので path で与える。
@@ -78,7 +82,7 @@ export function roundedRect(id, role, [x, y, w, h], { cls = role, radius = 6, fi
     roughness: HAND * strength,
     bowing: HAND * 0.9 * strength,
     seed: seedFor(id, role),
-  }), { id, role, cls });
+  }), { id, role, cls, source: { shape: 'rect', x, y, w, h, radius: Math.min(radius, w / 2, h / 2), dashed, hachure } });
 }
 
 export function polygon(id, role, points, { cls = role, filled = true, strength = 1 } = {}) {
@@ -89,7 +93,7 @@ export function polygon(id, role, points, { cls = role, filled = true, strength 
     roughness: HAND * strength,
     bowing: HAND * 0.9 * strength,
     seed: seedFor(id, role),
-  }), { id, role, cls });
+  }), { id, role, cls, source: { shape: 'polygon', points } });
 }
 
 // エッジは第 1 段では polyline に限る。曲線を許すと、検証のための平坦化規則まで
@@ -101,7 +105,7 @@ export function polyline(id, role, points, { cls = role, strength = 1 } = {}) {
     roughness: HAND * strength,
     bowing: HAND * 0.8 * strength,
     seed: seedFor(id, role),
-  }), { id, role, cls });
+  }), { id, role, cls, source: { shape: 'polyline', points } });
 }
 
 // ラベルの下敷き。手書きにすると線と競合して読みにくくなるので、これだけは静かな矩形にする。
