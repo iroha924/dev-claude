@@ -6,9 +6,14 @@
 session 名は作業ディレクトリ名に固定してある。自動生成の名前だと、あとから
 「このプロジェクトの session はどれか」を特定できず、終了も掃除もできない。
 
-  develop           起動（既に session があれば attach）
-  develop --stop    session を終了し、このプロジェクトの Codex 常駐プロセスも落とす
-  develop --status  いま何が残っているかを見る
+  develop              起動（既に session があれば attach）
+  develop <name>       同じディレクトリで別の session を立てる（worktree や並列作業用）
+  develop --stop       session を終了し、このプロジェクトの Codex 常駐プロセスも落とす
+  develop --stop <name>
+  develop --status     いま何が残っているかを見る
+
+会話ログと thread state は session ごとに分ける。単一ファイルにすると、並列で立てた
+session どうしで会話が混ざり、あとから起動した側が先の会話を消す。
 """
 
 from __future__ import annotations
@@ -22,10 +27,25 @@ import sys
 from pathlib import Path
 
 REPO = Path.cwd()
-# zellij の session 名は英数とハイフンに寄せる。ディレクトリ名をそのまま使うと
-# ドットや空白で attach できなくなる。
-SESSION = re.sub(r"[^A-Za-z0-9_-]", "-", REPO.name) or "develop"
 BROKER = "app-server-broker.mjs"
+LOG_DIR = Path.home() / ".claude/codex-talk"
+
+
+def sanitize(name: str) -> str:
+    """zellij の session 名は英数とハイフンに寄せる。
+
+    ディレクトリ名をそのまま使うと、ドットや空白で attach できなくなる。
+    """
+    return re.sub(r"[^A-Za-z0-9_-]", "-", name).strip("-") or "develop"
+
+
+def session_name(suffix: str | None) -> str:
+    """既定は作業ディレクトリ名。worktree は別ディレクトリなので自然に分かれる。
+
+    同じディレクトリで並列に立てたいときだけ suffix を付ける。
+    """
+    base = sanitize(REPO.name)
+    return f"{base}-{sanitize(suffix)}" if suffix else base
 
 
 def zellij(args: list[str]) -> subprocess.CompletedProcess:
@@ -53,8 +73,9 @@ def brokers() -> list[int]:
     return pids
 
 
-def stop() -> int:
+def stop(session: str) -> int:
     live = sessions()
+    SESSION = session
     if SESSION in live:
         zellij(["kill-session", SESSION])
         zellij(["delete-session", SESSION])
@@ -77,12 +98,12 @@ def stop() -> int:
     return 0
 
 
-def status() -> int:
+def status(session: str) -> int:
     print(f"project : {REPO}")
-    print(f"session : {SESSION}")
+    print(f"session : {session}")
     for name, alive in sorted(sessions().items()):
         mark = "running" if alive else "EXITED "
-        here = " <- これ" if name == SESSION else ""
+        here = " <- これ" if name == session else ""
         print(f"  [{mark}] {name}{here}")
     pids = brokers()
     print(f"Codex broker : {pids if pids else 'なし'}")
@@ -100,9 +121,13 @@ def main() -> int:
 
     args = sys.argv[1:]
     if args and args[0] == "--stop":
-        return stop()
+        return stop(session_name(args[1] if len(args) > 1 else None))
     if args and args[0] == "--status":
-        return status()
+        return status(session_name(args[1] if len(args) > 1 else None))
+
+    suffix = args[0] if args and not args[0].startswith("-") else None
+    rest = args[1:] if suffix else args
+    SESSION = session_name(suffix)
 
     # zellij の中から叩くと入れ子の session ができて操作が混乱する。
     if os.environ.get("ZELLIJ"):
@@ -124,12 +149,16 @@ def main() -> int:
     # zellij の子プロセスへそのまま継承されるので ~/.zshrc は触らない。
     os.environ["CLAUDE_CODEX_PAIR"] = "1"
 
-    # 中ペインが tail する会話ログ。develop のたびに空にして、前回の会話を混ぜない。
-    log = Path(os.environ.get("CODEX_TALK_LOG", Path.home() / ".claude/codex-talk.log"))
-    log.parent.mkdir(parents=True, exist_ok=True)
+    # 会話ログと thread state は session ごとに分ける。env で渡すので、
+    # 中ペインの codex-talk-watch と claude ペインの codex-talk が同じものを見る。
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    log = LOG_DIR / f"{SESSION}.log"
+    os.environ["CODEX_TALK_LOG"] = str(log)
+    os.environ["CODEX_TALK_STATE"] = str(LOG_DIR / f"{SESSION}.thread.json")
+    # この session のログだけ空にする。並列の session は触らない。
     log.write_text("")
 
-    os.execvp("zellij", ["zellij", "--session", SESSION, "--layout", "develop", *args])
+    os.execvp("zellij", ["zellij", "--session", SESSION, "--layout", "develop", *rest])
 
 
 if __name__ == "__main__":

@@ -191,6 +191,23 @@ develop --stop     # session を終了し、Codex 常駐プロセスも落とし
 **session 名は作業ディレクトリ名に固定してある。**zellij の自動生成名（`triangular-cactus` 等）だと、
 あとから「このプロジェクトの session はどれか」を特定できず、終了も掃除もできない。
 
+### 並列作業（git worktree / 同じディレクトリで複数 session）
+
+git worktree は別ディレクトリなので、session 名もログも自然に分かれる。**同じディレクトリで
+並列に立てるときだけ名前を足す。**
+
+```bash
+develop review        # session は <dir>-review
+develop --stop review
+```
+
+会話ログと thread state は session ごとに `~/.claude/codex-talk/<session>.log` へ分ける。
+単一ファイルだと**並列 session の会話が混ざり、あとから起動した側が先の会話を消す**（実測で確認した形）。
+
+**並列時は `codex-talk --resume` がほぼ毎回止まる。**継続先の判定が companion 側でリポジトリ単位
+（直前の task）になっており、thread を指定する API が無いため。誤って別 session の議論を継ぐより
+止まる方が正しいので、そのままにしてある。並列作業では必要な文脈を prompt へ書く。
+
 `Ctrl q` は既定で **detach** であって終了ではない（`on_force_close` を `quit` にしていない）。
 誤って抜けても復帰できるようにするための設定なので、**終わるときは `develop --stop` を叩く**。
 放っておくと次の 2 つが溜まる。

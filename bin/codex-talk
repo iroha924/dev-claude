@@ -101,7 +101,10 @@ def main() -> int:
     # --resume-last は「このリポジトリの直前の task」を継続する。thread の指定はできない
     # （companion の API に無い）。議論の途中に別件を1回挟むだけで乗り換わり、警告も出ない。
     # 自分が最後に話した thread と食い違ったら、黙って別の話を継ぐ前に止める。
-    cwd_key = str(Path.cwd())
+    # session ごとに分ける。cwd をキーにすると、同じディレクトリで並列に立てた
+    # session どうしが同じ thread を指し、片方の --resume がもう片方を継ぐ。
+    # LOG は develop が session 単位で割り当てるので、そのまま識別子になる。
+    cwd_key = str(LOG)
     if args.resume:
         mine = load_state().get(cwd_key)
         latest = companion_latest_thread()
