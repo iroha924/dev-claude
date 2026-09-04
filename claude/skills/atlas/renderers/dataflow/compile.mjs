@@ -204,12 +204,15 @@ export function compile(ir) {
       if (!icon[0].opaque) primitives.push(...scene.rect(`${n.id}-pad`, 'icon-pad', [n.x + n.w - ICON - 12, iy - 4, ICON + 8, ICON + 8], { cls: 'icon-pad', strength: 1.3 }));
       primitives.push(...icon);
     }
+    // アイコンは右上にいるので、その幅を除いた領域の中央へ寄せる。
+    // ノードの全幅で中央寄せすると、ラベルがアイコン側へはみ出して重なる
+    const textCx = n.x + (n.w - (n.icon ? ICON + 8 : 0)) / 2;
     const blockH = n.lines.length * LINE_H + n.noteLines.length * NOTE_H;
     let ty = n.y + n.h / 2 - blockH / 2 + LINE_H / 2;
-    primitives.push(...scene.text(n.id, 'node-label', { x: n.x + n.w / 2, y: ty, lines: n.lines, size: LABEL_PX, weight: 600, anchor: 'middle', lineHeight: LINE_H, cls: 'node-label' }));
+    primitives.push(...scene.text(n.id, 'node-label', { x: textCx, y: ty, lines: n.lines, size: LABEL_PX, weight: 600, anchor: 'middle', lineHeight: LINE_H, cls: 'node-label' }));
     ty += n.lines.length * LINE_H;
     if (n.noteLines.length) {
-      primitives.push(...scene.text(n.id, 'node-note', { x: n.x + n.w / 2, y: ty, lines: n.noteLines, size: NOTE_PX, anchor: 'middle', lineHeight: NOTE_H, cls: 'node-note' }));
+      primitives.push(...scene.text(n.id, 'node-note', { x: textCx, y: ty, lines: n.noteLines, size: NOTE_PX, anchor: 'middle', lineHeight: NOTE_H, cls: 'node-note' }));
     }
   }
   primitives.push(...labels);

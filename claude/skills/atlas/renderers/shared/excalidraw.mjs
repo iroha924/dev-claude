@@ -111,6 +111,18 @@ export function toExcalidraw(scene) {
       continue;
     }
 
+    // ラベルの下敷き。これが無いと文字が線の上に直接乗って読めない
+    if (p.kind === 'rect') {
+      const seed = 1 + (counter * 2654435761) % 0x7ffffffe;
+      elements.push({
+        ...base(nextId(p.owner, p.role), p.x, p.y, p.w, p.h, seed),
+        type: 'rectangle', strokeColor: 'transparent',
+        backgroundColor: light('paper'), fillStyle: 'solid', strokeWidth: 1,
+        roundness: p.rx > 0 ? { type: ROUNDNESS_LEGACY } : null, roughness: 0,
+      });
+      continue;
+    }
+
     if (p.kind === 'text') {
       const lineHeight = p.lineHeight / p.size;
       p.lines.forEach((line, i) => {
