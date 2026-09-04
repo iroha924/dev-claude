@@ -64,6 +64,10 @@ codex-talk [--resume] [--write] <prompt-file>
 `--resume` に頼らず、必要な文脈を prompt へ書く。
 **prompt は必ず file で渡す。**引数に長文を埋めるとクォートで壊れ、履歴も追えない。
 
+**`codex-talk` を `timeout` で包まない。**内部で companion の `--background` へ投げ、完了を待ってから
+`result` で本文を回収している。設計議論は**実測で 10 分を超える**ので、呼び出し側で秒数を切ると
+そこで諦めることになる。切っても Codex 側の job は走り続け、次の `--resume` を弾く原因になる。
+
 **`codex-companion.mjs task` と `codex exec` を直接叩かない。**通っても会話がログに残らず中ペインが空になる。
 **hook で塞がないのは、シェル構文の面に終端が無いからである**（設定リポジトリ `README.md`「フックを置く条件」）。
 `status` / `result` / `cancel` は会話ではないので直接使ってよい。

@@ -9,8 +9,8 @@ companion を直接叩くとログに残らない。規範は rules/codex-collab
 
 prompt は必ず file で渡す。引数に長文を埋めるとクォートで壊れ、履歴も追えない。
 
---background は持たない。companion の background job は受付だけを返し、応答は別の job log へ
-行くため、中ペインに返答が出ない。長い議論は呼び出し側の timeout を延ばす。
+内部では companion の --background で投げ、完了を待ってから result で本文を回収する。
+前景実行にすると呼び出し側の timeout に縛られ、長い議論が途中で切れる。
 """
 
 from __future__ import annotations
@@ -37,11 +37,16 @@ CLAUDE_BAR = "\033[48;2;254;128;25m\033[38;2;40;40;40m\033[1m"   # orange
 CODEX_BAR = "\033[48;2;131;165;152m\033[38;2;40;40;40m\033[1m"   # blue
 
 BAR_WIDTH = 72
+# 完了待ちの上限。長い設計議論は実測で 10 分を超える。切れるより待つ方が安い。
+WAIT_MS = 3_600_000
 
 # companion の進捗行。人間が読む会話ではないので落とす。
 # 列挙式にすると新しい種類が出たとき素通りするので、prefix で丸ごと落とす。
-PROGRESS = re.compile(r"^\[codex\] ")
-THREAD_READY = re.compile(r"^\[codex\] (?:Thread ready|Resuming thread) \(?([0-9a-f-]{8,})\)?", re.M)
+PROGRESS = re.compile(r"^\[codex\] |^Codex session ID: |^Resume in Codex: ")
+THREAD_READY = re.compile(
+    r"^\[codex\] (?:Thread ready|Resuming thread) \(?([0-9a-f-]{8,})\)?|^Codex session ID: ([0-9a-f-]{8,})",
+    re.M,
+)
 
 
 def load_state() -> dict:
@@ -121,16 +126,35 @@ def main() -> int:
 
     append(f"\n{bar(CLAUDE_BAR, 'CLAUDE  ->  CODEX')}\n\n{prompt.rstrip()}\n")
 
-    cmd = ["node", str(COMPANION), "task"]
+    # background で投げて job id を取り、完了を待ってから result で本文を回収する。
+    # 前景実行だと呼び出し側の timeout に縛られ、長い議論が切れる。実測で 10 分超は普通にある。
+    cmd = ["node", str(COMPANION), "task", "--background"]
     if args.resume:
         cmd.append("--resume-last")
     if args.write:
         cmd.append("--write")
     cmd.append(prompt)
 
-    proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True)
-    out = proc.stdout + proc.stderr
-    rc = proc.returncode
+    started = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    job = None
+    m_job = re.search(r"\b(task-[a-z0-9-]+)\b", started.stdout + started.stderr)
+    if m_job:
+        job = m_job.group(1)
+    if not job:
+        out = started.stdout + started.stderr
+        rc = started.returncode or 1
+    else:
+        print(f"codex-talk: job {job} を待っている（Ctrl-C で抜けても Codex 側は走り続ける）", file=sys.stderr)
+        subprocess.run(
+            ["node", str(COMPANION), "status", job, "--wait", "--timeout-ms", str(WAIT_MS)],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True,
+        )
+        got = subprocess.run(
+            ["node", str(COMPANION), "result", job],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True,
+        )
+        out = got.stdout + got.stderr
+        rc = got.returncode
 
     # companion は失敗しても 0 を返すことがある。本文の signature で判定する。
     if re.search(r"^\[codex\] Turn failed\.|^ERROR: ", out, re.MULTILINE):
@@ -139,7 +163,7 @@ def main() -> int:
     m = THREAD_READY.search(out)
     if m:
         state = load_state()
-        state[cwd_key] = m.group(1)
+        state[cwd_key] = m.group(1) or m.group(2)
         STATE.parent.mkdir(parents=True, exist_ok=True)
         STATE.write_text(json.dumps(state, indent=2) + "\n")
 
