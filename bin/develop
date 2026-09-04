@@ -3,14 +3,18 @@
 
 レイアウトの実体は zellij/develop.kdl（install.py が ~/.config/zellij/layouts へ張る）。
 
-session 名は作業ディレクトリ名に固定してある。自動生成の名前だと、あとから
-「このプロジェクトの session はどれか」を特定できず、終了も掃除もできない。
+  develop                起動。同名 session が生きていれば attach する
+  develop <name>         同じディレクトリで別の session を立てる（並列作業用）
+  develop list           session 一覧
+  develop resume [name]  session を選んで再開する。name を省くと一覧から選ぶ
+  develop delete [name]  session を完全に削除する。Codex 常駐プロセスも落とす
+  develop delete --all   EXITED の session をまとめて削除する
 
-  develop              起動（既に session があれば attach）
-  develop <name>       同じディレクトリで別の session を立てる（worktree や並列作業用）
-  develop --stop       session を終了し、このプロジェクトの Codex 常駐プロセスも落とす
-  develop --stop <name>
-  develop --status     いま何が残っているかを見る
+session を抜けるだけ（zellij の detach）なら session は残る。普段の開発はそれでよく、
+`delete` は本当に捨てるときだけ使う。
+
+session 名は作業ディレクトリ名に固定してある。zellij の自動生成名だと、あとから
+「このプロジェクトの session はどれか」を特定できず、終了も掃除もできない。
 
 会話ログと thread state は session ごとに分ける。単一ファイルにすると、並列で立てた
 session どうしで会話が混ざり、あとから起動した側が先の会話を消す。
@@ -29,21 +33,15 @@ from pathlib import Path
 REPO = Path.cwd()
 BROKER = "app-server-broker.mjs"
 LOG_DIR = Path.home() / ".claude/codex-talk"
+SUBCOMMANDS = {"list", "resume", "delete"}
 
 
 def sanitize(name: str) -> str:
-    """zellij の session 名は英数とハイフンに寄せる。
-
-    ディレクトリ名をそのまま使うと、ドットや空白で attach できなくなる。
-    """
+    """zellij の session 名は英数とハイフンに寄せる。ドットや空白があると attach できない。"""
     return re.sub(r"[^A-Za-z0-9_-]", "-", name).strip("-") or "develop"
 
 
 def session_name(suffix: str | None) -> str:
-    """既定は作業ディレクトリ名。worktree は別ディレクトリなので自然に分かれる。
-
-    同じディレクトリで並列に立てたいときだけ suffix を付ける。
-    """
     base = sanitize(REPO.name)
     return f"{base}-{sanitize(suffix)}" if suffix else base
 
@@ -52,61 +50,151 @@ def zellij(args: list[str]) -> subprocess.CompletedProcess:
     return subprocess.run(["zellij", *args], capture_output=True, text=True)
 
 
-def sessions() -> dict[str, bool]:
-    """session 名 -> 生きているか。EXITED は False。"""
+def sessions() -> list[tuple[str, bool, str]]:
+    """(名前, 生きているか, 作成時刻の表記) を新しい順に返す。"""
     out = zellij(["list-sessions", "--no-formatting"]).stdout
-    found = {}
+    rows = []
     for line in out.splitlines():
-        name = line.split()[0] if line.split() else ""
-        if name:
-            found[name] = "EXITED" not in line
-    return found
+        parts = line.split(None, 1)
+        if not parts:
+            continue
+        created = ""
+        m = re.search(r"\[Created ([^\]]+)\]", line)
+        if m:
+            created = m.group(1)
+        rows.append((parts[0], "EXITED" not in line, created))
+    return rows
 
 
-def brokers() -> list[int]:
+def brokers(repo: Path) -> list[int]:
     """このプロジェクトの Codex broker。app-server はその子なので一緒に落ちる。"""
     out = subprocess.run(["ps", "-eo", "pid,args"], capture_output=True, text=True).stdout
-    pids = []
-    for line in out.splitlines():
-        if BROKER in line and f"--cwd {REPO}" in line:
-            pids.append(int(line.split()[0]))
-    return pids
+    return [
+        int(line.split()[0])
+        for line in out.splitlines()
+        if BROKER in line and f"--cwd {repo}" in line
+    ]
 
 
-def stop(session: str) -> int:
-    live = sessions()
-    SESSION = session
-    if SESSION in live:
-        zellij(["kill-session", SESSION])
-        zellij(["delete-session", SESSION])
-        print(f"  終了 : zellij session {SESSION}")
-    else:
-        print(f"  skip : zellij session {SESSION} は無い")
+def show(rows: list[tuple[str, bool, str]], numbered: bool = False) -> None:
+    mine = sanitize(REPO.name)
+    for i, (name, alive, created) in enumerate(rows, 1):
+        mark = "running" if alive else "EXITED "
+        here = "  <- このプロジェクト" if name == mine or name.startswith(f"{mine}-") else ""
+        prefix = f"  {i}) " if numbered else "  "
+        print(f"{prefix}[{mark}] {name}  ({created}){here}")
 
-    for pid in brokers():
+
+def pick(rows: list[tuple[str, bool, str]], verb: str) -> str | None:
+    if not rows:
+        print("session が無い")
+        return None
+    if len(rows) == 1:
+        return rows[0][0]
+    print(f"{verb}する session を選ぶ:")
+    show(rows, numbered=True)
+    try:
+        answer = input("番号 (Enter で中止): ").strip()
+    except EOFError:
+        return None
+    if not answer.isdigit() or not 1 <= int(answer) <= len(rows):
+        print("中止した")
+        return None
+    return rows[int(answer) - 1][0]
+
+
+def cmd_list() -> int:
+    rows = sessions()
+    if not rows:
+        print("session が無い")
+        return 0
+    print(f"project : {REPO}")
+    show(rows)
+    pids = brokers(REPO)
+    print(f"Codex broker : {pids if pids else 'なし'}")
+    return 0
+
+
+def cmd_resume(name: str | None) -> int:
+    rows = sessions()
+    target = name or pick(rows, "再開")
+    if not target:
+        return 1
+    if not any(n == target for n, _, _ in rows):
+        print(f"session {target} が無い", file=sys.stderr)
+        return 1
+    os.execvp("zellij", ["zellij", "attach", target])
+    return 0  # execvp が成功すればここへは来ない
+
+
+def cmd_delete(name: str | None, all_exited: bool) -> int:
+    rows = sessions()
+    if all_exited:
+        stale = [n for n, alive, _ in rows if not alive]
+        if not stale:
+            print("EXITED の session は無い")
+            return 0
+        zellij(["delete-all-sessions", "--yes"])
+        print(f"  削除 : EXITED session {len(stale)} 件")
+        return 0
+
+    target = name or pick(rows, "削除")
+    if not target:
+        return 1
+
+    zellij(["kill-session", target])
+    zellij(["delete-session", target])
+    print(f"  削除 : zellij session {target}")
+
+    # 同じプロジェクトの session がまだ生きているなら Codex は落とさない。
+    mine = sanitize(REPO.name)
+    others = [
+        n for n, alive, _ in sessions()
+        if alive and (n == mine or n.startswith(f"{mine}-"))
+    ]
+    if others:
+        print(f"  保持 : Codex broker（{', '.join(others)} がまだ使っている）")
+        return 0
+    for pid in brokers(REPO):
         try:
             os.kill(pid, signal.SIGTERM)
             print(f"  終了 : Codex broker pid={pid}（app-server も落ちる）")
         except ProcessLookupError:
             pass
-
-    # 残った EXITED session は resurrect 待ちで溜まり続ける。まとめて片付ける。
-    stale = [n for n, alive in sessions().items() if not alive]
-    if stale:
-        zellij(["delete-all-sessions", "--yes"])
-        print(f"  掃除 : EXITED session {len(stale)} 件")
     return 0
 
 
-def status(session: str) -> int:
-    print(f"project : {REPO}")
-    print(f"session : {session}")
-    for name, alive in sorted(sessions().items()):
-        mark = "running" if alive else "EXITED "
-        here = " <- これ" if name == session else ""
-        print(f"  [{mark}] {name}{here}")
-    pids = brokers()
-    print(f"Codex broker : {pids if pids else 'なし'}")
+def cmd_start(suffix: str | None, rest: list[str]) -> int:
+    # zellij の中から叩くと入れ子の session ができて操作が混乱する。
+    if os.environ.get("ZELLIJ"):
+        name = os.environ.get("ZELLIJ_SESSION_NAME", "?")
+        print(f"すでに zellij の中にいる（session: {name}）。入れ子になるので起動しない", file=sys.stderr)
+        return 1
+
+    session = session_name(suffix)
+    rows = {n: alive for n, alive, _ in sessions()}
+    if rows.get(session):
+        print(f"session {session} は生きている。attach する（削除は develop delete）")
+        os.execvp("zellij", ["zellij", "attach", session])
+    if session in rows:
+        # EXITED のまま残っていると同名で起動できない。resurrect ではなく作り直す。
+        zellij(["delete-session", session])
+
+    # develop で立てた開発は必ず Claude + Codex の協働にする。
+    # SessionStart hook がこの変数を見て、Claude 側へ協働モードを注入する。
+    # zellij の子プロセスへそのまま継承されるので ~/.zshrc は触らない。
+    os.environ["CLAUDE_CODEX_PAIR"] = "1"
+
+    # 会話ログと thread state は session ごとに分ける。env で渡すので、
+    # 中ペインの codex-talk-watch と claude ペインの codex-talk が同じものを見る。
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    log = LOG_DIR / f"{session}.log"
+    os.environ["CODEX_TALK_LOG"] = str(log)
+    os.environ["CODEX_TALK_STATE"] = str(LOG_DIR / f"{session}.thread.json")
+    # この session のログだけ空にする。並列の session は触らない。
+    log.write_text("")
+
+    os.execvp("zellij", ["zellij", "--session", session, "--layout", "develop", *rest])
     return 0
 
 
@@ -120,45 +208,19 @@ def main() -> int:
         return 1
 
     args = sys.argv[1:]
-    if args and args[0] == "--stop":
-        return stop(session_name(args[1] if len(args) > 1 else None))
-    if args and args[0] == "--status":
-        return status(session_name(args[1] if len(args) > 1 else None))
+    if args and args[0] in SUBCOMMANDS:
+        sub, rest = args[0], args[1:]
+        if sub == "list":
+            return cmd_list()
+        if sub == "resume":
+            return cmd_resume(session_name(rest[0]) if rest else None)
+        if sub == "delete":
+            if rest and rest[0] == "--all":
+                return cmd_delete(None, all_exited=True)
+            return cmd_delete(session_name(rest[0]) if rest else None, all_exited=False)
 
     suffix = args[0] if args and not args[0].startswith("-") else None
-    rest = args[1:] if suffix else args
-    SESSION = session_name(suffix)
-
-    # zellij の中から叩くと入れ子の session ができて操作が混乱する。
-    if os.environ.get("ZELLIJ"):
-        name = os.environ.get("ZELLIJ_SESSION_NAME", "?")
-        print(f"すでに zellij の中にいる（session: {name}）。入れ子になるので起動しない", file=sys.stderr)
-        return 1
-
-    live = sessions()
-    if live.get(SESSION):
-        print(f"session {SESSION} は生きている。attach する（終了は develop --stop）")
-        os.execvp("zellij", ["zellij", "attach", SESSION])
-
-    # EXITED のまま残っていると同名で起動できない。resurrect ではなく作り直す。
-    if SESSION in live:
-        zellij(["delete-session", SESSION])
-
-    # develop で立てた開発は必ず Claude + Codex の協働にする。
-    # SessionStart hook がこの変数を見て、Claude 側へ協働モードを注入する。
-    # zellij の子プロセスへそのまま継承されるので ~/.zshrc は触らない。
-    os.environ["CLAUDE_CODEX_PAIR"] = "1"
-
-    # 会話ログと thread state は session ごとに分ける。env で渡すので、
-    # 中ペインの codex-talk-watch と claude ペインの codex-talk が同じものを見る。
-    LOG_DIR.mkdir(parents=True, exist_ok=True)
-    log = LOG_DIR / f"{SESSION}.log"
-    os.environ["CODEX_TALK_LOG"] = str(log)
-    os.environ["CODEX_TALK_STATE"] = str(LOG_DIR / f"{SESSION}.thread.json")
-    # この session のログだけ空にする。並列の session は触らない。
-    log.write_text("")
-
-    os.execvp("zellij", ["zellij", "--session", SESSION, "--layout", "develop", *rest])
+    return cmd_start(suffix, args[1:] if suffix else args)
 
 
 if __name__ == "__main__":

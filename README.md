@@ -181,15 +181,31 @@ git log -S'excludedCommands' -- README.md
 `develop` で起動した開発は**必ず Claude + Codex の協働になる** — `CLAUDE_CODEX_PAIR=1` が立ち、
 `SessionStart` フックが Claude 側へ協働モードを注入する。素の `claude` で起動したときは任意。
 
-### 終了と掃除
+### session の扱い
+
+**抜けるだけなら session は残る。**zellij の detach（`Ctrl o` → `d`）で抜けても、session も
+Codex 常駐プロセスも生きたままで、あとから再開できる。普段の開発はこれでよい。
 
 ```bash
-develop --status   # このプロジェクトの session と Codex 常駐プロセスを見る
-develop --stop     # session を終了し、Codex 常駐プロセスも落とし、EXITED session を掃除する
+develop                 起動。同名 session が生きていれば attach する
+develop <name>          同じディレクトリで別の session を立てる（並列作業用）
+develop list            session 一覧
+develop resume [name]   再開。name を省くと一覧から番号で選ぶ
+develop delete [name]   完全に削除する。Codex 常駐プロセスも落とす
+develop delete --all    EXITED の session をまとめて削除する
 ```
 
 **session 名は作業ディレクトリ名に固定してある。**zellij の自動生成名（`triangular-cactus` 等）だと、
 あとから「このプロジェクトの session はどれか」を特定できず、終了も掃除もできない。
+
+`delete` は**そのプロジェクトの session が他に生きていなければ** Codex の broker も落とす
+（broker は `--cwd` を持つので絞れる。`app-server` はその子なので一緒に落ちる）。
+並列で別 session を使っている間は落とさない。
+
+放っておくと次の 2 つが溜まる。定期的に `develop list` で見る。
+
+- `EXITED - attach to resurrect` の session（実測: 1 日で 2 件残っていた）
+- Codex の `app-server` と `app-server-broker.mjs`（実測: 2 組 4 プロセス残っていた）
 
 ### 並列作業（git worktree / 同じディレクトリで複数 session）
 
@@ -197,8 +213,8 @@ git worktree は別ディレクトリなので、session 名もログも自然�
 並列に立てるときだけ名前を足す。**
 
 ```bash
-develop review        # session は <dir>-review
-develop --stop review
+develop review          # session は <dir>-review
+develop delete review
 ```
 
 会話ログと thread state は session ごとに `~/.claude/codex-talk/<session>.log` へ分ける。
@@ -207,17 +223,6 @@ develop --stop review
 **並列時は `codex-talk --resume` がほぼ毎回止まる。**継続先の判定が companion 側でリポジトリ単位
 （直前の task）になっており、thread を指定する API が無いため。誤って別 session の議論を継ぐより
 止まる方が正しいので、そのままにしてある。並列作業では必要な文脈を prompt へ書く。
-
-`Ctrl q` は既定で **detach** であって終了ではない（`on_force_close` を `quit` にしていない）。
-誤って抜けても復帰できるようにするための設定なので、**終わるときは `develop --stop` を叩く**。
-放っておくと次の 2 つが溜まる。
-
-- `EXITED - attach to resurrect` の session（実測: 1 日で 2 件残っていた）
-- Codex の `app-server` と `app-server-broker.mjs`（実測: 2 組 4 プロセス残っていた）
-
-`--stop` は**このプロジェクトの broker だけ**を落とす（broker は `--cwd` を持つので絞れる。
-`app-server` はその子なので一緒に落ちる）。EXITED session の削除は `--force` を付けないので、
-**走っている session は巻き込まない。**
 
 ### 見た目
 
