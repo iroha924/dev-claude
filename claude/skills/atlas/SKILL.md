@@ -4,7 +4,7 @@ description: >
   システム構成やスキルの手順を、excalidraw 風の手書きタッチで描かれた単一 HTML の図に起こす。
   AWS / Azure / Google Cloud の公式アイコンと主要 OSS のロゴを同梱していて、
   EC2・RDS・S3・Cloud Run・AKS のような実サービスをアイコン付きで置ける。
-  自然言語の説明・貼られた Mermaid・コードベースの調査結果から typed JSON を書き、
+  自然言語の説明・貼られた Mermaid・コードベースの調査結果から IR（typed JSON）を書き、
   レンダラーが座標つきの診断を返して直しながら仕上げる。生成物は外部参照ゼロで自己完結し、
   pan / zoom・ダークモード・描かれていくアニメーション・読み筋の切り替えが付く。
   構成図・スイムレーンの業務フロー・シーケンス図・データパイプライン・状態遷移図・
@@ -13,7 +13,7 @@ description: >
   「状態遷移を図にして」「Mermaid を綺麗にして」と言われたとき、
   インフラ・クラウド構成・処理フロー・データの流れ・状態を可視化したいときに使う。
   図そのものが要らない設計の相談には使わない（blueprint）。スキルの作成にも監査にも使わない
-  （docs-author / skill-audit）。UI や画面のデザインにも使わない（design / frontend-design）。
+  （docs-author / skill-audit）。UI や画面の見た目づくり、グラフやチャートの作図にも使わない。
 argument-hint: "[描きたいもの]"
 allowed-tools: Read, Glob, Grep, Write, AskUserQuestion, Bash(node ${CLAUDE_SKILL_DIR}/bin/atlas.mjs *)
 ---
@@ -169,11 +169,12 @@ HTML の書き出しボタンから **SVG**（単体で開ける）と **PNG**�
 機械検査は「壊れていないこと」しか見ない。**読めるかどうかは見ないと分からない。**
 
 Chrome があるなら開かずに確認できる（**以下は macOS の場合**。他の OS なら Chrome の実行ファイルを
-その環境のパスに読み替える）。
+その環境のパスに読み替える）。窓は 1440x900 — **Step 4 の可読性検査と同じ前提**にしておく。
+大きい窓で撮ると、検査が保証したより大きく写って判断がずれる。
 
 ```bash
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu \
-  --hide-scrollbars --window-size=1600,900 --virtual-time-budget=8000 \
+  --hide-scrollbars --window-size=1440,900 --virtual-time-budget=8000 \
   --screenshot=<出力先>.png "file://<出力先>.html"
 ```
 
@@ -232,8 +233,9 @@ node ${CLAUDE_SKILL_DIR}/bin/atlas.mjs doctor
 |---|---|
 | 出た図（線の重なり、枠からのはみ出し、全体表示での可読性、アイコン取り込みの安全性） | `node ${CLAUDE_SKILL_DIR}/test/run.mjs` |
 | その手前（説明から正しい型を選び、通る IR を書けるか） | `evals/cases.json` の依頼文を渡して IR を書かせ、`node ${CLAUDE_SKILL_DIR}/evals/run.mjs <IR を置いたディレクトリ>` |
+| さらに手前（そもそもこのスキルが選ばれるか） | `evals/firing.json` の発話で description だけを読ませて選ばせ、`node ${CLAUDE_SKILL_DIR}/evals/firing.mjs <答えを置いたディレクトリ>` |
 
-前回の結果は `evals/cases.json` の `baseline` にあり、そのときの IR は `evals/runs/` に残してある。
+前回の結果は各 `evals/*.json` の `baseline` にあり、そのときの IR は `evals/runs/` に残してある。
 **同梱の 6 例だけでは足りない** — 例が踏まない経路の欠陥は、書かせた IR を測って初めて出る
 （実測: 18 件で貫通と重なりが 5 件見つかった）。`evals/runs/` は `test/run.mjs` が自動で通すので、
 レンダラーを触ったらそれだけで回帰は分かる。**評価そのものを回し直すのは、SKILL.md か
@@ -249,8 +251,8 @@ references を変えたとき。**
 | 実装前に設計を固める | `blueprint` |
 | skill / agent / rule を作る | `docs-author` |
 | スキルを監査する | `skill-audit` |
-| 画面・UI の見た目を作る | `design` / `frontend-design` |
-| グラフ・チャートを描く | `dataviz` |
+| 画面・UI の見た目を作る | atlas ではない。図ではなく画面を作る作業 |
+| グラフ・チャートで数を見せる | atlas ではない。運ぶのは構造であって量ではない |
 
 ## アイコンを更新する
 

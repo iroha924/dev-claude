@@ -177,6 +177,7 @@ Unexpected key(s) in SKILL.md frontmatter: argument-hint. Allowed properties are
 - ツールを実際に使用プールから外すのは`disallowed-tools`。読み取り専用の監査・レビュー系スキルでは編集ツールを外す。ただし **`context: fork`のスキルでは機構としての保証にならない**: fork先へ伝播するかは公式に明記がなく、実測1件では伝播していなかった（`disallowed-tools: Edit, Write, NotebookEdit`を持つforkスキルのサブエージェントに`Edit` `Write`が渡っていた）。forkスキルで「編集できないことを保証している」と書かないこと。機構で禁じたいなら`settings.json`のdenyルールを使う
 - `disallowed-tools`はdenyルールと同様、**他のツールが残っている限り`EndConversation`を外せない**
 - プロジェクトの`.claude/skills/`に置かれたスキルの`allowed-tools`は、そのフォルダを信頼した時点で有効になる。**スキルは自分自身に広いツール権限を与えられる**ので、リポジトリを信頼する前に読む
+- **`Write` / `NotebookEdit` / `Glob` にパスを添えた指定は受け付けられるが一度も参照されない**（起動時に警告が出るだけ。`--allowedTools`経由の`Glob`のみ例外）。同様に、ツールの主要フィールドを名前で書く形（`Bash(command:rm *)`等）も無視されて警告になる。**「範囲が広すぎるからパスで絞れ」と指摘するときは、この形を提案しない** — 直したつもりで静かに空振りする。ファイルパスで絞れるのは`Edit(<path>)` / `Read(<path>)`。加えて、セッション固有のスクラッチパッドのように**起動時にパスが確定しない**書き込み先は原理的に絞れないので、裸の`Write`が正しい設計になることがある
 
 ## 構造ルール
 
