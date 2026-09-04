@@ -194,7 +194,13 @@ def cmd_start(suffix: str | None, rest: list[str]) -> int:
     # この session のログだけ空にする。並列の session は触らない。
     log.write_text("")
 
-    os.execvp("zellij", ["zellij", "--session", session, "--layout", "develop", *rest])
+    # `--session` と `--layout` を併用すると「既存 session へタブ追加」の意味になり、
+    # session が無いと "There is no active session!" で落ちる（--layout のヘルプに明記）。
+    # 名前付きで新規に作るのは options サブコマンドの方。
+    os.execvp("zellij", [
+        "zellij", *rest, "--layout", "develop",
+        "options", "--session-name", session, "--attach-to-session", "true",
+    ])
     return 0
 
 
