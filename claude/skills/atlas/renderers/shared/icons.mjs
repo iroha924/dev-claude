@@ -52,6 +52,12 @@ export function search(query, { limit = 8, provider } = {}) {
     .map(({ e }) => ({ id: e.id, title: e.title, provider: e.provider, categories: e.categories, ...(e.aliases ? { aliases: e.aliases } : {}) }));
 }
 
+/** 検証の段階で使う。materialize まで持ち越すと、診断ではなく例外で落ちる */
+export function suggest(id) {
+  if (index().some((e) => e.id === id)) return null;
+  return search(String(id).replace(/^[a-z]+:/, ''), { limit: 3 }).map((r) => r.id);
+}
+
 export function resolve(id) {
   const entry = index().find((e) => e.id === id);
   if (!entry) {

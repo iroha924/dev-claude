@@ -1,0 +1,11 @@
+{
+  "type": "architecture",
+  "meta": { "title": "枠に重なる外のノード", "viewBox": [800, 400] },
+  "nodes": [
+    { "id": "in1", "kind": "backend", "label": "中1", "pos": [200, 120], "size": [180, 80] },
+    { "id": "in2", "kind": "backend", "label": "中2", "pos": [430, 120], "size": [180, 80] },
+    { "id": "out", "kind": "external", "label": "外", "pos": [230, 220], "size": [160, 80] }
+  ],
+  "groups": [{ "kind": "region", "label": "領域", "wraps": ["in1", "in2"] }],
+  "edges": [{ "from": "in1", "to": "in2" }, { "from": "out", "to": "in1" }]
+}

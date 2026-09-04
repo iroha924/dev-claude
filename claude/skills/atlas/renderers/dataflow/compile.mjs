@@ -7,6 +7,7 @@
 // 関係のラベルは**形式と量**を運ぶ（`Avro 1.2M/日`）。ここが他の型と違う。
 import { measure, wrap } from '../shared/text.mjs';
 import * as scene from '../shared/scene.mjs';
+import { suggest as suggestIcon } from '../shared/icons.mjs';
 import { roundCorners, arrowhead, placeLabel } from '../shared/geometry.mjs';
 
 export const LIMITS = {
@@ -82,6 +83,14 @@ export function compile(ir) {
     }
     // アイコンは右上に置く。その幅ぶん箱を広げる。
     // 幅を据え置いてラベル側を詰めると、収まっていた語が 2 行に折れる
+    if (raw.icon) {
+      const near = suggestIcon(raw.icon);
+      if (near) {
+        fail('input/unknown-icon', `"${raw.id}" のアイコン "${raw.icon}" が同梱の索引にない。`,
+          { id: raw.id, icon: raw.icon, near },
+          near.length ? near.map((c) => `icon を "${c}" にする`) : ['atlas icons <語> で引き直す', 'icon を外す']);
+      }
+    }
     const iconRoom = raw.icon ? ICON + 8 : 0;
     const natural = measure(raw.label, LABEL_PX, 600) + PAD_X * 2 + iconRoom;
     const w = Math.min(MAX_W, Math.max(MIN_W, Math.ceil(natural)));

@@ -7,6 +7,7 @@
 // 収まらなければ列を広げる。ラベルを削るのは意味を落とすので最後の手段。
 import { measure, wrap, widestLine, SAFETY } from '../shared/text.mjs';
 import * as scene from '../shared/scene.mjs';
+import { suggest as suggestIcon } from '../shared/icons.mjs';
 import { arrowhead } from '../shared/geometry.mjs';
 
 export const LIMITS = {
@@ -58,6 +59,14 @@ export function compile(ir) {
   const heads = participants.map((p, i) => {
     if (index.has(p.id)) fail('input/duplicate-id', `参加者 id "${p.id}" が重複している。`, { id: p.id }, ['一意な id を付ける']);
     index.set(p.id, i);
+    if (p.icon) {
+      const near = suggestIcon(p.icon);
+      if (near) {
+        fail('input/unknown-icon', `参加者 "${p.id}" のアイコン "${p.icon}" が同梱の索引にない。`,
+          { id: p.id, icon: p.icon, near },
+          near.length ? near.map((c) => `icon を "${c}" にする`) : ['atlas icons <語> で引き直す', 'icon を外す']);
+      }
+    }
     const hasIcon = Boolean(p.icon);
     const inner = HEAD_MAX_W - HEAD_PAD * 2 - (hasIcon ? ICON + 8 : 0);
     const lines = wrap(p.label, HEAD_PX, inner, { weight: 600, maxLines: 2 });

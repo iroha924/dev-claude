@@ -7,6 +7,7 @@
 // route を決めた後に箱の大きさを変えない。
 import { measure, wrap, widestLine, SAFETY } from '../shared/text.mjs';
 import * as scene from '../shared/scene.mjs';
+import { suggest as suggestIcon } from '../shared/icons.mjs';
 import { roundCorners, arrowhead, labelSpot, rectsOverlap, segmentHitsRect } from '../shared/geometry.mjs';
 
 export const LIMITS = {
@@ -81,6 +82,14 @@ export function compile(ir) {
     const [x, y] = raw.pos;
     const n = { ...raw, x, y, w, h, cx: x + w / 2, cy: y + h / 2 };
     n.hasIcon = Boolean(raw.icon);
+    if (raw.icon) {
+      const near = suggestIcon(raw.icon);
+      if (near) {
+        fail('input/unknown-icon', `"${raw.id}" のアイコン "${raw.icon}" が同梱の索引にない。`,
+          { id: raw.id, icon: raw.icon, near },
+          near.length ? near.map((c) => `icon を "${c}" にする`) : ['atlas icons <語> で引き直す', 'icon を外す']);
+      }
+    }
     const textLeft = x + PAD + (n.hasIcon ? ICON + ICON_GAP : 0);
     const textWidth = x + w - PAD - textLeft;
     n.textLeft = textLeft;
@@ -128,6 +137,21 @@ export function compile(ir) {
     const h = Math.max(...members.map((n) => n.y + n.h)) + pad - y;
     return { id: `group-${gi}`, ...g, x, y, w, h };
   }).filter(Boolean);
+
+  // グループの外にいるノードが枠に重なると、中にあるものとして読まれる。
+  // 見出しを覆えばグループの名前ごと消える。どちらも図が嘘になる。
+  for (const g of groups) {
+    const members = new Set(g.wraps);
+    for (const n of nodes) {
+      if (members.has(n.id)) continue;
+      if (!rectsOverlap(n, g)) continue;
+      fail('layout/outside-node-overlaps-group', `"${n.id}" はグループ "${g.label}" の member ではないのに枠に重なっている。中にあるものとして読まれる。`,
+        { id: n.id, group: g.label, node: [n.x, n.y, n.w, n.h], groupBox: [g.x, g.y, g.w, g.h] },
+        [`"${n.id}" の pos を [${n.x}, ${Math.max(0, g.y - n.h - 24)}] へ動かして枠の外へ出す`,
+          `"${n.id}" の pos を [${Math.max(0, g.x - n.w - 24)}, ${n.y}] へ動かす`,
+          `"${g.label}" の wraps へ "${n.id}" を足す`]);
+    }
+  }
 
   const edges = (ir.edges || []).map((e, i) => {
     const from = byId.get(e.from); const to = byId.get(e.to);

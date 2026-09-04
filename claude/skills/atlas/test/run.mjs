@@ -40,6 +40,8 @@ const PLANTED = [
   ['test/fixtures/unknown-participant.sequence.json', 'sequence', 'input/unknown-ref'],
   ['test/fixtures/backwards.dataflow.json', 'dataflow', 'layout/backwards'],
   ['test/fixtures/failure-terminal.lifecycle.json', 'lifecycle', 'semantic/failure-is-terminal'],
+  ['test/fixtures/bad-icon.architecture.json', 'architecture', 'input/unknown-icon'],
+  ['test/fixtures/outside-group.architecture.json', 'architecture', 'layout/outside-node-overlaps-group'],
 ];
 
 for (const [file, type, code] of PLANTED) {
