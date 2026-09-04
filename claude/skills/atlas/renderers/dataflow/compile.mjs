@@ -86,7 +86,8 @@ export function compile(ir) {
       }
     }
     const iconRoom = raw.icon ? ICON + ICON_INSET : 0;
-    const natural = measure(raw.label, LABEL_PX, 600) + PAD_X * 2 + iconRoom;
+    // note も見る。ラベルだけで決めると注記だけが折り返される
+    const natural = Math.max(measure(raw.label, LABEL_PX, 600) + iconRoom, raw.note ? measure(raw.note, NOTE_PX) : 0) + PAD_X * 2;
     const w = Math.min(MAX_W, Math.max(MIN_W, Math.ceil(natural)));
     const inner = w - PAD_X * 2 - iconRoom;
     const lines = wrap(raw.label, LABEL_PX, inner, { weight: 600, maxLines: 2 });

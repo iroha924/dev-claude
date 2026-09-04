@@ -130,7 +130,10 @@ export function toExcalidraw(scene) {
         // 文字数 × サイズ × 係数で見積もると、全角が 1em なぶん日本語が約 6 割の幅へ
         // クリップされる（実測: excalidraw で「キャッシュ」が「キャッ」で切れた）。
         // 校正済みの計測を使い、excalidraw 側のフォントとの差を余白で吸収する。
-        const width = measure(line, p.size, p.weight) * 1.12;
+        // excalidraw のフォントはこちらの校正（-apple-system / Hiragino）より広いことがある。
+        // 幅が足りないと文字が切れる。中央寄せは x = p.x - width/2 なので、
+        // 広く取っても見た目の中心は動かない。足りない方向へ外すより広い方が安全。
+        const width = measure(line, p.size, p.weight) * 1.2;
         const x = p.anchor === 'middle' ? p.x - width / 2 : p.x;
         elements.push({
           ...base(nextId(p.owner, `${p.role}-${i}`), x, p.y + i * p.lineHeight - p.size / 2, width, p.size * lineHeight, seed),

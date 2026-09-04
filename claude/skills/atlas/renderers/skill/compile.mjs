@@ -110,8 +110,9 @@ export function compile(ir) {
       fail('limit/note', `"${raw.id}" の note が ${raw.note.length} 文字ある。上限は ${LIMITS.noteChars} 文字。`,
         { id: raw.id, length: raw.note.length, limit: LIMITS.noteChars }, ['note はコマンド名・対象・条件だけにする', 'label 側を見直す']);
     }
-    // measure → size。ラベルの自然幅から箱を決める
-    const natural = measure(raw.label, LABEL_PX, 600) + PAD_X * 2;
+    // measure → size。**note も見る。** ラベルだけで決めると、短いラベルに長い注記が
+    // 付いたときに箱が最小幅のままになり、注記だけが折り返される
+    const natural = Math.max(measure(raw.label, LABEL_PX, 600), raw.note ? measure(raw.note, NOTE_PX) : 0) + PAD_X * 2;
     const w = Math.min(MAX_W, Math.max(MIN_W, Math.ceil(natural)));
     const inner = w - PAD_X * 2;
     const lines = wrap(raw.label, LABEL_PX, inner, { weight: 600, maxLines: 3 });
