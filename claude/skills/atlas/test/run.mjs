@@ -87,6 +87,30 @@ for (const [file, type] of EXAMPLES) {
   check(`  全体表示で文字が読める`, !small, small?.message || '');
 }
 
+// 同梱の 6 例は自分で書いたので、自分が思いつく形しか踏まない。
+// 評価で書かせた IR を回帰資材として通す（実測: ここで貫通と重なりが 5 件見つかった）。
+// 「触ったら通す」と書くだけでは飛ばされるので、検査そのものに入れる。
+{
+  const base = path.join(ROOT, 'evals/runs');
+  const dirs = fs.existsSync(base) ? fs.readdirSync(base) : [];
+  let files = 0; const flawed = [];
+  for (const d of dirs) {
+    for (const f of fs.readdirSync(path.join(base, d)).filter((x) => x.endsWith('.json'))) {
+      const ir = JSON.parse(fs.readFileSync(path.join(base, d, f), 'utf8'));
+      const compile = COMPILE[ir.type];
+      if (!compile) { flawed.push(`${f}: 未知の型 ${ir.type}`); continue; }
+      const r = compile(ir);
+      if (!r.ok) { flawed.push(`${f}: ${r.problems[0].code}`); continue; }
+      const small = readability(r.scene);
+      if (small) { flawed.push(`${f}: ${small.code}`); continue; }
+      const flaws = inspect(r.scene);
+      if (flaws.length) flawed.push(`${f}: ${flaws[0]}`);
+      files += 1;
+    }
+  }
+  check(`評価で書かせた IR ${files} 件も嘘のない図になる`, flawed.length === 0, flawed.slice(0, 4).join(' / '));
+}
+
 // 書き出しの CSS は名前で拾うのではなく操作 UI だけを除く形にしてある。除外が行きすぎると
 // 図の規則が黙って落ち、SVG 既定の色で描かれる（実測: .lane が落ちて workflow の
 // レーンが黒く潰れた）。ブラウザ無しで確かめるため、テンプレートから除外規則そのものを取り出す。
