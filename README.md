@@ -187,42 +187,51 @@ git log -S'excludedCommands' -- README.md
 Codex 常駐プロセスも生きたままで、あとから再開できる。普段の開発はこれでよい。
 
 ```bash
-dev                 起動。同名 session が生きていれば attach する
-dev <name>          同じディレクトリで別の session を立てる（並列作業用）
-dev list            session 一覧
-dev resume [name]   再開。name を省くと一覧から番号で選ぶ
-dev rm [name]       完全に削除する。Codex 常駐プロセスも落とす
-dev rm --all        EXITED の session をまとめて削除する
+dev                       新しい session を立てる。名前は <project>-<id> で自動採番
+dev list [--all]          session 一覧。既定は今の workspace だけ
+dev rename [old] <new>    表示名を変える。old を省くと直近
+dev resume [name]         再開。name を省くと直近
+dev rm [name] [--keep-log] [--force]
+dev log [name]            会話ログを読む
+dev prune [--all] [--logs]  EXITED の dev session を片付ける
 ```
 
-**session 名は作業ディレクトリ名に固定してある。**zellij の自動生成名（`triangular-cactus` 等）だと、
-あとから「このプロジェクトの session はどれか」を特定できず、終了も掃除もできない。
+**session 名を主キーにしていない。**名前は rename で変わり、ディレクトリ名は別 clone や worktree で
+衝突する（`/repo` と `/repo/src` から実行すると同じ worktree が別物になり、`foo.bar` と `foo-bar` は
+sanitize 後に一致する）。不変の id を主キーにして registry へ持つ。
 
-`rm` は**そのプロジェクトの session が他に生きていなければ** Codex の broker も落とす
-（broker は `--cwd` を持つので絞れる。`app-server` はその子なので一緒に落ちる）。
-並列で別 session を使っている間は落とさない。
-
-放っておくと次の 2 つが溜まる。定期的に `dev list` で見る。
-
-- `EXITED - attach to resurrect` の session（実測: 1 日で 2 件残っていた）
-- Codex の `app-server` と `app-server-broker.mjs`（実測: 2 組 4 プロセス残っていた）
-
-### 並列作業（git worktree / 同じディレクトリで複数 session）
-
-git worktree は別ディレクトリなので、session 名もログも自然に分かれる。**同じディレクトリで
-並列に立てるときだけ名前を足す。**
-
-```bash
-dev review          # session は <dir>-review
-dev rm review
+```
+~/.claude/codex-talk/sessions/<id>/
+  meta.json          zellij_name / workspace_root / cwd / created_at / last_selected_at
+  conversation.log
+  thread.json
 ```
 
-会話ログと thread state は session ごとに `~/.claude/codex-talk/<session>.log` へ分ける。
-単一ファイルだと**並列 session の会話が混ざり、あとから起動した側が先の会話を消す**（実測で確認した形）。
+運用単位は `realpath(git rev-parse --show-toplevel)`。**`git-common-dir` は使わない** — 同じ
+repository の worktree でもシェルも変更中のファイルも別物で、worktree A から B の session を
+掴む方が危険なため。
 
-**並列時は `codex-talk --resume` がほぼ毎回止まる。**継続先の判定が companion 側でリポジトリ単位
-（直前の task）になっており、thread を指定する API が無いため。誤って別 session の議論を継ぐより
-止まる方が正しいので、そのままにしてある。並列作業では必要な文脈を prompt へ書く。
+「直近」は**作成時刻ではなく `last_selected_at`**（新規作成 or attach が成功した時刻）で解く。
+作成時刻だと、古い session を resume して一日使っても、あとから作った方が「直近」になり続ける。
+
+**`rename` は表示名だけを変え、ログは動かさない。**running な pane の `CODEX_TALK_LOG` は
+旧パスのままなので、ファイルを動かすと次の書き込みが旧パスを再生成する。zellij も rename 後に
+既存 pane の `ZELLIJ_SESSION_NAME` を更新しない。
+
+**`dev` は Codex の broker を探索も kill もしない。**broker の所有者は companion plugin であり、
+job state にも broker 生成にもプロセス間 lock が無い。ここから `ps` で殺すと、他 session の
+実行中 turn を壊す。`prune` も **dev が registry に持っている session だけ**を対象にする
+（zellij 全体の `delete-all-sessions` は呼ばない）。
+
+### 並列作業（git worktree / 同じ workspace で複数 session）
+
+git worktree は別ディレクトリなので自然に分かれる。同じ workspace で並列に立てるときは
+`dev` を続けて叩けばよく、区別が要るなら `dev rename` で名前を付ける。
+
+`dev` は `CODEX_COMPANION_SESSION_ID` に session id を入れる。companion はこれがあると
+`--resume-last` の対象を**その session の job だけ**に絞るので、**並列でも `codex-talk --resume` が
+自分の議論を継ぐ**（実測: 別 session を挟んでも合言葉を保持した）。この env が無い経路では
+リポジトリ全体の直前を拾うため、`codex-talk` 側が thread の食い違いを検出して止める。
 
 ### 見た目
 

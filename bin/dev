@@ -3,37 +3,56 @@
 
 レイアウトの実体は zellij/dev.kdl（install.py が ~/.config/zellij/layouts へ張る）。
 
-  dev                起動。同名 session が生きていれば attach する
-  dev <name>         同じディレクトリで別の session を立てる（並列作業用）
-  dev list           session 一覧
-  dev resume [name]  session を選んで再開する。name を省くと一覧から選ぶ
-  dev rm [name]      session を完全に削除する。Codex 常駐プロセスも落とす
-  dev rm --all       EXITED の session をまとめて削除する
+  dev                       新しい session を立てる。名前は <project>-<id> で自動採番
+  dev list [--all]          session 一覧。既定は今の workspace だけ
+  dev rename [old] <new>    表示名を変える。old を省くと直近
+  dev resume [name]         再開。name を省くと直近
+  dev rm [name] [--keep-log] [--force]
+  dev log [name]            会話ログを読む
+  dev prune [--all] [--logs]  EXITED の dev session を片付ける
 
 session を抜けるだけ（zellij の detach）なら session は残る。普段の開発はそれでよく、
 `rm` は本当に捨てるときだけ使う。
 
-session 名は作業ディレクトリ名に固定してある。zellij の自動生成名だと、あとから
-「このプロジェクトの session はどれか」を特定できず、終了も掃除もできない。
+**session 名を主キーにしない。**名前は rename で変わり、ディレクトリ名は別 clone や
+worktree で衝突する。不変の id を主キーにして registry へ持ち、ログも id 配下へ置く。
 
-会話ログと thread state は session ごとに分ける。単一ファイルにすると、並列で立てた
-session どうしで会話が混ざり、あとから起動した側が先の会話を消す。
+**broker は触らない。**Codex の常駐プロセスは companion plugin の持ち物で、job state にも
+broker 生成にもプロセス間 lock が無い。ここから ps で殺すと、他 session の実行中 turn を壊す。
 """
 
 from __future__ import annotations
 
+import json
 import os
 import re
+import secrets
 import shutil
-import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
-REPO = Path.cwd()
-BROKER = "app-server-broker.mjs"
-LOG_DIR = Path.home() / ".claude/codex-talk"
-SUBCOMMANDS = {"list", "resume", "rm"}
+CWD = Path.cwd()
+ROOT = Path.home() / ".claude/codex-talk/sessions"
+SUBCOMMANDS = {"list", "rename", "resume", "rm", "log", "prune"}
+
+
+def workspace_root() -> str:
+    """運用単位。git の toplevel を realpath で取る。
+
+    `git-common-dir` は使わない。同じ repository の worktree でも、シェルも変更中の
+    ファイルも別物で、worktree A から B の session を掴む方が危険。
+    """
+    r = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"],
+        cwd=CWD, capture_output=True, text=True,
+    )
+    top = r.stdout.strip() if r.returncode == 0 else ""
+    return str(Path(top or CWD).resolve())
+
+
+WS = workspace_root()
 
 
 def sanitize(name: str) -> str:
@@ -41,192 +60,270 @@ def sanitize(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9_-]", "-", name).strip("-") or "dev"
 
 
-def session_name(suffix: str | None) -> str:
-    base = sanitize(REPO.name)
-    return f"{base}-{sanitize(suffix)}" if suffix else base
-
-
 def zellij(args: list[str]) -> subprocess.CompletedProcess:
     return subprocess.run(["zellij", *args], capture_output=True, text=True)
 
 
-def sessions() -> list[tuple[str, bool, str]]:
-    """(名前, 生きているか, 作成時刻の表記) を新しい順に返す。"""
+def live_sessions() -> dict[str, bool]:
+    """zellij が知っている session 名 -> 生きているか。"""
     out = zellij(["list-sessions", "--no-formatting"]).stdout
-    rows = []
+    found = {}
     for line in out.splitlines():
         parts = line.split(None, 1)
-        if not parts:
+        if parts:
+            found[parts[0]] = "EXITED" not in line
+    return found
+
+
+def load_all() -> list[dict]:
+    """registry の全 session。zellij 側の生存を合わせて返す。"""
+    live = live_sessions()
+    rows = []
+    for meta_path in sorted(ROOT.glob("*/meta.json")):
+        try:
+            meta = json.loads(meta_path.read_text())
+        except (OSError, json.JSONDecodeError):
             continue
-        created = ""
-        m = re.search(r"\[Created ([^\]]+)\]", line)
-        if m:
-            created = m.group(1)
-        rows.append((parts[0], "EXITED" not in line, created))
+        meta["id"] = meta_path.parent.name
+        meta["dir"] = meta_path.parent
+        meta["alive"] = live.get(meta.get("zellij_name", ""), False)
+        meta["known"] = meta.get("zellij_name", "") in live
+        rows.append(meta)
+    rows.sort(key=lambda m: m.get("last_selected_at", 0), reverse=True)
     return rows
 
 
-def brokers(repo: Path) -> list[int]:
-    """このプロジェクトの Codex broker。app-server はその子なので一緒に落ちる。"""
-    out = subprocess.run(["ps", "-eo", "pid,args"], capture_output=True, text=True).stdout
-    return [
-        int(line.split()[0])
-        for line in out.splitlines()
-        if BROKER in line and f"--cwd {repo}" in line
-    ]
+def mine(rows: list[dict]) -> list[dict]:
+    return [m for m in rows if m.get("workspace_root") == WS]
 
 
-def show(rows: list[tuple[str, bool, str]], numbered: bool = False) -> None:
-    mine = sanitize(REPO.name)
-    for i, (name, alive, created) in enumerate(rows, 1):
-        mark = "running" if alive else "EXITED "
-        here = "  <- このプロジェクト" if name == mine or name.startswith(f"{mine}-") else ""
-        prefix = f"  {i}) " if numbered else "  "
-        print(f"{prefix}[{mark}] {name}  ({created}){here}")
+def save(meta: dict) -> None:
+    d = ROOT / meta["id"]
+    d.mkdir(parents=True, exist_ok=True)
+    body = {k: v for k, v in meta.items() if k not in ("id", "dir", "alive", "known")}
+    (d / "meta.json").write_text(json.dumps(body, ensure_ascii=False, indent=2) + "\n")
 
 
-def pick(rows: list[tuple[str, bool, str]], verb: str) -> str | None:
+def touch(meta: dict) -> None:
+    """最後に選んだ時刻を記録する。作成順だと、古い session を resume して使い続けても
+    「直近」が新しい方を指したままになる。"""
+    meta["last_selected_at"] = int(time.time())
+    save(meta)
+
+
+def new_id(existing: set[str]) -> str:
+    """短い id。長さで衝突を避けず、既存と照合して引き直す。"""
+    while True:
+        i = secrets.token_hex(3)
+        if i not in existing:
+            return i
+
+
+def find(rows: list[dict], name: str | None) -> dict | None:
+    """name は zellij 名でも id でもよい。省略時はこの workspace の直近。"""
+    scope = mine(rows)
+    if name is None:
+        return scope[0] if scope else None
+    for m in rows:
+        if m.get("zellij_name") == name or m["id"] == name:
+            return m
+    for m in rows:
+        if m.get("zellij_name", "").endswith(f"-{name}"):
+            return m
+    return None
+
+
+def show(rows: list[dict]) -> None:
+    for m in rows:
+        mark = "running" if m["alive"] else ("EXITED " if m["known"] else "no-sess")
+        here = "  <- この workspace" if m.get("workspace_root") == WS else ""
+        ws = Path(m.get("workspace_root", "?")).name
+        print(f"  [{mark}] {m.get('zellij_name','?'):32} {ws}{here}")
+
+
+def cmd_list(all_ws: bool) -> int:
+    rows = load_all()
+    if not all_ws:
+        rows = mine(rows)
     if not rows:
-        print("session が無い")
-        return None
-    if len(rows) == 1:
-        return rows[0][0]
-    print(f"{verb}する session を選ぶ:")
-    show(rows, numbered=True)
-    try:
-        answer = input("番号 (Enter で中止): ").strip()
-    except EOFError:
-        return None
-    if not answer.isdigit() or not 1 <= int(answer) <= len(rows):
-        print("中止した")
-        return None
-    return rows[int(answer) - 1][0]
-
-
-def cmd_list() -> int:
-    rows = sessions()
-    if not rows:
-        print("session が無い")
+        print("session が無い" + ("" if all_ws else "（--all で他 workspace も見る）"))
         return 0
-    print(f"project : {REPO}")
+    print(f"workspace : {WS}")
     show(rows)
-    pids = brokers(REPO)
-    print(f"Codex broker : {pids if pids else 'なし'}")
     return 0
 
 
 def cmd_resume(name: str | None) -> int:
-    rows = sessions()
-    target = name or pick(rows, "再開")
+    target = find(load_all(), name)
     if not target:
+        print("該当する session が無い", file=sys.stderr)
         return 1
-    if not any(n == target for n, _, _ in rows):
-        print(f"session {target} が無い", file=sys.stderr)
+    if not target["alive"]:
+        print(f"session {target['zellij_name']} は生きていない（dev list で確認）", file=sys.stderr)
         return 1
-    os.execvp("zellij", ["zellij", "attach", target])
-    return 0  # execvp が成功すればここへは来ない
-
-
-def cmd_rm(name: str | None, all_exited: bool) -> int:
-    rows = sessions()
-    if all_exited:
-        stale = [n for n, alive, _ in rows if not alive]
-        if not stale:
-            print("EXITED の session は無い")
-            return 0
-        zellij(["delete-all-sessions", "--yes"])
-        print(f"  削除 : EXITED session {len(stale)} 件")
-        return 0
-
-    target = name or pick(rows, "削除")
-    if not target:
-        return 1
-
-    zellij(["kill-session", target])
-    zellij(["delete-session", target])
-    print(f"  削除 : zellij session {target}")
-
-    # 同じプロジェクトの session がまだ生きているなら Codex は落とさない。
-    mine = sanitize(REPO.name)
-    others = [
-        n for n, alive, _ in sessions()
-        if alive and (n == mine or n.startswith(f"{mine}-"))
-    ]
-    if others:
-        print(f"  保持 : Codex broker（{', '.join(others)} がまだ使っている）")
-        return 0
-    for pid in brokers(REPO):
-        try:
-            os.kill(pid, signal.SIGTERM)
-            print(f"  終了 : Codex broker pid={pid}（app-server も落ちる）")
-        except ProcessLookupError:
-            pass
+    touch(target)
+    os.execvp("zellij", ["zellij", "attach", target["zellij_name"]])
     return 0
 
 
-def cmd_start(suffix: str | None, rest: list[str]) -> int:
+def cmd_rename(old: str | None, new: str) -> int:
+    rows = load_all()
+    target = find(rows, old)
+    if not target:
+        print("該当する session が無い", file=sys.stderr)
+        return 1
+    if not target["alive"]:
+        # EXITED の直接 rename は公式操作として無い。resume させてから変える。
+        print("生きている session だけ rename できる。先に dev resume する", file=sys.stderr)
+        return 1
+    # 表示名だけ変える。ログは動かさない。running な pane の CODEX_TALK_LOG は
+    # 旧パスのままなので、ファイルを動かすと次の書き込みが旧パスを再生成する。
+    base = sanitize(Path(target["workspace_root"]).name)
+    newname = f"{base}-{sanitize(new)}-{target['id']}"
+    r = zellij(["--session", target["zellij_name"], "action", "rename-session", newname])
+    if r.returncode != 0:
+        print(r.stderr.strip() or "rename に失敗した", file=sys.stderr)
+        return 1
+    target["zellij_name"] = newname
+    save(target)
+    print(f"  rename : {newname}")
+    return 0
+
+
+def cmd_rm(name: str | None, keep_log: bool, force: bool) -> int:
+    rows = load_all()
+    target = find(rows, name)
+    if not target:
+        print("該当する session が無い", file=sys.stderr)
+        return 1
+    if target["alive"] and not force:
+        print(f"session {target['zellij_name']} は生きている。--force で消す", file=sys.stderr)
+        return 1
+    zellij(["kill-session", target["zellij_name"]])
+    zellij(["delete-session", target["zellij_name"]])
+    print(f"  削除 : {target['zellij_name']}")
+    if keep_log:
+        log = target["dir"] / "conversation.log"
+        if log.is_file():
+            print(f"  保持 : {log}")
+        (target["dir"] / "meta.json").unlink(missing_ok=True)
+        (target["dir"] / "thread.json").unlink(missing_ok=True)
+    else:
+        shutil.rmtree(target["dir"], ignore_errors=True)
+    # broker には触れない。所有者は companion plugin であり、
+    # ここから殺すと他 session の実行中 turn を壊す。
+    return 0
+
+
+def cmd_log(name: str | None) -> int:
+    target = find(load_all(), name)
+    if not target:
+        print("該当する session が無い", file=sys.stderr)
+        return 1
+    log = target["dir"] / "conversation.log"
+    if not log.is_file():
+        print("会話ログがまだ無い")
+        return 0
+    sys.stdout.write(log.read_text())
+    return 0
+
+
+def cmd_prune(all_ws: bool, drop_logs: bool) -> int:
+    rows = load_all()
+    if not all_ws:
+        rows = mine(rows)
+    stale = [m for m in rows if not m["alive"]]
+    if not stale:
+        print("片付ける session が無い")
+        return 0
+    for m in stale:
+        if m["known"]:
+            zellij(["delete-session", m["zellij_name"]])
+        if drop_logs:
+            shutil.rmtree(m["dir"], ignore_errors=True)
+        else:
+            (m["dir"] / "meta.json").unlink(missing_ok=True)
+        print(f"  片付け : {m['zellij_name']}")
+    print(f"{len(stale)} 件" + ("（ログも削除）" if drop_logs else "（ログは残した）"))
+    return 0
+
+
+def cmd_start() -> int:
     # zellij の中から叩くと入れ子の session ができて操作が混乱する。
     if os.environ.get("ZELLIJ"):
         name = os.environ.get("ZELLIJ_SESSION_NAME", "?")
         print(f"すでに zellij の中にいる（session: {name}）。入れ子になるので起動しない", file=sys.stderr)
         return 1
 
-    session = session_name(suffix)
-    rows = {n: alive for n, alive, _ in sessions()}
-    if rows.get(session):
-        print(f"session {session} は生きている。attach する（削除は dev rm）")
-        os.execvp("zellij", ["zellij", "attach", session])
-    if session in rows:
-        # EXITED のまま残っていると同名で起動できない。resurrect ではなく作り直す。
-        zellij(["delete-session", session])
+    rows = load_all()
+    sid = new_id({m["id"] for m in rows} | set(live_sessions()))
+    base = sanitize(Path(WS).name)
+    name = f"{base}-{sid}"
+
+    meta = {
+        "id": sid,
+        "zellij_name": name,
+        "workspace_root": WS,
+        "cwd": str(CWD),
+        "created_at": int(time.time()),
+        "last_selected_at": int(time.time()),
+    }
+    (ROOT / sid).mkdir(parents=True, exist_ok=True)
+    save(meta)
 
     # dev で立てた開発は必ず Claude + Codex の協働にする。
     # SessionStart hook がこの変数を見て、Claude 側へ協働モードを注入する。
-    # zellij の子プロセスへそのまま継承されるので ~/.zshrc は触らない。
     os.environ["CLAUDE_CODEX_PAIR"] = "1"
+    # 会話ログと thread state は id 配下に固定する。rename しても動かない。
+    os.environ["CODEX_TALK_LOG"] = str(ROOT / sid / "conversation.log")
+    os.environ["CODEX_TALK_STATE"] = str(ROOT / sid / "thread.json")
+    # companion はこの env があると --resume-last の対象を「この session の job」へ絞る
+    # （tracked-jobs.mjs の SESSION_ID_ENV）。無いとリポジトリ全体の直前を拾い、
+    # 並列 session どうしで継続先が乗り換わる。
+    os.environ["CODEX_COMPANION_SESSION_ID"] = sid
+    (ROOT / sid / "conversation.log").write_text("")
 
-    # 会話ログと thread state は session ごとに分ける。env で渡すので、
-    # 中ペインの codex-talk-watch と claude ペインの codex-talk が同じものを見る。
-    LOG_DIR.mkdir(parents=True, exist_ok=True)
-    log = LOG_DIR / f"{session}.log"
-    os.environ["CODEX_TALK_LOG"] = str(log)
-    os.environ["CODEX_TALK_STATE"] = str(LOG_DIR / f"{session}.thread.json")
-    # この session のログだけ空にする。並列の session は触らない。
-    log.write_text("")
-
-    # `--session` と `--layout` を併用すると「既存 session へタブ追加」の意味になり、
-    # session が無いと "There is no active session!" で落ちる（--layout のヘルプに明記）。
+    # `--session` と `--layout` の併用は「既存 session へタブ追加」の意味になる（--layout のヘルプ）。
     # 名前付きで新規に作るのは options サブコマンドの方。
     os.execvp("zellij", [
-        "zellij", *rest, "--layout", "dev",
-        "options", "--session-name", session, "--attach-to-session", "true",
+        "zellij", "--layout", "dev",
+        "options", "--session-name", name, "--attach-to-session", "true",
     ])
     return 0
 
 
 def main() -> int:
     if not shutil.which("zellij"):
-        print(
-            "zellij が見つからない。'brew install zellij' で入れる"
-            "（公式の THIRD_PARTY_INSTALL.md が案内する方法）",
-            file=sys.stderr,
-        )
+        print("zellij が見つからない。'brew install zellij' で入れる", file=sys.stderr)
         return 1
 
     args = sys.argv[1:]
-    if args and args[0] in SUBCOMMANDS:
-        sub, rest = args[0], args[1:]
-        if sub == "list":
-            return cmd_list()
-        if sub == "resume":
-            return cmd_resume(session_name(rest[0]) if rest else None)
-        if sub == "rm":
-            if rest and rest[0] == "--all":
-                return cmd_rm(None, all_exited=True)
-            return cmd_rm(session_name(rest[0]) if rest else None, all_exited=False)
+    if not args:
+        return cmd_start()
+    sub, rest = args[0], args[1:]
+    if sub not in SUBCOMMANDS:
+        print(f"知らないサブコマンド: {sub}\n\n{__doc__}", file=sys.stderr)
+        return 2
 
-    suffix = args[0] if args and not args[0].startswith("-") else None
-    return cmd_start(suffix, args[1:] if suffix else args)
+    flags = {a for a in rest if a.startswith("--")}
+    pos = [a for a in rest if not a.startswith("--")]
+
+    if sub == "list":
+        return cmd_list("--all" in flags)
+    if sub == "resume":
+        return cmd_resume(pos[0] if pos else None)
+    if sub == "log":
+        return cmd_log(pos[0] if pos else None)
+    if sub == "prune":
+        return cmd_prune("--all" in flags, "--logs" in flags)
+    if sub == "rename":
+        if not pos:
+            print("新しい名前を指定する: dev rename [old] <new>", file=sys.stderr)
+            return 2
+        return cmd_rename(pos[0] if len(pos) > 1 else None, pos[-1])
+    if sub == "rm":
+        return cmd_rm(pos[0] if pos else None, "--keep-log" in flags, "--force" in flags)
+    return 2
 
 
 if __name__ == "__main__":

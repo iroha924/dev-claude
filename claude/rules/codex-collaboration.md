@@ -54,14 +54,12 @@ codex-talk [--resume] [--write] <prompt-file>
 （実測: 同一スレッドで文脈が保持される）。`--write` は Codex に編集させる。
 
 **`--resume` を付けない呼び出しは毎回まっさらである。**Codex は前の会話を見ていない。
-継続先はリポジトリ単位の「直前の task」で、thread の指定はできない（companion の API に無い）。
-**議論の途中に別件を1回挟むと乗り換わる**が、`codex-talk` が自分の話した thread と突き合わせて
-止めるので、黙って別の議論を継ぐことはない。止まったら、それまでの文脈を prompt へ書いて
-`--resume` なしで投げ直す。
 
-**同じリポジトリで session を並列に立てているときは `--resume` がほぼ毎回止まる。**
-継続先の判定がリポジトリ単位だからで、これは正しい停止である。並列作業では
-`--resume` に頼らず、必要な文脈を prompt へ書く。
+継続先の解決は `CODEX_COMPANION_SESSION_ID` の有無で変わる（companion の `tracked-jobs.mjs`）。
+`dev` はこの env に session id を入れるので、**並列 session でも自分の議論だけを継ぐ**
+（実測: 別 session を挟んでも合言葉を保持した）。env が無い経路ではリポジトリ全体の直前を拾うため、
+`codex-talk` が自分の話した thread と突き合わせて食い違えば止める。
+
 **prompt は必ず file で渡す。**引数に長文を埋めるとクォートで壊れ、履歴も追えない。
 
 **`codex-talk` を `timeout` で包まない。**内部で companion の `--background` へ投げ、完了を待ってから
