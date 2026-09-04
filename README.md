@@ -237,7 +237,27 @@ git worktree は別ディレクトリなので自然に分かれる。同じ wor
 
 配色は `zellij/themes/gruvbox-dev.kdl`（組み込みの `gruvbox-dark` が土台）。**アクティブなペインのタイトルに背景色を敷いてある** — 組み込みテーマは `frame_selected` の `background` が `0`（背景なし）で、文字色しか変わらず判別しづらいため。
 
-キーバインドは **Unlock First**（`Ctrl g` で解除してからモードに入る）。既定の `Default` は `Ctrl b c f g h n o p q s t` の 11 個を奪い、**Claude Code の `Ctrl b` / `Ctrl o` / `Ctrl t` や中断の `Ctrl c` と衝突する**ため。
+### 操作（覚えるのは3つだけ）
+
+| キー | 動き |
+| --- | --- |
+| `Alt h` / `Alt l` | 左右のペインへ移動 |
+| `Alt e` | detach（session は残る。`dev resume` で戻る） |
+
+これ以外の zellij 操作は**割り当てていない**。session の作成・一覧・再開・削除は `dev` が持つ。
+
+**`keybinds clear-defaults=true` で既定を全消去してある。**zellij 0.45.1 の既定は通常時に
+`Ctrl B/G/H/N/O/P/Q/S/T` の 9 個を奪うが、**Claude Code は Ctrl をほぼ全部使う**
+（`A/B/C/D/E/G/H/I/J/K/L/M/N/O/P/R/S/T/U/V/W/Y/Z/_/[`）。個別に `unbind` すると zellij の更新で
+新しい Ctrl 割当が入るたびに再発するので、消してから必要な分だけ足す形にした。
+
+`Alt h` / `Alt l` は **zsh の `run-help` と `down-case-word` を潰す。**偶発ではなく、この 2 キーを
+zellij へ譲る判断である。`Alt e` を detach にしたのは、`Alt d` / `Alt o` / `Alt p` / `Alt t` が
+Claude Code の単語削除・fast mode・モデル選択・thinking 切替と衝突するため。
+
+**Alt が届かないときは Ghostty の `macos-option-as-alt` を設定する。**既定はキーボード配列依存で、
+`~/.config/ghostty/config` は空のまま（この設定は Option キーで打つ特殊文字を潰すので、
+必要になってから入れる）。
 
 ### 前提
 
