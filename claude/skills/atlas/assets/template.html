@@ -138,6 +138,20 @@ text{dominant-baseline:middle;pointer-events:none}
 .revealing path.is-dashed,.revealing path.is-fill,.revealing path.is-hatch,
 .revealing text,.revealing .icon{animation:atlas-fade .4s ease-out var(--fade) both}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* 紙に落とす人。操作のための UI は紙では意味を持たないので落とし、
+   図は全体が 1 枚に収まる状態にする。図は横長なので既定を横向きにする。 */
+@page{size:landscape;margin:12mm}
+@media print{
+  /* 描画演出は紙では意味が無い。しかも animation-fill-mode:both は遅延中に
+     from（opacity 0）を保持するので、アニメーションが進まない経路では図ごと消える */
+  .revealing path,.revealing text,.revealing .icon{animation:none!important;opacity:1!important;
+    stroke-dasharray:none!important;stroke-dashoffset:0!important}
+  #panel,#views,#legend{display:none!important}
+  body{height:auto;overflow:visible;background:#fff}
+  #stage{overflow:visible;background:none;height:auto}
+  #atlas-svg{height:auto}
+  header{padding-left:0}
+}
 </style>
 </head>
 <body>
@@ -287,6 +301,7 @@ for (const v of SEM.views || []) {
 }
 
 /* ---- 描かれていく。生成済みパスの dash を動かすだけ ---- */
+let revealTimer = 0;
 function replay() {
   if (reduce) return;
   svg.classList.remove('revealing');
@@ -302,6 +317,10 @@ function replay() {
   // クラスを付け直して再生する。void で reflow を挟まないと 2 回目が走らない
   void svg.getBoundingClientRect();
   svg.classList.add('revealing');
+  // 終わったらクラスを外す。付けたままだと animation-fill-mode:both が遅延中の
+  // from（opacity 0）を保持し続け、アニメーションが進まない経路で図が消える
+  clearTimeout(revealTimer);
+  revealTimer = setTimeout(() => svg.classList.remove('revealing'), fadeAt + 600);
 }
 
 /* ---- 凡例。色が意味を運ぶ以上、対応を出せないと読めない ---- */
@@ -402,6 +421,8 @@ document.getElementById('meta').textContent =
 if (SEM.focus === 'flow') svg.classList.add('flow');
 paint();
 fit();
+// 紙は画面と縦横比が違う。印刷の直前に収め直さないと、いま拡大している範囲だけが刷られる
+addEventListener('beforeprint', () => { svg.classList.remove('revealing'); fit(); });
 // flex のレイアウトが確定する前に測ると stage の高さが 0 になる。
 // requestAnimationFrame はフレームを作れない環境で発火しないので、寸法そのものを見る。
 new ResizeObserver(() => fit()).observe(stage);
