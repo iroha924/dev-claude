@@ -132,7 +132,11 @@ async function main() {
       .replaceAll('__TITLE__', () => esc(scene.meta.title))
       .replace('__SUBTITLE__', () => esc(scene.meta.subtitle || ''))
       .replace('__SVG__', () => toSvg(scene))
-      .replace('__SEMANTICS__', () => JSON.stringify({ ...scene.semantics, viewBox: scene.meta.viewBox }).replace(/</g, '\\u003c'));
+      // 題は見出しにも出すが、書き出した SVG がそれだけで何の図か分かるように SEM 側にも渡す
+      .replace('__SEMANTICS__', () => JSON.stringify({
+        ...scene.semantics, viewBox: scene.meta.viewBox,
+        title: scene.meta.title, subtitle: scene.meta.subtitle || null,
+      }).replace(/</g, '\\u003c'));
     if (html.includes('__TITLE__') || html.includes('__SVG__') || html.includes('__SEMANTICS__') || html.includes('__PALETTE__')) {
       console.error('テンプレートの差し込みが残っている。');
       process.exitCode = 1; return;

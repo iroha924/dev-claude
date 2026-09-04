@@ -372,14 +372,19 @@ const EXPORT_VARS = ['paper', 'ink', 'ink-soft', 'ink-faint', 'line', 'node-fill
   'pad-fill', 'frontend', 'backend', 'database', 'cloud', 'security', 'queue', 'external',
   'f-step', 'f-decision', 'f-reference', 'f-script', 'f-agent', 'f-gate', 'f-terminal', 'on-terminal'];
 
+// 題は HTML の見出しにしかないので、単体ファイルにすると何の図か分からなくなる。
+// 図の上に帯を足して書き込む。図形は動かさず、根の g をその高さぶん下げるだけ。
+const TITLE_BAND = 48;
+
 function standaloneSvg() {
   const clone = svg.cloneNode(true);
   const [w, h] = SEM.viewBox;
-  clone.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  const H = h + TITLE_BAND;
+  clone.setAttribute('viewBox', `0 0 ${w} ${H}`);
   clone.setAttribute('width', w);
-  clone.setAttribute('height', h);
+  clone.setAttribute('height', H);
   clone.classList.remove('has-focus', 'revealing');
-  clone.querySelector('g').removeAttribute('transform');
+  clone.querySelector('g').setAttribute('transform', `translate(0 ${TITLE_BAND})`);
   for (const el of clone.querySelectorAll('[style]')) el.removeAttribute('style');
   for (const el of clone.querySelectorAll('.lit')) el.classList.remove('lit');
 
@@ -391,6 +396,8 @@ function standaloneSvg() {
   const resolve = (name) => { probe.style.color = `var(--${name})`; return getComputedStyle(probe).color; };
   const vars = EXPORT_VARS.map((v) => `--${v}:${resolve(v)}`).join(';');
   const paper = resolve('paper');
+  const resolveInk = resolve('ink');
+  const resolveInkSoft = resolve('ink-soft');
   const computed = getComputedStyle(document.body);
   probe.remove();
   const sheet = [...document.styleSheets[0].cssRules]
@@ -401,9 +408,23 @@ function standaloneSvg() {
   style.textContent = `svg{${vars};background:var(--paper);font-family:${computed.fontFamily || 'sans-serif'}}\n${sheet}`;
   clone.insertBefore(style, clone.firstChild);
   const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-  bg.setAttribute('width', w); bg.setAttribute('height', h);
+  bg.setAttribute('width', w); bg.setAttribute('height', H);
   bg.setAttribute('fill', paper);
   clone.insertBefore(bg, style.nextSibling);
+
+  const head = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  head.setAttribute('x', 24); head.setAttribute('y', 31);
+  head.setAttribute('font-size', 17); head.setAttribute('font-weight', 700);
+  head.setAttribute('fill', resolveInk);
+  head.textContent = SEM.title;
+  if (SEM.subtitle) {
+    const sub = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+    sub.setAttribute('dx', 12); sub.setAttribute('font-size', 12.5);
+    sub.setAttribute('font-weight', 400); sub.setAttribute('fill', resolveInkSoft);
+    sub.textContent = SEM.subtitle;
+    head.appendChild(sub);
+  }
+  clone.insertBefore(head, bg.nextSibling);
   return new XMLSerializer().serializeToString(clone);
 }
 
