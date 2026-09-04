@@ -1,0 +1,167 @@
+---
+name: atlas
+description: >
+  システム構成やスキルの手順を、excalidraw 風の手書きタッチで描かれた単一 HTML の図に起こす。
+  AWS / Azure / Google Cloud の公式アイコンと主要 OSS のロゴを 3270 個同梱していて、
+  EC2・RDS・S3・Cloud Run・AKS のような実サービスをアイコン付きで置ける。
+  自然言語の説明・貼られた Mermaid・コードベースの調査結果から typed JSON を書き、
+  レンダラーが座標つきの診断を返して直しながら仕上げる。生成物は外部参照ゼロで自己完結し、
+  pan / zoom・ダークモード・描かれていくアニメーション・読み筋の切り替えが付く。
+  「アーキテクチャ図を描いて」「構成図にして」「この手順を図にして」「Mermaid を綺麗にして」
+  と言われたとき、インフラ・クラウド構成・システム構成・処理フローを可視化したいときに使う。
+  図そのものが要らない設計の相談には使わない（blueprint）。スキルの作成にも監査にも使わない
+  （docs-author / skill-audit）。UI や画面のデザインにも使わない（design / frontend-design）。
+argument-hint: "[描きたいもの]"
+allowed-tools: Read, Glob, Grep, Write, AskUserQuestion, Bash(node ${CLAUDE_SKILL_DIR}/bin/atlas.mjs *)
+---
+
+# atlas — 図に起こす
+
+対象: **$ARGUMENTS**（空なら Step 0 で聞く）
+
+## 手順
+
+```
+0. 型を決める        → verify: 型が 1 つに確定する
+1. アイコンを引く    → verify: 使う id が全部 `atlas icons` の出力に存在する
+2. IR を書く         → verify: スクラッチパッドに <名前>.<型>.json がある
+3. 検証する          → verify: atlas validate が exit 0
+4. 描く              → verify: atlas render が exit 0
+5. 目で見る          → verify: ラベルが読め、線がノードを貫通していない
+```
+
+## Step 0 — 型を決める
+
+`AskUserQuestion` で聞く。**推測で決めない** — 型が変われば書く JSON も図の意味も変わる。
+引数や会話で型が既に明らかなら聞かずに進む。
+
+| 型 | 何を描くか |
+|---|---|
+| `architecture` | コンポーネント、クラウド構成、境界、インフラ。**空間と依存が主軸** |
+| `skill` | スキルや手順の実行フロー。**時間と順序が主軸** |
+
+`workflow` / `sequence` / `dataflow` / `lifecycle` はまだ実装していない。求められたら
+「いまは architecture と skill だけ」と伝え、近い方で描くか、`archify` を使うかを選ばせる。
+
+## Step 1 — アイコンを引く（architecture のみ）
+
+**id を記憶で書かない。** 必ず CLI で引く。索引は 486KB あるので読み込まない。
+
+```bash
+node ${CLAUDE_SKILL_DIR}/bin/atlas.mjs icons ec2
+node ${CLAUDE_SKILL_DIR}/bin/atlas.mjs icons kubernetes --provider gcp --json
+```
+
+短縮名で引ける（`s3` `alb` `vpc` `iam` `cdn` `aks` `gke` `msk` `eks` `ecs`）。
+`aws:` / `azure:` / `gcp:` / `logo:` の 4 系統がある。OSS プロダクトは `logo:` にある
+（`logo:postgresql` `logo:redis` `logo:kafka` `logo:nginx`）。
+
+アイコンは**識別のためのもので、意味を運ぶのは `kind` の色**。「データベース」のような
+役割からアイコンを推測しない。実際にその製品を使っているときだけ付ける。
+
+## Step 2 — IR を書く
+
+スクラッチパッドへ書く。**成果物のディレクトリを最初から汚さない。**
+
+型ごとの書き方は必要になったときだけ読む。
+
+| 型 | 読むもの |
+|---|---|
+| `architecture` | [references/architecture.md](references/architecture.md) |
+| `skill` | [references/skill.md](references/skill.md) |
+
+**例をそのまま真似ない。** `examples/` は形の参考であって、事実の写し元ではない。
+
+### 両方に効く原則
+
+- **主経路を 1 本にする。** 枝は主経路の一番近いノードから出す
+- **上限を超えたら粒度が粗すぎるのではなく細かすぎる。** 分割するか、まとめる
+- **ラベルは行為を書く。** 見出しの写しではなく、何が起きるかを書く
+- **関係のラベルは分岐の条件と、プロトコル・方向・同期性だけ。** 両端から自明なものは書かない
+- 貼られた Mermaid は**意味だけ読んで atlas の IR に書き直す**。これは best-effort な再解釈で、
+  subgraph・note・activation・入れ子 state・クラス定義は落ちる。**損失なしの変換ではない**
+
+## Step 3 — 検証する
+
+```bash
+node ${CLAUDE_SKILL_DIR}/bin/atlas.mjs validate <型> <入力.json> --json
+```
+
+診断は `code` / `message` / `subject` / `supportedFixes` で返る。**`supportedFixes` から選んで直す。**
+自分で考えた別の直し方を先に試さない。
+
+```
+[fit/height] "alb" の高さが足りない。必要 87px に対し 76px。
+  対象: {"id":"alb","needed":87,"available":76}
+  直し方: size を [190, 87] へ広げる / sublabel を外す
+```
+
+**1 回の修正で 1 つの診断だけ直す。** まとめて直すと、どれが効いたか分からなくなる。
+
+**問題の総数が 2 ラウンド続けて減らなければ止める。** 残った診断をそのまま報告する。
+そこで無理に通すと、通ったが読めない図になる。
+
+## Step 4 — 描く
+
+```bash
+node ${CLAUDE_SKILL_DIR}/bin/atlas.mjs render <型> <入力.json> <出力.html>
+```
+
+検証を通ったものだけが描かれる。非ゼロで終わったものを成功と書かない。
+
+出力先は**ユーザーが指定した場所**。指定が無ければスクラッチパッドへ置き、パスを返す。
+
+## Step 5 — 目で見る
+
+機械検査は「壊れていないこと」しか見ない。**読めるかどうかは見ないと分からない。**
+
+Chrome があるなら開かずに確認できる。
+
+```bash
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu \
+  --hide-scrollbars --window-size=1600,900 --virtual-time-budget=8000 \
+  --screenshot=<出力先>.png "file://<出力先>.html"
+```
+
+撮った画像を読んで 3 つを確かめる。直すのは IR 側。
+
+- ラベルが図形や他のラベルに埋もれていないか
+- 線が無関係なノードを貫通していないか
+- 全体表示で文字が読める大きさか（読めないなら図が大きすぎる。ノードを減らす）
+
+**headless の描画は当てにならないことがある。** macOS の headless は `requestAnimationFrame` を
+発火しないので、フレームに依存する挙動は撮れない。図そのものはアニメーションが走らなくても
+完成形で出るように作ってあるが、**撮れたものが最終形だと言い切る前に、疑わしければページ内へ
+値を書き出して撮る**。目視の推定より確実だった。
+
+Chrome が無ければ `open <出力先>` を案内し、**目視は未実施だと明記して返す。**
+
+## 生成物について
+
+- 外部参照ゼロの単一 HTML。オフラインで開き、そのまま人へ渡せる
+- 文字はシステムフォント。**Latin 専用の書体をスタックに入れない** — 日本語だけ別書体へ落ちて
+  字種が混ざる（手書き体は Latin しか持たないものが多い）。手書きの質感は図形側が持つ
+- 幾何はすべて Node 側で確定してから HTML へ入る。ブラウザは色・テーマ・pan/zoom・
+  注目・読み筋しか動かさない
+- ノードにホバーすると、関わる関係と相手のノードだけが残る。`skill` のように時間が主軸の型では
+  関わる線が流れる。`architecture` は動かさない（空間と依存に時間軸は無い）
+- アイコンは公式のものを**視覚的に同一のまま**使う（DOM は正規化してある）。
+  ライセンスと取得元は `icons/index.json` の `providers` にある
+
+## 使わない場面
+
+| やりたいこと | 使うもの |
+|---|---|
+| 実装前に設計を固める | `blueprint` |
+| skill / agent / rule を作る | `docs-author` |
+| スキルを監査する | `skill-audit` |
+| 画面・UI の見た目を作る | `design` / `frontend-design` |
+| グラフ・チャートを描く | `dataviz` |
+| 未実装の 4 型を描く | `archify`（`npx skills add tt-a1i/archify -g`） |
+
+## アイコンを更新する
+
+四半期ごとに公式配布物が更新される。取得元と手順は
+[scripts/build-icons.mjs](scripts/build-icons.mjs) の冒頭にある。**このスクリプトは
+能動コンテンツや外部参照を 1 件でも見つけると `icons/` に触らずに失敗する。**
+失敗したら入力を確かめる。回避しない。

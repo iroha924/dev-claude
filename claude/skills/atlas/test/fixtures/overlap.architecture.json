@@ -1,0 +1,9 @@
+{
+  "type": "architecture",
+  "meta": { "title": "重なり", "viewBox": [600, 400] },
+  "nodes": [
+    { "id": "a", "kind": "backend", "label": "A", "pos": [40, 40], "size": [160, 80] },
+    { "id": "b", "kind": "backend", "label": "B", "pos": [190, 60], "size": [160, 80] }
+  ],
+  "edges": [{ "from": "a", "to": "b" }]
+}

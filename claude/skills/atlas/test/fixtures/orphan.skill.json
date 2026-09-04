@@ -1,0 +1,10 @@
+{
+  "type": "skill",
+  "meta": { "title": "孤立" },
+  "nodes": [
+    { "id": "a", "kind": "start", "label": "A", "col": 0 },
+    { "id": "b", "kind": "end", "label": "B", "col": 1 },
+    { "id": "lost", "kind": "step", "label": "繋がっていない", "col": 1 }
+  ],
+  "edges": [{ "from": "a", "to": "b" }]
+}

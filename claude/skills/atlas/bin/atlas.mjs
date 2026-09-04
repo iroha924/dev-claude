@@ -11,6 +11,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const COMPILERS = {
   architecture: () => import('../renderers/architecture/compile.mjs'),
+  skill: () => import('../renderers/skill/compile.mjs'),
 };
 
 function usage() {
@@ -43,7 +44,7 @@ function readIr(type, file) {
   if (!ir.meta.title) return { error: { code: 'input/shape', message: 'meta.title がない。', supportedFixes: ['meta.title を書く'] } };
   for (const n of ir.nodes) {
     if (!n.id || !n.label) return { error: { code: 'input/shape', message: `ノードに id と label が要る: ${JSON.stringify(n).slice(0, 80)}`, supportedFixes: ['id と label を書く'] } };
-    if (!Array.isArray(n.pos) || n.pos.length !== 2 || !n.pos.every(Number.isFinite)) {
+    if (type === 'architecture' && (!Array.isArray(n.pos) || n.pos.length !== 2 || !n.pos.every(Number.isFinite))) {
       return { error: { code: 'input/shape', message: `"${n.id}" の pos が [x, y] の有限な数でない。`, supportedFixes: ['pos を [x, y] で書く'] } };
     }
   }

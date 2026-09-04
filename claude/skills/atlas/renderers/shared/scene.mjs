@@ -28,14 +28,19 @@ export const seedFor = (stableId, role) => 1 + (fnv1a(`${stableId}/${role}`) % 0
 // 揺れが相対的に埋もれて直線に見えたので上げた（実測: 0.55 では手書きに見えない）。
 const HAND = 1.1;
 
+// 塗り / ハッチ / 輪郭は set の種別で分ける。
+// 実測: hachure の塗りは fillSketch で、toPaths の stroke に塗り色が入る。
+// stroke の有無で判定すると、ハッチが輪郭として扱われてラベルを潰す。
+const SET_CLASS = { fillPath: 'is-fill', fillSketch: 'is-hatch', path: 'is-stroke' };
+
 function roughPaths(drawable, { id, role, cls }) {
-  // toPaths() は塗り → 線の順に返る。順序が描画順そのものなので保つ。
+  // toPaths() は sets と同じ順に返る。順序が描画順そのものなので保つ。
   return generator.toPaths(drawable).map((p, i) => ({
     kind: 'path',
     owner: id,
     role,
-    // 塗りと線は別のクラスにする。cls へ接尾辞を足すと複数クラスの最後だけが繋がって壊れる。
-    cls: `${cls} ${p.stroke === 'none' ? 'is-fill' : 'is-stroke'}`,
+    // 種別は独立したクラスにする。cls へ接尾辞を足すと複数クラスの最後だけが繋がって壊れる。
+    cls: `${cls} ${SET_CLASS[drawable.sets[i]?.type] || 'is-stroke'}`,
     d: p.d,
     strokeWidth: p.strokeWidth || 0,
     order: i,

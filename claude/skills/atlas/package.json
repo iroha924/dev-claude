@@ -4,7 +4,8 @@
   "type": "module",
   "description": "atlas skill のビルド時依存。レンダラーは Node 標準ライブラリだけで動くので、生成済みの icons/ があればこの install は要らない。",
   "scripts": {
-    "build:icons": "node scripts/build-icons.mjs"
+    "build:icons": "node scripts/build-icons.mjs",
+    "test": "node test/run.mjs"
   },
   "devDependencies": {
     "svgo": "4.1.0"

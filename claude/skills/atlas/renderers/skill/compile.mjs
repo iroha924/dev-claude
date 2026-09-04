@@ -1,0 +1,349 @@
+// skill 型のコンパイラ。スキルの実行手順を列で追う図。
+//
+// **箱の所有者はレンダラー。** ラベルを測って箱の大きさを決め、それから列へ置く。
+// architecture とは所有権が逆（あちらは作者が pos/size を持ち、収まらなければ拒否する）。
+// 共通にすると、architecture は手置き座標に重なりが生まれ、skill は日本語ラベルが切れる。
+//
+// 順序は measure → size → place → ports/routes → labels/arrowheads → validate → rough materialize。
+import { measure, wrap, widestLine } from '../shared/text.mjs';
+import * as scene from '../shared/scene.mjs';
+
+export const LIMITS = {
+  // skill-flow が明文化していた上限をそのまま引き継ぐ。
+  // これを超えるのは粒度が細かすぎるサインで、図は手順の骨格を運ぶもの。
+  nodes: 20,
+  cols: 12,
+  stages: 5,
+  noteChars: 24,
+};
+
+export const KINDS = {
+  start: { shape: 'pill', legend: '開始' },
+  step: { shape: 'rect', legend: '手順' },
+  decision: { shape: 'diamond', legend: '判断' },
+  reference: { shape: 'rect', legend: '参照ファイル' },
+  script: { shape: 'rect', legend: 'スクリプト' },
+  agent: { shape: 'rect', legend: 'サブエージェント' },
+  gate: { shape: 'rect', legend: '検証・ゲート' },
+  end: { shape: 'pill', legend: '完了' },
+};
+
+const LABEL_PX = 15;
+const NOTE_PX = 12;
+const MIN_W = 150;
+const MAX_W = 250;
+const PAD_X = 18;
+const PAD_Y = 14;
+const LINE_H = 21;
+const NOTE_H = 17;
+const COL_GAP = 104;
+const ROW_GAP = 34;
+const STAGE_GAP = 46;
+const STAGE_PAD = 20;
+const STAGE_TITLE = 26;
+const ARROW = 9;
+const MARGIN = 40;
+// 1 本の帯に全部並べると横長になりすぎ、全体表示で文字が読めなくなる。
+// 段があるなら段の境目で折る（段が帯をまたぐと枠が割れて見出しが二重に出る）。
+const MAX_COLS_PER_BAND = 6;
+const BAND_GAP = 120;
+
+function arrowhead(points) {
+  const [px, py] = points[points.length - 2];
+  const [x, y] = points[points.length - 1];
+  const len = Math.hypot(x - px, y - py) || 1;
+  const ux = (x - px) / len, uy = (y - py) / len;
+  return [[x, y], [x - ux * ARROW - uy * ARROW * 0.55, y - uy * ARROW + ux * ARROW * 0.55],
+    [x - ux * ARROW + uy * ARROW * 0.55, y - uy * ARROW - ux * ARROW * 0.55]];
+}
+
+// 同じ列に積まれたノードは上下でつなぐ。左右の辺から出すと、隣り合っているのに
+// 図の下まで潜って回り込む。
+function verticalRoute(s, t) {
+  const down = t.y > s.y;
+  const sx = s.x + s.w / 2, tx = t.x + t.w / 2;
+  const sy = down ? s.y + s.h : s.y;
+  const ty = down ? t.y : t.y + t.h;
+  const mid = (sy + ty) / 2;
+  return sx === tx ? [[sx, sy], [tx, ty]] : [[sx, sy], [sx, mid], [tx, mid], [tx, ty]];
+}
+
+// 列をまたぐ関係。前進は右→左、戻りは左→左で下を回す。
+function lateralRoute(s, t, forward, lane) {
+  const sy = s.port ?? s.y + s.h / 2;
+  const ty = t.port ?? t.y + t.h / 2;
+  const sx = forward ? s.x + s.w : s.x;
+  const tx = forward ? t.x : t.x + t.w;
+  if (forward) {
+    if (Math.abs(sy - ty) < 0.5) return [[sx, sy], [tx, ty]];
+    const mx = (sx + tx) / 2;
+    return [[sx, sy], [mx, sy], [mx, ty], [tx, ty]];
+  }
+  const dip = Math.max(s.y + s.h, t.y + t.h) + 40 + lane * 22;
+  return [[sx, sy], [sx - 28, sy], [sx - 28, dip], [tx + 28, dip], [tx + 28, ty], [tx, ty]];
+}
+
+// 帯をまたぐ関係は帯の間の余白を通す。帯の中を横切ると図を分断する。
+function wrapRoute(s, t) {
+  const sx = s.x + s.w, sy = s.y + s.h / 2;
+  const tx = t.x, ty = t.y + t.h / 2;
+  const gap = (s.bandTop + STAGE_TITLE + s.bandH + t.bandTop) / 2;
+  return [[sx, sy], [sx + 30, sy], [sx + 30, gap], [tx - 30, gap], [tx - 30, ty], [tx, ty]];
+}
+
+export function compile(ir) {
+  const problems = [];
+  const fail = (code, message, subject, fixes) => problems.push({ code, message, subject, supportedFixes: fixes });
+
+  if (ir.nodes.length > LIMITS.nodes) {
+    fail('limit/nodes', `ノードが ${ir.nodes.length} 個ある。skill の上限は ${LIMITS.nodes} 個。`,
+      { count: ir.nodes.length, limit: LIMITS.nodes },
+      ['原則や背景をノードにしない。行為と判断だけを取る', '細かい手順をまとめる']);
+  }
+
+  const nodes = [];
+  const byId = new Map();
+  for (const raw of ir.nodes) {
+    if (byId.has(raw.id)) fail('input/duplicate-id', `ノード id "${raw.id}" が重複している。`, { id: raw.id }, ['一意な id を付ける']);
+    if (!KINDS[raw.kind]) {
+      fail('input/unknown-kind', `"${raw.id}" の kind "${raw.kind}" は未定義。`,
+        { id: raw.id, kind: raw.kind, known: Object.keys(KINDS) }, [`kind を ${Object.keys(KINDS).join(' / ')} のどれかにする`]);
+    }
+    if (!Number.isInteger(raw.col) || raw.col < 0) {
+      fail('input/shape', `"${raw.id}" の col が 0 以上の整数でない。`, { id: raw.id, col: raw.col }, ['col に工程の順序を 0 から振る']);
+      continue;
+    }
+    if (raw.note && raw.note.length > LIMITS.noteChars) {
+      fail('limit/note', `"${raw.id}" の note が ${raw.note.length} 文字ある。上限は ${LIMITS.noteChars} 文字。`,
+        { id: raw.id, length: raw.note.length, limit: LIMITS.noteChars }, ['note はコマンド名・対象・条件だけにする', 'label 側を見直す']);
+    }
+    // measure → size。ラベルの自然幅から箱を決める
+    const natural = measure(raw.label, LABEL_PX, 600) + PAD_X * 2;
+    const w = Math.min(MAX_W, Math.max(MIN_W, Math.ceil(natural)));
+    const inner = w - PAD_X * 2;
+    const lines = wrap(raw.label, LABEL_PX, inner, { weight: 600, maxLines: 3 });
+    const noteLines = raw.note ? wrap(raw.note, NOTE_PX, inner, { maxLines: 2 }) : [];
+    const shape = KINDS[raw.kind]?.shape || 'rect';
+    const n = {
+      ...raw, w, lines, noteLines, shape,
+      h: PAD_Y * 2 + lines.length * LINE_H + noteLines.length * NOTE_H,
+    };
+    if (shape === 'diamond') { n.w += 46; n.h += 22; }
+    nodes.push(n);
+    byId.set(raw.id, n);
+  }
+
+  const cols = [...new Set(nodes.map((n) => n.col))].sort((a, b) => a - b);
+  if (cols.length > LIMITS.cols) {
+    fail('limit/cols', `列が ${cols.length} 本ある。上限は ${LIMITS.cols} 本。`,
+      { count: cols.length, limit: LIMITS.cols }, ['続きの手順を同じ列へ縦に積んで列を節約する']);
+  }
+
+  // 段は全ノードに付けるか、全く付けないかのどちらか。混在は枠が飛び地になって読めない。
+  const staged = nodes.filter((n) => n.stage);
+  if (staged.length && staged.length !== nodes.length) {
+    fail('input/stage-mixed', `stage を持つノードが ${staged.length} 個、持たないノードが ${nodes.length - staged.length} 個ある。`,
+      { withStage: staged.length, without: nodes.length - staged.length },
+      ['全ノードに stage を付ける', 'stage を全部外す']);
+  }
+  const stageNames = [...new Set(nodes.map((n) => n.stage).filter(Boolean))];
+  if (stageNames.length > LIMITS.stages) {
+    fail('limit/stages', `段が ${stageNames.length} 個ある。上限は ${LIMITS.stages} 個。`,
+      { count: stageNames.length, limit: LIMITS.stages }, ['段は工程のまとまり。手順を数えているなら段ではない']);
+  }
+  // 同じ列のノードは同じ段。段は列の連続した範囲でなければ枠が分裂する。
+  for (const c of cols) {
+    const inCol = nodes.filter((n) => n.col === c);
+    const names = [...new Set(inCol.map((n) => n.stage))];
+    if (names.length > 1) {
+      fail('input/stage-split', `列 ${c} に段 ${names.join(' と ')} が混ざっている。`,
+        { col: c, stages: names }, ['同じ列のノードは同じ段にする']);
+    }
+  }
+  if (staged.length === nodes.length) {
+    const seen = new Map();
+    for (const c of cols) {
+      const name = nodes.find((n) => n.col === c).stage;
+      if (seen.has(name) && seen.get(name) !== c - 1) {
+        fail('input/stage-gap', `段 "${name}" の列が連続していない。`,
+          { stage: name, col: c }, ['同じ段のノードを連続した col へ置く']);
+      }
+      seen.set(name, c);
+    }
+  }
+
+  const heightOf = (c) => {
+    const col = nodes.filter((n) => n.col === c);
+    return col.reduce((t, n) => t + n.h, 0) + ROW_GAP * (col.length - 1);
+  };
+
+  // 帯へ割る。段があるなら段の切れ目で折り、無いなら本数を揃えて割る。
+  const bands = [];
+  if (staged.length === nodes.length) {
+    const runs = [];
+    for (const c of cols) {
+      const name = nodes.find((n) => n.col === c).stage;
+      const last = runs[runs.length - 1];
+      if (last && last.stage === name) last.cols.push(c);
+      else runs.push({ stage: name, cols: [c] });
+    }
+    let cur = [];
+    for (const run of runs) {
+      if (cur.length && cur.length + run.cols.length > MAX_COLS_PER_BAND) { bands.push(cur); cur = []; }
+      for (const c of run.cols) {
+        if (cur.length === MAX_COLS_PER_BAND) { bands.push(cur); cur = []; }
+        cur.push(c);
+      }
+    }
+    if (cur.length) bands.push(cur);
+  } else {
+    const count = Math.ceil(cols.length / MAX_COLS_PER_BAND);
+    const per = Math.ceil(cols.length / count);
+    cols.forEach((c, i) => ((bands[Math.floor(i / per)] ??= []).push(c)));
+  }
+
+  // place
+  let top = MARGIN;
+  let maxX = 0;
+  for (const bandCols of bands) {
+    const bandH = Math.max(...bandCols.map(heightOf));
+    let x = MARGIN;
+    let prevStage;
+    for (const c of bandCols) {
+      const col = nodes.filter((n) => n.col === c);
+      const stage = col[0]?.stage;
+      if (prevStage !== undefined && stage !== prevStage) x += STAGE_GAP;
+      prevStage = stage;
+      const colW = Math.max(...col.map((n) => n.w));
+      let y = top + STAGE_TITLE + (bandH - heightOf(c)) / 2;
+      for (const n of col) {
+        n.x = x + (colW - n.w) / 2;
+        n.y = y;
+        n.band = bands.indexOf(bandCols);
+        n.bandTop = top;
+        n.bandH = bandH;
+        y += n.h + ROW_GAP;
+      }
+      x += colW + COL_GAP;
+    }
+    maxX = Math.max(maxX, x - COL_GAP);
+    top += STAGE_TITLE + bandH + BAND_GAP;
+  }
+  const viewBox = [Math.ceil(maxX + MARGIN), Math.ceil(top - BAND_GAP + MARGIN)];
+
+  // 段の枠は帯ごとに切る。帯をまたぐ 1 枚の枠にすると見出しが二重に出る。
+  const stages = [];
+  for (const name of stageNames) {
+    for (const band of [...new Set(nodes.filter((n) => n.stage === name).map((n) => n.band))]) {
+      const members = nodes.filter((n) => n.stage === name && n.band === band);
+      const sx = Math.min(...members.map((n) => n.x)) - STAGE_PAD;
+      stages.push({
+        id: `stage-${stages.length}`, label: name, x: sx, y: members[0].bandTop,
+        w: Math.max(...members.map((n) => n.x + n.w)) + STAGE_PAD - sx,
+        h: STAGE_TITLE + members[0].bandH,
+      });
+    }
+  }
+
+  // ports/routes。1 点に線を集めると束になって行き先が追えないので辺の上に振り分ける
+  const edges = (ir.edges || []).map((e, i) => {
+    const s = byId.get(e.from); const t = byId.get(e.to);
+    if (!s || !t) {
+      fail('input/unknown-ref', `関係 ${e.from} -> ${e.to} が存在しないノードを指している。`,
+        { from: e.from, to: e.to, missing: [!s && e.from, !t && e.to].filter(Boolean) }, ['from / to を実在する id に直す']);
+      return null;
+    }
+    return { ...e, id: e.id || `edge-${i}`, s, t, sameCol: s.col === t.col && s.band === t.band, forward: t.col > s.col, wrapped: s.band !== t.band };
+  }).filter(Boolean);
+
+  const reached = new Set(edges.flatMap((e) => [e.from, e.to]));
+  for (const n of nodes) {
+    if (nodes.length > 1 && !reached.has(n.id)) {
+      fail('layout/orphan', `"${n.id}" がどの関係にも繋がっていない。`, { id: n.id }, ['前後の手順と線で繋ぐ', 'ノードを外す']);
+    }
+  }
+
+  const groups = new Map();
+  for (const e of edges) {
+    if (e.sameCol) continue;
+    const side = e.forward ? 'r' : 'l';
+    for (const [node, isOut] of [[e.s, true], [e.t, false]]) {
+      const key = `${node.id}|${isOut ? 'out' : 'in'}${side}`;
+      if (!groups.has(key)) groups.set(key, { node, isOut, list: [] });
+      groups.get(key).list.push(e);
+    }
+  }
+  for (const { node, isOut, list } of groups.values()) {
+    list.sort((a, b) => {
+      const p = isOut ? a.t : a.s; const q = isOut ? b.t : b.s;
+      return (p.y + p.h / 2) - (q.y + q.h / 2);
+    });
+    list.forEach((e, i) => {
+      const f = list.length === 1 ? 0.5 : (i + 1) / (list.length + 1);
+      const y = node.y + 12 + (node.h - 24) * f;
+      if (isOut) e.sPort = y; else e.tPort = y;
+    });
+  }
+  const back = edges.filter((e) => !e.forward && !e.sameCol).sort((a, b) => Math.abs(b.s.x - b.t.x) - Math.abs(a.s.x - a.t.x));
+  back.forEach((e, i) => { e.lane = i; });
+
+  for (const e of edges) {
+    if (e.sameCol) { e.points = verticalRoute(e.s, e.t); continue; }
+    if (e.wrapped) { e.points = wrapRoute(e.s, e.t); continue; }
+    e.points = lateralRoute({ ...e.s, port: e.sPort }, { ...e.t, port: e.tPort }, e.forward, e.lane ?? 0);
+  }
+
+  if (problems.length) return { ok: false, problems };
+
+  const primitives = [];
+  const labels = [];
+  for (const s of stages) {
+    primitives.push(...scene.rect(s.id, 'stage', [s.x, s.y, s.w, s.h], { cls: 'stage', strength: 0.6 }));
+    primitives.push(...scene.text(s.id, 'stage-label', { x: s.x + 14, y: s.y + 15, lines: [s.label], size: 12, weight: 600, cls: 'stage-label' }));
+  }
+  for (const e of edges) {
+    primitives.push(...scene.polyline(e.id, 'edge', e.points, { cls: `edge${e.forward || e.sameCol ? '' : ' edge-back'}` }));
+    primitives.push(...scene.polygon(`${e.id}-arrow`, 'arrow', arrowhead(e.points), { cls: 'arrow' }));
+    if (e.label) {
+      const i = Math.max(0, Math.floor(e.points.length / 2) - 1);
+      const [ax, ay] = e.points[i]; const [bx, by] = e.points[i + 1];
+      const lx = (ax + bx) / 2, ly = (ay + by) / 2 - 11;
+      const w = measure(e.label, 11.5) + 10;
+      labels.push(...scene.plainRect(e.id, 'edge-label-bg', [lx - w / 2, ly - 9, w, 18], { cls: 'edge-label-bg' }));
+      labels.push(...scene.text(e.id, 'edge-label', { x: lx, y: ly, lines: [e.label], size: 11.5, anchor: 'middle', cls: 'edge-label' }));
+    }
+  }
+  for (const n of nodes) {
+    const cls = `node node-${n.kind}`;
+    if (n.shape === 'diamond') {
+      const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
+      primitives.push(...scene.polygon(n.id, 'node', [[cx, n.y], [n.x + n.w, cy], [cx, n.y + n.h], [n.x, cy]], { cls }));
+    } else {
+      primitives.push(...scene.rect(n.id, 'node', [n.x, n.y, n.w, n.h], { cls, dashed: n.kind === 'reference', hachure: n.kind === 'script' }));
+    }
+    const blockH = n.lines.length * LINE_H + n.noteLines.length * NOTE_H;
+    let ty = n.y + n.h / 2 - blockH / 2 + LINE_H / 2;
+    primitives.push(...scene.text(n.id, 'node-label', { x: n.x + n.w / 2, y: ty, lines: n.lines, size: LABEL_PX, weight: 600, anchor: 'middle', lineHeight: LINE_H, cls: 'node-label' }));
+    ty += n.lines.length * LINE_H;
+    if (n.noteLines.length) {
+      primitives.push(...scene.text(n.id, 'node-note', { x: n.x + n.w / 2, y: ty, lines: n.noteLines, size: NOTE_PX, anchor: 'middle', lineHeight: NOTE_H, cls: 'node-note' }));
+    }
+  }
+  primitives.push(...labels);
+
+  return {
+    ok: true,
+    scene: {
+      meta: { ...ir.meta, type: 'skill', viewBox },
+      semantics: {
+        // 時間と順序が主軸の型なので、注目したときに前後の矢印を流す
+        motion: 'flow',
+        nodes: nodes.map((n) => ({ id: n.id, label: n.label, kind: n.kind, bbox: [n.x, n.y, n.w, n.h] })),
+        edges: edges.map((e) => ({ id: e.id, from: e.from, to: e.to, label: e.label || null })),
+        groups: stages.map((s) => ({ id: s.id, label: s.label, wraps: nodes.filter((n) => n.stage === s.label).map((n) => n.id) })),
+        views: ir.meta.views || [],
+      },
+      primitives,
+    },
+  };
+}

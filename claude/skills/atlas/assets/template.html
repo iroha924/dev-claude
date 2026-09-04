@@ -36,6 +36,7 @@ h1{margin:0;font-size:1.15rem;font-weight:700;letter-spacing:.01em}
 
 /* 図形はすべて Node 側で確定済み。ここは色とテーマだけを与える */
 .is-fill{stroke:none}
+.is-hatch{fill:none;stroke:var(--ink-faint);stroke-width:.8;opacity:.5}
 .is-stroke{fill:none;stroke:var(--line);stroke-linecap:round;stroke-linejoin:round}
 .node.is-fill{fill:var(--node-fill)}
 .node.is-stroke{stroke:var(--line);stroke-width:1.5}
@@ -43,6 +44,19 @@ h1{margin:0;font-size:1.15rem;font-weight:700;letter-spacing:.01em}
 .node-database.is-stroke{stroke:var(--database)} .node-cloud.is-stroke{stroke:var(--cloud)}
 .node-security.is-stroke{stroke:var(--security)} .node-queue.is-stroke{stroke:var(--queue)}
 .node-external.is-stroke{stroke:var(--external)}
+/* skill 型 */
+.node-start.is-stroke,.node-end.is-stroke{stroke:var(--backend)}
+.node-step.is-stroke{stroke:var(--line)}
+.node-decision.is-stroke{stroke:var(--cloud)}
+.node-reference.is-stroke{stroke:var(--frontend)}
+.node-script.is-stroke{stroke:var(--queue)}
+.node-script.is-hatch{stroke:var(--queue);opacity:.35}
+.node-agent.is-stroke{stroke:var(--database)}
+.node-gate.is-stroke{stroke:var(--security)}
+.node-note{fill:var(--ink-soft)}
+.stage.is-fill{fill:var(--group-fill)} .stage.is-stroke{stroke:var(--ink-faint);stroke-width:1}
+.stage-label{fill:var(--ink-faint);letter-spacing:.06em}
+.edge-back.is-stroke{stroke-dasharray:6 5}
 .group.is-fill{fill:var(--group-fill)} .group.is-stroke{stroke:var(--ink-faint);stroke-width:1.1}
 .group-security.is-stroke{stroke:var(--security)}
 .group-label{fill:var(--ink-faint);letter-spacing:.06em}
@@ -77,6 +91,10 @@ text{dominant-baseline:middle;pointer-events:none}
 /* 描かれていく演出。**静的な状態が最終形**で、そこから逆向きに動かす。
    アニメーションが走らない環境（フレームを作れない headless など）でも図は完成形で出る。 */
 @keyframes atlas-draw{from{stroke-dashoffset:var(--len)}}
+/* 時間と順序が主軸の型だけ、注目した関係の線を流す。
+   architecture は空間と依存が主軸で時間軸を持たないので動かさない。 */
+@keyframes atlas-flow{to{stroke-dashoffset:-28}}
+#atlas-svg.flow .lit path.edge.is-stroke{stroke-dasharray:9 5;animation:atlas-flow .7s linear infinite}
 @keyframes atlas-fade{from{opacity:0}}
 .revealing path.is-stroke{stroke-dasharray:var(--len);stroke-dashoffset:0;
   animation:atlas-draw var(--dur) ease-out var(--delay) both}
@@ -247,6 +265,7 @@ document.getElementById('btn-replay').addEventListener('click', replay);
 document.getElementById('btn-in').addEventListener('click', () => { const r = stage.getBoundingClientRect(); zoomAt(1.25, r.width / 2, r.height / 2); });
 document.getElementById('btn-out').addEventListener('click', () => { const r = stage.getBoundingClientRect(); zoomAt(0.8, r.width / 2, r.height / 2); });
 
+if (SEM.motion === 'flow') svg.classList.add('flow');
 paint();
 fit();
 // flex のレイアウトが確定する前に測ると stage の高さが 0 になる。

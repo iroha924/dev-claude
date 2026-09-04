@@ -1,0 +1,10 @@
+{
+  "type": "skill",
+  "meta": { "title": "段の飛び地" },
+  "nodes": [
+    { "id": "a", "kind": "start", "label": "A", "col": 0, "stage": "前" },
+    { "id": "b", "kind": "step", "label": "B", "col": 1, "stage": "後" },
+    { "id": "c", "kind": "end", "label": "C", "col": 2, "stage": "前" }
+  ],
+  "edges": [{ "from": "a", "to": "b" }, { "from": "b", "to": "c" }]
+}
