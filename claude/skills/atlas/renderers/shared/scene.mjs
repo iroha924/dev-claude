@@ -1,0 +1,130 @@
+// 解決済みシーン。**幾何を持つのはここだけ。**
+//
+// 型別コンパイラがこのモジュールの生成関数を使ってシーンを組み立て、出力側（HTML / SVG /
+// .excalidraw）はそれを順に置くだけにする。出力側が再計測・再配置・再配線をすると、
+// 形式ごとに図が別物になる。
+//
+// 色は焼き込まない。rough.js には形を出させるためのダミー色を渡し、実際の色は CSS クラスで
+// 与える。焼き込むとテーマ切り替えが死ぬ。
+import rough from './rough.mjs';
+import { resolve as resolveIcon } from './icons.mjs';
+
+const generator = rough.generator();
+
+// rough.js の seed は 1..2^31。0 を渡すと毎回違う形になる（実測で確認）。
+// 要素 ID と用途の組から導出して、要素が増減しても既存の揺れが変わらないようにする。
+function fnv1a(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h;
+}
+export const seedFor = (stableId, role) => 1 + (fnv1a(`${stableId}/${role}`) % 0x7ffffffe);
+
+// 手書きの強さ。図全体の揺れはここだけで決まる。
+// skill-flow は 0.55 だったが、あちらは 152〜252px の小さい箱。architecture の 190x80 では
+// 揺れが相対的に埋もれて直線に見えたので上げた（実測: 0.55 では手書きに見えない）。
+const HAND = 1.1;
+
+function roughPaths(drawable, { id, role, cls }) {
+  // toPaths() は塗り → 線の順に返る。順序が描画順そのものなので保つ。
+  return generator.toPaths(drawable).map((p, i) => ({
+    kind: 'path',
+    owner: id,
+    role,
+    // 塗りと線は別のクラスにする。cls へ接尾辞を足すと複数クラスの最後だけが繋がって壊れる。
+    cls: `${cls} ${p.stroke === 'none' ? 'is-fill' : 'is-stroke'}`,
+    d: p.d,
+    strokeWidth: p.strokeWidth || 0,
+    order: i,
+  }));
+}
+
+const DUMMY = { stroke: '#000', fill: '#000' };
+
+export function rect(id, role, [x, y, w, h], { cls = role, filled = true, hachure = false, dashed = false, strength = 1 } = {}) {
+  return roughPaths(generator.rectangle(x, y, w, h, {
+    ...DUMMY,
+    fill: filled ? DUMMY.fill : undefined,
+    fillStyle: hachure ? 'hachure' : 'solid',
+    hachureGap: 8,
+    strokeLineDash: dashed ? [8, 6] : undefined,
+    roughness: HAND * strength,
+    bowing: HAND * 0.9 * strength,
+    seed: seedFor(id, role),
+  }), { id, role, cls });
+}
+
+export function polygon(id, role, points, { cls = role, filled = true, strength = 1 } = {}) {
+  return roughPaths(generator.polygon(points, {
+    ...DUMMY,
+    fill: filled ? DUMMY.fill : undefined,
+    fillStyle: 'solid',
+    roughness: HAND * strength,
+    bowing: HAND * 0.9 * strength,
+    seed: seedFor(id, role),
+  }), { id, role, cls });
+}
+
+// エッジは第 1 段では polyline に限る。曲線を許すと、検証のための平坦化規則まで
+// シーンの契約に入ってしまう。
+export function polyline(id, role, points, { cls = role, strength = 1 } = {}) {
+  return roughPaths(generator.linearPath(points, {
+    ...DUMMY,
+    fill: undefined,
+    roughness: HAND * strength,
+    bowing: HAND * 0.8 * strength,
+    seed: seedFor(id, role),
+  }), { id, role, cls });
+}
+
+// ラベルの下敷き。手書きにすると線と競合して読みにくくなるので、これだけは静かな矩形にする。
+export function plainRect(id, role, [x, y, w, h], { cls = role, rx = 3 } = {}) {
+  return [{ kind: 'rect', owner: id, role, cls, x, y, w, h, rx }];
+}
+
+export function text(id, role, { x, y, lines, size, weight = 400, anchor = 'start', lineHeight, cls = role }) {
+  return [{
+    kind: 'text', owner: id, role, cls, x, y, size, weight, anchor,
+    lineHeight: lineHeight ?? Math.round(size * 1.35),
+    lines: Array.isArray(lines) ? lines : [lines],
+  }];
+}
+
+// アイコンの内部 ID は「アイコン ID + 置く要素の ID」で分ける。
+// 出現順で振ると、先頭に 1 個足しただけで後続すべての ID が変わり golden が全面差分になる。
+export function icon(id, iconId, { x, y, size }) {
+  const resolved = resolveIcon(iconId);
+  const instance = `${iconId.replace(/[^a-zA-Z0-9]+/g, '_')}__${id.replace(/[^a-zA-Z0-9]+/g, '_')}`;
+  const body = resolved.body.replace(/\bid="([^"]+)"/g, (_m, v) => `id="${instance}-${v}"`)
+    .replace(/url\(#([^)]*)\)/g, (_m, v) => `url(#${instance}-${v})`)
+    .replace(/\bhref="#([^"]*)"/g, (_m, v) => `href="#${instance}-${v}"`);
+  return [{
+    kind: 'icon', owner: id, role: 'icon', cls: 'icon',
+    x, y, size, iconId, viewBox: resolved.viewBox, body, opaque: resolved.opaque,
+  }];
+}
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+export function toSvg(scene) {
+  const [w, h] = scene.meta.viewBox;
+  const out = [`<svg id="atlas-svg" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(scene.meta.title)}">`];
+  for (const p of scene.primitives) {
+    const own = ` data-owner="${esc(p.owner)}" data-role="${esc(p.role)}"`;
+    if (p.kind === 'path') {
+      out.push(`<path class="${esc(p.cls)}"${own} d="${p.d}"${p.strokeWidth ? ` stroke-width="${p.strokeWidth}"` : ''}/>`);
+    } else if (p.kind === 'text') {
+      const parts = p.lines.map((line, i) => `<tspan x="${p.x}" dy="${i === 0 ? 0 : p.lineHeight}">${esc(line)}</tspan>`).join('');
+      out.push(`<text class="${esc(p.cls)}"${own} x="${p.x}" y="${p.y}" font-size="${p.size}" font-weight="${p.weight}" text-anchor="${p.anchor}">${parts}</text>`);
+    } else if (p.kind === 'rect') {
+      out.push(`<rect class="${esc(p.cls)}"${own} x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="${p.rx}"/>`);
+    } else if (p.kind === 'icon') {
+      out.push(`<svg class="${esc(p.cls)}"${own} x="${p.x}" y="${p.y}" width="${p.size}" height="${p.size}" viewBox="${p.viewBox}" overflow="visible">${p.body}</svg>`);
+    }
+  }
+  out.push('</svg>');
+  return out.join('\n');
+}

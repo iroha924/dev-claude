@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root{
+  color-scheme: light dark;
+  --paper:      light-dark(#f6f1e6, #1b1814);
+  --ink:        light-dark(#241f18, #f2ecdd);
+  --ink-soft:   light-dark(#5f5849, #b8ae9a);
+  --ink-faint:  light-dark(#8c8474, #7d7462);
+  --line:       light-dark(#3b342a, #cdc4b2);
+  --node-fill:  light-dark(#ffffff, #262019);
+  --group-fill: light-dark(rgba(160,150,130,.10), rgba(200,190,165,.06));
+  --pad-fill:   light-dark(rgba(120,108,88,.20), rgba(220,210,190,.16));
+  --frontend:   light-dark(#2f6f7d, #7fc7d6);
+  --backend:    light-dark(#3f6b45, #8fc79a);
+  --database:   light-dark(#5b4a8a, #b6a5e6);
+  --cloud:      light-dark(#8a6320, #e0b463);
+  --security:   light-dark(#8c3a45, #e08e99);
+  --queue:      light-dark(#8a5326, #e0a271);
+  --external:   light-dark(#6b6355, #a89e8b);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+  height:100vh;display:flex;flex-direction:column;overflow:hidden}
+header{padding:.85rem 1.2rem .5rem;flex:none}
+h1{margin:0;font-size:1.15rem;font-weight:700;letter-spacing:.01em}
+.sub{color:var(--ink-soft);font-size:.86rem;margin-top:.15rem}
+#stage{flex:1;min-height:0;position:relative;overflow:hidden;cursor:grab}
+#stage.dragging{cursor:grabbing}
+#atlas-svg{width:100%;height:100%;display:block}
+
+/* 図形はすべて Node 側で確定済み。ここは色とテーマだけを与える */
+.is-fill{stroke:none}
+.is-stroke{fill:none;stroke:var(--line);stroke-linecap:round;stroke-linejoin:round}
+.node.is-fill{fill:var(--node-fill)}
+.node.is-stroke{stroke:var(--line);stroke-width:1.5}
+.node-frontend.is-stroke{stroke:var(--frontend)} .node-backend.is-stroke{stroke:var(--backend)}
+.node-database.is-stroke{stroke:var(--database)} .node-cloud.is-stroke{stroke:var(--cloud)}
+.node-security.is-stroke{stroke:var(--security)} .node-queue.is-stroke{stroke:var(--queue)}
+.node-external.is-stroke{stroke:var(--external)}
+.group.is-fill{fill:var(--group-fill)} .group.is-stroke{stroke:var(--ink-faint);stroke-width:1.1}
+.group-security.is-stroke{stroke:var(--security)}
+.group-label{fill:var(--ink-faint);letter-spacing:.06em}
+.icon-pad.is-fill{fill:var(--pad-fill)} .icon-pad.is-stroke{stroke:none}
+.edge.is-stroke{stroke:var(--ink-soft);stroke-width:1.5}
+.edge-emphasis.is-stroke{stroke:var(--ink);stroke-width:2}
+.edge-dashed.is-stroke{stroke-dasharray:7 6}
+.arrow.is-fill{fill:var(--ink-soft)} .arrow.is-stroke{stroke:var(--ink-soft);stroke-width:1}
+.edge-label{fill:var(--ink-soft)}
+.edge-label-bg{fill:var(--paper);stroke:none}
+.node-label{fill:var(--ink)} .node-sublabel{fill:var(--ink-soft)}
+text{dominant-baseline:middle;pointer-events:none}
+
+/* 注目状態。architecture では動かさず、関わる線と箱だけを残して他を沈める */
+#atlas-svg.has-focus [data-owner]{opacity:.16;transition:opacity .18s}
+#atlas-svg.has-focus [data-owner].lit{opacity:1}
+
+#panel{position:absolute;right:.9rem;bottom:.9rem;display:flex;gap:.4rem;flex-wrap:wrap;
+  background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(6px);
+  border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:.6rem;padding:.35rem}
+#panel button{font:inherit;font-size:.8rem;color:var(--ink);background:none;cursor:pointer;
+  border:1px solid transparent;border-radius:.4rem;padding:.3rem .6rem}
+#panel button:hover{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+#panel button[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 14%,transparent);
+  border-color:color-mix(in srgb,var(--ink) 22%,transparent)}
+#views{position:absolute;left:.9rem;bottom:.9rem;display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
+#views button{font:inherit;font-size:.8rem;color:var(--ink-soft);background:color-mix(in srgb,var(--paper) 85%,transparent);
+  border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:999px;padding:.3rem .75rem;cursor:pointer}
+#views button[aria-pressed="true"]{color:var(--ink);border-color:color-mix(in srgb,var(--ink) 42%,transparent)}
+#note{position:absolute;left:.9rem;bottom:3rem;max-width:26rem;font-size:.82rem;color:var(--ink-soft)}
+#note:empty{display:none}
+/* 描かれていく演出。**静的な状態が最終形**で、そこから逆向きに動かす。
+   アニメーションが走らない環境（フレームを作れない headless など）でも図は完成形で出る。 */
+@keyframes atlas-draw{from{stroke-dashoffset:var(--len)}}
+@keyframes atlas-fade{from{opacity:0}}
+.revealing path.is-stroke{stroke-dasharray:var(--len);stroke-dashoffset:0;
+  animation:atlas-draw var(--dur) ease-out var(--delay) both}
+.revealing path.is-fill,.revealing text,.revealing .icon{animation:atlas-fade .4s ease-out var(--fade) both}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>__TITLE__</h1>
+  <div class="sub">__SUBTITLE__</div>
+</header>
+<div id="stage">
+__SVG__
+  <div id="note"></div>
+  <div id="views"></div>
+  <div id="panel">
+    <button id="btn-replay" type="button">再生</button>
+    <button id="btn-fit" type="button">全体</button>
+    <button id="btn-theme" type="button"></button>
+    <button id="btn-in" type="button" aria-label="拡大">＋</button>
+    <button id="btn-out" type="button" aria-label="縮小">−</button>
+  </div>
+</div>
+<script id="atlas-semantics" type="application/json">__SEMANTICS__</script>
+<script>
+const SEM = JSON.parse(document.getElementById('atlas-semantics').textContent);
+const svg = document.getElementById('atlas-svg');
+const stage = document.getElementById('stage');
+const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ---- 所有者ごとの索引。幾何は触らない ---- */
+const byOwner = new Map();
+for (const el of svg.querySelectorAll('[data-owner]')) {
+  const k = el.dataset.owner;
+  if (!byOwner.has(k)) byOwner.set(k, []);
+  byOwner.get(k).push(el);
+}
+const edgesOf = new Map();
+for (const e of SEM.edges) {
+  for (const n of [e.from, e.to]) {
+    if (!edgesOf.has(n)) edgesOf.set(n, []);
+    edgesOf.get(n).push(e);
+  }
+}
+
+/* ---- pan / zoom。viewBox は変えず transform だけ ---- */
+const root = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+while (svg.firstChild) root.appendChild(svg.firstChild);
+svg.appendChild(root);
+let view = { x: 0, y: 0, k: 1 };
+const apply = () => root.setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.k})`);
+// viewBox を要素のピクセル寸法に合わせる。モデル座標のままにすると、ブラウザ自身の
+// viewBox フィットと transform が二重に掛かる（実測: 1.195 x 1.123 になり図がはみ出した）。
+function syncViewBox() {
+  const r = stage.getBoundingClientRect();
+  svg.setAttribute('viewBox', `0 0 ${Math.max(1, r.width)} ${Math.max(1, r.height)}`);
+  return r;
+}
+function fit() {
+  const r = syncViewBox();
+  const [mw, mh] = SEM.viewBox;
+  const k = Math.min(r.width / mw, r.height / mh) * 0.94;
+  view = { k, x: (r.width - mw * k) / 2, y: (r.height - mh * k) / 2 };
+  apply();
+}
+function zoomAt(f, cx, cy) {
+  const k = Math.min(6, Math.max(0.15, view.k * f));
+  view.x = cx - (cx - view.x) * (k / view.k);
+  view.y = cy - (cy - view.y) * (k / view.k);
+  view.k = k; apply();
+}
+stage.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const r = stage.getBoundingClientRect();
+  zoomAt(Math.exp(-e.deltaY * 0.0016), e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+let drag = null;
+stage.addEventListener('pointerdown', (e) => {
+  drag = { x: e.clientX - view.x, y: e.clientY - view.y };
+  stage.classList.add('dragging'); stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  view.x = e.clientX - drag.x; view.y = e.clientY - drag.y; apply();
+});
+for (const ev of ['pointerup', 'pointercancel']) {
+  stage.addEventListener(ev, () => { drag = null; stage.classList.remove('dragging'); });
+}
+
+
+/* ---- 注目。architecture は動かさない。関わるものを残して他を沈める ---- */
+function light(ids) {
+  for (const el of svg.querySelectorAll('.lit')) el.classList.remove('lit');
+  if (!ids || !ids.size) { svg.classList.remove('has-focus'); return; }
+  svg.classList.add('has-focus');
+  for (const id of ids) for (const el of byOwner.get(id) || []) el.classList.add('lit');
+}
+function neighbourhood(nodeId) {
+  const ids = new Set([nodeId]);
+  for (const e of edgesOf.get(nodeId) || []) {
+    ids.add(e.id); ids.add(`${e.id}-arrow`); ids.add(e.from); ids.add(e.to);
+  }
+  for (const g of SEM.groups) if (g.wraps.includes(nodeId)) ids.add(g.id);
+  return ids;
+}
+let pinned = null;
+for (const n of SEM.nodes) {
+  for (const el of byOwner.get(n.id) || []) {
+    el.style.pointerEvents = 'all';
+    el.addEventListener('pointerenter', () => { if (!pinned) light(neighbourhood(n.id)); });
+    el.addEventListener('pointerleave', () => { if (!pinned) light(null); });
+  }
+}
+stage.addEventListener('click', (e) => {
+  const owner = e.target.closest?.('[data-owner]')?.dataset.owner;
+  const node = SEM.nodes.find((n) => n.id === owner);
+  if (!node) { pinned = null; light(null); return; }
+  pinned = pinned === node.id ? null : node.id;
+  light(pinned ? neighbourhood(pinned) : null);
+});
+
+/* ---- 読み筋 ---- */
+const viewsBar = document.getElementById('views');
+const note = document.getElementById('note');
+let activeView = null;
+for (const v of SEM.views || []) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = v.label; b.setAttribute('aria-pressed', 'false');
+  b.addEventListener('click', () => {
+    activeView = activeView === v.id ? null : v.id;
+    for (const other of viewsBar.children) other.setAttribute('aria-pressed', String(other === b && activeView === v.id));
+    if (!activeView) { pinned = null; light(null); note.textContent = ''; return; }
+    const ids = new Set(v.focus);
+    for (const e of SEM.edges) if (ids.has(e.from) && ids.has(e.to)) { ids.add(e.id); ids.add(`${e.id}-arrow`); }
+    pinned = null; light(ids); note.textContent = v.note || '';
+  });
+  viewsBar.appendChild(b);
+}
+
+/* ---- 描かれていく。生成済みパスの dash を動かすだけ ---- */
+function replay() {
+  if (reduce) return;
+  svg.classList.remove('revealing');
+  const strokes = [...svg.querySelectorAll('path.is-stroke')];
+  strokes.forEach((p, i) => {
+    const len = p.getTotalLength();
+    p.style.setProperty('--len', len);
+    p.style.setProperty('--dur', `${Math.min(700, 180 + len * 0.6)}ms`);
+    p.style.setProperty('--delay', `${i * 9}ms`);
+  });
+  const fadeAt = strokes.length * 9 + 260;
+  for (const el of svg.querySelectorAll('path.is-fill, text, .icon')) el.style.setProperty('--fade', `${fadeAt}ms`);
+  // クラスを付け直して再生する。void で reflow を挟まないと 2 回目が走らない
+  void svg.getBoundingClientRect();
+  svg.classList.add('revealing');
+}
+
+const themeBtn = document.getElementById('btn-theme');
+const paint = () => { themeBtn.textContent = document.documentElement.style.colorScheme === 'dark' ? 'ライト' : 'ダーク'; };
+themeBtn.addEventListener('click', () => {
+  const dark = document.documentElement.style.colorScheme === 'dark';
+  document.documentElement.style.colorScheme = dark ? 'light' : 'dark';
+  paint();
+});
+document.getElementById('btn-fit').addEventListener('click', fit);
+document.getElementById('btn-replay').addEventListener('click', replay);
+document.getElementById('btn-in').addEventListener('click', () => { const r = stage.getBoundingClientRect(); zoomAt(1.25, r.width / 2, r.height / 2); });
+document.getElementById('btn-out').addEventListener('click', () => { const r = stage.getBoundingClientRect(); zoomAt(0.8, r.width / 2, r.height / 2); });
+
+paint();
+fit();
+// flex のレイアウトが確定する前に測ると stage の高さが 0 になる。
+// requestAnimationFrame はフレームを作れない環境で発火しないので、寸法そのものを見る。
+new ResizeObserver(() => fit()).observe(stage);
+addEventListener('load', () => { fit(); replay(); });
+</script>
+</body>
+</html>
