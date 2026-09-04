@@ -191,14 +191,14 @@ dev                 起動。同名 session が生きていれば attach する
 dev <name>          同じディレクトリで別の session を立てる（並列作業用）
 dev list            session 一覧
 dev resume [name]   再開。name を省くと一覧から番号で選ぶ
-dev delete [name]   完全に削除する。Codex 常駐プロセスも落とす
-dev delete --all    EXITED の session をまとめて削除する
+dev rm [name]       完全に削除する。Codex 常駐プロセスも落とす
+dev rm --all        EXITED の session をまとめて削除する
 ```
 
 **session 名は作業ディレクトリ名に固定してある。**zellij の自動生成名（`triangular-cactus` 等）だと、
 あとから「このプロジェクトの session はどれか」を特定できず、終了も掃除もできない。
 
-`delete` は**そのプロジェクトの session が他に生きていなければ** Codex の broker も落とす
+`rm` は**そのプロジェクトの session が他に生きていなければ** Codex の broker も落とす
 （broker は `--cwd` を持つので絞れる。`app-server` はその子なので一緒に落ちる）。
 並列で別 session を使っている間は落とさない。
 
@@ -214,7 +214,7 @@ git worktree は別ディレクトリなので、session 名もログも自然�
 
 ```bash
 dev review          # session は <dir>-review
-dev delete review
+dev rm review
 ```
 
 会話ログと thread state は session ごとに `~/.claude/codex-talk/<session>.log` へ分ける。

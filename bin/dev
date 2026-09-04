@@ -3,15 +3,15 @@
 
 レイアウトの実体は zellij/dev.kdl（install.py が ~/.config/zellij/layouts へ張る）。
 
-  dev                    起動。同名 session が生きていれば attach する
+  dev                起動。同名 session が生きていれば attach する
   dev <name>         同じディレクトリで別の session を立てる（並列作業用）
-  dev     list           session 一覧
-  dev     resume [name]  session を選んで再開する。name を省くと一覧から選ぶ
-  dev     delete [name]  session を完全に削除する。Codex 常駐プロセスも落とす
-  dev     delete --all   EXITED の session をまとめて削除する
+  dev list           session 一覧
+  dev resume [name]  session を選んで再開する。name を省くと一覧から選ぶ
+  dev rm [name]      session を完全に削除する。Codex 常駐プロセスも落とす
+  dev rm --all       EXITED の session をまとめて削除する
 
 session を抜けるだけ（zellij の detach）なら session は残る。普段の開発はそれでよく、
-`delete` は本当に捨てるときだけ使う。
+`rm` は本当に捨てるときだけ使う。
 
 session 名は作業ディレクトリ名に固定してある。zellij の自動生成名だと、あとから
 「このプロジェクトの session はどれか」を特定できず、終了も掃除もできない。
@@ -33,7 +33,7 @@ from pathlib import Path
 REPO = Path.cwd()
 BROKER = "app-server-broker.mjs"
 LOG_DIR = Path.home() / ".claude/codex-talk"
-SUBCOMMANDS = {"list", "resume", "delete"}
+SUBCOMMANDS = {"list", "resume", "rm"}
 
 
 def sanitize(name: str) -> str:
@@ -127,7 +127,7 @@ def cmd_resume(name: str | None) -> int:
     return 0  # execvp が成功すればここへは来ない
 
 
-def cmd_delete(name: str | None, all_exited: bool) -> int:
+def cmd_rm(name: str | None, all_exited: bool) -> int:
     rows = sessions()
     if all_exited:
         stale = [n for n, alive, _ in rows if not alive]
@@ -174,7 +174,7 @@ def cmd_start(suffix: str | None, rest: list[str]) -> int:
     session = session_name(suffix)
     rows = {n: alive for n, alive, _ in sessions()}
     if rows.get(session):
-        print(f"session {session} は生きている。attach する（削除は dev delete）")
+        print(f"session {session} は生きている。attach する（削除は dev rm）")
         os.execvp("zellij", ["zellij", "attach", session])
     if session in rows:
         # EXITED のまま残っていると同名で起動できない。resurrect ではなく作り直す。
@@ -220,10 +220,10 @@ def main() -> int:
             return cmd_list()
         if sub == "resume":
             return cmd_resume(session_name(rest[0]) if rest else None)
-        if sub == "delete":
+        if sub == "rm":
             if rest and rest[0] == "--all":
-                return cmd_delete(None, all_exited=True)
-            return cmd_delete(session_name(rest[0]) if rest else None, all_exited=False)
+                return cmd_rm(None, all_exited=True)
+            return cmd_rm(session_name(rest[0]) if rest else None, all_exited=False)
 
     suffix = args[0] if args and not args[0].startswith("-") else None
     return cmd_start(suffix, args[1:] if suffix else args)
