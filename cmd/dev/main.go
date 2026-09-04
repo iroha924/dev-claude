@@ -25,13 +25,13 @@ import (
 	"time"
 )
 
-const usage = `dev                       新しい session を立てる
-dev list [--all]          session 一覧
-dev rename [old] <new>    表示名を変える
-dev resume [name]         再開
+const usage = `dev                         start a new session
+dev list [--all]            list sessions
+dev rename [old] <new>      change the display name
+dev resume [name]           reattach
 dev rm [name] [--keep-log] [--force]
-dev log [name]            会話ログを読む
-dev prune [--all] [--logs]  動いていない session を片付ける`
+dev log [name]              read the conversation log
+dev prune [--all] [--logs]  clean up dead sessions`
 
 var (
 	cwd string
@@ -45,13 +45,13 @@ func fail(format string, a ...any) int {
 
 func notFound(name string) string {
 	if name != "" {
-		return fmt.Sprintf("session %q が見つからない。\n"+
-			"  dev list        この workspace の一覧\n"+
-			"  dev list --all  他の workspace も含めた一覧", name)
+		return fmt.Sprintf("no session named %q\n"+
+			"  dev list        sessions in this workspace\n"+
+			"  dev list --all  every workspace", name)
 	}
-	return "この workspace に session が無い。\n" +
-		"  dev             作る\n" +
-		"  dev list --all  他の workspace も見る"
+	return "no sessions in this workspace\n" +
+		"  dev             create one\n" +
+		"  dev list --all  look at other workspaces"
 }
 
 // pick は名前があれば引き、無ければ選ばせる。直近を黙って掴むと、
@@ -70,9 +70,9 @@ func cmdList(all bool) int {
 	}
 	if len(rows) == 0 {
 		if all {
-			fmt.Println("session が無い。dev で作る")
+			fmt.Println("no sessions. run dev to create one")
 		} else {
-			fmt.Println("この workspace に session が無い。\n  dev             ここに作る\n  dev list --all  他の workspace も見る")
+			fmt.Println("no sessions in this workspace\n  dev             create one here\n  dev list --all  look at other workspaces")
 		}
 		return 0
 	}
@@ -85,12 +85,12 @@ func cmdList(all bool) int {
 
 func cmdResume(name string) int {
 	rows := loadAll()
-	t := pick(rows, name, "再開する session")
+	t := pick(rows, name, "Resume which session?")
 	if t == nil {
 		return fail("%s", notFound(name))
 	}
 	if !t.Alive {
-		return fail("session %s は動いていない。\n  dev list   状態を見る\n  dev prune  片付ける", t.ZellijName)
+		return fail("%s is not running\n  dev list   show state\n  dev prune  clean up", t.ZellijName)
 	}
 	t.touch()
 	return execZellij("attach", t.ZellijName)
@@ -98,41 +98,41 @@ func cmdResume(name string) int {
 
 func cmdRename(old, name string) int {
 	rows := loadAll()
-	t := pick(rows, old, "改名する session")
+	t := pick(rows, old, "Rename which session?")
 	if t == nil {
 		return fail("%s", notFound(old))
 	}
 	if !t.Alive {
-		return fail("動いている session しか rename できない。先に開く:\n  dev resume %s", t.ZellijName)
+		return fail("only a running session can be renamed. open it first:\n  dev resume %s", t.ZellijName)
 	}
 	// 表示名だけ変える。ログは動かさない。running な pane の CODEX_TALK_LOG は
 	// 旧パスのままなので、ファイルを動かすと次の書き込みが旧パスを再生成する。
 	newName := fmt.Sprintf("%s-%s-%s", sanitize(filepath.Base(t.WorkspaceRoot)), sanitize(name), t.ID)
 	if out, err := zellij("--session", t.ZellijName, "action", "rename-session", newName); err != nil {
-		return fail("rename に失敗した: %s", strings.TrimSpace(out))
+		return fail("rename failed: %s", strings.TrimSpace(out))
 	}
 	t.ZellijName = newName
 	_ = t.save()
-	fmt.Println("  rename : " + newName)
+	fmt.Println("renamed to " + newName)
 	return 0
 }
 
 func cmdRm(name string, keepLog, force bool) int {
 	rows := loadAll()
-	t := pick(rows, name, "削除する session")
+	t := pick(rows, name, "Delete which session?")
 	if t == nil {
 		return fail("%s", notFound(name))
 	}
 	if t.Alive && !force {
 		// 作業中の session を1打鍵で消せると危ないので、明示を要求する。
-		return fail("session %s は動いている。消すなら:\n  dev rm %s --force\n"+
-			"抜けるだけなら Alt e（detach）。session は残る。", t.ZellijName, t.ZellijName)
+		return fail("%s is running. to delete it:\n  dev rm %s --force\n"+
+			"to just leave it, detach with Alt e", t.ZellijName, t.ZellijName)
 	}
 	_, _ = zellij("kill-session", t.ZellijName)
 	_, _ = zellij("delete-session", t.ZellijName)
-	fmt.Println("  削除 : " + t.ZellijName)
+	fmt.Println("deleted " + t.ZellijName)
 	if keepLog {
-		fmt.Println("  保持 : " + filepath.Join(t.Dir, "conversation.log"))
+		fmt.Println("kept " + filepath.Join(t.Dir, "conversation.log"))
 		_ = os.Remove(filepath.Join(t.Dir, "meta.json"))
 		_ = os.Remove(filepath.Join(t.Dir, "thread.json"))
 	} else {
@@ -142,13 +142,13 @@ func cmdRm(name string, keepLog, force bool) int {
 }
 
 func cmdLog(name string) int {
-	t := pick(loadAll(), name, "ログを見る session")
+	t := pick(loadAll(), name, "Show log for which session?")
 	if t == nil {
 		return fail("%s", notFound(name))
 	}
 	body, err := os.ReadFile(filepath.Join(t.Dir, "conversation.log"))
 	if err != nil || len(body) == 0 {
-		fmt.Printf("%s にはまだ会話が無い（Codex を一度も呼んでいない）\n", t.ZellijName)
+		fmt.Printf("%s has no conversation yet\n", t.ZellijName)
 		return 0
 	}
 	// パイプへ流すときはページャを出さない（dev log | grep が壊れる）。
@@ -178,25 +178,25 @@ func cmdPrune(all, dropLogs bool) int {
 		} else {
 			_ = os.Remove(filepath.Join(s.Dir, "meta.json"))
 		}
-		fmt.Println("  片付け : " + s.ZellijName)
+		fmt.Println("pruned " + s.ZellijName)
 		n++
 	}
 	if n == 0 {
-		fmt.Println("片付けるものが無い（動いていない session は無い）")
+		fmt.Println("nothing to prune")
 		return 0
 	}
-	tail := "会話ログは残した（dev prune --logs で消す）"
+	tail := "logs kept (dev prune --logs to drop them)"
 	if dropLogs {
-		tail = "ログも消した"
+		tail = "logs dropped"
 	}
-	fmt.Printf("%d 件を片付けた。%s\n", n, tail)
+	fmt.Printf("pruned %d, %s\n", n, tail)
 	return 0
 }
 
 func cmdStart() int {
 	// zellij の中から叩くと入れ子の session ができて操作が混乱する。
 	if os.Getenv("ZELLIJ") != "" {
-		return fail("すでに zellij の中にいる（session: %s）。入れ子になるので起動しない",
+		return fail("already inside zellij (session: %s). refusing to nest",
 			os.Getenv("ZELLIJ_SESSION_NAME"))
 	}
 	rows := loadAll()
@@ -217,7 +217,7 @@ func cmdStart() int {
 		Dir: filepath.Join(root(), id),
 	}
 	if err := s.save(); err != nil {
-		return fail("registry を書けない: %v", err)
+		return fail("cannot write registry: %v", err)
 	}
 
 	// dev で立てた開発は必ず Claude + Codex の協働にする。
@@ -239,11 +239,11 @@ func cmdStart() int {
 func execZellij(args ...string) int {
 	bin, err := exec.LookPath("zellij")
 	if err != nil {
-		return fail("zellij が見つからない。\n  brew install zellij")
+		return fail("zellij not found\n  brew install zellij")
 	}
 	argv := append([]string{"zellij"}, args...)
 	if err := syscall.Exec(bin, argv, os.Environ()); err != nil {
-		return fail("zellij を起動できない: %v", err)
+		return fail("cannot exec zellij: %v", err)
 	}
 	return 0
 }
@@ -253,7 +253,7 @@ func main() {
 	ws = workspaceRoot(cwd)
 
 	if _, err := exec.LookPath("zellij"); err != nil {
-		os.Exit(fail("zellij が見つからない。\n  brew install zellij"))
+		os.Exit(fail("zellij not found\n  brew install zellij"))
 	}
 
 	args := os.Args[1:]
@@ -298,7 +298,7 @@ func main() {
 		old, name := "", ""
 		switch len(pos) {
 		case 0:
-			name = ask("新しい名前", "review")
+			name = ask("New name", "review")
 			if name == "" {
 				os.Exit(0)
 			}
@@ -311,6 +311,6 @@ func main() {
 	case "rm":
 		os.Exit(cmdRm(at(0), has("--keep-log"), has("--force")))
 	default:
-		os.Exit(fail("知らないサブコマンド: %s\n\n%s", sub, usage))
+		os.Exit(fail("unknown subcommand: %s\n\n%s", sub, usage))
 	}
 }

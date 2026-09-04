@@ -168,9 +168,9 @@ func choose(rows []Session, ws, title string) *Session {
 	l.Styles.Title = styTitle
 	l.SetShowStatusBar(false)
 	l.SetFilteringEnabled(true)
-	l.KeyMap.Quit = key.NewBinding(key.WithKeys("q", "esc"), key.WithHelp("q", "中止"))
+	l.KeyMap.Quit = key.NewBinding(key.WithKeys("q", "esc"), key.WithHelp("q", "cancel"))
 	l.AdditionalShortHelpKeys = func() []key.Binding {
-		return []key.Binding{key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "決定"))}
+		return []key.Binding{key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "select"))}
 	}
 
 	out, err := tea.NewProgram(pickerModel{list: l}, tea.WithAltScreen()).Run()
@@ -226,7 +226,7 @@ func (m pagerModel) View() string {
 		return "..."
 	}
 	head := styTitle.Render(m.title)
-	foot := styHint.Render(fmt.Sprintf(" %3.f%%  ↑↓ スクロール  g/G 先頭/末尾  q 閉じる", m.vp.ScrollPercent()*100))
+	foot := styHint.Render(fmt.Sprintf(" %3.f%%  ↑↓ scroll  g/G top/bottom  q close", m.vp.ScrollPercent()*100))
 	return head + "\n" + m.vp.View() + "\n" + foot
 }
 
@@ -262,7 +262,7 @@ func (m askModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m askModel) View() string {
 	return fmt.Sprintf("%s\n\n%s\n\n%s", styTitle.Render(m.prompt), m.in.View(),
-		styHint.Render("enter 決定  esc 中止"))
+		styHint.Render("enter confirm  esc cancel"))
 }
 
 func ask(prompt, placeholder string) string {
