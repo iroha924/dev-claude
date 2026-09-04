@@ -225,7 +225,7 @@ export function compile(ir) {
       x += colW + COL_GAP;
     }
     maxX = Math.max(maxX, x - COL_GAP);
-    top += STAGE_TITLE + bandH + BAND_GAP;
+    top += STAGE_TITLE + bandH + STAGE_PAD + BAND_GAP;
   }
   const viewBox = [Math.ceil(maxX + MARGIN), Math.ceil(top - BAND_GAP + MARGIN)];
 
@@ -238,7 +238,8 @@ export function compile(ir) {
       stages.push({
         id: `stage-${stages.length}`, label: name, x: sx, y: members[0].bandTop,
         w: Math.max(...members.map((n) => n.x + n.w)) + STAGE_PAD - sx,
-        h: STAGE_TITLE + members[0].bandH,
+        // 下端の余白。取らないと一番背の高い列のノードが枠の下辺に接する
+        h: STAGE_TITLE + members[0].bandH + STAGE_PAD,
       });
     }
   }

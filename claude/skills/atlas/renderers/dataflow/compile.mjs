@@ -130,7 +130,10 @@ export function compile(ir) {
   const stageX = [];
   let x = MARGIN;
   stages.forEach((_, i) => { stageX.push(x); x += stageWidths[i] + STAGE_GAP; });
-  const viewBox = [Math.ceil(x - STAGE_GAP + MARGIN), Math.ceil(MARGIN * 2 + STAGE_TITLE + bodyH)];
+  // 枠の下端に余白を取る。取らないと一番背の高いノードが枠の下辺に接し、
+  // 行の中で上下中央寄せしているぶん枠を突き破って見える
+  const frameH = STAGE_TITLE + bodyH + STAGE_PAD;
+  const viewBox = [Math.ceil(x - STAGE_GAP + MARGIN), Math.ceil(MARGIN * 2 + frameH)];
 
   for (const n of nodes) {
     n.x = stageX[n.stageIdx] + (stageWidths[n.stageIdx] - n.w) / 2;
@@ -181,7 +184,7 @@ export function compile(ir) {
   // ノードも避ける対象に入れる。ラベル同士だけ見ても、箱の縁に重なれば同じく読めない
   const placedLabels = nodes.map((n) => ({ x: n.x, y: n.y, w: n.w, h: n.h }));
   stages.forEach((st, i) => {
-    primitives.push(...scene.roundedRect(`stage-${i}`, 'stage', [stageX[i] - STAGE_PAD, MARGIN, stageWidths[i] + STAGE_PAD * 2, STAGE_TITLE + bodyH], { cls: 'stage', radius: 12, strength: 0.5 }));
+    primitives.push(...scene.roundedRect(`stage-${i}`, 'stage', [stageX[i] - STAGE_PAD, MARGIN, stageWidths[i] + STAGE_PAD * 2, frameH], { cls: 'stage', radius: 12, strength: 0.5 }));
     primitives.push(...scene.text(`stage-${i}`, 'stage-label', {
       x: stageX[i] + stageWidths[i] / 2, y: MARGIN + 15, lines: [st.label], size: 12.5, weight: 600, anchor: 'middle', cls: 'stage-label',
     }));
