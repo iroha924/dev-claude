@@ -1,0 +1,29 @@
+{
+  "type": "workflow",
+  "meta": {
+    "title": "経費精算の承認フロー",
+    "subtitle": "申請から振込までの受け渡し"
+  },
+  "lanes": [
+    { "id": "applicant", "label": "申請者" },
+    { "id": "manager", "label": "上長" },
+    { "id": "accounting", "label": "経理" }
+  ],
+  "nodes": [
+    { "id": "submit", "kind": "start", "label": "経費を申請", "lane": "applicant", "col": 0 },
+    { "id": "mgr_review", "kind": "gate", "label": "上長が承認", "lane": "manager", "col": 1 },
+    { "id": "revise", "kind": "step", "label": "修正して再申請", "lane": "applicant", "col": 2 },
+    { "id": "acct_review", "kind": "gate", "label": "経理が内容確認", "lane": "accounting", "col": 3 },
+    { "id": "transfer", "kind": "step", "label": "振込", "lane": "accounting", "col": 4 },
+    { "id": "done", "kind": "end", "label": "精算完了", "lane": "accounting", "col": 5 }
+  ],
+  "edges": [
+    { "from": "submit", "to": "mgr_review" },
+    { "from": "mgr_review", "to": "revise", "label": "差し戻し" },
+    { "from": "mgr_review", "to": "acct_review", "label": "承認" },
+    { "from": "revise", "to": "mgr_review", "label": "再申請" },
+    { "from": "acct_review", "to": "revise", "label": "差し戻し" },
+    { "from": "acct_review", "to": "transfer", "label": "確認OK" },
+    { "from": "transfer", "to": "done" }
+  ]
+}

@@ -187,9 +187,11 @@ export function compile(ir) {
       const sy = down ? s.y + s.h : s.y;
       const dy = down ? d.y : d.y + d.h;
       const sx = s.x + s.w / 2; const dx = d.x + d.w / 2;
+      // 折れ線の場合も端の縦線をずらす。中間の高さだけ動かすと、箱から出る所と
+      // 入る所が往復で一致して、そこだけ 1 本に見える
       raw = sx === dx
         ? [[sx + off, sy], [dx + off, dy]]
-        : [[sx, sy], [sx, (sy + dy) / 2 + off], [dx, (sy + dy) / 2 + off], [dx, dy]];
+        : [[sx + off, sy], [sx + off, (sy + dy) / 2 + off], [dx + off, (sy + dy) / 2 + off], [dx + off, dy]];
     }
     t.points = roundCorners(raw);
   }

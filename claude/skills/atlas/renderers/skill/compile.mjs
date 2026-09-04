@@ -42,24 +42,58 @@ const MARGIN = 40;
 const BAND_NO_GUTTER = 30;
 // 1 本の帯に全部並べると横長になりすぎ、全体表示で文字が読めなくなる。
 // 段があるなら段の境目で折る（段が帯をまたぐと枠が割れて見出しが二重に出る）。
-const MAX_COLS_PER_BAND = 6;
+//
+// 5 は実測値。6 だと日本語ラベルの 6 列で 8.6px になり、**作者が列を削っても
+// ラベルを縮めても layout/unreadable-at-fit を通せなくなる**。4 まで減らすと今度は
+// 縦に伸びて 7.4px。折る位置はレンダラーの責任なので、ここで吸収する。
+const MAX_COLS_PER_BAND = 5;
 const BAND_GAP = 120;
 
+// 縦に走る x を選ぶ。ノードと、既に通した縦の通り道の両方を避ける。
+// **3 種類の経路すべてがこれを通る。**どれか 1 つでも素通しにすると、そこだけ
+// 無関係なノードを貫通する（実測: 同じ列に積まれた 3 つ目のノードと、
+// 戻り線の立ち上がりが行き先と同じ列にいた別のノードで起きた）。
+function freeXFactory(all, claimed) {
+  const spans = (a, b, c, d) => Math.min(a, b) < Math.max(c, d) && Math.max(a, b) > Math.min(c, d);
+  return (want, lo, hi) => {
+    const blocks = (x) => all.some((n) => x > n.x - 16 && x < n.x + n.w + 16 && spans(lo, hi, n.y, n.y + n.h))
+      || claimed.some((c) => Math.abs(c.x - x) < 18 && spans(lo, hi, c.lo, c.hi));
+    let out = want;
+    if (blocks(want)) {
+      out = want;
+      for (let d = 20; d < 900; d += 20) {
+        if (!blocks(want + d)) { out = want + d; break; }
+        if (!blocks(want - d)) { out = want - d; break; }
+      }
+    }
+    claimed.push({ x: out, lo: Math.min(lo, hi), hi: Math.max(lo, hi) });
+    return out;
+  };
+}
+
 // 同じ列に積まれたノードは上下でつなぐ。左右の辺から出すと、隣り合っているのに
-// 図の下まで潜って回り込む。
-function verticalRoute(s, t) {
+// 図の下まで潜って回り込む。ただし**間に 3 つ目が積まれていたら列の外を回す** —
+// まっすぐ落とすとその 3 つ目を貫通し、経由していると読まれる。
+function verticalRoute(s, t, all, free) {
   const down = t.y > s.y;
   const sx = s.x + s.w / 2, tx = t.x + t.w / 2;
   const sy = down ? s.y + s.h : s.y;
   const ty = down ? t.y : t.y + t.h;
-  const mid = (sy + ty) / 2;
-  return sx === tx ? [[sx, sy], [tx, ty]] : [[sx, sy], [sx, mid], [tx, mid], [tx, ty]];
+  const between = all.filter((n) => n.id !== s.id && n.id !== t.id && n.band === s.band && n.col === s.col
+    && Math.min(sy, ty) < n.y + n.h && Math.max(sy, ty) > n.y);
+  if (!between.length) {
+    const mid = (sy + ty) / 2;
+    return sx === tx ? [[sx, sy], [tx, ty]] : [[sx, sy], [sx, mid], [tx, mid], [tx, ty]];
+  }
+  const step = down ? 18 : -18;
+  const x = free(Math.max(...between.map((n) => n.x + n.w), s.x + s.w, t.x + t.w) + 26, sy + step, ty - step);
+  return [[sx, sy], [sx, sy + step], [x, sy + step], [x, ty - step], [tx, ty - step], [tx, ty]];
 }
 
 // 列をまたぐ関係。前進は右→左、戻りは左→左で下を回す。
 // 間の列にノードがいるときは、その下を回す。まっすぐ引くと関係のないノードを横切り、
 // ラベルもその上に乗って両方読めなくなる。
-function lateralRoute(s, t, forward, lane, blockers = []) {
+function lateralRoute(s, t, forward, lane, blockers = [], free = null) {
   const sy = s.port ?? s.y + s.h / 2;
   const ty = t.port ?? t.y + t.h / 2;
   const sx = forward ? s.x + s.w : s.x;
@@ -74,14 +108,18 @@ function lateralRoute(s, t, forward, lane, blockers = []) {
     return [[sx, sy], [mx, sy], [mx, ty], [tx, ty]];
   }
   const dip = Math.max(s.y + s.h, t.y + t.h) + 40 + lane * 22;
-  return [[sx, sy], [sx - 28, sy], [sx - 28, dip], [tx + 28, dip], [tx + 28, ty], [tx, ty]];
+  // 立ち上がりは行き先の列の外。同じ列に別のノードが積まれていると、
+  // ここが素通しだとそれを貫通する
+  const down = free ? free(sx - 28, sy, dip) : sx - 28;
+  const up = free ? free(tx + 28, dip, ty) : tx + 28;
+  return [[sx, sy], [down, sy], [down, dip], [up, dip], [up, ty], [tx, ty]];
 }
 
 // 帯をまたぐ関係は帯と帯の間を通す。ここで守るべきことが 3 つある。
 //   1. 列の外側へ出てから縦に落ちる。真下へ落とすと、同じ列に積まれたノードを貫通する
 //   2. 線ごとに別のレーンへ振る。同じ高さに重ねると何本あるか読めない
 //   3. 走る高さは枠と枠の間。枠の縁に重ねると枠の一部に見える
-function wrapRoute(s, t, lane, all, claimed) {
+function wrapRoute(s, t, lane, all, free) {
   const colOf = (n) => all.filter((o) => o.band === n.band && o.col === n.col);
   // 同じノードへ戻る線が複数あるなら、辺の別々の場所へ入れる。中心へ揃えると
   // 手前で合流して 1 本になり、何本戻ってきているのか読めない
@@ -93,25 +131,8 @@ function wrapRoute(s, t, lane, all, claimed) {
   // 縦に走る x は**両方の帯で**空いていること。帯ごとに x を振り直すので、
   // 片方の帯の列から決めた x が、もう片方の帯の別のノードと重なる
   // （実測: 帯 1 の列から決めた立ち上がりが帯 2 の "HTML を返す" を貫通した）。
-  // 既に通した縦の通り道も避ける。同じ列へ戻る線どうしは同じ x を選ぶので、
-  // レーンで高さを分けても立ち上がりが重なり、長いほうが短いほうを丸ごと隠す
-  // （実測: 同じノードへ戻る 2 本が 420px 完全に重なった）。
-  const overlapsY = (a, b, c, d) => Math.min(a, b) < Math.max(c, d) && Math.max(a, b) > Math.min(c, d);
-  const freeX = (want, [lo, hi]) => {
-    const blocks = (x) => all.some((n) => x > n.x - 14 && x < n.x + n.w + 14
-      && overlapsY(lo, hi, n.y, n.y + n.h))
-      || claimed.some((c) => Math.abs(c.x - x) < 18 && overlapsY(lo, hi, c.lo, c.hi));
-    if (!blocks(want)) return want;
-    for (let d = 20; d < 900; d += 20) {
-      if (!blocks(want + d)) return want + d;
-      if (!blocks(want - d)) return want - d;
-    }
-    return want;
-  };
-  const sx = freeX(Math.max(...colOf(s).map((n) => n.x + n.w)) + 26, [from, y]);
-  claimed.push({ x: sx, lo: from, hi: y });
-  const tx = freeX(Math.min(...colOf(t).map((n) => n.x)) - 26, [y, to]);
-  claimed.push({ x: tx, lo: y, hi: to });
+  const sx = free(Math.max(...colOf(s).map((n) => n.x + n.w)) + 26, from, y);
+  const tx = free(Math.min(...colOf(t).map((n) => n.x)) - 26, y, to);
   // 立ち上がりが行き先の右側に回り込むことがある。そのまま左の縁へ向かわせると
   // 箱の上を横切って反対側から矢が刺さるので、近いほうの縁へ入れる
   const enter = tx < t.x ? t.x : t.x + t.w;
@@ -332,10 +353,11 @@ export function compile(ir) {
   };
 
   const claimedX = [];
+  const free = freeXFactory(nodes, claimedX);
   for (const e of edges) {
-    const raw = e.sameCol ? verticalRoute(e.s, e.t)
-      : e.wrapped ? wrapRoute({ ...e.s, port: e.sPort }, { ...e.t, port: e.tPort }, e.wrapLane ?? 0, nodes, claimedX)
-        : lateralRoute({ ...e.s, port: e.sPort }, { ...e.t, port: e.tPort }, e.forward, e.lane ?? 0, blockersFor(e));
+    const raw = e.sameCol ? verticalRoute(e.s, e.t, nodes, free)
+      : e.wrapped ? wrapRoute({ ...e.s, port: e.sPort }, { ...e.t, port: e.tPort }, e.wrapLane ?? 0, nodes, free)
+        : lateralRoute({ ...e.s, port: e.sPort }, { ...e.t, port: e.tPort }, e.forward, e.lane ?? 0, blockersFor(e), free);
     // 丸めた結果を points にする。検証と描画で別の幾何を持たない
     e.points = roundCorners(raw);
   }

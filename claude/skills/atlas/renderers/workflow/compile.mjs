@@ -38,6 +38,10 @@ const MAX_W = 240;
 const COL_GAP = 88;
 const ROW_GAP = 28;
 const LANE_PAD = 22;
+// レーンどうしの隙間。接していると、レーンをまたぐ線を通す高さが 1 本しか取れず、
+// 同じ行き先へ戻る 2 本が同じ線の上に乗る（実測: 上長からと経理からの差し戻しが
+// 190px 重なった）。枠が離れて見えるぶん、担い手の区切りも読みやすくなる。
+const LANE_GAP = 16;
 const LANE_GUTTER = 128; // 左のレーン名の幅
 const MARGIN = 36;
 
@@ -111,8 +115,8 @@ export function compile(ir) {
 
   const laneTop = [];
   let y = MARGIN;
-  for (const h of laneHeights) { laneTop.push(y); y += h; }
-  const totalH = y - MARGIN;
+  for (const h of laneHeights) { laneTop.push(y); y += h + LANE_GAP; }
+  const totalH = y - MARGIN - LANE_GAP;
 
   let x = MARGIN + LANE_GUTTER;
   const colX = new Map();
@@ -150,6 +154,55 @@ export function compile(ir) {
     }
   }
 
+  // 縦に走る x は、途中のレーンにいるノードと、既に通した縦の通り道の両方を避ける。
+  // レーンを 2 つ以上またぐと、送り先と同じ列にいる別の担い手の仕事を貫通する
+  // （実測: 経理の「確認」から申請者の「修正」へ戻る線が、間の上長の「承認」を突き抜けた）。
+  // 同じノードへ同じ側から入る線は、辺の別々の場所へ入れる。中心へ揃えると
+  // 手前で合流したまま 1 本になり、どちらの担い手から戻ってきたのか読めない
+  const entry = new Map();
+  {
+    const groups = new Map();
+    for (const e of edges) {
+      if (e.s.laneIdx === e.t.laneIdx) continue;
+      const key = `${e.to}:${e.t.laneIdx > e.s.laneIdx ? 'top' : 'bottom'}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(e);
+    }
+    for (const list of groups.values()) {
+      list.sort((a, b) => a.s.x - b.s.x);
+      list.forEach((e, i) => {
+        const f = list.length === 1 ? 0.5 : (i + 1) / (list.length + 1);
+        entry.set(e.id, e.t.x + 18 + (e.t.w - 36) * f);
+      });
+    }
+  }
+
+  // 同じ境目を同じ向きに走る線に順番を振る。隙間は LANE_GAP しかないので 2 本まで
+  const corridorSlot = new Map();
+  {
+    const groups = new Map();
+    for (const e of edges) {
+      if (e.s.laneIdx === e.t.laneIdx) continue;
+      const key = `${e.t.laneIdx}:${e.t.laneIdx > e.s.laneIdx ? 'd' : 'u'}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(e);
+    }
+    for (const list of groups.values()) list.forEach((e, i) => corridorSlot.set(e.id, i % 2));
+  }
+
+  const claimed = [];
+  const spanY = (a, b) => [Math.min(a, b), Math.max(a, b)];
+  const freeX = (want, lo, hi) => {
+    const blocks = (x) => nodes.some((n) => x > n.x - 16 && x < n.x + n.w + 16 && lo < n.y + n.h && hi > n.y)
+      || claimed.some((c) => Math.abs(c.x - x) < 20 && lo < c.hi && hi > c.lo);
+    if (!blocks(want)) return want;
+    for (let d = 22; d < 900; d += 22) {
+      if (!blocks(want + d)) return want + d;
+      if (!blocks(want - d)) return want - d;
+    }
+    return want;
+  };
+
   for (const e of edges) {
     const { s, t } = e;
     const sameLane = s.laneIdx === t.laneIdx;
@@ -170,11 +223,19 @@ export function compile(ir) {
       // 送り先の中心の高さで横に走ると、間にいる別の担い手の仕事を横切って
       // 「そこを経由している」と読まれる（実測: 直して push → テストとビルド が
       // 全部通ったか を貫通した）。
+      // 横に走るのは**送り先のレーンのすぐ外側**。そこまで降りる（登る）縦の線が長いので、
+      // その x は空いているところを選ぶ。送り先へは短い縦線で入るだけなので安全
       const down = t.laneIdx > s.laneIdx;
-      const sx = s.x + s.w / 2;
-      const tx = t.x + t.w / 2;
-      const boundary = down ? laneTop[t.laneIdx] + 12 : laneTop[s.laneIdx] - 12;
-      raw = [[sx, down ? s.y + s.h : s.y], [sx, boundary], [tx, boundary], [tx, down ? t.y : t.y + t.h]];
+      // 同じ境目を走る線は高さを分ける。隙間に収まる本数を超えたら折り返す
+      const slot = lanes.length > 1 ? (corridorSlot.get(e.id) ?? 0) : 0;
+      const boundary = down
+        ? laneTop[t.laneIdx] - 6 - slot * 10
+        : laneTop[t.laneIdx] + laneHeights[t.laneIdx] + 6 + slot * 10;
+      const leave = down ? s.y + s.h : s.y;
+      const sx = freeX(s.x + s.w / 2, ...spanY(leave, boundary));
+      claimed.push({ x: sx, lo: Math.min(leave, boundary), hi: Math.max(leave, boundary) });
+      const tx = entry.get(e.id) ?? t.x + t.w / 2;
+      raw = [[sx, leave], [sx, boundary], [tx, boundary], [tx, down ? t.y : t.y + t.h]];
     }
     e.points = roundCorners(raw);
   }

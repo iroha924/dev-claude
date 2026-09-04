@@ -1,0 +1,137 @@
+{
+  "type": "architecture",
+  "meta": {
+    "title": "請求システムの構成",
+    "subtitle": "ブラウザから Aurora / S3 / SQS へ至る経路",
+    "views": [
+      {
+        "id": "request",
+        "label": "主経路",
+        "focus": ["users", "alb", "api", "db"],
+        "note": "ブラウザから Aurora まで届くリクエスト。"
+      },
+      {
+        "id": "async",
+        "label": "非同期",
+        "focus": ["api", "s3", "queue", "worker"],
+        "note": "PDF 保存とメール送信は応答の外で動く。"
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "id": "users",
+      "kind": "external",
+      "label": "ブラウザ",
+      "sublabel": "利用者",
+      "pos": [40, 280],
+      "size": [190, 96]
+    },
+    {
+      "id": "alb",
+      "kind": "cloud",
+      "label": "ALB",
+      "sublabel": "ロードバランサ",
+      "icon": "aws:elastic-load-balancing",
+      "pos": [310, 280],
+      "size": [200, 96]
+    },
+    {
+      "id": "api",
+      "kind": "backend",
+      "label": "API",
+      "sublabel": "ECS Fargate",
+      "icon": "aws:elastic-container-service",
+      "pos": [590, 280],
+      "size": [200, 96]
+    },
+    {
+      "id": "db",
+      "kind": "database",
+      "label": "Aurora",
+      "sublabel": "MySQL 互換",
+      "icon": "aws:aurora",
+      "pos": [870, 280],
+      "size": [200, 96]
+    },
+    {
+      "id": "s3",
+      "kind": "cloud",
+      "label": "S3",
+      "sublabel": "請求書 PDF",
+      "icon": "aws:simple-storage-service",
+      "pos": [590, 60],
+      "size": [200, 96]
+    },
+    {
+      "id": "queue",
+      "kind": "queue",
+      "label": "SQS",
+      "sublabel": "送信キュー",
+      "icon": "aws:simple-queue-service",
+      "pos": [590, 500],
+      "size": [200, 96]
+    },
+    {
+      "id": "worker",
+      "kind": "backend",
+      "label": "ワーカー",
+      "sublabel": "メール送信",
+      "pos": [870, 500],
+      "size": [200, 96]
+    }
+  ],
+  "groups": [
+    {
+      "kind": "region",
+      "label": "AWS 東京リージョン",
+      "wraps": ["alb", "api", "db", "s3", "queue", "worker"]
+    }
+  ],
+  "edges": [
+    {
+      "id": "users-alb",
+      "from": "users",
+      "to": "alb",
+      "label": "HTTPS",
+      "style": "emphasis"
+    },
+    {
+      "id": "alb-api",
+      "from": "alb",
+      "to": "api",
+      "style": "emphasis"
+    },
+    {
+      "id": "api-db",
+      "from": "api",
+      "to": "db",
+      "label": "SQL",
+      "style": "emphasis"
+    },
+    {
+      "id": "api-s3",
+      "from": "api",
+      "to": "s3",
+      "label": "PDF保存",
+      "style": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "api-queue",
+      "from": "api",
+      "to": "queue",
+      "label": "enqueue",
+      "style": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "queue-worker",
+      "from": "queue",
+      "to": "worker",
+      "style": "dashed"
+    }
+  ]
+}

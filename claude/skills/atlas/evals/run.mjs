@@ -12,6 +12,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readability, ownerCollisions } from '../renderers/shared/scene.mjs';
+import { inspect } from '../renderers/shared/inspect.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const COMPILERS = {
@@ -75,6 +77,11 @@ function grade(ir, expect, scene) {
   }
 
   add('検証を通る', Boolean(scene), scene ? '' : 'コンパイラに拒否された');
+  // IR が通っても、出た図が嘘をついていることがある。test/run.mjs と同じ検査を通す
+  if (scene) {
+    const flaws = inspect(scene);
+    add('幾何に嘘がない', flaws.length === 0, flaws.slice(0, 3).join(' / '));
+  }
   return checks;
 }
 
@@ -98,7 +105,12 @@ for (const c of cases) {
     if (load) {
       const { compile } = await load();
       const r = compile(ir);
-      if (r.ok) scene = r.scene; else problems = r.problems.map((p) => p.code);
+      // **CLI と同じ関門を通す。**型ごとの検証だけ見ていると、`atlas validate` が
+      // 落とす IR を通過と数える（実測: unreadable-at-fit で落ちるものを合格にしていた）
+      if (r.ok) {
+        const late = [ownerCollisions(r.scene), readability(r.scene)].filter(Boolean);
+        if (late.length) problems = late.map((x) => x.code); else scene = r.scene;
+      } else problems = r.problems.map((p) => p.code);
     }
     const checks = grade(ir, c.expect, scene);
     if (problems.length) checks.find((x) => x.name === '検証を通る').detail = problems.join(', ');

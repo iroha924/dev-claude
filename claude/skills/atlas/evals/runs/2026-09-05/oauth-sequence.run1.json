@@ -1,0 +1,32 @@
+{
+  "type": "sequence",
+  "meta": {
+    "title": "OAuth 2.0 認可コードフロー",
+    "subtitle": "ブラウザ経由で認可コードを得て、サーバ間でトークンに交換する",
+    "views": [
+      { "id": "authorize", "label": "認可コードを得る", "focus": ["msg-0", "msg-1", "msg-2", "msg-3", "msg-4", "msg-5", "msg-6"], "note": "ブラウザ経由でログインと同意を行い、コールバックで認可コードを受け取る。" },
+      { "id": "token", "label": "トークンに交換する", "focus": ["msg-7", "msg-8"], "note": "クライアントと認可サーバのサーバ間通信でコードをアクセストークンに交換する。" },
+      { "id": "resource", "label": "リソースを取得する", "focus": ["msg-9", "msg-10", "msg-11"], "note": "アクセストークンでリソースサーバからデータを取得し、画面へ返す。" }
+    ]
+  },
+  "participants": [
+    { "id": "browser", "kind": "external", "label": "ブラウザ" },
+    { "id": "client", "kind": "backend", "label": "クライアントアプリ" },
+    { "id": "authServer", "kind": "security", "label": "認可サーバ" },
+    { "id": "resourceServer", "kind": "backend", "label": "リソースサーバ" }
+  ],
+  "messages": [
+    { "from": "browser", "to": "client", "label": "GET /protected" },
+    { "from": "client", "to": "browser", "kind": "return", "label": "302 Location: /authorize" },
+    { "from": "browser", "to": "authServer", "label": "GET /authorize?client_id&scope" },
+    { "from": "authServer", "to": "browser", "kind": "return", "label": "ログイン/同意フォーム" },
+    { "from": "browser", "to": "authServer", "label": "POST 認証情報 + 同意" },
+    { "from": "authServer", "to": "browser", "kind": "return", "label": "302 Location: /callback?code" },
+    { "from": "browser", "to": "client", "label": "GET /callback?code=xyz" },
+    { "from": "client", "to": "authServer", "label": "POST /token code+secret" },
+    { "from": "authServer", "to": "client", "kind": "return", "label": "200 access_token" },
+    { "from": "client", "to": "resourceServer", "label": "GET /resource Bearer token" },
+    { "from": "resourceServer", "to": "client", "kind": "return", "label": "200 application/json" },
+    { "from": "client", "to": "browser", "kind": "return", "label": "200 HTML render" }
+  ]
+}

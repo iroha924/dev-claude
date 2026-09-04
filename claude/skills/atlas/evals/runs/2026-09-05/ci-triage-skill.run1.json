@@ -1,0 +1,36 @@
+{
+  "type": "skill",
+  "meta": {
+    "title": "CI失敗の調査",
+    "subtitle": "ログ確認から再実行まで（担当ひとり）",
+    "views": [
+      { "id": "own-cause", "label": "自分の変更が原因", "focus": ["start", "log", "d-cause", "fix", "rerun-fix", "d-pass", "done-fixed"], "note": "直して再実行し、通れば完了。" },
+      { "id": "unrelated", "label": "無関係の失敗", "focus": ["start", "log", "d-cause", "rerun-only", "d-repro", "done-flaky"], "note": "再実行のみ。再現しなければ一過性。" }
+    ]
+  },
+  "nodes": [
+    { "id": "start", "kind": "start", "label": "CI が落ちる", "col": 0, "stage": "検知" },
+    { "id": "log", "kind": "step", "label": "ログを見る", "col": 1, "stage": "検知" },
+    { "id": "d-cause", "kind": "decision", "label": "自分が原因か", "col": 2, "stage": "判断" },
+    { "id": "fix", "kind": "step", "label": "直す", "note": "原因を修正", "col": 3, "stage": "対応" },
+    { "id": "rerun-only", "kind": "step", "label": "再実行する", "note": "変更なし", "col": 3, "stage": "対応" },
+    { "id": "rerun-fix", "kind": "step", "label": "再実行する", "col": 4, "stage": "確認" },
+    { "id": "d-repro", "kind": "decision", "label": "再現するか", "col": 4, "stage": "確認" },
+    { "id": "d-pass", "kind": "decision", "label": "通ったか", "col": 4, "stage": "確認" },
+    { "id": "done-fixed", "kind": "end", "label": "修正完了", "col": 5, "stage": "結果" },
+    { "id": "done-flaky", "kind": "end", "label": "一過性で解消", "col": 5, "stage": "結果" }
+  ],
+  "edges": [
+    { "from": "start", "to": "log" },
+    { "from": "log", "to": "d-cause" },
+    { "from": "d-cause", "to": "fix", "label": "原因" },
+    { "from": "d-cause", "to": "rerun-only", "label": "無関係" },
+    { "from": "fix", "to": "rerun-fix" },
+    { "from": "rerun-fix", "to": "d-pass" },
+    { "from": "d-pass", "to": "done-fixed", "label": "通った" },
+    { "from": "d-pass", "to": "log", "label": "未解消" },
+    { "from": "rerun-only", "to": "d-repro" },
+    { "from": "d-repro", "to": "done-flaky", "label": "再現なし" },
+    { "from": "d-repro", "to": "log", "label": "再現する" }
+  ]
+}

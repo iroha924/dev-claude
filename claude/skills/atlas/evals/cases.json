@@ -9,7 +9,11 @@
         "minNodes": 6,
         "minIcons": 4,
         "requireGroups": true,
-        "labelsMention": ["Aurora", "S3", "SQS"]
+        "labelsMention": [
+          "Aurora",
+          "S3",
+          "SQS"
+        ]
       }
     },
     {
@@ -63,5 +67,12 @@
         "requireStartEnd": true
       }
     }
-  ]
+  ],
+  "baseline": {
+    "date": "2026-09-05",
+    "runs": "6 ケース x 3 回。SKILL.md を読ませ、AskUserQuestion なしで型を決めさせた",
+    "result": "18/18 が全項目通過。型の振り分けは 18 回すべて正しく、17 回は修正 0 回で検証を通った",
+    "recorded": "evals/runs/2026-09-05/ に出力した IR を残してある。`node evals/run.mjs evals/runs/2026-09-05` で再現できる",
+    "found": "この評価で、同梱例が踏まない経路の欠陥が 5 件見つかった（skill の縦経路と戻りの立ち上がりがノードを貫通、workflow のレーンまたぎが間のノードを貫通、同じ行き先へ戻る 2 本が重なる、lifecycle の斜めの往復が端で重なる）"
+  }
 }

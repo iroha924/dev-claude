@@ -1,0 +1,33 @@
+{
+  "type": "sequence",
+  "meta": {
+    "title": "OAuth 2.0 認可コードフロー",
+    "subtitle": "ブラウザ経由で認可コードを発行し、バックチャネルでトークンに交換する",
+    "views": [
+      { "id": "redirect", "label": "認可へ誘導", "focus": ["msg-0", "msg-1", "msg-2"], "note": "保護リソースへのアクセスを認可サーバへリダイレクトする。" },
+      { "id": "consent", "label": "認証と同意", "focus": ["msg-3", "msg-4", "msg-5"], "note": "ユーザーが認証・同意すると認可コードが発行される。" },
+      { "id": "exchange", "label": "コード交換", "focus": ["msg-6", "msg-7", "msg-8"], "note": "クライアントがバックチャネルでコードをトークンに交換する。" },
+      { "id": "access", "label": "リソース取得", "focus": ["msg-9", "msg-10", "msg-11"], "note": "アクセストークンで保護リソースを取得する。" }
+    ]
+  },
+  "participants": [
+    { "id": "browser", "kind": "external", "label": "ブラウザ" },
+    { "id": "client", "kind": "backend", "label": "クライアントアプリ" },
+    { "id": "authz", "kind": "security", "label": "認可サーバ" },
+    { "id": "resource", "kind": "backend", "label": "リソースサーバ" }
+  ],
+  "messages": [
+    { "from": "browser", "to": "client", "label": "GET /protected" },
+    { "from": "client", "to": "browser", "kind": "return", "label": "302 → /authorize" },
+    { "from": "browser", "to": "authz", "label": "GET /authorize?client_id&state" },
+    { "from": "authz", "to": "browser", "kind": "return", "label": "200 ログイン/同意画面" },
+    { "from": "browser", "to": "authz", "label": "POST 認証情報+同意" },
+    { "from": "authz", "to": "browser", "kind": "return", "label": "302 → redirect_uri?code&state" },
+    { "from": "browser", "to": "client", "label": "GET /callback?code&state" },
+    { "from": "client", "to": "authz", "label": "POST /token (code)" },
+    { "from": "authz", "to": "client", "kind": "return", "label": "200 access_token" },
+    { "from": "client", "to": "resource", "label": "GET /resource (Bearer)" },
+    { "from": "resource", "to": "client", "kind": "return", "label": "200 application/json" },
+    { "from": "client", "to": "browser", "kind": "return", "label": "200 保護リソースのページ" }
+  ]
+}

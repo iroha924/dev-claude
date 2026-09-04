@@ -1,0 +1,32 @@
+{
+  "type": "dataflow",
+  "meta": {
+    "title": "アクセスログ集計の流れ",
+    "subtitle": "収集から可視化まで",
+    "views": [
+      { "id": "main", "label": "主系統", "focus": ["web", "collector", "warehouse", "dashboard"], "note": "アクセスログが集計されダッシュボードに届く一本道。" },
+      { "id": "raw", "label": "生ログ保管", "focus": ["lb", "collector", "rawstore"], "note": "生データをアーカイブする経路。" }
+    ]
+  },
+  "stages": [
+    { "id": "col", "label": "収集" },
+    { "id": "tr", "label": "変換" },
+    { "id": "st", "label": "蓄積" },
+    { "id": "viz", "label": "可視化" }
+  ],
+  "nodes": [
+    { "id": "web", "kind": "source", "label": "Webサーバー", "note": "アクセスログ出力", "stage": "col", "row": 0 },
+    { "id": "lb", "kind": "source", "label": "ロードバランサー", "note": "アクセスログ出力", "stage": "col", "row": 1 },
+    { "id": "collector", "kind": "transform", "label": "ログ収集・変換", "note": "パースと集計", "stage": "tr", "row": 0 },
+    { "id": "warehouse", "kind": "store", "label": "集計データストア", "note": "分析用DB", "stage": "st", "row": 0 },
+    { "id": "rawstore", "kind": "store", "label": "生ログ保管", "note": "アーカイブ", "stage": "st", "row": 1 },
+    { "id": "dashboard", "kind": "consumer", "label": "ダッシュボード", "note": "指標を表示", "stage": "viz", "row": 0 }
+  ],
+  "edges": [
+    { "from": "web", "to": "collector", "label": "アクセスログ" },
+    { "from": "lb", "to": "collector", "label": "アクセスログ" },
+    { "from": "collector", "to": "warehouse", "label": "集計済みデータ" },
+    { "from": "collector", "to": "rawstore", "label": "生ログ", "style": "dashed" },
+    { "from": "warehouse", "to": "dashboard", "label": "クエリ" }
+  ]
+}
