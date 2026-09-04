@@ -181,7 +181,7 @@ export function compile(ir) {
   stages.forEach((st, i) => {
     primitives.push(...scene.roundedRect(`stage-${i}`, 'stage', [stageX[i] - FRAME_PAD, MARGIN, stageWidths[i] + FRAME_PAD * 2, frameH], { cls: 'stage', radius: 12, strength: 0.5 }));
     primitives.push(...scene.text(`stage-${i}`, 'stage-label', {
-      x: stageX[i] + stageWidths[i] / 2, y: MARGIN + 15, lines: [st.label], size: 12.5, weight: 600, anchor: 'middle', cls: 'stage-label',
+      x: stageX[i] + stageWidths[i] / 2, y: MARGIN + 19, lines: [st.label], size: 12.5, weight: 600, anchor: 'middle', cls: 'stage-label',
     }));
   });
   for (const e of edges) {

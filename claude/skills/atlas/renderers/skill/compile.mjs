@@ -77,11 +77,13 @@ function lateralRoute(s, t, forward, lane, blockers = []) {
 }
 
 // 帯をまたぐ関係は帯の間の余白を通す。帯の中を横切ると図を分断する。
+// **上下で繋ぐ。** 左右の辺から出すと、送り元の右外・送り先の左外まで線が伸びて
+// 図幅をはみ出し、ページを横切る罫線のように見える。折り返しなので上下の方が意味にも合う。
 function wrapRoute(s, t) {
-  const sx = s.x + s.w, sy = s.y + s.h / 2;
-  const tx = t.x, ty = t.y + t.h / 2;
+  const sx = s.x + s.w / 2;
+  const tx = t.x + t.w / 2;
   const gap = (s.bandTop + FRAME_TITLE + s.bandH + t.bandTop) / 2;
-  return [[sx, sy], [sx + 30, sy], [sx + 30, gap], [tx - 30, gap], [tx - 30, ty], [tx, ty]];
+  return [[sx, s.y + s.h], [sx, gap], [tx, gap], [tx, t.y]];
 }
 
 export function compile(ir) {
@@ -319,7 +321,7 @@ export function compile(ir) {
   }
   for (const s of stages) {
     primitives.push(...scene.roundedRect(s.id, 'stage', [s.x, s.y, s.w, s.h], { cls: 'stage', radius: 12, strength: 0.6 }));
-    primitives.push(...scene.text(s.id, 'stage-label', { x: s.x + 14, y: s.y + 15, lines: [s.label], size: 12, weight: 600, cls: 'stage-label' }));
+    primitives.push(...scene.text(s.id, 'stage-label', { x: s.x + FRAME_PAD, y: s.y + 19, lines: [s.label], size: 12.5, weight: 600, cls: 'stage-label' }));
   }
   for (const e of edges) {
     primitives.push(...scene.polyline(e.id, 'edge', e.points, { cls: `edge${e.forward || e.sameCol ? '' : ' edge-back'}`, dashed: !e.forward && !e.sameCol }));

@@ -207,7 +207,7 @@ export function compile(ir) {
   const placed = nodes.map((n) => ({ x: n.x, y: n.y, w: n.w, h: n.h }));
   for (const g of groups) {
     primitives.push(...scene.rect(g.id, `group-${g.kind || 'region'}`, [g.x, g.y, g.w, g.h], { cls: `group group-${g.kind || 'region'}`, filled: true, dashed: g.kind === 'security', strength: 0.7 }));
-    primitives.push(...scene.text(g.id, 'group-label', { x: g.x + 14, y: g.y + 15, lines: [g.label], size: 12, weight: 600, cls: 'group-label' }));
+    primitives.push(...scene.text(g.id, 'group-label', { x: g.x + FRAME_PAD, y: g.y + 19, lines: [g.label], size: 12.5, weight: 600, cls: 'group-label' }));
   }
   for (const e of edges) {
     primitives.push(...scene.polyline(e.id, 'edge', e.points, { cls: `edge edge-${e.style || 'solid'}`, dashed: e.style === 'dashed' }));
