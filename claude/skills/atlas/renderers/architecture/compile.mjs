@@ -7,6 +7,7 @@
 // route を決めた後に箱の大きさを変えない。
 import { measure, wrap, widestLine, SAFETY } from '../shared/text.mjs';
 import * as scene from '../shared/scene.mjs';
+import { attachLegend } from '../shared/legend.mjs';
 import { PAD_X, PAD_Y, LINE_H, NOTE_H, ICON_GAP, LABEL_PX as EDGE_PX, LABEL_PAD, LABEL_H, FRAME_TITLE, FRAME_PAD } from '../shared/spacing.mjs';
 import { suggest as suggestIcon } from '../shared/icons.mjs';
 import { roundCorners, arrowhead, placeLabel, rectsOverlap, segmentHitsRect } from '../shared/geometry.mjs';
@@ -238,7 +239,7 @@ export function compile(ir) {
 
   primitives.push(...labels);
 
-  return {
+  const built = {
     ok: true,
     scene: {
       meta: { ...ir.meta, type: 'architecture', viewBox },
@@ -256,6 +257,9 @@ export function compile(ir) {
       primitives,
     },
   };
+  // 凡例は型ごとの配置に関わらないので、図が固まってから下へ足す
+  attachLegend(built.scene);
+  return built;
 }
 
 export { measure };

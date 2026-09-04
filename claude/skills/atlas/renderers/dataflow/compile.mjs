@@ -7,6 +7,7 @@
 // 関係のラベルは**形式と量**を運ぶ（`Avro 1.2M/日`）。ここが他の型と違う。
 import { measure, wrap } from '../shared/text.mjs';
 import * as scene from '../shared/scene.mjs';
+import { attachLegend } from '../shared/legend.mjs';
 import { PAD_X, PAD_Y, LINE_H, NOTE_H, ICON, ICON_INSET, LABEL_PX as EDGE_PX, LABEL_PAD, LABEL_H, FRAME_TITLE, FRAME_PAD } from '../shared/spacing.mjs';
 import { suggest as suggestIcon } from '../shared/icons.mjs';
 import { roundCorners, arrowhead, placeLabel } from '../shared/geometry.mjs';
@@ -216,7 +217,7 @@ export function compile(ir) {
   }
   primitives.push(...labels);
 
-  return {
+  const built = {
     ok: true,
     scene: {
       meta: { ...ir.meta, type: 'dataflow', viewBox },
@@ -235,4 +236,7 @@ export function compile(ir) {
       primitives,
     },
   };
+  // 凡例は型ごとの配置に関わらないので、図が固まってから下へ足す
+  attachLegend(built.scene);
+  return built;
 }

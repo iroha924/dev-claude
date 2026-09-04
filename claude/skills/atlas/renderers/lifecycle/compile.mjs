@@ -8,6 +8,7 @@
 //   - terminal から出ていく遷移があれば、終端ではない
 import { measure, wrap } from '../shared/text.mjs';
 import * as scene from '../shared/scene.mjs';
+import { attachLegend } from '../shared/legend.mjs';
 import { PAD_X, PAD_Y, LINE_H, NOTE_H, LABEL_PX as EDGE_PX, LABEL_PAD, LABEL_H } from '../shared/spacing.mjs';
 import { roundCorners, arrowhead, placeLabel } from '../shared/geometry.mjs';
 
@@ -222,7 +223,7 @@ export function compile(ir) {
   }
   primitives.push(...labels);
 
-  return {
+  const built = {
     ok: true,
     scene: {
       meta: { ...ir.meta, type: 'lifecycle', viewBox },
@@ -239,4 +240,7 @@ export function compile(ir) {
       primitives,
     },
   };
+  // 凡例は型ごとの配置に関わらないので、図が固まってから下へ足す
+  attachLegend(built.scene);
+  return built;
 }

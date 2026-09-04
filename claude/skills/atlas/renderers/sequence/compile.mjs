@@ -7,6 +7,7 @@
 // 収まらなければ列を広げる。ラベルを削るのは意味を落とすので最後の手段。
 import { measure, wrap, widestLine, SAFETY } from '../shared/text.mjs';
 import * as scene from '../shared/scene.mjs';
+import { attachLegend } from '../shared/legend.mjs';
 import { suggest as suggestIcon } from '../shared/icons.mjs';
 import { arrowhead } from '../shared/geometry.mjs';
 
@@ -177,7 +178,7 @@ export function compile(ir) {
   }
   primitives.push(...labels);
 
-  return {
+  const built = {
     ok: true,
     scene: {
       meta: { ...ir.meta, type: 'sequence', viewBox },
@@ -189,9 +190,13 @@ export function compile(ir) {
         groups: [],
         views: ir.meta.views || [],
         source: ir.meta.source || null,
-        legend: [...new Set(messages.map((m) => m.kind))].map((kind) => ({ kind: `msg-${kind}`, label: KINDS[kind].legend })),
+        legend: [...new Set(messages.map((m) => m.kind))]
+          .map((kind) => ({ kind: `msg-${kind}`, label: KINDS[kind].legend, dashed: KINDS[kind].dashed })),
       },
       primitives,
     },
   };
+  // 凡例は型ごとの配置に関わらないので、図が固まってから下へ足す
+  attachLegend(built.scene);
+  return built;
 }

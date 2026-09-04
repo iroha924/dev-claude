@@ -7,6 +7,7 @@
 // 順序は measure → size → place → ports/routes → labels/arrowheads → validate → rough materialize。
 import { measure, wrap } from '../shared/text.mjs';
 import * as scene from '../shared/scene.mjs';
+import { attachLegend } from '../shared/legend.mjs';
 import { PAD_X, PAD_Y, LINE_H, NOTE_H, LABEL_PX as EDGE_PX, LABEL_PAD, LABEL_H, FRAME_TITLE, FRAME_PAD } from '../shared/spacing.mjs';
 import { roundCorners, arrowhead, placeLabel } from '../shared/geometry.mjs';
 
@@ -408,7 +409,7 @@ export function compile(ir) {
     viewBox[1] = Math.max(viewBox[1], Math.ceil(r.y + r.h + MARGIN));
   }
 
-  return {
+  const built = {
     ok: true,
     scene: {
       meta: { ...ir.meta, type: 'skill', viewBox },
@@ -420,10 +421,14 @@ export function compile(ir) {
         groups: stages.map((s) => ({ id: s.id, label: s.label, wraps: nodes.filter((n) => n.stage === s.label).map((n) => n.id) })),
         views: ir.meta.views || [],
         source: ir.meta.source || null,
+        // 見本は図と同じ描き方にする。線種と塗り方も役割を運ぶので、色だけでは足りない
         legend: [...new Set(nodes.map((n) => n.kind))]
-          .map((kind) => ({ kind, label: KINDS[kind].legend })),
+          .map((kind) => ({ kind, label: KINDS[kind].legend, dashed: kind === 'reference', hachure: kind === 'script' })),
       },
       primitives,
     },
   };
+  // 凡例は型ごとの配置に関わらないので、図が固まってから下へ足す
+  attachLegend(built.scene);
+  return built;
 }

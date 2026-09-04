@@ -77,11 +77,17 @@ h1{margin:0;font-size:1.15rem;font-weight:700;letter-spacing:.01em}
 .edge-label{fill:var(--ink-soft)}
 .edge-label-bg{fill:var(--paper);stroke:none}
 .node-label{fill:var(--ink)} .node-sublabel{fill:var(--ink-soft)}
+.legend-rule.is-stroke{stroke:var(--ink-faint);stroke-width:1;opacity:.45}
+.legend-label{fill:var(--ink-soft)}
 text{dominant-baseline:middle;pointer-events:none}
 
 /* 注目状態。architecture では動かさず、関わる線と箱だけを残して他を沈める */
 #atlas-svg.has-focus [data-owner]{opacity:.16;transition:opacity .18s}
 #atlas-svg.has-focus [data-owner].lit{opacity:1}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
+  clip-path:inset(50%);white-space:nowrap;border:0}
+/* 凡例は図の一部ではなく読み方の説明なので、注目しているあいだも沈めない */
+#atlas-svg.has-focus [data-owner^="legend"]{opacity:1}
 
 #panel{position:absolute;right:.9rem;bottom:.9rem;display:flex;gap:.4rem;flex-wrap:wrap;
   background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(6px);
@@ -95,32 +101,10 @@ text{dominant-baseline:middle;pointer-events:none}
 #views button[aria-pressed="true"]{color:var(--ink);border-color:color-mix(in srgb,var(--ink) 42%,transparent)}
 #note{position:absolute;left:.9rem;bottom:3rem;max-width:26rem;font-size:.82rem;color:var(--ink-soft)}
 #note:empty{display:none}
-#legend{position:absolute;right:.9rem;bottom:3.4rem;display:grid;gap:.3rem;font-size:.78rem;
   background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(6px);
   border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:.6rem;padding:.6rem .75rem;
   color:var(--ink-soft)}
-#legend[hidden]{display:none}
-#legend i{display:inline-block;width:.85rem;height:.85rem;margin-right:.45rem;vertical-align:-2px;
   border:1.5px solid var(--line);border-radius:3px;background:var(--node-fill)}
-#legend i.node-frontend{border-color:var(--frontend)} #legend i.node-backend{border-color:var(--backend)}
-#legend i.node-database{border-color:var(--database)} #legend i.node-cloud{border-color:var(--cloud)}
-#legend i.node-security{border-color:var(--security)} #legend i.node-queue{border-color:var(--queue)}
-#legend i.node-external{border-color:var(--external)}
-#legend i.node-step{background:var(--f-step)} #legend i.node-decision{background:var(--f-decision)}
-#legend i.node-reference{background:var(--f-reference);border-style:dashed}
-#legend i.node-script{background:var(--f-script)} #legend i.node-agent{background:var(--f-agent)}
-#legend i.node-gate{background:var(--f-gate)}
-#legend i.node-wait{background:var(--f-reference)}
-#legend i.node-error{background:var(--f-gate);border-color:var(--security)}
-#legend i.node-source{border-color:var(--external)} #legend i.node-transform{border-color:var(--backend)}
-#legend i.node-store{border-color:var(--database)} #legend i.node-consumer{border-color:var(--frontend)}
-#legend i.node-governance{border-color:var(--security)}
-#legend i.node-initial,#legend i.node-terminal{background:var(--f-terminal);border-radius:999px}
-#legend i.node-active{background:var(--f-step)} #legend i.node-waiting{background:var(--f-reference)}
-#legend i.node-failure{background:var(--f-gate);border-color:var(--security)}
-#legend i.msg-call,#legend i.msg-self{background:transparent;border-color:var(--ink-soft);border-radius:0;height:0;border-width:0 0 2px 0;margin-bottom:.35rem}
-#legend i.msg-return,#legend i.msg-async{background:transparent;border-color:var(--ink-soft);border-radius:0;height:0;border-width:0 0 2px 0;border-bottom-style:dashed;margin-bottom:.35rem}
-#legend i.node-start,#legend i.node-end{background:var(--f-terminal);border-radius:999px}
 /* 描かれていく演出。**静的な状態が最終形**で、そこから逆向きに動かす。
    アニメーションが走らない環境（フレームを作れない headless など）でも図は完成形で出る。 */
 @keyframes atlas-draw{from{stroke-dashoffset:var(--len)}}
@@ -150,7 +134,7 @@ text{dominant-baseline:middle;pointer-events:none}
      from（opacity 0）を保持するので、アニメーションが進まない経路では図ごと消える */
   .revealing path,.revealing text,.revealing .icon{animation:none!important;opacity:1!important;
     stroke-dasharray:none!important;stroke-dashoffset:0!important}
-  #panel,#views,#legend{display:none!important}
+  #panel,#views{display:none!important}
   body{height:auto;overflow:visible;background:#fff}
   #stage{overflow:visible;background:none;height:auto}
   #atlas-svg{height:auto}
@@ -167,12 +151,12 @@ text{dominant-baseline:middle;pointer-events:none}
 <div id="stage">
 __SVG__
   <div id="note"></div>
+  <!-- 図の状態は色と濃度でしか出ていない。焦点と読み筋の結果を言葉でも流す -->
+  <div id="live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <div id="views"></div>
-  <div id="legend" hidden></div>
   <div id="panel">
     <button id="btn-replay" type="button">再生</button>
     <button id="btn-fit" type="button">全体</button>
-    <button id="btn-legend" type="button" aria-controls="legend" aria-expanded="false">凡例</button>
     <button id="btn-svg" type="button">SVG</button>
     <button id="btn-png" type="button">PNG</button>
     <button id="btn-theme" type="button"></button>
@@ -254,6 +238,25 @@ function light(ids) {
   svg.classList.add('has-focus');
   for (const id of ids) for (const el of byOwner.get(id) || []) el.classList.add('lit');
 }
+const liveEl = document.getElementById('live');
+const announce = (text) => { liveEl.textContent = text; };
+const labelOf = (id) => SEM.nodes.find((n) => n.id === id)?.label || id;
+
+// 何が残ったかは見た目にしか出ていない。焦点を当てた相手を言葉にする
+function describe(nodeId) {
+  const out = []; const into = [];
+  for (const e of edgesOf.get(nodeId) || []) {
+    const other = e.from === nodeId ? e.to : e.from;
+    const name = e.label ? `${labelOf(other)}（${e.label}）` : labelOf(other);
+    (e.from === nodeId ? out : into).push(name);
+  }
+  const parts = [labelOf(nodeId)];
+  if (out.length) parts.push(`ここから ${out.length} 件: ${out.join('、')}`);
+  if (into.length) parts.push(`ここへ ${into.length} 件: ${into.join('、')}`);
+  if (!out.length && !into.length) parts.push('つながる相手なし');
+  return `${parts.join('。')}。`;
+}
+
 function neighbourhood(nodeId) {
   const ids = new Set([nodeId]);
   for (const e of edgesOf.get(nodeId) || []) {
@@ -283,7 +286,11 @@ if (SEM.focus !== 'none') {
       el.setAttribute('tabindex', '0');
       el.setAttribute('role', 'button');
       el.setAttribute('aria-label', n.label);
-      el.addEventListener('focus', () => { if (!pinned && !activeView) light(neighbourhood(n.id)); });
+      el.addEventListener('focus', () => {
+        if (pinned || activeView) return;
+        light(neighbourhood(n.id));
+        announce(describe(n.id));
+      });
       el.addEventListener('blur', () => { if (!pinned && !activeView) light(null); });
       el.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -291,6 +298,7 @@ if (SEM.focus !== 'none') {
         if (activeView) return;
         pinned = pinned === n.id ? null : n.id;
         light(pinned ? neighbourhood(pinned) : null);
+        announce(pinned ? `${labelOf(n.id)} に留めた。${describe(n.id)}` : '留めるのをやめた。全体に戻した。');
       });
     });
   }
@@ -301,7 +309,7 @@ if (SEM.focus !== 'none') {
 stage.addEventListener('click', (e) => {
   // 操作 UI は stage の中にあるので、読み筋のボタンを押すとここまで上がってきて
   // 章が点けた強調を即座に消してしまう（実測: ホバーを持つ 4 型で読み筋が効かなかった）
-  if (e.target.closest?.('#panel, #views, #legend')) return;
+  if (e.target.closest?.('#panel, #views')) return;
   if (activeView) { setView(null); return; }
   if (SEM.focus === 'none') return;
   const owner = e.target.closest?.('[data-owner]')?.dataset.owner;
@@ -336,8 +344,13 @@ function setView(id) {
   const v = (SEM.views || []).find((x) => x.id === id);
   for (const b of viewsBar.children) b.setAttribute('aria-pressed', String(b.dataset.view === id));
   pinned = null;
-  light(v ? idsFor(v) : null);
+  const ids = v ? idsFor(v) : null;
+  light(ids);
   note.textContent = v ? v.note || '' : '';
+  if (!v) { announce('読み筋を閉じた。全体を表示している。'); return; }
+  const nn = SEM.nodes.filter((n) => ids.has(n.id)).length;
+  const ee = SEM.edges.filter((e) => ids.has(e.id)).length;
+  announce(`読み筋「${v.label}」。${v.note || ''} ノード ${nn} 件、関係 ${ee} 件が残っている。`);
 }
 
 for (const v of SEM.views || []) {
@@ -371,18 +384,6 @@ function replay() {
 }
 
 /* ---- 凡例。色が意味を運ぶ以上、対応を出せないと読めない ---- */
-const legendEl = document.getElementById('legend');
-const legendBtn = document.getElementById('btn-legend');
-for (const { kind, label } of SEM.legend || []) {
-  const row = document.createElement('div');
-  row.innerHTML = `<i class="node node-${kind}"></i>${label}`;
-  legendEl.appendChild(row);
-}
-if (!(SEM.legend || []).length) legendBtn.hidden = true;
-legendBtn.addEventListener('click', () => {
-  legendEl.hidden = !legendEl.hidden;
-  legendBtn.setAttribute('aria-expanded', String(!legendEl.hidden));
-});
 
 /* ---- 書き出し。見えているものをそのまま出す ----
    色は CSS 変数で持っているので、単体ファイルにするには解決済みの値を焼き込む。
@@ -423,7 +424,7 @@ function standaloneSvg() {
   // 図の側を名前で拾う形にすると、拾い漏れた規則が黙って落ちて誤った色で描かれる
   // （実測: .lane が落ちて workflow のレーンが SVG 既定の黒塗りになり、
   // .lifeline と .msg-label も消えていた）。落ちて困るのは図の側なので、除外側を列挙する。
-  const CHROME = /#(panel|views|legend|note|stage)\b|^\s*(body|header|html)\b|^\s*\.(sub|meta)\b/;
+  const CHROME = /#(panel|views|note|stage)\b|^\s*(body|header|html)\b|^\s*\.(sub|meta)\b/;
   const sheet = [...document.styleSheets[0].cssRules]
     .filter((r) => r.selectorText && !CHROME.test(r.selectorText))
     .map((r) => r.cssText).join('\n');
