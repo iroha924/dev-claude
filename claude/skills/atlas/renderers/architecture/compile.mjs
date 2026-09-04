@@ -7,6 +7,7 @@
 // route を決めた後に箱の大きさを変えない。
 import { measure, wrap, widestLine, SAFETY } from '../shared/text.mjs';
 import * as scene from '../shared/scene.mjs';
+import { roundCorners, arrowhead, labelSpot, rectsOverlap, segmentHitsRect } from '../shared/geometry.mjs';
 
 export const LIMITS = {
   // archify が通常生成で使っている上限と同じ。これを超えると LLM が全体構造を見失い、
@@ -14,6 +15,12 @@ export const LIMITS = {
   nodes: 12,
   groups: 4,
   edgeLabelChars: 28,
+};
+
+// 凡例に出す名前。色が意味を運ぶので、色と名前の対応を読者へ示す
+export const KIND_LABELS = {
+  frontend: 'フロントエンド', backend: 'バックエンド', database: '永続層 / キャッシュ',
+  cloud: 'マネージド', security: '認証 / 認可', queue: 'キュー / ストリーム', external: '外部',
 };
 
 const DEFAULT_SIZE = [156, 76];
@@ -24,7 +31,6 @@ const ICON = 42;
 const ICON_GAP = 12;
 const GROUP_PAD = 26;
 const GROUP_TITLE = 22;
-const ARROW = 9;
 
 const sideOf = (from, to) => {
   const dx = (to.cx - from.cx), dy = (to.cy - from.cy);
@@ -56,52 +62,6 @@ function route(edge, from, to) {
     ? [[(a[0] + b[0]) / 2, a[1]], [(a[0] + b[0]) / 2, b[1]]]
     : [[a[0], (a[1] + b[1]) / 2], [b[0], (a[1] + b[1]) / 2]];
   return { points: [start, a, ...mid, b, end], fromSide, toSide };
-}
-
-// ラベルは一番長い線分の中点へ置き、その線分と直交する向きへ逃がす。
-// 線の上に置くと文字が線で割られて読めない。
-function labelSpot(points) {
-  let best = 0, bestLen = -1;
-  for (let i = 0; i < points.length - 1; i += 1) {
-    const len = Math.hypot(points[i + 1][0] - points[i][0], points[i + 1][1] - points[i][1]);
-    if (len > bestLen) { bestLen = len; best = i; }
-  }
-  const [ax, ay] = points[best]; const [bx, by] = points[best + 1];
-  const len = Math.hypot(bx - ax, by - ay) || 1;
-  const nx = -(by - ay) / len, ny = (bx - ax) / len;
-  return [(ax + bx) / 2 + nx * 14, (ay + by) / 2 + ny * 14];
-}
-
-function arrowhead(points) {
-  const [px, py] = points[points.length - 2];
-  const [x, y] = points[points.length - 1];
-  const len = Math.hypot(x - px, y - py) || 1;
-  const ux = (x - px) / len, uy = (y - py) / len;
-  return [[x, y], [x - ux * ARROW - uy * ARROW * 0.55, y - uy * ARROW + ux * ARROW * 0.55],
-    [x - ux * ARROW + uy * ARROW * 0.55, y - uy * ARROW - ux * ARROW * 0.55]];
-}
-
-const rectsOverlap = (a, b, gap = 0) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap
-  && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
-
-// 線分が矩形を横切るか。端点が矩形の辺にあるだけの接触は通す。
-function segmentHitsRect(p, q, r, inset = 2) {
-  const box = { x: r.x + inset, y: r.y + inset, w: r.w - inset * 2, h: r.h - inset * 2 };
-  if (box.w <= 0 || box.h <= 0) return false;
-  const [x0, y0] = p; const [x1, y1] = q;
-  const dx = x1 - x0, dy = y1 - y0;
-  let t0 = 0, t1 = 1;
-  // Liang-Barsky
-  const p4 = [-dx, dx, -dy, dy];
-  const q4 = [x0 - box.x, box.x + box.w - x0, y0 - box.y, box.y + box.h - y0];
-  for (let i = 0; i < 4; i += 1) {
-    if (p4[i] === 0) { if (q4[i] < 0) return false; continue; }
-    const t = q4[i] / p4[i];
-    if (p4[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
-    else if (t < t0) return false;
-    else if (t < t1) t1 = t;
-  }
-  return t0 < t1;
 }
 
 export function compile(ir) {
@@ -181,7 +141,9 @@ export function compile(ir) {
       fail('limit/edge-label', `関係 "${id}" のラベルが ${e.label.length} 文字ある。上限は ${LIMITS.edgeLabelChars} 文字。`,
         { id, length: e.label.length, limit: LIMITS.edgeLabelChars }, ['意味を保ったまま短くする']);
     }
-    return { ...e, id, from, to, ...route(e, from, to) };
+    const routed = route(e, from, to);
+    // 丸めた結果を points にする。検証と描画で別の幾何を持たない
+    return { ...e, id, from, to, ...routed, points: roundCorners(routed.points) };
   }).filter(Boolean);
 
   // 無関係なノードを貫通する線は、図を読めなくする最大の要因なので拒否する
@@ -261,6 +223,9 @@ export function compile(ir) {
         edges: edges.map((e) => ({ id: e.id, from: e.from.id, to: e.to.id, label: e.label || null })),
         groups: groups.map((g) => ({ id: g.id, label: g.label, wraps: g.wraps })),
         views: ir.meta.views || [],
+        source: ir.meta.source || null,
+        legend: [...new Set(nodes.map((n) => n.kind || 'backend'))]
+          .map((kind) => ({ kind, label: KIND_LABELS[kind] || kind })),
       },
       primitives,
     },

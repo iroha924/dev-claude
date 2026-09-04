@@ -68,7 +68,7 @@ node ${CLAUDE_SKILL_DIR}/bin/atlas.mjs icons kubernetes --provider gcp --json
 | 型 | 書き方 | 通っている例 |
 |---|---|---|
 | `architecture` | [references/architecture.md](references/architecture.md) | [examples/web-app.architecture.json](examples/web-app.architecture.json) |
-| `skill` | [references/skill.md](references/skill.md) | [examples/skill-flow.skill.json](examples/skill-flow.skill.json) |
+| `skill` | [references/skill.md](references/skill.md) | [examples/atlas.skill.json](examples/atlas.skill.json) |
 
 **例をそのまま真似ない。** 例は形の参考であって、事実の写し元ではない。
 
@@ -168,7 +168,6 @@ node ${CLAUDE_SKILL_DIR}/bin/atlas.mjs doctor
 | スキルを監査する | `skill-audit` |
 | 画面・UI の見た目を作る | `design` / `frontend-design` |
 | グラフ・チャートを描く | `dataviz` |
-| スキルの手順を図にする | **atlas の `skill` 型を使う。** `skill-flow` は atlas へ統合する途中で、まだ残っているが新規には使わない |
 | 未実装の 4 型を描く | `archify`（`npx skills add tt-a1i/archify -g`） |
 
 ## アイコンを更新する

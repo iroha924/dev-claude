@@ -24,8 +24,7 @@ function fnv1a(str) {
 export const seedFor = (stableId, role) => 1 + (fnv1a(`${stableId}/${role}`) % 0x7ffffffe);
 
 // 手書きの強さ。図全体の揺れはここだけで決まる。
-// skill-flow は 0.55 だったが、あちらは 152〜252px の小さい箱。architecture の 190x80 では
-// 揺れが相対的に埋もれて直線に見えたので上げた（実測: 0.55 では手書きに見えない）。
+// 箱が大きいほど揺れは相対的に埋もれる。0.55 では 190x80 の箱が直線に見えた。
 const HAND = 1.1;
 
 // 塗り / ハッチ / 輪郭は set の種別で分ける。

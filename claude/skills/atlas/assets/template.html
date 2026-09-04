@@ -37,7 +37,8 @@
 body{margin:0;background:var(--paper);color:var(--ink);
   font:14px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
   height:100vh;display:flex;flex-direction:column;overflow:hidden}
-header{padding:.85rem 1.2rem .5rem;flex:none}
+header{padding:.85rem 1.2rem .5rem;flex:none;display:flex;align-items:baseline;gap:.8rem;flex-wrap:wrap}
+.meta{margin-left:auto;color:var(--ink-faint);font-size:.76rem;text-align:right}
 h1{margin:0;font-size:1.15rem;font-weight:700;letter-spacing:.01em}
 .sub{color:var(--ink-soft);font-size:.86rem;margin-top:.15rem}
 #stage{flex:1;min-height:0;position:relative;overflow:hidden;cursor:grab;
@@ -104,6 +105,22 @@ text{dominant-baseline:middle;pointer-events:none}
 #views button[aria-pressed="true"]{color:var(--ink);border-color:color-mix(in srgb,var(--ink) 42%,transparent)}
 #note{position:absolute;left:.9rem;bottom:3rem;max-width:26rem;font-size:.82rem;color:var(--ink-soft)}
 #note:empty{display:none}
+#legend{position:absolute;right:.9rem;bottom:3.4rem;display:grid;gap:.3rem;font-size:.78rem;
+  background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(6px);
+  border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:.6rem;padding:.6rem .75rem;
+  color:var(--ink-soft)}
+#legend[hidden]{display:none}
+#legend i{display:inline-block;width:.85rem;height:.85rem;margin-right:.45rem;vertical-align:-2px;
+  border:1.5px solid var(--line);border-radius:3px;background:var(--node-fill)}
+#legend i.node-frontend{border-color:var(--frontend)} #legend i.node-backend{border-color:var(--backend)}
+#legend i.node-database{border-color:var(--database)} #legend i.node-cloud{border-color:var(--cloud)}
+#legend i.node-security{border-color:var(--security)} #legend i.node-queue{border-color:var(--queue)}
+#legend i.node-external{border-color:var(--external)}
+#legend i.node-step{background:var(--f-step)} #legend i.node-decision{background:var(--f-decision)}
+#legend i.node-reference{background:var(--f-reference);border-style:dashed}
+#legend i.node-script{background:var(--f-script)} #legend i.node-agent{background:var(--f-agent)}
+#legend i.node-gate{background:var(--f-gate)}
+#legend i.node-start,#legend i.node-end{background:var(--f-terminal);border-radius:999px}
 /* 描かれていく演出。**静的な状態が最終形**で、そこから逆向きに動かす。
    アニメーションが走らない環境（フレームを作れない headless など）でも図は完成形で出る。 */
 @keyframes atlas-draw{from{stroke-dashoffset:var(--len)}}
@@ -122,14 +139,17 @@ text{dominant-baseline:middle;pointer-events:none}
 <header>
   <h1>__TITLE__</h1>
   <div class="sub">__SUBTITLE__</div>
+  <div class="meta" id="meta"></div>
 </header>
 <div id="stage">
 __SVG__
   <div id="note"></div>
   <div id="views"></div>
+  <div id="legend" hidden></div>
   <div id="panel">
     <button id="btn-replay" type="button">再生</button>
     <button id="btn-fit" type="button">全体</button>
+    <button id="btn-legend" type="button" aria-controls="legend" aria-expanded="false">凡例</button>
     <button id="btn-theme" type="button"></button>
     <button id="btn-in" type="button" aria-label="拡大">＋</button>
     <button id="btn-out" type="button" aria-label="縮小">−</button>
@@ -269,6 +289,20 @@ function replay() {
   svg.classList.add('revealing');
 }
 
+/* ---- 凡例。色が意味を運ぶ以上、対応を出せないと読めない ---- */
+const legendEl = document.getElementById('legend');
+const legendBtn = document.getElementById('btn-legend');
+for (const { kind, label } of SEM.legend || []) {
+  const row = document.createElement('div');
+  row.innerHTML = `<i class="node node-${kind}"></i>${label}`;
+  legendEl.appendChild(row);
+}
+if (!(SEM.legend || []).length) legendBtn.hidden = true;
+legendBtn.addEventListener('click', () => {
+  legendEl.hidden = !legendEl.hidden;
+  legendBtn.setAttribute('aria-expanded', String(!legendEl.hidden));
+});
+
 const themeBtn = document.getElementById('btn-theme');
 const paint = () => { themeBtn.textContent = document.documentElement.style.colorScheme === 'dark' ? 'ライト' : 'ダーク'; };
 themeBtn.addEventListener('click', () => {
@@ -281,6 +315,8 @@ document.getElementById('btn-replay').addEventListener('click', replay);
 document.getElementById('btn-in').addEventListener('click', () => { const r = stage.getBoundingClientRect(); zoomAt(1.25, r.width / 2, r.height / 2); });
 document.getElementById('btn-out').addEventListener('click', () => { const r = stage.getBoundingClientRect(); zoomAt(0.8, r.width / 2, r.height / 2); });
 
+document.getElementById('meta').textContent =
+  `${SEM.source ? `${SEM.source}  ·  ` : ''}ノード ${SEM.nodes.length} / 関係 ${SEM.edges.length}`;
 if (SEM.motion === 'flow') svg.classList.add('flow');
 paint();
 fit();

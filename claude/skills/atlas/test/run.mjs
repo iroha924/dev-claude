@@ -45,7 +45,7 @@ for (const [file, type, code] of PLANTED) {
 }
 
 // 通る例は通り、二度コンパイルしても同じものが出る
-for (const [file, type] of [['examples/web-app.architecture.json', 'architecture'], ['examples/skill-flow.skill.json', 'skill']]) {
+for (const [file, type] of [['examples/web-app.architecture.json', 'architecture'], ['examples/atlas.skill.json', 'skill']]) {
   const ir = read(file);
   const a = COMPILE[type](ir);
   check(`${path.basename(file)} が検証を通る`, a.ok, a.ok ? '' : a.problems.map((p) => p.message).join(' / '));

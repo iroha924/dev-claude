@@ -2,8 +2,6 @@
 *.bak
 *.bak-*
 
-# skill-flow の生成物（そのスキル配下に置かれる単一 HTML）
-claude/skills/**/flow.html
 
 # secret は常にリポジトリの外 (rules/security.md)
 .env

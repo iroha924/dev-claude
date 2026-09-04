@@ -5,12 +5,12 @@
 // 共通にすると、architecture は手置き座標に重なりが生まれ、skill は日本語ラベルが切れる。
 //
 // 順序は measure → size → place → ports/routes → labels/arrowheads → validate → rough materialize。
-import { measure, wrap, widestLine } from '../shared/text.mjs';
+import { measure, wrap } from '../shared/text.mjs';
 import * as scene from '../shared/scene.mjs';
+import { roundCorners, arrowhead, labelSpot } from '../shared/geometry.mjs';
 
 export const LIMITS = {
-  // skill-flow が明文化していた上限をそのまま引き継ぐ。
-  // これを超えるのは粒度が細かすぎるサインで、図は手順の骨格を運ぶもの。
+  // これを超えるのは粒度が細かすぎるサイン。図は手順の骨格を運ぶもので、SKILL.md の写しではない。
   nodes: 20,
   cols: 12,
   stages: 5,
@@ -41,7 +41,6 @@ const ROW_GAP = 34;
 const STAGE_GAP = 46;
 const STAGE_PAD = 20;
 const STAGE_TITLE = 26;
-const ARROW = 9;
 // 左端は帯の番号のぶんだけ広く取る。段の枠と重なると番号が読めない。
 const MARGIN = 40;
 const BAND_NO_GUTTER = 30;
@@ -49,15 +48,6 @@ const BAND_NO_GUTTER = 30;
 // 段があるなら段の境目で折る（段が帯をまたぐと枠が割れて見出しが二重に出る）。
 const MAX_COLS_PER_BAND = 6;
 const BAND_GAP = 120;
-
-function arrowhead(points) {
-  const [px, py] = points[points.length - 2];
-  const [x, y] = points[points.length - 1];
-  const len = Math.hypot(x - px, y - py) || 1;
-  const ux = (x - px) / len, uy = (y - py) / len;
-  return [[x, y], [x - ux * ARROW - uy * ARROW * 0.55, y - uy * ARROW + ux * ARROW * 0.55],
-    [x - ux * ARROW + uy * ARROW * 0.55, y - uy * ARROW - ux * ARROW * 0.55]];
-}
 
 // 同じ列に積まれたノードは上下でつなぐ。左右の辺から出すと、隣り合っているのに
 // 図の下まで潜って回り込む。
@@ -71,12 +61,18 @@ function verticalRoute(s, t) {
 }
 
 // 列をまたぐ関係。前進は右→左、戻りは左→左で下を回す。
-function lateralRoute(s, t, forward, lane) {
+// 間の列にノードがいるときは、その下を回す。まっすぐ引くと関係のないノードを横切り、
+// ラベルもその上に乗って両方読めなくなる。
+function lateralRoute(s, t, forward, lane, blockers = []) {
   const sy = s.port ?? s.y + s.h / 2;
   const ty = t.port ?? t.y + t.h / 2;
   const sx = forward ? s.x + s.w : s.x;
   const tx = forward ? t.x : t.x + t.w;
   if (forward) {
+    if (blockers.length) {
+      const dip = Math.max(...blockers.map((n) => n.y + n.h), s.y + s.h, t.y + t.h) + 30;
+      return [[sx, sy], [sx + 24, sy], [sx + 24, dip], [tx - 24, dip], [tx - 24, ty], [tx, ty]];
+    }
     if (Math.abs(sy - ty) < 0.5) return [[sx, sy], [tx, ty]];
     const mx = (sx + tx) / 2;
     return [[sx, sy], [mx, sy], [mx, ty], [tx, ty]];
@@ -289,10 +285,22 @@ export function compile(ir) {
   const back = edges.filter((e) => !e.forward && !e.sameCol).sort((a, b) => Math.abs(b.s.x - b.t.x) - Math.abs(a.s.x - a.t.x));
   back.forEach((e, i) => { e.lane = i; });
 
+  // 間の列にいて、その関係が通る高さに掛かっているノード
+  const blockersFor = (e) => {
+    if (!e.forward || e.wrapped) return [];
+    const lo = Math.min(e.s.col, e.t.col), hi = Math.max(e.s.col, e.t.col);
+    const top = Math.min(e.sPort ?? e.s.y, e.tPort ?? e.t.y) - 12;
+    const bottom = Math.max(e.sPort ?? e.s.y + e.s.h, e.tPort ?? e.t.y + e.t.h) + 12;
+    return nodes.filter((n) => n.band === e.s.band && n.col > lo && n.col < hi
+      && n.y < bottom && n.y + n.h > top);
+  };
+
   for (const e of edges) {
-    if (e.sameCol) { e.points = verticalRoute(e.s, e.t); continue; }
-    if (e.wrapped) { e.points = wrapRoute(e.s, e.t); continue; }
-    e.points = lateralRoute({ ...e.s, port: e.sPort }, { ...e.t, port: e.tPort }, e.forward, e.lane ?? 0);
+    const raw = e.sameCol ? verticalRoute(e.s, e.t)
+      : e.wrapped ? wrapRoute(e.s, e.t)
+        : lateralRoute({ ...e.s, port: e.sPort }, { ...e.t, port: e.tPort }, e.forward, e.lane ?? 0, blockersFor(e));
+    // 丸めた結果を points にする。検証と描画で別の幾何を持たない
+    e.points = roundCorners(raw);
   }
 
   if (problems.length) return { ok: false, problems };
@@ -318,9 +326,7 @@ export function compile(ir) {
     primitives.push(...scene.polyline(e.id, 'edge', e.points, { cls: `edge${e.forward || e.sameCol ? '' : ' edge-back'}` }));
     primitives.push(...scene.polygon(`${e.id}-arrow`, 'arrow', arrowhead(e.points), { cls: 'arrow' }));
     if (e.label) {
-      const i = Math.max(0, Math.floor(e.points.length / 2) - 1);
-      const [ax, ay] = e.points[i]; const [bx, by] = e.points[i + 1];
-      const lx = (ax + bx) / 2, ly = (ay + by) / 2 - 11;
+      const [lx, ly] = labelSpot(e.points, 13);
       const w = measure(e.label, 11.5) + 10;
       labels.push(...scene.plainRect(e.id, 'edge-label-bg', [lx - w / 2, ly - 9, w, 18], { cls: 'edge-label-bg' }));
       labels.push(...scene.text(e.id, 'edge-label', { x: lx, y: ly, lines: [e.label], size: 11.5, anchor: 'middle', cls: 'edge-label' }));
@@ -362,6 +368,9 @@ export function compile(ir) {
         edges: edges.map((e) => ({ id: e.id, from: e.from, to: e.to, label: e.label || null })),
         groups: stages.map((s) => ({ id: s.id, label: s.label, wraps: nodes.filter((n) => n.stage === s.label).map((n) => n.id) })),
         views: ir.meta.views || [],
+        source: ir.meta.source || null,
+        legend: [...new Set(nodes.map((n) => n.kind))]
+          .map((kind) => ({ kind, label: KINDS[kind].legend })),
       },
       primitives,
     },
