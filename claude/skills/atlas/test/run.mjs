@@ -19,6 +19,7 @@ import { compile as compileLifecycle } from '../renderers/lifecycle/compile.mjs'
 import { toSvg } from '../renderers/shared/scene.mjs';
 import { toExcalidraw } from '../renderers/shared/excalidraw.mjs';
 import { normalize } from '../scripts/normalize-svg.mjs';
+import { measure } from '../renderers/shared/text.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const COMPILE = { architecture: compileArchitecture, skill: compileSkill, workflow: compileWorkflow, sequence: compileSequence, dataflow: compileDataflow, lifecycle: compileLifecycle };
@@ -96,6 +97,11 @@ for (const [file, type] of EXAMPLES) {
   check(`  矢印は原点から始まる`, doc.elements.filter((e) => e.type === 'arrow').every((e) => e.points[0][0] === 0 && e.points[0][1] === 0));
   check(`  image の fileId が files に存在する`, doc.elements.filter((e) => e.type === 'image').every((e) => doc.files[e.fileId]));
   check(`  同じ入力から同じ .excalidraw が出る`, JSON.stringify(doc) === JSON.stringify(toExcalidraw(COMPILE[type](read(file)).scene)));
+  // 幅が足りないと excalidraw が文字を切る。全角は 1em なので、文字数 × 係数では足りない
+  // （実測: 「キャッシュ」が「キャッ」で切れた）。
+  const clipped = doc.elements.filter((e) => e.type === 'text' && e.width < measure(e.text, e.fontSize, e.strokeWidth === 1.5 ? 400 : 400));
+  check(`  .excalidraw の文字が幅で切れない`, clipped.length === 0,
+    clipped.slice(0, 3).map((e) => `${JSON.stringify(e.text)} 幅 ${e.width.toFixed(0)} < 必要 ${measure(e.text, e.fontSize).toFixed(0)}`).join(' / '));
 }
 
 // アイコンの取り込みは「見つけたら失敗」。**脅威は 1 つずつ試す。**

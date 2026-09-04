@@ -8,6 +8,7 @@
 // packages/element/src/types.ts の _ExcalidrawElementBase と、
 // packages/common/src/constants.ts の FONT_FAMILY / ROUNDNESS / TEXT_ALIGN。
 import { light } from './palette.mjs';
+import { measure } from './text.mjs';
 
 const ROUNDNESS_LEGACY = 1;
 const FONT_HELVETICA = 2; // 手書き書体は Latin しか持たず、日本語が別書体へ落ちて字種が割れる
@@ -114,7 +115,10 @@ export function toExcalidraw(scene) {
       const lineHeight = p.lineHeight / p.size;
       p.lines.forEach((line, i) => {
         const seed = 1 + (counter * 2654435761) % 0x7ffffffe;
-        const width = line.length * p.size * 0.6;
+        // 文字数 × サイズ × 係数で見積もると、全角が 1em なぶん日本語が約 6 割の幅へ
+        // クリップされる（実測: excalidraw で「キャッシュ」が「キャッ」で切れた）。
+        // 校正済みの計測を使い、excalidraw 側のフォントとの差を余白で吸収する。
+        const width = measure(line, p.size, p.weight) * 1.12;
         const x = p.anchor === 'middle' ? p.x - width / 2 : p.x;
         elements.push({
           ...base(nextId(p.owner, `${p.role}-${i}`), x, p.y + i * p.lineHeight - p.size / 2, width, p.size * lineHeight, seed),
