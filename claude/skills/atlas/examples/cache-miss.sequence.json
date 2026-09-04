@@ -1,0 +1,26 @@
+{
+  "type": "sequence",
+  "meta": {
+    "title": "キャッシュミスの往復",
+    "subtitle": "一度目の要求が永続層まで届き、二度目は返らない",
+    "views": [
+      { "id": "miss", "label": "一度目", "focus": ["client", "api", "cache", "db"], "note": "キャッシュに無く、DB まで行って書き戻す。" }
+    ]
+  },
+  "participants": [
+    { "id": "client", "kind": "external", "label": "クライアント" },
+    { "id": "api", "kind": "backend", "label": "API サーバ", "icon": "aws:elastic-container-service" },
+    { "id": "cache", "kind": "database", "label": "キャッシュ", "icon": "aws:elasti-cache" },
+    { "id": "db", "kind": "database", "label": "PostgreSQL", "icon": "aws:rds" }
+  ],
+  "messages": [
+    { "from": "client", "to": "api", "label": "GET /users/42" },
+    { "from": "api", "to": "cache", "label": "GET user:42" },
+    { "from": "cache", "to": "api", "kind": "return", "label": "(miss)" },
+    { "from": "api", "to": "db", "label": "SELECT ... WHERE id = 42" },
+    { "from": "db", "to": "api", "kind": "return", "label": "1 row" },
+    { "from": "api", "to": "api", "kind": "self", "label": "DTO へ組み替える" },
+    { "from": "api", "to": "cache", "kind": "async", "label": "SET user:42 ttl=300" },
+    { "from": "api", "to": "client", "kind": "return", "label": "200 application/json" }
+  ]
+}

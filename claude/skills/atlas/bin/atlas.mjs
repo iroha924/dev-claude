@@ -13,6 +13,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const COMPILERS = {
   architecture: () => import('../renderers/architecture/compile.mjs'),
+  workflow: () => import('../renderers/workflow/compile.mjs'),
+  sequence: () => import('../renderers/sequence/compile.mjs'),
   skill: () => import('../renderers/skill/compile.mjs'),
 };
 
@@ -39,14 +41,15 @@ function readIr(type, file) {
   if (ir.type && ir.type !== type) {
     return { error: { code: 'input/type-mismatch', message: `ファイルの type は "${ir.type}" だが "${type}" として渡された。`, supportedFixes: [`atlas ${type === ir.type ? type : ir.type} として実行する`] } };
   }
-  for (const [field, want] of [['meta', 'object'], ['nodes', 'array']]) {
+  const collection = { sequence: 'participants', workflow: 'nodes' }[type] || 'nodes';
+  for (const [field, want] of [['meta', 'object'], [collection, 'array']]) {
     const v = ir[field];
     const ok = want === 'array' ? Array.isArray(v) : v && typeof v === 'object' && !Array.isArray(v);
     if (!ok) return { error: { code: 'input/shape', message: `"${field}" が ${want} でない。`, supportedFixes: [`${field} を ${want} で書く`] } };
   }
   if (!ir.meta.title) return { error: { code: 'input/shape', message: 'meta.title がない。', supportedFixes: ['meta.title を書く'] } };
-  for (const n of ir.nodes) {
-    if (!n.id || !n.label) return { error: { code: 'input/shape', message: `ノードに id と label が要る: ${JSON.stringify(n).slice(0, 80)}`, supportedFixes: ['id と label を書く'] } };
+  for (const n of ir[collection]) {
+    if (!n.id || !n.label) return { error: { code: 'input/shape', message: `${collection} の要素に id と label が要る: ${JSON.stringify(n).slice(0, 80)}`, supportedFixes: ['id と label を書く'] } };
     if (type === 'architecture' && (!Array.isArray(n.pos) || n.pos.length !== 2 || !n.pos.every(Number.isFinite))) {
       return { error: { code: 'input/shape', message: `"${n.id}" の pos が [x, y] の有限な数でない。`, supportedFixes: ['pos を [x, y] で書く'] } };
     }

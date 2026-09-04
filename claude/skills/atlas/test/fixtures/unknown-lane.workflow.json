@@ -1,0 +1,10 @@
+{
+  "type": "workflow",
+  "meta": { "title": "居ないレーン" },
+  "lanes": [{ "id": "dev", "label": "開発者" }],
+  "nodes": [
+    { "id": "a", "kind": "start", "label": "A", "lane": "dev", "col": 0 },
+    { "id": "b", "kind": "end", "label": "B", "lane": "ghost", "col": 1 }
+  ],
+  "edges": [{ "from": "a", "to": "b" }]
+}

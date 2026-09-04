@@ -42,6 +42,14 @@ h1{margin:0;font-size:1.15rem;font-weight:700;letter-spacing:.01em}
 .node-script.is-fill{fill:var(--f-script)}
 .node-agent.is-fill{fill:var(--f-agent)}
 .node-gate.is-fill{fill:var(--f-gate)}
+.node-wait.is-fill{fill:var(--f-reference)}
+.node-error.is-fill{fill:var(--f-gate)}
+.node-error.is-stroke{stroke:var(--security)}
+.lane.is-fill{fill:var(--group-fill)} .lane.is-stroke{stroke:var(--ink-faint);stroke-width:1}
+.lane-label{fill:var(--ink-faint)}
+.lifeline.is-stroke{stroke:var(--ink-faint);stroke-width:1;stroke-dasharray:5 6;opacity:.7}
+.msg-label{fill:var(--ink-soft)}
+.msg-return.is-stroke,.msg-async.is-stroke{stroke-dasharray:7 5}
 .node-reference.is-stroke{stroke-dasharray:7 5}
 .node-script.is-hatch{stroke:var(--ink-faint);opacity:.3}
 [data-owner].on-terminal{fill:var(--on-terminal)}
@@ -96,6 +104,10 @@ text{dominant-baseline:middle;pointer-events:none}
 #legend i.node-reference{background:var(--f-reference);border-style:dashed}
 #legend i.node-script{background:var(--f-script)} #legend i.node-agent{background:var(--f-agent)}
 #legend i.node-gate{background:var(--f-gate)}
+#legend i.node-wait{background:var(--f-reference)}
+#legend i.node-error{background:var(--f-gate);border-color:var(--security)}
+#legend i.msg-call,#legend i.msg-self{background:transparent;border-color:var(--ink-soft);border-radius:0;height:0;border-width:0 0 2px 0;margin-bottom:.35rem}
+#legend i.msg-return,#legend i.msg-async{background:transparent;border-color:var(--ink-soft);border-radius:0;height:0;border-width:0 0 2px 0;border-bottom-style:dashed;margin-bottom:.35rem}
 #legend i.node-start,#legend i.node-end{background:var(--f-terminal);border-radius:999px}
 /* 描かれていく演出。**静的な状態が最終形**で、そこから逆向きに動かす。
    アニメーションが走らない環境（フレームを作れない headless など）でも図は完成形で出る。 */
@@ -105,9 +117,11 @@ text{dominant-baseline:middle;pointer-events:none}
 @keyframes atlas-flow{to{stroke-dashoffset:-28}}
 #atlas-svg.flow .lit path.edge.is-stroke{stroke-dasharray:9 5;animation:atlas-flow .7s linear infinite}
 @keyframes atlas-fade{from{opacity:0}}
-.revealing path.is-stroke{stroke-dasharray:var(--len);stroke-dashoffset:0;
+.revealing path.is-stroke:not(.is-dashed){stroke-dasharray:var(--len);stroke-dashoffset:0;
   animation:atlas-draw var(--dur) ease-out var(--delay) both}
-.revealing path.is-fill,.revealing text,.revealing .icon{animation:atlas-fade .4s ease-out var(--fade) both}
+/* 破線の線は dash で描き進められない（dasharray を奪うと破線が消える）のでフェードで出す */
+.revealing path.is-dashed,.revealing path.is-fill,.revealing path.is-hatch,
+.revealing text,.revealing .icon{animation:atlas-fade .4s ease-out var(--fade) both}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -253,7 +267,7 @@ for (const v of SEM.views || []) {
 function replay() {
   if (reduce) return;
   svg.classList.remove('revealing');
-  const strokes = [...svg.querySelectorAll('path.is-stroke')];
+  const strokes = [...svg.querySelectorAll('path.is-stroke:not(.is-dashed)')];
   strokes.forEach((p, i) => {
     const len = p.getTotalLength();
     p.style.setProperty('--len', len);
@@ -261,7 +275,7 @@ function replay() {
     p.style.setProperty('--delay', `${i * 9}ms`);
   });
   const fadeAt = strokes.length * 9 + 260;
-  for (const el of svg.querySelectorAll('path.is-fill, text, .icon')) el.style.setProperty('--fade', `${fadeAt}ms`);
+  for (const el of svg.querySelectorAll('path.is-fill, path.is-hatch, path.is-dashed, text, .icon')) el.style.setProperty('--fade', `${fadeAt}ms`);
   // クラスを付け直して再生する。void で reflow を挟まないと 2 回目が走らない
   void svg.getBoundingClientRect();
   svg.classList.add('revealing');

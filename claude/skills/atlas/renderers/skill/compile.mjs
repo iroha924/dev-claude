@@ -323,7 +323,7 @@ export function compile(ir) {
     primitives.push(...scene.text(s.id, 'stage-label', { x: s.x + 14, y: s.y + 15, lines: [s.label], size: 12, weight: 600, cls: 'stage-label' }));
   }
   for (const e of edges) {
-    primitives.push(...scene.polyline(e.id, 'edge', e.points, { cls: `edge${e.forward || e.sameCol ? '' : ' edge-back'}` }));
+    primitives.push(...scene.polyline(e.id, 'edge', e.points, { cls: `edge${e.forward || e.sameCol ? '' : ' edge-back'}`, dashed: !e.forward && !e.sameCol }));
     primitives.push(...scene.polygon(`${e.id}-arrow`, 'arrow', arrowhead(e.points), { cls: 'arrow' }));
     if (e.label) {
       const [lx, ly] = labelSpot(e.points, 13);

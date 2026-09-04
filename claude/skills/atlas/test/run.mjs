@@ -12,11 +12,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compile as compileArchitecture } from '../renderers/architecture/compile.mjs';
 import { compile as compileSkill } from '../renderers/skill/compile.mjs';
+import { compile as compileWorkflow } from '../renderers/workflow/compile.mjs';
+import { compile as compileSequence } from '../renderers/sequence/compile.mjs';
 import { toSvg } from '../renderers/shared/scene.mjs';
 import { toExcalidraw } from '../renderers/shared/excalidraw.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const COMPILE = { architecture: compileArchitecture, skill: compileSkill };
+const COMPILE = { architecture: compileArchitecture, skill: compileSkill, workflow: compileWorkflow, sequence: compileSequence };
 const read = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 
 let failed = 0;
@@ -32,6 +34,8 @@ const PLANTED = [
   ['test/fixtures/toolong.architecture.json', 'architecture', 'fit/label'],
   ['test/fixtures/stage-gap.skill.json', 'skill', 'input/stage-gap'],
   ['test/fixtures/orphan.skill.json', 'skill', 'layout/orphan'],
+  ['test/fixtures/unknown-lane.workflow.json', 'workflow', 'input/unknown-ref'],
+  ['test/fixtures/unknown-participant.sequence.json', 'sequence', 'input/unknown-ref'],
 ];
 
 for (const [file, type, code] of PLANTED) {
@@ -46,7 +50,14 @@ for (const [file, type, code] of PLANTED) {
 }
 
 // 通る例は通り、二度コンパイルしても同じものが出る
-for (const [file, type] of [['examples/web-app.architecture.json', 'architecture'], ['examples/atlas.skill.json', 'skill']]) {
+const EXAMPLES = [
+  ['examples/web-app.architecture.json', 'architecture'],
+  ['examples/atlas.skill.json', 'skill'],
+  ['examples/release.workflow.json', 'workflow'],
+  ['examples/cache-miss.sequence.json', 'sequence'],
+];
+
+for (const [file, type] of EXAMPLES) {
   const ir = read(file);
   const a = COMPILE[type](ir);
   check(`${path.basename(file)} が検証を通る`, a.ok, a.ok ? '' : a.problems.map((p) => p.message).join(' / '));
@@ -65,7 +76,7 @@ const EXCALIDRAW_REQUIRED = ['id', 'x', 'y', 'width', 'height', 'angle', 'stroke
   'fillStyle', 'strokeWidth', 'strokeStyle', 'roundness', 'roughness', 'opacity', 'seed', 'version',
   'versionNonce', 'isDeleted', 'groupIds', 'frameId', 'boundElements', 'updated', 'link', 'locked', 'type'];
 
-for (const [file, type] of [['examples/web-app.architecture.json', 'architecture'], ['examples/atlas.skill.json', 'skill']]) {
+for (const [file, type] of EXAMPLES) {
   const result = COMPILE[type](read(file));
   if (!result.ok) continue;
   const doc = toExcalidraw(result.scene);

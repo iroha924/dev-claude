@@ -35,7 +35,7 @@ const SET_CLASS = { fillPath: 'is-fill', fillSketch: 'is-hatch', path: 'is-strok
 // rough のパスからは元が矩形だったのか多角形だったのか復元できない。
 // .excalidraw のように図形として書き出す先が要るので、最初のパスへ元の形を残す。
 // 別配列に持つと同じ幾何が二か所に出て、いずれ食い違う。
-function roughPaths(drawable, { id, role, cls, source }) {
+function roughPaths(drawable, { id, role, cls, source, dashed = false }) {
   // toPaths() は sets と同じ順に返る。順序が描画順そのものなので保つ。
   return generator.toPaths(drawable).map((p, i) => ({
     ...(i === 0 && source ? { source } : {}),
@@ -43,7 +43,7 @@ function roughPaths(drawable, { id, role, cls, source }) {
     owner: id,
     role,
     // 種別は独立したクラスにする。cls へ接尾辞を足すと複数クラスの最後だけが繋がって壊れる。
-    cls: `${cls} ${SET_CLASS[drawable.sets[i]?.type] || 'is-stroke'}`,
+    cls: `${cls} ${SET_CLASS[drawable.sets[i]?.type] || 'is-stroke'}${dashed ? ' is-dashed' : ''}`,
     d: p.d,
     strokeWidth: p.strokeWidth || 0,
     order: i,
@@ -55,6 +55,7 @@ const DUMMY = { stroke: '#000', fill: '#000' };
 export function rect(id, role, [x, y, w, h], { cls = role, filled = true, hachure = false, dashed = false, strength = 1 } = {}) {
   return roughPaths(generator.rectangle(x, y, w, h, {
     ...DUMMY,
+    disableMultiStroke: dashed,
     fill: filled ? DUMMY.fill : undefined,
     fillStyle: hachure ? 'hachure' : 'solid',
     hachureGap: 8,
@@ -62,7 +63,7 @@ export function rect(id, role, [x, y, w, h], { cls = role, filled = true, hachur
     roughness: HAND * strength,
     bowing: HAND * 0.9 * strength,
     seed: seedFor(id, role),
-  }), { id, role, cls, source: { shape: 'rect', x, y, w, h, radius: 0, dashed, hachure } });
+  }), { id, role, cls, dashed, source: { shape: 'rect', x, y, w, h, radius: 0, dashed, hachure } });
 }
 
 // 角丸。rough.js に角丸矩形は無いので path で与える。
@@ -75,6 +76,7 @@ const roundRectPath = (x, y, w, h, r) => `M ${x + r} ${y} H ${x + w - r} Q ${x +
 export function roundedRect(id, role, [x, y, w, h], { cls = role, radius = 6, filled = true, hachure = false, dashed = false, strength = 1 } = {}) {
   return roughPaths(generator.path(roundRectPath(x, y, w, h, Math.min(radius, w / 2, h / 2)), {
     ...DUMMY,
+    disableMultiStroke: dashed,
     fill: filled ? DUMMY.fill : undefined,
     fillStyle: hachure ? 'hachure' : 'solid',
     hachureGap: 8,
@@ -82,7 +84,7 @@ export function roundedRect(id, role, [x, y, w, h], { cls = role, radius = 6, fi
     roughness: HAND * strength,
     bowing: HAND * 0.9 * strength,
     seed: seedFor(id, role),
-  }), { id, role, cls, source: { shape: 'rect', x, y, w, h, radius: Math.min(radius, w / 2, h / 2), dashed, hachure } });
+  }), { id, role, cls, dashed, source: { shape: 'rect', x, y, w, h, radius: Math.min(radius, w / 2, h / 2), dashed, hachure } });
 }
 
 export function polygon(id, role, points, { cls = role, filled = true, strength = 1 } = {}) {
@@ -98,14 +100,18 @@ export function polygon(id, role, points, { cls = role, filled = true, strength 
 
 // エッジは第 1 段では polyline に限る。曲線を許すと、検証のための平坦化規則まで
 // シーンの契約に入ってしまう。
-export function polyline(id, role, points, { cls = role, strength = 1 } = {}) {
+// dashed は「破線として描かれる」の意味。rough は 1 本の線を 2 回重ねて描くので、
+// そのまま stroke-dasharray を掛けると 2 本の破線が互いの隙間を埋めて実線に見える。
+// 破線にする線だけ 1 本描きへ落とす（実測: 通常はサブパス 2、single は 1）。
+export function polyline(id, role, points, { cls = role, strength = 1, dashed = false } = {}) {
   return roughPaths(generator.linearPath(points, {
     ...DUMMY,
     fill: undefined,
+    disableMultiStroke: dashed,
     roughness: HAND * strength,
     bowing: HAND * 0.8 * strength,
     seed: seedFor(id, role),
-  }), { id, role, cls, source: { shape: 'polyline', points } });
+  }), { id, role, cls, dashed, source: { shape: 'polyline', points } });
 }
 
 // ラベルの下敷き。手書きにすると線と競合して読みにくくなるので、これだけは静かな矩形にする。

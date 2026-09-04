@@ -186,7 +186,7 @@ export function compile(ir) {
     primitives.push(...scene.text(g.id, 'group-label', { x: g.x + 14, y: g.y + 15, lines: [g.label], size: 12, weight: 600, cls: 'group-label' }));
   }
   for (const e of edges) {
-    primitives.push(...scene.polyline(e.id, 'edge', e.points, { cls: `edge edge-${e.style || 'solid'}` }));
+    primitives.push(...scene.polyline(e.id, 'edge', e.points, { cls: `edge edge-${e.style || 'solid'}`, dashed: e.style === 'dashed' }));
     primitives.push(...scene.polygon(`${e.id}-arrow`, 'arrow', arrowhead(e.points), { cls: 'arrow' }));
     if (e.label) {
       const [lx, ly] = labelSpot(e.points);

@@ -1,0 +1,42 @@
+{
+  "type": "workflow",
+  "meta": {
+    "title": "リリースの流れ",
+    "subtitle": "変更が本番へ届くまでの受け渡し",
+    "views": [
+      { "id": "happy", "label": "通る道", "focus": ["open", "ci", "gate", "review", "approve", "deploy", "watch", "done"], "note": "差し戻しが無かったときの一本道。" },
+      { "id": "back", "label": "止まったとき", "focus": ["gate", "approve", "fix", "watch", "rollback"], "note": "誰のところへ戻るか。" }
+    ]
+  },
+  "lanes": [
+    { "id": "dev", "label": "開発者" },
+    { "id": "ci", "label": "CI" },
+    { "id": "rev", "label": "レビュアー" },
+    { "id": "ops", "label": "本番" }
+  ],
+  "nodes": [
+    { "id": "open", "kind": "start", "label": "PR を出す", "lane": "dev", "col": 0 },
+    { "id": "fix", "kind": "step", "label": "直して push", "lane": "dev", "col": 3 },
+    { "id": "ci", "kind": "step", "label": "テストとビルド", "note": "lint / type / test", "lane": "ci", "col": 1 },
+    { "id": "gate", "kind": "decision", "label": "全部通ったか", "lane": "ci", "col": 2 },
+    { "id": "review", "kind": "gate", "label": "レビューする", "note": "全 finding を読む", "lane": "rev", "col": 3 },
+    { "id": "approve", "kind": "decision", "label": "承認するか", "lane": "rev", "col": 4 },
+    { "id": "deploy", "kind": "step", "label": "デプロイ", "note": "段階的に切り替え", "lane": "ops", "col": 5 },
+    { "id": "watch", "kind": "wait", "label": "様子を見る", "note": "エラー率と遅延", "lane": "ops", "col": 6 },
+    { "id": "done", "kind": "end", "label": "リリース完了", "lane": "ops", "col": 7 },
+    { "id": "rollback", "kind": "error", "label": "切り戻す", "lane": "ops", "col": 7 }
+  ],
+  "edges": [
+    { "from": "open", "to": "ci" },
+    { "from": "ci", "to": "gate" },
+    { "from": "gate", "to": "fix", "label": "落ちた" },
+    { "from": "fix", "to": "ci" },
+    { "from": "gate", "to": "review", "label": "通った" },
+    { "from": "review", "to": "approve" },
+    { "from": "approve", "to": "fix", "label": "要修正" },
+    { "from": "approve", "to": "deploy", "label": "承認" },
+    { "from": "deploy", "to": "watch" },
+    { "from": "watch", "to": "done", "label": "安定" },
+    { "from": "watch", "to": "rollback", "label": "異常" }
+  ]
+}
