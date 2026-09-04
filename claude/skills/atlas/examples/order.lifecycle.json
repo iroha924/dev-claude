@@ -1,0 +1,33 @@
+{
+  "type": "lifecycle",
+  "meta": {
+    "title": "注文の状態",
+    "subtitle": "受付から完了まで、どこで止まりうるか",
+    "views": [
+      { "id": "happy", "label": "通る道", "focus": ["new", "paying", "packing", "shipping", "done"], "note": "止まらずに完了まで進んだとき。" },
+      { "id": "stuck", "label": "止まる場所", "focus": ["payfail", "stockout", "paying", "packing"], "note": "戻れる失敗と、戻れない終端の違い。" }
+    ]
+  },
+  "states": [
+    { "id": "new", "kind": "initial", "label": "受付", "col": 0, "row": 1 },
+    { "id": "paying", "kind": "waiting", "label": "支払い待ち", "note": "30 分で失効", "col": 1, "row": 1 },
+    { "id": "payfail", "kind": "failure", "label": "支払い失敗", "col": 1, "row": 0 },
+    { "id": "packing", "kind": "active", "label": "梱包中", "col": 2, "row": 1 },
+    { "id": "stockout", "kind": "failure", "label": "在庫切れ", "col": 2, "row": 0 },
+    { "id": "shipping", "kind": "active", "label": "配送中", "col": 3, "row": 1 },
+    { "id": "done", "kind": "terminal", "label": "完了", "col": 4, "row": 1 },
+    { "id": "cancelled", "kind": "terminal", "label": "キャンセル", "col": 4, "row": 0 }
+  ],
+  "transitions": [
+    { "from": "new", "to": "paying", "label": "決済を開始" },
+    { "from": "paying", "to": "payfail", "label": "決済が拒否" },
+    { "from": "payfail", "to": "paying", "label": "再試行" },
+    { "from": "payfail", "to": "cancelled", "label": "3 回失敗" },
+    { "from": "paying", "to": "packing", "label": "入金を確認" },
+    { "from": "packing", "to": "stockout", "label": "在庫が無い" },
+    { "from": "stockout", "to": "packing", "label": "入荷した" },
+    { "from": "stockout", "to": "cancelled", "label": "入荷しない" },
+    { "from": "packing", "to": "shipping", "label": "引き渡した" },
+    { "from": "shipping", "to": "done", "label": "受け取り" }
+  ]
+}

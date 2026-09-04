@@ -45,6 +45,15 @@ h1{margin:0;font-size:1.15rem;font-weight:700;letter-spacing:.01em}
 .node-wait.is-fill{fill:var(--f-reference)}
 .node-error.is-fill{fill:var(--f-gate)}
 .node-error.is-stroke{stroke:var(--security)}
+.node-source.is-stroke{stroke:var(--external)} .node-source.is-fill{fill:var(--node-fill)}
+.node-transform.is-stroke{stroke:var(--backend)} .node-transform.is-fill{fill:var(--node-fill)}
+.node-store.is-stroke{stroke:var(--database)} .node-store.is-fill{fill:var(--node-fill)}
+.node-consumer.is-stroke{stroke:var(--frontend)} .node-consumer.is-fill{fill:var(--node-fill)}
+.node-governance.is-stroke{stroke:var(--security)} .node-governance.is-fill{fill:var(--node-fill)}
+.node-initial.is-fill,.node-terminal.is-fill{fill:var(--f-terminal)}
+.node-active.is-fill{fill:var(--f-step)}
+.node-waiting.is-fill{fill:var(--f-reference)}
+.node-failure.is-fill{fill:var(--f-gate)} .node-failure.is-stroke{stroke:var(--security)}
 .lane.is-fill{fill:var(--group-fill)} .lane.is-stroke{stroke:var(--ink-faint);stroke-width:1}
 .lane-label{fill:var(--ink-faint)}
 .lifeline.is-stroke{stroke:var(--ink-faint);stroke-width:1;stroke-dasharray:5 6;opacity:.7}
@@ -106,6 +115,12 @@ text{dominant-baseline:middle;pointer-events:none}
 #legend i.node-gate{background:var(--f-gate)}
 #legend i.node-wait{background:var(--f-reference)}
 #legend i.node-error{background:var(--f-gate);border-color:var(--security)}
+#legend i.node-source{border-color:var(--external)} #legend i.node-transform{border-color:var(--backend)}
+#legend i.node-store{border-color:var(--database)} #legend i.node-consumer{border-color:var(--frontend)}
+#legend i.node-governance{border-color:var(--security)}
+#legend i.node-initial,#legend i.node-terminal{background:var(--f-terminal);border-radius:999px}
+#legend i.node-active{background:var(--f-step)} #legend i.node-waiting{background:var(--f-reference)}
+#legend i.node-failure{background:var(--f-gate);border-color:var(--security)}
 #legend i.msg-call,#legend i.msg-self{background:transparent;border-color:var(--ink-soft);border-radius:0;height:0;border-width:0 0 2px 0;margin-bottom:.35rem}
 #legend i.msg-return,#legend i.msg-async{background:transparent;border-color:var(--ink-soft);border-radius:0;height:0;border-width:0 0 2px 0;border-bottom-style:dashed;margin-bottom:.35rem}
 #legend i.node-start,#legend i.node-end{background:var(--f-terminal);border-radius:999px}

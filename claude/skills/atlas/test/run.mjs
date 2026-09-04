@@ -14,11 +14,13 @@ import { compile as compileArchitecture } from '../renderers/architecture/compil
 import { compile as compileSkill } from '../renderers/skill/compile.mjs';
 import { compile as compileWorkflow } from '../renderers/workflow/compile.mjs';
 import { compile as compileSequence } from '../renderers/sequence/compile.mjs';
+import { compile as compileDataflow } from '../renderers/dataflow/compile.mjs';
+import { compile as compileLifecycle } from '../renderers/lifecycle/compile.mjs';
 import { toSvg } from '../renderers/shared/scene.mjs';
 import { toExcalidraw } from '../renderers/shared/excalidraw.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const COMPILE = { architecture: compileArchitecture, skill: compileSkill, workflow: compileWorkflow, sequence: compileSequence };
+const COMPILE = { architecture: compileArchitecture, skill: compileSkill, workflow: compileWorkflow, sequence: compileSequence, dataflow: compileDataflow, lifecycle: compileLifecycle };
 const read = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 
 let failed = 0;
@@ -36,6 +38,8 @@ const PLANTED = [
   ['test/fixtures/orphan.skill.json', 'skill', 'layout/orphan'],
   ['test/fixtures/unknown-lane.workflow.json', 'workflow', 'input/unknown-ref'],
   ['test/fixtures/unknown-participant.sequence.json', 'sequence', 'input/unknown-ref'],
+  ['test/fixtures/backwards.dataflow.json', 'dataflow', 'layout/backwards'],
+  ['test/fixtures/failure-terminal.lifecycle.json', 'lifecycle', 'semantic/failure-is-terminal'],
 ];
 
 for (const [file, type, code] of PLANTED) {
@@ -55,6 +59,8 @@ const EXAMPLES = [
   ['examples/atlas.skill.json', 'skill'],
   ['examples/release.workflow.json', 'workflow'],
   ['examples/cache-miss.sequence.json', 'sequence'],
+  ['examples/analytics.dataflow.json', 'dataflow'],
+  ['examples/order.lifecycle.json', 'lifecycle'],
 ];
 
 for (const [file, type] of EXAMPLES) {

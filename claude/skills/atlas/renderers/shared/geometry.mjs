@@ -58,6 +58,24 @@ export function labelSpot(points, offset = 14) {
   return [(ax + bx) / 2 - (by - ay) / len * offset, (ay + by) / 2 + (bx - ax) / len * offset];
 }
 
+// 置いたラベルの矩形を覚えておき、重なるなら直交方向へずらす。
+// 重なったラベルは両方読めなくなるので、線から少し離れる方がまし。
+export function placeLabel(points, w, h, placed, offset = 13) {
+  const [ax, ay] = points[0];
+  const [bx, by] = points[points.length - 1];
+  const len = Math.hypot(bx - ax, by - ay) || 1;
+  const nx = -(by - ay) / len, ny = (bx - ax) / len;
+  const base = labelSpot(points, offset);
+  for (const step of [0, 1, -1, 2, -2, 3, -3]) {
+    const x = base[0] + nx * step * (h + 4);
+    const y = base[1] + ny * step * (h + 4);
+    const box = { x: x - w / 2, y: y - h / 2, w, h };
+    if (!placed.some((q) => rectsOverlap(box, q, 2))) { placed.push(box); return [x, y]; }
+  }
+  placed.push({ x: base[0] - w / 2, y: base[1] - h / 2, w, h });
+  return base;
+}
+
 const rectsOverlap = (a, b, gap = 0) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap
   && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
 export { rectsOverlap };

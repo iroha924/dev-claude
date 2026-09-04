@@ -15,6 +15,8 @@ const COMPILERS = {
   architecture: () => import('../renderers/architecture/compile.mjs'),
   workflow: () => import('../renderers/workflow/compile.mjs'),
   sequence: () => import('../renderers/sequence/compile.mjs'),
+  dataflow: () => import('../renderers/dataflow/compile.mjs'),
+  lifecycle: () => import('../renderers/lifecycle/compile.mjs'),
   skill: () => import('../renderers/skill/compile.mjs'),
 };
 
@@ -41,7 +43,7 @@ function readIr(type, file) {
   if (ir.type && ir.type !== type) {
     return { error: { code: 'input/type-mismatch', message: `ファイルの type は "${ir.type}" だが "${type}" として渡された。`, supportedFixes: [`atlas ${type === ir.type ? type : ir.type} として実行する`] } };
   }
-  const collection = { sequence: 'participants', workflow: 'nodes' }[type] || 'nodes';
+  const collection = { sequence: 'participants', lifecycle: 'states' }[type] || 'nodes';
   for (const [field, want] of [['meta', 'object'], [collection, 'array']]) {
     const v = ir[field];
     const ok = want === 'array' ? Array.isArray(v) : v && typeof v === 'object' && !Array.isArray(v);

@@ -7,8 +7,11 @@ description: >
   自然言語の説明・貼られた Mermaid・コードベースの調査結果から typed JSON を書き、
   レンダラーが座標つきの診断を返して直しながら仕上げる。生成物は外部参照ゼロで自己完結し、
   pan / zoom・ダークモード・描かれていくアニメーション・読み筋の切り替えが付く。
-  「アーキテクチャ図を描いて」「構成図にして」「この手順を図にして」「Mermaid を綺麗にして」
-  と言われたとき、インフラ・クラウド構成・システム構成・処理フローを可視化したいときに使う。
+  構成図・スイムレーンの業務フロー・シーケンス図・データパイプライン・状態遷移図・
+  スキルの手順の 6 種類を描き分ける。
+  「アーキテクチャ図を描いて」「構成図にして」「この手順を図にして」「シーケンス図にして」
+  「状態遷移を図にして」「Mermaid を綺麗にして」と言われたとき、
+  インフラ・クラウド構成・処理フロー・データの流れ・状態を可視化したいときに使う。
   図そのものが要らない設計の相談には使わない（blueprint）。スキルの作成にも監査にも使わない
   （docs-author / skill-audit）。UI や画面のデザインにも使わない（design / frontend-design）。
 argument-hint: "[描きたいもの]"
@@ -35,15 +38,32 @@ allowed-tools: Read, Glob, Grep, Write, AskUserQuestion, Bash(node ${CLAUDE_SKIL
 `AskUserQuestion` で聞く。**推測で決めない** — 型が変われば書く JSON も図の意味も変わる。
 引数や会話で型が既に明らかなら聞かずに進む。
 
+**1 問あたりの選択肢は 4 つまで**なので 2 段階で聞く。1 問目は「何を読ませたいか」。
+
+| 1 問目の選択肢 | 決まる型 |
+|---|---|
+| システムの構成と依存 | `architecture` |
+| 手順の流れ | `workflow` か `skill`（2 問目へ） |
+| やりとりの順序 | `sequence` |
+| データの経路か、状態の遷移 | `dataflow` か `lifecycle`（2 問目へ） |
+
+2 問目はペアを選んだときだけ聞く。
+
+| ペア | 分かれ目 |
+|---|---|
+| `workflow` / `skill` | **担い手で横帯に分けるか。** 分けるなら workflow、手順の骨格だけなら skill |
+| `dataflow` / `lifecycle` | **動くのがデータか、状態か。** データが段を通って形を変えるなら dataflow、ものが状態を移るなら lifecycle |
+
 | 型 | 何を描くか |
 |---|---|
-| `architecture` | コンポーネント、クラウド構成、境界、インフラ。**空間と依存が主軸** |
+| `architecture` | コンポーネント、クラウド構成、境界。**空間と依存が主軸** |
+| `workflow` | 担い手ごとの横帯 × 工程。**受け渡しが主軸** |
+| `sequence` | 参加者の縦線に沿ったやりとり。**順序と往復が主軸** |
+| `dataflow` | 取り込み → 変換 → 蓄積 → 利用。**段が主軸** |
+| `lifecycle` | 状態と、状態を移す出来事。**どこで止まりうるかが主軸** |
 | `skill` | スキルや手順の実行フロー。**時間と順序が主軸** |
 
-`workflow` / `sequence` / `dataflow` / `lifecycle` はまだ実装していない。求められたら
-「いまは architecture と skill だけ」と伝え、近い方で描くか、`archify` を使うかを選ばせる。
-
-## Step 1 — アイコンを引く（architecture のみ）
+## Step 1 — アイコンを引く（`architecture` / `sequence` / `dataflow`）
 
 **id を記憶で書かない。** 必ず CLI で引く。索引は大きいので読み込まず、CLI 越しに引く。
 
@@ -68,6 +88,10 @@ node ${CLAUDE_SKILL_DIR}/bin/atlas.mjs icons kubernetes --provider gcp --json
 | 型 | 書き方 | 通っている例 |
 |---|---|---|
 | `architecture` | [references/architecture.md](references/architecture.md) | [examples/web-app.architecture.json](examples/web-app.architecture.json) |
+| `workflow` | [references/workflow.md](references/workflow.md) | [examples/release.workflow.json](examples/release.workflow.json) |
+| `sequence` | [references/sequence.md](references/sequence.md) | [examples/cache-miss.sequence.json](examples/cache-miss.sequence.json) |
+| `dataflow` | [references/dataflow.md](references/dataflow.md) | [examples/analytics.dataflow.json](examples/analytics.dataflow.json) |
+| `lifecycle` | [references/lifecycle.md](references/lifecycle.md) | [examples/order.lifecycle.json](examples/order.lifecycle.json) |
 | `skill` | [references/skill.md](references/skill.md) | [examples/atlas.skill.json](examples/atlas.skill.json) |
 
 **例をそのまま真似ない。** 例は形の参考であって、事実の写し元ではない。
@@ -178,7 +202,6 @@ node ${CLAUDE_SKILL_DIR}/bin/atlas.mjs doctor
 | スキルを監査する | `skill-audit` |
 | 画面・UI の見た目を作る | `design` / `frontend-design` |
 | グラフ・チャートを描く | `dataviz` |
-| 未実装の 4 型を描く | `archify`（`npx skills add tt-a1i/archify -g`） |
 
 ## アイコンを更新する
 
