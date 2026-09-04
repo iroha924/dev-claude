@@ -37,14 +37,14 @@ Codex が応答しないことは合意ではない。
 
 ## いつ協働するか
 
-`develop`（zellij 3ペイン）で起動したら**必ず協働する** — `CLAUDE_CODEX_PAIR=1` が立ち、
+`dev`（zellij 3ペイン）で起動したら**必ず協働する** — `CLAUDE_CODEX_PAIR=1` が立ち、
 SessionStart hook が協働モードを注入する。素の `claude` では任意。
 プロジェクト側が常時協働を要求するなら、それに従う。
 
 ## 起動経路
 
 **Codex を呼ぶ入口は `codex-talk` だけである。**往復が `~/.claude/codex-talk.log` へ追記され、
-`develop` の中ペインがそれを流す。人間はそこで会話を読む。
+`dev` の中ペインがそれを流す。人間はそこで会話を読む。
 
 ```
 codex-talk [--resume] [--write] <prompt-file>

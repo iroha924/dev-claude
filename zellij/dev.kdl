@@ -1,17 +1,17 @@
-// develop レイアウト — 開発 1 画面ぶんの定位置。
+// dev レイアウト — 開発 1 画面ぶんの定位置。
 //
 // 左: Claude Code（設計と実装のハブ）。ここへ Issue かやりたいことを投げる
 // 中: Claude と Codex の会話ログ（codex-talk-watch）。Claude が Codex を呼ぶたびに往復が流れる。
 //     人間は読むだけでよく、ここへ打つコマンドは無い。規範は claude/rules/codex-collaboration.md
 // 右: 素のシェル（git / テスト / 確認コマンド）
 //
-// develop で起動した開発は必ず Claude + Codex の協働になる（bin/develop が CLAUDE_CODEX_PAIR=1 を
+// dev で起動した開発は必ず Claude + Codex の協働になる（bin/dev が CLAUDE_CODEX_PAIR=1 を
 // 立て、SessionStart hook が Claude へ注入する）。素の `claude` で起動したときは任意。
 //
-// 起動は `develop`（bin/develop）。cwd を書いていないので、叩いたディレクトリで 3 つとも開く。
+// 起動は `dev`（bin/dev）。cwd を書いていないので、叩いたディレクトリで 3 つとも開く。
 // close_on_exit を付けていないのは、誤って抜けてもペインを残して復帰できるようにするため。
 //
-// 配色は zellij/themes/gruvbox-develop.kdl が受け持つ。
+// 配色は zellij/themes/gruvbox-dev.kdl が受け持つ。
 layout {
     pane size=1 borderless=true {
         plugin location="tab-bar"

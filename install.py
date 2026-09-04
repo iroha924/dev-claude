@@ -222,29 +222,29 @@ def deploy_symlinks() -> None:
     else:
         print("  skip : ~/.codex が無いので Codex 分は張らない")
 
-    # codex-talk。Claude が Codex と話す唯一の入口で、往復を develop の中ペインへ流す。
+    # codex-talk。Claude が Codex と話す唯一の入口で、往復を dev の中ペインへ流す。
     # zellij と無関係に使うので、zellij の有無に関わらず張る。
     local_bin = HOME / ".local" / "bin"
     local_bin.mkdir(parents=True, exist_ok=True)
     link(REPO / "bin" / "codex-talk", local_bin / "codex-talk")
     link(REPO / "bin" / "codex-talk-watch", local_bin / "codex-talk-watch")
 
-    # zellij の develop レイアウトと起動コマンド。
+    # zellij の dev レイアウトと起動コマンド。
     # zellij 本体は各 PC で `brew install zellij`（未導入ならスキップする）。
     if shutil.which("zellij"):
         (HOME / ".config/zellij/layouts").mkdir(parents=True, exist_ok=True)
         (HOME / ".config/zellij/themes").mkdir(parents=True, exist_ok=True)
         link(REPO / "zellij/config.kdl", HOME / ".config/zellij/config.kdl")
-        link(REPO / "zellij/develop.kdl", HOME / ".config/zellij/layouts/develop.kdl")
+        link(REPO / "zellij/dev.kdl", HOME / ".config/zellij/layouts/dev.kdl")
         link(
-            REPO / "zellij/themes/gruvbox-develop.kdl",
-            HOME / ".config/zellij/themes/gruvbox-develop.kdl",
+            REPO / "zellij/themes/gruvbox-dev.kdl",
+            HOME / ".config/zellij/themes/gruvbox-dev.kdl",
         )
-        link(REPO / "bin/develop", local_bin / "develop")
+        link(REPO / "bin/dev", local_bin / "dev")
     else:
-        print("  skip : zellij が無いので develop レイアウトは張らない")
+        print("  skip : zellij が無いので dev レイアウトは張らない")
 
-    for script in (SRC / "statusline.py", REPO / "bin/develop",
+    for script in (SRC / "statusline.py", REPO / "bin/dev",
                    REPO / "bin/codex-talk", REPO / "bin/codex-talk-watch"):
         if script.is_file():
             script.chmod(0o755)
@@ -256,7 +256,7 @@ def prune_broken_links() -> None:
     git は ~/.claude を触らないので、リポジトリ側でファイルを消しても矢印だけが残る。
     リンク先が REPO 配下のものだけを対象にする（外部インストールを巻き込まないため）。
     """
-    for parent in (DST, DST / "skills"):
+    for parent in (DST, DST / "skills", HOME / ".local/bin", HOME / ".config/zellij/layouts"):
         if not parent.is_dir():
             continue
         for entry in parent.iterdir():

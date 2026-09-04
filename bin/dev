@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """叩いたディレクトリで zellij を 3 ペイン（claude / codex-talk / shell）で開く。
 
-レイアウトの実体は zellij/develop.kdl（install.py が ~/.config/zellij/layouts へ張る）。
+レイアウトの実体は zellij/dev.kdl（install.py が ~/.config/zellij/layouts へ張る）。
 
-  develop                起動。同名 session が生きていれば attach する
-  develop <name>         同じディレクトリで別の session を立てる（並列作業用）
-  develop list           session 一覧
-  develop resume [name]  session を選んで再開する。name を省くと一覧から選ぶ
-  develop delete [name]  session を完全に削除する。Codex 常駐プロセスも落とす
-  develop delete --all   EXITED の session をまとめて削除する
+  dev                    起動。同名 session が生きていれば attach する
+  dev <name>         同じディレクトリで別の session を立てる（並列作業用）
+  dev     list           session 一覧
+  dev     resume [name]  session を選んで再開する。name を省くと一覧から選ぶ
+  dev     delete [name]  session を完全に削除する。Codex 常駐プロセスも落とす
+  dev     delete --all   EXITED の session をまとめて削除する
 
 session を抜けるだけ（zellij の detach）なら session は残る。普段の開発はそれでよく、
 `delete` は本当に捨てるときだけ使う。
@@ -38,7 +38,7 @@ SUBCOMMANDS = {"list", "resume", "delete"}
 
 def sanitize(name: str) -> str:
     """zellij の session 名は英数とハイフンに寄せる。ドットや空白があると attach できない。"""
-    return re.sub(r"[^A-Za-z0-9_-]", "-", name).strip("-") or "develop"
+    return re.sub(r"[^A-Za-z0-9_-]", "-", name).strip("-") or "dev"
 
 
 def session_name(suffix: str | None) -> str:
@@ -174,13 +174,13 @@ def cmd_start(suffix: str | None, rest: list[str]) -> int:
     session = session_name(suffix)
     rows = {n: alive for n, alive, _ in sessions()}
     if rows.get(session):
-        print(f"session {session} は生きている。attach する（削除は develop delete）")
+        print(f"session {session} は生きている。attach する（削除は dev delete）")
         os.execvp("zellij", ["zellij", "attach", session])
     if session in rows:
         # EXITED のまま残っていると同名で起動できない。resurrect ではなく作り直す。
         zellij(["delete-session", session])
 
-    # develop で立てた開発は必ず Claude + Codex の協働にする。
+    # dev で立てた開発は必ず Claude + Codex の協働にする。
     # SessionStart hook がこの変数を見て、Claude 側へ協働モードを注入する。
     # zellij の子プロセスへそのまま継承されるので ~/.zshrc は触らない。
     os.environ["CLAUDE_CODEX_PAIR"] = "1"
@@ -198,7 +198,7 @@ def cmd_start(suffix: str | None, rest: list[str]) -> int:
     # session が無いと "There is no active session!" で落ちる（--layout のヘルプに明記）。
     # 名前付きで新規に作るのは options サブコマンドの方。
     os.execvp("zellij", [
-        "zellij", *rest, "--layout", "develop",
+        "zellij", *rest, "--layout", "dev",
         "options", "--session-name", session, "--attach-to-session", "true",
     ])
     return 0

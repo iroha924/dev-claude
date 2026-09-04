@@ -12,7 +12,7 @@ Claude Code と Codex の個人設定一式。`~/.claude` と `~/.codex` から 
 - フックを置かない方針
 - Bash のサンドボックスを使わない方針
 - 設定の監査（手で叩く）
-- develop コマンド（Claude と Codex を並べる）
+- dev コマンド（Claude と Codex を並べる）
 - このリポジトリに入れていないもの
 
 ## セットアップ
@@ -72,9 +72,9 @@ codex/
 └── agents/            Codex のサブエージェント定義（TOML）
 zellij/
 ├── config.kdl         zellij 本体の設定（キーバインドとテーマ指定）
-├── develop.kdl        開発用の 3 ペインレイアウト
+├── dev.kdl            開発用の 3 ペインレイアウト
 └── themes/            gruvbox ベースの配色
-bin/develop            そのレイアウトで zellij を起動するコマンド
+bin/dev                そのレイアウトで zellij を起動するコマンド
 zenn/                  記事投稿のルールと実例（symlink しない）
 ```
 
@@ -164,9 +164,9 @@ git log -S'excludedCommands' -- README.md
 
 人がその場にいるなら、どれも要らない。採否はその場で決まり、棄却の記憶は人が持つ。**戻したくなったら、この 4 つを全部作り直すことになる**ことを先に見積もる。
 
-## develop コマンド（Claude と Codex を並べる）
+## dev コマンド（Claude と Codex を並べる）
 
-`develop` を叩くと、叩いたディレクトリで zellij が 3 ペインで開く。
+`dev` を叩くと、叩いたディレクトリで zellij が 3 ペインで開く。
 
 | ペイン | 中身 | 役割 |
 | --- | --- | --- |
@@ -178,7 +178,7 @@ git log -S'excludedCommands' -- README.md
 `~/.claude/codex-talk.log` へ流れる。中ペインはそれを `tail -f` している。発言者ごとに
 背景色の帯が入るので境目が分かる。協働の規範は `claude/rules/codex-collaboration.md`。
 
-`develop` で起動した開発は**必ず Claude + Codex の協働になる** — `CLAUDE_CODEX_PAIR=1` が立ち、
+`dev` で起動した開発は**必ず Claude + Codex の協働になる** — `CLAUDE_CODEX_PAIR=1` が立ち、
 `SessionStart` フックが Claude 側へ協働モードを注入する。素の `claude` で起動したときは任意。
 
 ### session の扱い
@@ -187,12 +187,12 @@ git log -S'excludedCommands' -- README.md
 Codex 常駐プロセスも生きたままで、あとから再開できる。普段の開発はこれでよい。
 
 ```bash
-develop                 起動。同名 session が生きていれば attach する
-develop <name>          同じディレクトリで別の session を立てる（並列作業用）
-develop list            session 一覧
-develop resume [name]   再開。name を省くと一覧から番号で選ぶ
-develop delete [name]   完全に削除する。Codex 常駐プロセスも落とす
-develop delete --all    EXITED の session をまとめて削除する
+dev                 起動。同名 session が生きていれば attach する
+dev <name>          同じディレクトリで別の session を立てる（並列作業用）
+dev list            session 一覧
+dev resume [name]   再開。name を省くと一覧から番号で選ぶ
+dev delete [name]   完全に削除する。Codex 常駐プロセスも落とす
+dev delete --all    EXITED の session をまとめて削除する
 ```
 
 **session 名は作業ディレクトリ名に固定してある。**zellij の自動生成名（`triangular-cactus` 等）だと、
@@ -202,7 +202,7 @@ develop delete --all    EXITED の session をまとめて削除する
 （broker は `--cwd` を持つので絞れる。`app-server` はその子なので一緒に落ちる）。
 並列で別 session を使っている間は落とさない。
 
-放っておくと次の 2 つが溜まる。定期的に `develop list` で見る。
+放っておくと次の 2 つが溜まる。定期的に `dev list` で見る。
 
 - `EXITED - attach to resurrect` の session（実測: 1 日で 2 件残っていた）
 - Codex の `app-server` と `app-server-broker.mjs`（実測: 2 組 4 プロセス残っていた）
@@ -213,8 +213,8 @@ git worktree は別ディレクトリなので、session 名もログも自然�
 並列に立てるときだけ名前を足す。**
 
 ```bash
-develop review          # session は <dir>-review
-develop delete review
+dev review          # session は <dir>-review
+dev delete review
 ```
 
 会話ログと thread state は session ごとに `~/.claude/codex-talk/<session>.log` へ分ける。
@@ -226,7 +226,7 @@ develop delete review
 
 ### 見た目
 
-配色は `zellij/themes/gruvbox-develop.kdl`（組み込みの `gruvbox-dark` が土台）。**アクティブなペインのタイトルに背景色を敷いてある** — 組み込みテーマは `frame_selected` の `background` が `0`（背景なし）で、文字色しか変わらず判別しづらいため。
+配色は `zellij/themes/gruvbox-dev.kdl`（組み込みの `gruvbox-dark` が土台）。**アクティブなペインのタイトルに背景色を敷いてある** — 組み込みテーマは `frame_selected` の `background` が `0`（背景なし）で、文字色しか変わらず判別しづらいため。
 
 キーバインドは **Unlock First**（`Ctrl g` で解除してからモードに入る）。既定の `Default` は `Ctrl b c f g h n o p q s t` の 11 個を奪い、**Claude Code の `Ctrl b` / `Ctrl o` / `Ctrl t` や中断の `Ctrl c` と衝突する**ため。
 
