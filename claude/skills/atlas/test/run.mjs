@@ -20,6 +20,7 @@ import { toSvg } from '../renderers/shared/scene.mjs';
 import { toExcalidraw } from '../renderers/shared/excalidraw.mjs';
 import { normalize } from '../scripts/normalize-svg.mjs';
 import { measure } from '../renderers/shared/text.mjs';
+import { segmentHitsRect } from '../renderers/shared/geometry.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const COMPILE = { architecture: compileArchitecture, skill: compileSkill, workflow: compileWorkflow, sequence: compileSequence, dataflow: compileDataflow, lifecycle: compileLifecycle };
@@ -78,6 +79,23 @@ for (const [file, type] of EXAMPLES) {
     a.scene.semantics.nodes.every((n) => Object.keys(n).sort().join() === 'bbox,id,kind,label'),
     'semantics に幾何が漏れている');
   check(`  すべての primitive が所有者を持つ`, a.scene.primitives.every((p) => p.owner));
+  // 目視では見落とす。線が無関係なノードを横切ると「経由している」と読まれる
+  const boxes = a.scene.semantics.nodes.map((n) => ({ id: n.id, x: n.bbox[0], y: n.bbox[1], w: n.bbox[2], h: n.bbox[3] }));
+  const crossings = [];
+  for (const p of a.scene.primitives) {
+    if (p.kind !== 'path' || p.source?.shape !== 'polyline') continue;
+    const edge = a.scene.semantics.edges.find((x) => x.id === p.owner);
+    for (let i = 0; i < p.source.points.length - 1; i += 1) {
+      for (const box of boxes) {
+        if (edge && (edge.from === box.id || edge.to === box.id)) continue;
+        if (segmentHitsRect(p.source.points[i], p.source.points[i + 1], box, 3)) {
+          crossings.push(`${p.owner} が ${box.id} を`);
+          break;
+        }
+      }
+    }
+  }
+  check(`  線が無関係なノードを横切らない`, crossings.length === 0, [...new Set(crossings)].slice(0, 4).join(' / '));
 }
 
 // .excalidraw は excalidraw の型定義が要求する項目を全部持っていること。

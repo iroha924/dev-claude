@@ -76,14 +76,33 @@ function lateralRoute(s, t, forward, lane, blockers = []) {
   return [[sx, sy], [sx - 28, sy], [sx - 28, dip], [tx + 28, dip], [tx + 28, ty], [tx, ty]];
 }
 
-// 帯をまたぐ関係は帯の間の余白を通す。帯の中を横切ると図を分断する。
-// **上下で繋ぐ。** 左右の辺から出すと、送り元の右外・送り先の左外まで線が伸びて
-// 図幅をはみ出し、ページを横切る罫線のように見える。折り返しなので上下の方が意味にも合う。
-function wrapRoute(s, t) {
-  const sx = s.x + s.w / 2;
-  const tx = t.x + t.w / 2;
-  const gap = (s.bandTop + FRAME_TITLE + s.bandH + t.bandTop) / 2;
-  return [[sx, s.y + s.h], [sx, gap], [tx, gap], [tx, t.y]];
+// 帯をまたぐ関係は帯と帯の間を通す。ここで守るべきことが 3 つある。
+//   1. 列の外側へ出てから縦に落ちる。真下へ落とすと、同じ列に積まれたノードを貫通する
+//   2. 線ごとに別のレーンへ振る。同じ高さに重ねると何本あるか読めない
+//   3. 走る高さは枠と枠の間。枠の縁に重ねると枠の一部に見える
+function wrapRoute(s, t, lane, all) {
+  const colOf = (n) => all.filter((o) => o.band === n.band && o.col === n.col);
+  const from = s.y + s.h / 2;
+  const to = t.y + t.h / 2;
+  const top = s.bandTop + FRAME_TITLE + s.bandH + FRAME_PAD;
+  const y = top + 22 + lane * 20;
+
+  // 縦に走る x は**両方の帯で**空いていること。帯ごとに x を振り直すので、
+  // 片方の帯の列から決めた x が、もう片方の帯の別のノードと重なる
+  // （実測: 帯 1 の列から決めた立ち上がりが帯 2 の "HTML を返す" を貫通した）。
+  const freeX = (want, [lo, hi]) => {
+    const blocks = (x) => all.some((n) => x > n.x - 14 && x < n.x + n.w + 14
+      && Math.min(lo, hi) < n.y + n.h && Math.max(lo, hi) > n.y);
+    if (!blocks(want)) return want;
+    for (let d = 20; d < 900; d += 20) {
+      if (!blocks(want + d)) return want + d;
+      if (!blocks(want - d)) return want - d;
+    }
+    return want;
+  };
+  const sx = freeX(Math.max(...colOf(s).map((n) => n.x + n.w)) + 26, [from, y]);
+  const tx = freeX(Math.min(...colOf(t).map((n) => n.x)) - 26, [y, to]);
+  return [[s.x + s.w, from], [sx, from], [sx, y], [tx, y], [tx, to], [t.x, to]];
 }
 
 export function compile(ir) {
@@ -281,8 +300,12 @@ export function compile(ir) {
       if (isOut) e.sPort = y; else e.tPort = y;
     });
   }
-  const back = edges.filter((e) => !e.forward && !e.sameCol).sort((a, b) => Math.abs(b.s.x - b.t.x) - Math.abs(a.s.x - a.t.x));
+  const back = edges.filter((e) => !e.forward && !e.sameCol && !e.wrapped).sort((a, b) => Math.abs(b.s.x - b.t.x) - Math.abs(a.s.x - a.t.x));
   back.forEach((e, i) => { e.lane = i; });
+  // 帯をまたぐ線は本数ぶんのレーンへ。長いものを外側（下）へ置くと交差が減る
+  edges.filter((e) => e.wrapped)
+    .sort((a, b) => Math.abs(b.s.x - b.t.x) - Math.abs(a.s.x - a.t.x))
+    .forEach((e, i) => { e.wrapLane = i; });
 
   // 間の列にいて、その関係が通る高さに掛かっているノード
   const blockersFor = (e) => {
@@ -296,7 +319,7 @@ export function compile(ir) {
 
   for (const e of edges) {
     const raw = e.sameCol ? verticalRoute(e.s, e.t)
-      : e.wrapped ? wrapRoute(e.s, e.t)
+      : e.wrapped ? wrapRoute(e.s, e.t, e.wrapLane ?? 0, nodes)
         : lateralRoute({ ...e.s, port: e.sPort }, { ...e.t, port: e.tPort }, e.forward, e.lane ?? 0, blockersFor(e));
     // 丸めた結果を points にする。検証と描画で別の幾何を持たない
     e.points = roundCorners(raw);

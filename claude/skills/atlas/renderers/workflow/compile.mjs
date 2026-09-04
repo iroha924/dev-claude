@@ -163,13 +163,15 @@ export function compile(ir) {
       const dip = laneTop[s.laneIdx] + laneHeights[s.laneIdx] - 14;
       raw = [[s.x, s.y + s.h / 2], [s.x - 22, s.y + s.h / 2], [s.x - 22, dip], [t.x + t.w + 22, dip], [t.x + t.w + 22, t.y + t.h / 2], [t.x + t.w, t.y + t.h / 2]];
     } else {
-      // レーンをまたぐ受け渡し。縦に降りてから横へ入る
+      // レーンをまたぐ受け渡し。**横に走るのはレーンの境目**で、送り先には上下から入る。
+      // 送り先の中心の高さで横に走ると、間にいる別の担い手の仕事を横切って
+      // 「そこを経由している」と読まれる（実測: 直して push → テストとビルド が
+      // 全部通ったか を貫通した）。
       const down = t.laneIdx > s.laneIdx;
-      const sy = down ? s.y + s.h : s.y;
-      const ty = t.y + t.h / 2;
       const sx = s.x + s.w / 2;
-      const tx = t.x < sx ? t.x + t.w : t.x;
-      raw = [[sx, sy], [sx, ty], [tx, ty]];
+      const tx = t.x + t.w / 2;
+      const boundary = down ? laneTop[t.laneIdx] + 12 : laneTop[s.laneIdx] - 12;
+      raw = [[sx, down ? s.y + s.h : s.y], [sx, boundary], [tx, boundary], [tx, down ? t.y : t.y + t.h]];
     }
     e.points = roundCorners(raw);
   }
