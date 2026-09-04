@@ -22,6 +22,16 @@
   --security:   light-dark(#8c3a45, #e08e99);
   --queue:      light-dark(#8a5326, #e0a271);
   --external:   light-dark(#6b6355, #a89e8b);
+  --grid:       light-dark(rgba(120,108,88,.10), rgba(220,210,190,.055));
+  /* skill 型のノードの塗り。彩度を落としたアースカラーで、種別を色で読ませる */
+  --f-step:     light-dark(#ccd5d9, #38434a);
+  --f-decision: light-dark(#e5d3a6, #574828);
+  --f-reference:light-dark(#ded7c9, #423d33);
+  --f-script:   light-dark(#d4c8d1, #453d47);
+  --f-agent:    light-dark(#c2d0b6, #3a4a36);
+  --f-gate:     light-dark(#e0c1b2, #513630);
+  --f-terminal: light-dark(#3a352c, #e8e1d2);
+  --on-terminal:light-dark(#f4efe6, #1f1d18);
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);
@@ -30,7 +40,9 @@ body{margin:0;background:var(--paper);color:var(--ink);
 header{padding:.85rem 1.2rem .5rem;flex:none}
 h1{margin:0;font-size:1.15rem;font-weight:700;letter-spacing:.01em}
 .sub{color:var(--ink-soft);font-size:.86rem;margin-top:.15rem}
-#stage{flex:1;min-height:0;position:relative;overflow:hidden;cursor:grab}
+#stage{flex:1;min-height:0;position:relative;overflow:hidden;cursor:grab;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:26px 26px}
 #stage.dragging{cursor:grabbing}
 #atlas-svg{width:100%;height:100%;display:block}
 
@@ -45,14 +57,18 @@ h1{margin:0;font-size:1.15rem;font-weight:700;letter-spacing:.01em}
 .node-security.is-stroke{stroke:var(--security)} .node-queue.is-stroke{stroke:var(--queue)}
 .node-external.is-stroke{stroke:var(--external)}
 /* skill 型 */
-.node-start.is-stroke,.node-end.is-stroke{stroke:var(--backend)}
-.node-step.is-stroke{stroke:var(--line)}
-.node-decision.is-stroke{stroke:var(--cloud)}
-.node-reference.is-stroke{stroke:var(--frontend)}
-.node-script.is-stroke{stroke:var(--queue)}
-.node-script.is-hatch{stroke:var(--queue);opacity:.35}
-.node-agent.is-stroke{stroke:var(--database)}
-.node-gate.is-stroke{stroke:var(--security)}
+.node-start.is-fill,.node-end.is-fill{fill:var(--f-terminal)}
+.node-start .is-fill,.node-end .is-fill{fill:var(--f-terminal)}
+.node-step.is-fill{fill:var(--f-step)}
+.node-decision.is-fill{fill:var(--f-decision)}
+.node-reference.is-fill{fill:var(--f-reference)}
+.node-script.is-fill{fill:var(--f-script)}
+.node-agent.is-fill{fill:var(--f-agent)}
+.node-gate.is-fill{fill:var(--f-gate)}
+.node-reference.is-stroke{stroke-dasharray:7 5}
+.node-script.is-hatch{stroke:var(--ink-faint);opacity:.3}
+[data-owner].on-terminal{fill:var(--on-terminal)}
+.band-no{fill:var(--ink-faint);opacity:.6}
 .node-note{fill:var(--ink-soft)}
 .stage.is-fill{fill:var(--group-fill)} .stage.is-stroke{stroke:var(--ink-faint);stroke-width:1}
 .stage-label{fill:var(--ink-faint);letter-spacing:.06em}

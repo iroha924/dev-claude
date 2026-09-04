@@ -62,6 +62,26 @@ export function rect(id, role, [x, y, w, h], { cls = role, filled = true, hachur
   }), { id, role, cls });
 }
 
+// 角丸。rough.js に角丸矩形は無いので path で与える。
+// 直角のままだと excalidraw らしさが出ず、図が硬くなる。
+const roundRectPath = (x, y, w, h, r) => `M ${x + r} ${y} H ${x + w - r} Q ${x + w} ${y} ${x + w} ${y + r}`
+  + ` V ${y + h - r} Q ${x + w} ${y + h} ${x + w - r} ${y + h}`
+  + ` H ${x + r} Q ${x} ${y + h} ${x} ${y + h - r}`
+  + ` V ${y + r} Q ${x} ${y} ${x + r} ${y} Z`;
+
+export function roundedRect(id, role, [x, y, w, h], { cls = role, radius = 6, filled = true, hachure = false, dashed = false, strength = 1 } = {}) {
+  return roughPaths(generator.path(roundRectPath(x, y, w, h, Math.min(radius, w / 2, h / 2)), {
+    ...DUMMY,
+    fill: filled ? DUMMY.fill : undefined,
+    fillStyle: hachure ? 'hachure' : 'solid',
+    hachureGap: 8,
+    strokeLineDash: dashed ? [8, 6] : undefined,
+    roughness: HAND * strength,
+    bowing: HAND * 0.9 * strength,
+    seed: seedFor(id, role),
+  }), { id, role, cls });
+}
+
 export function polygon(id, role, points, { cls = role, filled = true, strength = 1 } = {}) {
   return roughPaths(generator.polygon(points, {
     ...DUMMY,

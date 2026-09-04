@@ -42,7 +42,9 @@ const STAGE_GAP = 46;
 const STAGE_PAD = 20;
 const STAGE_TITLE = 26;
 const ARROW = 9;
+// 左端は帯の番号のぶんだけ広く取る。段の枠と重なると番号が読めない。
 const MARGIN = 40;
+const BAND_NO_GUTTER = 30;
 // 1 本の帯に全部並べると横長になりすぎ、全体表示で文字が読めなくなる。
 // 段があるなら段の境目で折る（段が帯をまたぐと枠が割れて見出しが二重に出る）。
 const MAX_COLS_PER_BAND = 6;
@@ -207,7 +209,7 @@ export function compile(ir) {
   let maxX = 0;
   for (const bandCols of bands) {
     const bandH = Math.max(...bandCols.map(heightOf));
-    let x = MARGIN;
+    let x = MARGIN + BAND_NO_GUTTER;
     let prevStage;
     for (const c of bandCols) {
       const col = nodes.filter((n) => n.col === c);
@@ -297,8 +299,19 @@ export function compile(ir) {
 
   const primitives = [];
   const labels = [];
+  // 帯の番号。俯瞰したとき、どの順で読むかを最初に示す
+  if (bands.length > 1) {
+    for (let i = 0; i < bands.length; i += 1) {
+      const first = nodes.find((n) => n.band === i);
+      if (!first) continue;
+      primitives.push(...scene.text(`band-${i}`, 'band-no', {
+        x: MARGIN / 2, y: first.bandTop + STAGE_TITLE + first.bandH / 2,
+        lines: [String(i + 1)], size: 22, weight: 700, anchor: 'middle', cls: 'band-no',
+      }));
+    }
+  }
   for (const s of stages) {
-    primitives.push(...scene.rect(s.id, 'stage', [s.x, s.y, s.w, s.h], { cls: 'stage', strength: 0.6 }));
+    primitives.push(...scene.roundedRect(s.id, 'stage', [s.x, s.y, s.w, s.h], { cls: 'stage', radius: 12, strength: 0.6 }));
     primitives.push(...scene.text(s.id, 'stage-label', { x: s.x + 14, y: s.y + 15, lines: [s.label], size: 12, weight: 600, cls: 'stage-label' }));
   }
   for (const e of edges) {
@@ -319,14 +332,21 @@ export function compile(ir) {
       const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
       primitives.push(...scene.polygon(n.id, 'node', [[cx, n.y], [n.x + n.w, cy], [cx, n.y + n.h], [n.x, cy]], { cls }));
     } else {
-      primitives.push(...scene.rect(n.id, 'node', [n.x, n.y, n.w, n.h], { cls, dashed: n.kind === 'reference', hachure: n.kind === 'script' }));
+      primitives.push(...scene.roundedRect(n.id, 'node', [n.x, n.y, n.w, n.h], {
+        cls,
+        radius: n.shape === 'pill' ? Math.min(n.h / 2, 22) : 6,
+        dashed: n.kind === 'reference',
+        hachure: n.kind === 'script',
+      }));
     }
     const blockH = n.lines.length * LINE_H + n.noteLines.length * NOTE_H;
     let ty = n.y + n.h / 2 - blockH / 2 + LINE_H / 2;
-    primitives.push(...scene.text(n.id, 'node-label', { x: n.x + n.w / 2, y: ty, lines: n.lines, size: LABEL_PX, weight: 600, anchor: 'middle', lineHeight: LINE_H, cls: 'node-label' }));
+    // 開始と完了は濃い塗りなので、文字を反転させないと読めない
+    const onDark = n.kind === 'start' || n.kind === 'end' ? ' on-terminal' : '';
+    primitives.push(...scene.text(n.id, 'node-label', { x: n.x + n.w / 2, y: ty, lines: n.lines, size: LABEL_PX, weight: 600, anchor: 'middle', lineHeight: LINE_H, cls: `node-label${onDark}` }));
     ty += n.lines.length * LINE_H;
     if (n.noteLines.length) {
-      primitives.push(...scene.text(n.id, 'node-note', { x: n.x + n.w / 2, y: ty, lines: n.noteLines, size: NOTE_PX, anchor: 'middle', lineHeight: NOTE_H, cls: 'node-note' }));
+      primitives.push(...scene.text(n.id, 'node-note', { x: n.x + n.w / 2, y: ty, lines: n.noteLines, size: NOTE_PX, anchor: 'middle', lineHeight: NOTE_H, cls: `node-note${onDark}` }));
     }
   }
   primitives.push(...labels);
