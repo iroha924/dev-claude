@@ -12,7 +12,9 @@ import { arrowhead } from '../shared/geometry.mjs';
 
 export const LIMITS = {
   participants: 8,
-  messages: 22,
+  // 高さは通数でそのまま決まる（1 通 54px）ので、これを超えると全体表示で文字が読めなくなり
+  // どのみち layout/unreadable-at-fit で落ちる。数える段階で早く伝えるためにここへ置く
+  messages: 14,
   labelChars: 40,
 };
 
