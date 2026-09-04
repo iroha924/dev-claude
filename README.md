@@ -170,16 +170,37 @@ git log -S'excludedCommands' -- README.md
 
 | ペイン | 中身 | 役割 |
 | --- | --- | --- |
-| 左 40% | `claude` | 設計と実装のハブ。issue / Linear / ドキュメントのキャッチアップもここ |
-| 中 35% | `codex` | レビューと第二意見 |
+| 左 40% | `claude` | 設計と実装のハブ。ここへ issue かやりたいことを投げる |
+| 中 35% | `codex-talk-watch` | **Claude と Codex の会話ログ。**読むだけで、打つコマンドは無い |
 | 右 25% | シェル | git / テスト / 確認コマンド |
 
-**Claude から Codex への受け渡しは `codex` プラグインが担う**（MCP ではなく CLI を直接叩く）。
+**中ペインで Codex を対話起動しない。**Claude が `codex-talk` で Codex を呼び、往復が
+`~/.claude/codex-talk.log` へ流れる。中ペインはそれを `tail -f` している。発言者ごとに
+背景色の帯が入るので境目が分かる。協働の規範は `claude/rules/codex-collaboration.md`。
 
-- `/codex:transfer` — 現在の Claude セッションを**再開可能な Codex スレッドへ転送**する。返ってくる `codex resume <session-id>` を中央ペインに貼れば、**Claude が拾った issue の背景や設計の経緯を引き継いだ状態**で Codex が始まる
-- `/codex:review` `/codex:adversarial-review` — git 状態に対するレビュー。`--wait` で同期、`--background` で非同期
-- `/codex:status` `/codex:result` `/codex:cancel` — ジョブの確認・取得・中断
-- `/codex:setup --enable-review-gate` — Claude が応答を終えるたびに Codex レビューを挟む（既定は無効。細かいやり取りのたびに待ちが入るので、要所で手動で叩く方が軽い）
+`develop` で起動した開発は**必ず Claude + Codex の協働になる** — `CLAUDE_CODEX_PAIR=1` が立ち、
+`SessionStart` フックが Claude 側へ協働モードを注入する。素の `claude` で起動したときは任意。
+
+### 終了と掃除
+
+```bash
+develop --status   # このプロジェクトの session と Codex 常駐プロセスを見る
+develop --stop     # session を終了し、Codex 常駐プロセスも落とし、EXITED session を掃除する
+```
+
+**session 名は作業ディレクトリ名に固定してある。**zellij の自動生成名（`triangular-cactus` 等）だと、
+あとから「このプロジェクトの session はどれか」を特定できず、終了も掃除もできない。
+
+`Ctrl q` は既定で **detach** であって終了ではない（`on_force_close` を `quit` にしていない）。
+誤って抜けても復帰できるようにするための設定なので、**終わるときは `develop --stop` を叩く**。
+放っておくと次の 2 つが溜まる。
+
+- `EXITED - attach to resurrect` の session（実測: 1 日で 2 件残っていた）
+- Codex の `app-server` と `app-server-broker.mjs`（実測: 2 組 4 プロセス残っていた）
+
+`--stop` は**このプロジェクトの broker だけ**を落とす（broker は `--cwd` を持つので絞れる。
+`app-server` はその子なので一緒に落ちる）。EXITED session の削除は `--force` を付けないので、
+**走っている session は巻き込まない。**
 
 ### 見た目
 

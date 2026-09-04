@@ -2,37 +2,135 @@
 """叩いたディレクトリで zellij を 3 ペイン（claude / codex-talk / shell）で開く。
 
 レイアウトの実体は zellij/develop.kdl（install.py が ~/.config/zellij/layouts へ張る）。
+
+session 名は作業ディレクトリ名に固定してある。自動生成の名前だと、あとから
+「このプロジェクトの session はどれか」を特定できず、終了も掃除もできない。
+
+  develop           起動（既に session があれば attach）
+  develop --stop    session を終了し、このプロジェクトの Codex 常駐プロセスも落とす
+  develop --status  いま何が残っているかを見る
 """
 
 from __future__ import annotations
 
 import os
+import re
 import shutil
+import signal
+import subprocess
 import sys
 from pathlib import Path
 
-if not shutil.which("zellij"):
-    print(
-        "zellij が見つからない。'brew install zellij' で入れる"
-        "（公式の THIRD_PARTY_INSTALL.md が案内する方法）",
-        file=sys.stderr,
-    )
-    sys.exit(1)
+REPO = Path.cwd()
+# zellij の session 名は英数とハイフンに寄せる。ディレクトリ名をそのまま使うと
+# ドットや空白で attach できなくなる。
+SESSION = re.sub(r"[^A-Za-z0-9_-]", "-", REPO.name) or "develop"
+BROKER = "app-server-broker.mjs"
 
-# zellij の中から叩くと入れ子のセッションができて操作が混乱する。
-if os.environ.get("ZELLIJ"):
-    session = os.environ.get("ZELLIJ_SESSION_NAME", "?")
-    print(f"すでに zellij の中にいる（session: {session}）。入れ子になるので起動しない", file=sys.stderr)
-    sys.exit(1)
 
-# develop で立てた開発は必ず Claude + Codex の協働にする。
-# SessionStart hook がこの変数を見て、Claude 側へ協働モードを注入する。
-# zellij の子プロセスへそのまま継承されるので ~/.zshrc は触らない。
-os.environ["CLAUDE_CODEX_PAIR"] = "1"
+def zellij(args: list[str]) -> subprocess.CompletedProcess:
+    return subprocess.run(["zellij", *args], capture_output=True, text=True)
 
-# 中ペインが tail する会話ログ。develop のたびに空にして、前回の会話を混ぜない。
-log = Path(os.environ.get("CODEX_TALK_LOG", Path.home() / ".claude/codex-talk.log"))
-log.parent.mkdir(parents=True, exist_ok=True)
-log.write_text("")
 
-os.execvp("zellij", ["zellij", "--layout", "develop", *sys.argv[1:]])
+def sessions() -> dict[str, bool]:
+    """session 名 -> 生きているか。EXITED は False。"""
+    out = zellij(["list-sessions", "--no-formatting"]).stdout
+    found = {}
+    for line in out.splitlines():
+        name = line.split()[0] if line.split() else ""
+        if name:
+            found[name] = "EXITED" not in line
+    return found
+
+
+def brokers() -> list[int]:
+    """このプロジェクトの Codex broker。app-server はその子なので一緒に落ちる。"""
+    out = subprocess.run(["ps", "-eo", "pid,args"], capture_output=True, text=True).stdout
+    pids = []
+    for line in out.splitlines():
+        if BROKER in line and f"--cwd {REPO}" in line:
+            pids.append(int(line.split()[0]))
+    return pids
+
+
+def stop() -> int:
+    live = sessions()
+    if SESSION in live:
+        zellij(["kill-session", SESSION])
+        zellij(["delete-session", SESSION])
+        print(f"  終了 : zellij session {SESSION}")
+    else:
+        print(f"  skip : zellij session {SESSION} は無い")
+
+    for pid in brokers():
+        try:
+            os.kill(pid, signal.SIGTERM)
+            print(f"  終了 : Codex broker pid={pid}（app-server も落ちる）")
+        except ProcessLookupError:
+            pass
+
+    # 残った EXITED session は resurrect 待ちで溜まり続ける。まとめて片付ける。
+    stale = [n for n, alive in sessions().items() if not alive]
+    if stale:
+        zellij(["delete-all-sessions", "--yes"])
+        print(f"  掃除 : EXITED session {len(stale)} 件")
+    return 0
+
+
+def status() -> int:
+    print(f"project : {REPO}")
+    print(f"session : {SESSION}")
+    for name, alive in sorted(sessions().items()):
+        mark = "running" if alive else "EXITED "
+        here = " <- これ" if name == SESSION else ""
+        print(f"  [{mark}] {name}{here}")
+    pids = brokers()
+    print(f"Codex broker : {pids if pids else 'なし'}")
+    return 0
+
+
+def main() -> int:
+    if not shutil.which("zellij"):
+        print(
+            "zellij が見つからない。'brew install zellij' で入れる"
+            "（公式の THIRD_PARTY_INSTALL.md が案内する方法）",
+            file=sys.stderr,
+        )
+        return 1
+
+    args = sys.argv[1:]
+    if args and args[0] == "--stop":
+        return stop()
+    if args and args[0] == "--status":
+        return status()
+
+    # zellij の中から叩くと入れ子の session ができて操作が混乱する。
+    if os.environ.get("ZELLIJ"):
+        name = os.environ.get("ZELLIJ_SESSION_NAME", "?")
+        print(f"すでに zellij の中にいる（session: {name}）。入れ子になるので起動しない", file=sys.stderr)
+        return 1
+
+    live = sessions()
+    if live.get(SESSION):
+        print(f"session {SESSION} は生きている。attach する（終了は develop --stop）")
+        os.execvp("zellij", ["zellij", "attach", SESSION])
+
+    # EXITED のまま残っていると同名で起動できない。resurrect ではなく作り直す。
+    if SESSION in live:
+        zellij(["delete-session", SESSION])
+
+    # develop で立てた開発は必ず Claude + Codex の協働にする。
+    # SessionStart hook がこの変数を見て、Claude 側へ協働モードを注入する。
+    # zellij の子プロセスへそのまま継承されるので ~/.zshrc は触らない。
+    os.environ["CLAUDE_CODEX_PAIR"] = "1"
+
+    # 中ペインが tail する会話ログ。develop のたびに空にして、前回の会話を混ぜない。
+    log = Path(os.environ.get("CODEX_TALK_LOG", Path.home() / ".claude/codex-talk.log"))
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("")
+
+    os.execvp("zellij", ["zellij", "--session", SESSION, "--layout", "develop", *args])
+
+
+if __name__ == "__main__":
+    sys.exit(main())
