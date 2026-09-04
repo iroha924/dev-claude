@@ -16,6 +16,7 @@ prompt は必ず file で渡す。引数に長文を埋めるとクォートで�
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -26,6 +27,8 @@ from pathlib import Path
 HOME = Path.home()
 LOG = Path(os.environ.get("CODEX_TALK_LOG", HOME / ".claude/codex-talk.log"))
 COMPANION = HOME / ".claude/plugins/marketplaces/openai-codex/plugins/codex/scripts/codex-companion.mjs"
+# 直前に自分が話した thread。--resume の乗り換わりを検出するためだけに持つ。
+STATE = Path(os.environ.get("CODEX_TALK_STATE", HOME / ".claude/codex-talk-thread.json"))
 
 RESET = "\033[0m"
 # gruvbox。statusline と同じパレットで揃える。
@@ -38,6 +41,33 @@ BAR_WIDTH = 72
 # companion の進捗行。人間が読む会話ではないので落とす。
 # 列挙式にすると新しい種類が出たとき素通りするので、prefix で丸ごと落とす。
 PROGRESS = re.compile(r"^\[codex\] ")
+THREAD_READY = re.compile(r"^\[codex\] (?:Thread ready|Resuming thread) \(?([0-9a-f-]{8,})\)?", re.M)
+
+
+def load_state() -> dict:
+    try:
+        return json.loads(STATE.read_text())
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def companion_latest_thread() -> str | None:
+    """companion が --resume-last で選ぶ thread を、実行前に覗く。"""
+    r = subprocess.run(
+        ["node", str(COMPANION), "status", "--json"],
+        stdin=subprocess.DEVNULL, capture_output=True, text=True,
+    )
+    try:
+        d = json.loads(r.stdout)
+    except json.JSONDecodeError:
+        return None
+    for key in ("running", "latestFinished"):
+        v = d.get(key)
+        if isinstance(v, list):
+            v = v[0] if v else None
+        if isinstance(v, dict) and v.get("threadId"):
+            return v["threadId"]
+    return None
 
 
 def bar(color: str, speaker: str) -> str:
@@ -68,6 +98,24 @@ def main() -> int:
         return 2
     prompt = prompt_path.read_text()
 
+    # --resume-last は「このリポジトリの直前の task」を継続する。thread の指定はできない
+    # （companion の API に無い）。議論の途中に別件を1回挟むだけで乗り換わり、警告も出ない。
+    # 自分が最後に話した thread と食い違ったら、黙って別の話を継ぐ前に止める。
+    cwd_key = str(Path.cwd())
+    if args.resume:
+        mine = load_state().get(cwd_key)
+        latest = companion_latest_thread()
+        if mine and latest and mine != latest:
+            print(
+                f"codex-talk: --resume の継続先が変わっている。\n"
+                f"  前回 codex-talk が話した thread : {mine}\n"
+                f"  companion が継ぐ thread        : {latest}\n"
+                "\n間に別の Codex 呼び出しが挟まっている。このまま続けると別の議論を継いでしまう。\n"
+                "続きを話したいなら、それまでの文脈を prompt へ書いて --resume なしで投げ直す。",
+                file=sys.stderr,
+            )
+            return 3
+
     append(f"\n{bar(CLAUDE_BAR, 'CLAUDE  ->  CODEX')}\n\n{prompt.rstrip()}\n")
 
     cmd = ["node", str(COMPANION), "task"]
@@ -84,6 +132,13 @@ def main() -> int:
     # companion は失敗しても 0 を返すことがある。本文の signature で判定する。
     if re.search(r"^\[codex\] Turn failed\.|^ERROR: ", out, re.MULTILINE):
         rc = 1
+
+    m = THREAD_READY.search(out)
+    if m:
+        state = load_state()
+        state[cwd_key] = m.group(1)
+        STATE.parent.mkdir(parents=True, exist_ok=True)
+        STATE.write_text(json.dumps(state, indent=2) + "\n")
 
     body = "\n".join(l for l in out.splitlines() if not PROGRESS.match(l)).strip()
     append(f"\n{bar(CODEX_BAR, 'CODEX  ->  CLAUDE')}\n\n{body}\n")
