@@ -69,18 +69,6 @@
           }
         ]
       }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Edit|Write|NotebookEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "H=\"$HOME/Projects/knowledge-mcp/src/hook-check-path.ts\"; [ -f \"$H\" ] && exec node \"$H\" || exit 0",
-            "timeout": 5
-          }
-        ]
-      }
     ]
   },
   "statusLine": {
@@ -94,13 +82,20 @@
     "typescript-lsp@claude-plugins-official": true,
     "frontend-design@claude-plugins-official": true,
     "github@claude-plugins-official": true,
-    "code-review@claude-plugins-official": true
+    "code-review@claude-plugins-official": true,
+    "mitos@mitos": true
   },
   "extraKnownMarketplaces": {
     "openai-codex": {
       "source": {
         "source": "github",
         "repo": "openai/codex-plugin-cc"
+      }
+    },
+    "mitos": {
+      "source": {
+        "source": "directory",
+        "path": "/Users/shunichi/Projects/mitos"
       }
     }
   },
