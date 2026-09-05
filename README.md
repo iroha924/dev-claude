@@ -59,6 +59,7 @@ Claude Code のチェックポイント機能は、**symlink とハードリン�
 
 ```
 AGENTS.md              両ツール共通のルール（人間が編集するのはここ）
+skills/                両ツール共有のスキル（Claude と Codex の両方へ配る）
 .claude/
 └── skills/            このリポジトリ専用のスキル（設定の監査 2 本）。配らない
 claude/
@@ -67,7 +68,7 @@ claude/
 ├── statusline.sh      ステータスライン（git の状態・コンテキスト使用量・レート制限を表示）
 ├── agents/            サブエージェント定義
 ├── rules/             常駐ルールと、`paths` で対象ファイルを絞ったルール
-└── skills/            スキル
+└── skills/            Claude だけへ配るスキル（Claude 固有の機構が対象のもの）
 codex/
 └── agents/            Codex のサブエージェント定義（TOML）
 zellij/
@@ -86,6 +87,7 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 | `claude/agents/` `rules/` | ディレクトリごと symlink |
 | `.claude/skills/` | 張らない。プロジェクトスキルなので、このリポジトリで `claude` を起動したときだけ見える |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>` として**スキル個別に** symlink |
+| `skills/<name>/` | `~/.claude/skills/<name>` として symlink（Codex へも同じ実体を張る） |
 
 `~/.codex` 側での対応:
 
@@ -94,6 +96,19 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 | `AGENTS.md`（リポジトリ直下） | `~/.codex/AGENTS.md` として symlink |
 | `codex/agents/` | ディレクトリごと symlink |
 | `config.toml` | **配らない**。Codex 自身が marketplaces の `last_updated` などを書き換えるので、symlink にすると git が常に汚れる |
+| `skills/<name>/` | **`~/.codex` ではなく `~/.agents/skills/<name>`**。Codex がユーザースコープで走査するのはそちらで、[公式に symlink を追うと明記されている](https://learn.chatgpt.com/docs/build-skills) |
+
+**両ホストで使うスキルは `skills/` に置く。**判断は「Claude 固有の機構に依存するか」で行う。依存するなら `claude/skills/`（`AskUserQuestion` で聞く、`Agent` でレビュアーを起動する、`.claude/` 配下を検査対象にする、など）。
+
+配布は `install.py` が両方へ張るので置くだけでよいが、**中身は両方で動くように書く必要がある**。
+
+| 要素 | Claude | Codex |
+| --- | --- | --- |
+| スクリプトの参照 | `${CLAUDE_SKILL_DIR}/scripts/x.py` | スキルディレクトリからの相対パス `scripts/x.py` |
+| `allowed-tools` / `argument-hint` | 効く | 無視される（書いても害はない） |
+| `AskUserQuestion` / `Agent` ツール | ある | **無い** |
+
+スクリプトの呼び出しは**両方を併記する**。`${CLAUDE_SKILL_DIR}` は Codex では空に展開され、`/scripts/...` を探しにいって失敗する。
 
 `skills` だけディレクトリ単位で張らないのは、`~/.claude/skills` に外部インストールのスキルが同居するため。Skills CLI（`npx skills`）で入れたものは `~/.agents/.skill-lock.json` の hash 管理下にあり、ディレクトリごと置き換えると巻き込んでしまう（現在は `sentry-cli` が該当）。
 

@@ -1,0 +1,48 @@
+{
+  "note": "check_draft_constraints.py が仕込んだ欠陥を拾えるかだけを測る。文章の質は主観なので fixture にできない — このスキルの成果物の良し悪しは rubric とレビューが判定する。",
+  "cases": [
+    {
+      "id": "clean",
+      "draft": "clean.md",
+      "template": "template.md",
+      "planted_defect": null,
+      "expect_exit": 0,
+      "expect_warnings": 0
+    },
+    {
+      "id": "missing-heading",
+      "draft": "missing-heading.md",
+      "template": "template.md",
+      "planted_defect": "テンプレートの見出し「影響範囲」が無い",
+      "expect_exit": 1,
+      "expect_in_output": "影響範囲"
+    },
+    {
+      "id": "over-limit",
+      "draft": "clean.md",
+      "template": null,
+      "max_chars": 100,
+      "planted_defect": "明示された上限 100 字を超えている",
+      "expect_exit": 1,
+      "expect_in_output": "字数超過"
+    },
+    {
+      "id": "placeholder",
+      "draft": "placeholder.md",
+      "template": "template.md",
+      "planted_defect": "未記入マーカー TODO が残っている",
+      "expect_exit": 0,
+      "expect_warnings": 1,
+      "expect_in_output": "TODO"
+    },
+    {
+      "id": "duplicate",
+      "draft": "duplicate.md",
+      "template": "template.md",
+      "planted_defect": "同じ段落が 2 箇所にある",
+      "expect_exit": 0,
+      "expect_warnings": 1,
+      "expect_in_output": "同じ段落が 2 回"
+    }
+  ]
+}

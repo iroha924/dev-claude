@@ -211,6 +211,18 @@ def deploy_symlinks() -> None:
     for skill in sorted(p for p in (SRC / "skills").iterdir() if p.is_dir()):
         link(skill, DST / "skills" / skill.name)
 
+    # 両ホスト共有のスキル。リポジトリ直下の skills/ に置き、同じ実体を両方へ張る。
+    # Codex が読むのは ~/.agents/skills であって $CODEX_HOME/skills ではない。
+    # 公式に「follows the symlink target」と明記されているので symlink で足りる。
+    # <https://learn.chatgpt.com/docs/build-skills>
+    shared = REPO / "skills"
+    if shared.is_dir():
+        agents_skills = HOME / ".agents" / "skills"
+        agents_skills.mkdir(parents=True, exist_ok=True)
+        for skill in sorted(p for p in shared.iterdir() if p.is_dir()):
+            link(skill, DST / "skills" / skill.name)
+            link(skill, agents_skills / skill.name)
+
     # Codex 側。共通ルールの AGENTS.md と review エージェントだけを配る。
     # config.toml は配らない — Codex 自身が marketplaces の last_updated などを
     # 書き換えるので、symlink にすると git が常に汚れる。
@@ -279,7 +291,13 @@ def prune_broken_links() -> None:
     git は ~/.claude を触らないので、リポジトリ側でファイルを消しても矢印だけが残る。
     リンク先が REPO 配下のものだけを対象にする（外部インストールを巻き込まないため）。
     """
-    for parent in (DST, DST / "skills", HOME / ".local/bin", HOME / ".config/zellij/layouts"):
+    for parent in (
+        DST,
+        DST / "skills",
+        HOME / ".agents" / "skills",
+        HOME / ".local/bin",
+        HOME / ".config/zellij/layouts",
+    ):
         if not parent.is_dir():
             continue
         for entry in parent.iterdir():
