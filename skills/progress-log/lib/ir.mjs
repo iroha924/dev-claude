@@ -72,6 +72,13 @@ export function validate(ir) {
   // current は「上書きしてよい 3 つ」の筆頭で、再開時の要約の「直前の状態」の供給元。
   // ここが空のまま出荷されると、再開に一番効く欄が無い記録になる。
   const cur = ir.current || {};
+  // 工程に開始時刻を持たせると、events の phase を宣言させずに時刻から導出できる。
+  // 宣言欄は書かれずに腐る（実測: events 34 件中 phase 記入 0 件で、折りたたみが一度も発火しなかった）。
+  for (const ph of arr(cur.phases)) {
+    if (ph.from !== undefined && !ISO.test(ph.from)) {
+      P('current/phase-from', `phases "${ph.id}" の from が ISO 8601 でない: ${JSON.stringify(ph.from)}`, 'その工程がいつ始まったかを持たせる。省略してもよいが、書くなら ISO 8601');
+    }
+  }
   if (!ISO.test(cur.at || '')) P('current/at', `current.at が ISO 8601 でない: ${JSON.stringify(cur.at)}`, 'いまの状態をいつ書いたかを持たせる');
   if (!isStr(cur.text)) P('current/text', 'current.text が空。', '何が終わっていて何が動いているかを書く。再開する側が最初に読む欄');
 

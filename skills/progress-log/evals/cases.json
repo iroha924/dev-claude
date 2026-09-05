@@ -117,6 +117,12 @@
       "planted_defect": null,
       "expect_exit": 0,
       "expect_warnings": 0
+    },
+    {
+      "id": "phase-from",
+      "planted_defect": null,
+      "expect_exit": 0,
+      "expect_warnings": 0
     }
   ]
 }

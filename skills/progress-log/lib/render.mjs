@@ -176,16 +176,32 @@ function bodyHtml(ir) {
     // 後から理由なく格上げされる。工程は記録が自分で持っている境界なので、数を使わずに済む。
     // 止まっている工程も現在地である。doing だけを見ると、blocked のときに畳む基準が消える。
     const cur = arr(ir.current?.phases).find((p) => p.state === 'doing' || p.state === 'blocked')?.id;
+    // 各エントリがどの工程で起きたかは、工程の開始時刻から決まる。
+    // events[].phase は明示したいときの上書きとしてだけ残す。
+    const starts = arr(ir.current?.phases).filter((p) => p.from).sort((a, b2) => String(a.from).localeCompare(String(b2.from)));
+    const phaseOf = (e) => {
+      if (e.phase) return e.phase;
+      let hit = '';
+      for (const p of starts) if (String(e.at) >= String(p.from)) hit = p.id;
+      return hit;
+    };
     const byPhase = new Map();
     for (const e of [...ir.events].sort((a, b2) => String(a.at).localeCompare(String(b2.at)))) {
-      const k = e.phase || '';
+      const k = phaseOf(e);
       if (!byPhase.has(k)) byPhase.set(k, []);
       byPhase.get(k).push(e);
     }
-    const grouped = cur && byPhase.size > 1;
+    let grouped = cur && byPhase.size > 1;
+    // 現在の工程にまだエントリが無いことがある（工程を始めた直後）。
+    // そのまま畳むと全部閉じた画面になり、いま何が起きているかが 1 つも見えない。
+    let openId = cur;
+    if (grouped && !byPhase.has(cur)) {
+      const keys = [...byPhase.keys()].filter(Boolean);
+      openId = keys.length ? keys[keys.length - 1] : '';
+    }
     for (const [phaseId, list] of byPhase) {
       const label = arr(ir.current?.phases).find((p) => p.id === phaseId)?.label;
-      const openThis = !grouped || phaseId === cur || phaseId === '';
+      const openThis = !grouped || phaseId === openId || phaseId === '';
       if (grouped && label) {
         out.push(openThis
           ? `<h3>${s(label)}</h3>`

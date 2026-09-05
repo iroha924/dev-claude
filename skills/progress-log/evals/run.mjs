@@ -161,6 +161,32 @@ console.log('折りたたみ:');
   if (irf.events.every((e) => md.includes(e.id))) ok('fold-md-unaffected'); else ng('fold-md-unaffected', 'md 側で欠けている');
 }
 
+// 工程は時刻から導出する。events[].phase を宣言させると書かれずに腐る
+// （実測: 例 5 件・実記録 34 件のいずれも phase 記入 0 件で、折りたたみが発火しなかった）。
+console.log('工程の導出:');
+{
+  const irx = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures', 'phase-from.json'), 'utf8'));
+  if (irx.events.every((e) => !e.phase)) ok('derive-no-declared-phase');
+  else ng('derive-no-declared-phase', 'fixture に phase が書かれている');
+  const outx = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'progress-der-')), 'd.html');
+  render(irx, outx);
+  const body = fs.readFileSync(outx, 'utf8');
+  if (/<details><summary>設計/.test(body)) ok('derive-folds-by-time');
+  else ng('derive-folds-by-time', '時刻から工程を決めて畳めていない');
+  if (irx.events.every((e) => body.includes(e.id))) ok('derive-keeps-all');
+  else ng('derive-keeps-all', '導出で消えたエントリがある');
+  // 現在の工程にエントリが無くても、必ずどこかが開いている。
+  // 全部畳まれると「いま何が起きているか」が 1 つも見えない。
+  const iry = JSON.parse(JSON.stringify(irx));
+  iry.current.phases.push({ id: 'release', label: 'リリース', state: 'doing', from: '2099-01-01T00:00:00+09:00' });
+  iry.current.phases = iry.current.phases.map((p) => (p.id === 'retry' ? { ...p, state: 'done' } : p));
+  const outy = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'progress-open-')), 'o.html');
+  render(iry, outy);
+  const b2 = fs.readFileSync(outy, 'utf8');
+  const evBody = b2.slice(b2.indexOf('<h2 id="events">'));
+  if (/<h3>/.test(evBody)) ok('always-one-open'); else ng('always-one-open', '全部畳まれて開いている工程が無い');
+}
+
 // 採掘: 人の発話と通知を取り違えないこと。**ターン中の発言を落とさないこと。**
 // 落ちても transcript には残るので痕跡が出ない。ここで押さえないと気付けない。
 console.log('採掘:');
