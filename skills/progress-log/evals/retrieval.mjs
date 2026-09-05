@@ -8,12 +8,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv, connect, embed, vec } from '../lib/db.mjs';
+// **出荷している labelOf をそのまま使う。**eval 側で別の札を定義すると、
+// 測っているのは出荷していない経路になる。
+import { labelOf, search } from '../lib/search.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const { cases } = JSON.parse(fs.readFileSync(path.join(HERE, 'retrieval.json'), 'utf8'));
 const env = loadEnv(process.cwd());
+// iterative_scan は connect() がセッションへ入れる。ここで足すと、
+// 本番と違う設定で測ることになる（実際に食い違っていた）。
 const c = await connect(env);
-await c.query("set hnsw.iterative_scan = relaxed_order");
 
 const K = 5, POOL = 30;
 
@@ -96,6 +100,14 @@ const strategies = {
   'ベクトル+rerank-3':       async (q, qv) => rerank(q, await vectorSearch(qv, POOL), K),
   'ハイブリッド+rerank-3':   async (q, qv) => rerank(q, rrf([await vectorSearch(qv, POOL), await lexicalSearch(q, POOL)]).slice(0, POOL), K),
   'ハイブリッド+rerank-2.5': async (q, qv) => rerank(q, rrf([await vectorSearch(qv, POOL), await lexicalSearch(q, POOL)]).slice(0, POOL), K, 'rerank-2.5'),
+  // **出荷している関数そのものを測る。**上の系列は eval が組み立てた経路であって、
+  // MCP が実際に呼ぶものではない。順位の比較には使えるが、水準はこちらでしか分からない。
+  '出荷: search()': async (q, _qv) => (await search(c, env, { question: q, limit: K })).rows,
+  // 出荷時に掛かるフィルタ付き。否定形の 6 問はこの経路で引かれる。
+  '出荷: dont 絞り込み': async (q, _qv, cs) =>
+    (await search(c, env, cs.kind === '否定形'
+      ? { question: q, limit: K, polarity: 'dont' }
+      : { question: q, limit: K })).rows,
 };
 
 const results = {};
@@ -105,7 +117,7 @@ for (const [name, fn] of Object.entries(strategies)) {
   for (const cs of cases) {
     const [qv] = await embed(env, [cs.q], 'query');
     const t0 = Date.now();
-    const rows = await fn(cs.q, qv);
+    const rows = await fn(cs.q, qv, cs);
     ms += Date.now() - t0;
     const idx = rows.findIndex((r) => cs.expect.includes(r.key));
     if (idx === 0) hit1++;

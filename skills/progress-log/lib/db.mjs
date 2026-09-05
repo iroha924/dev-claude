@@ -5,21 +5,38 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
-/** .env を読む。プロセスの環境変数が優先。 */
+// 資格情報の置き場所。**どのプロジェクトからでも同じものを指せる必要がある。**
+// 作業ディレクトリから上へ .env を探すだけだと、別のリポジトリで作業したときに見つからない。
+export const GLOBAL_ENV = path.join(os.homedir(), '.claude', 'knowledge.env');
+
+const readInto = (out, file) => {
+  if (!fs.existsSync(file)) return false;
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    const m = line.match(/^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*)$/);
+    if (m && !process.env[m[1]] && out[m[1]] === undefined) {
+      out[m[1]] = m[2].replace(/^["']|["']$/g, '').trim();
+    }
+  }
+  return true;
+};
+
+/**
+ * 探索順: プロセスの環境変数 → PROGRESS_ENV_DIR/.env → ~/.claude/knowledge.env
+ *       → 作業ディレクトリから上へ .env
+ * 先に見つかったものが勝つ。グローバルを作業ディレクトリより先に見るのは、
+ * 別プロジェクトの .env（無関係な鍵が入っている）を拾わないため。
+ */
 export function loadEnv(from = process.cwd()) {
   const out = { ...process.env };
+  if (process.env.PROGRESS_ENV_DIR) readInto(out, path.join(process.env.PROGRESS_ENV_DIR, '.env'));
+  readInto(out, GLOBAL_ENV);
   let dir = path.resolve(from);
   for (let i = 0; i < 6; i++) {
-    const f = path.join(dir, '.env');
-    if (fs.existsSync(f)) {
-      for (const line of fs.readFileSync(f, 'utf8').split('\n')) {
-        const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)$/);
-        if (m && !process.env[m[1]]) out[m[1]] = m[2].replace(/^["']|["']$/g, '').trim();
-      }
-      break;
-    }
+    if (readInto(out, path.join(dir, '.env'))) break;
     const up = path.dirname(dir);
     if (up === dir) break;
     dir = up;
@@ -27,10 +44,35 @@ export function loadEnv(from = process.cwd()) {
   return out;
 }
 
+// Supabase の pooler は Supabase Root 2021 CA が発行した証明書を出すので、公開 CA では検証できない。
+// 検証を切ると、経路を握った相手が返した行がそのままフックの additionalContext と MCP の応答になる。
+const CA_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'certs', 'prod-ca-2021.crt');
+let ca = null;
+
 export async function connect(env) {
   if (!env.SUPABASE_DB_URL) throw new Error('SUPABASE_DB_URL が無い。.env に Session pooler の接続文字列を入れる');
-  const client = new pg.Client({ connectionString: env.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } });
+  ca ??= fs.readFileSync(CA_PATH, 'utf8');
+
+  // 接続文字列の sslmode は ssl オプションより後に効く。`sslmode=no-verify` が 1 語入るだけで
+  // 固定した CA が無視され、検証が消える（実測）。接続先の指定だけを取り、TLS はここで決める。
+  const u = new URL(env.SUPABASE_DB_URL);
+  const sslmode = u.searchParams.get('sslmode');
+  if (sslmode && sslmode !== 'verify-full') {
+    throw new Error(`SUPABASE_DB_URL の sslmode=${sslmode} は使えない。TLS はコード側で verify-full に固定している。この指定を消す`);
+  }
+  u.searchParams.delete('sslmode');
+
+  const client = new pg.Client({
+    connectionString: u.toString(),
+    ssl: { ca, rejectUnauthorized: true },
+  });
   await client.connect();
+  // HNSW の既定は絞り込みを効かせると結果が LIMIT を下回る。
+  // set local はトランザクションの外では次の文へ残らないので、セッションで 1 回入れる。
+  await client.query('set hnsw.iterative_scan = relaxed_order');
+  // アイドル中の切断は 'error' として飛んでくる。リスナが無いと uncaughtException になり、
+  // クエリを投げていなくても長命のサーバーが落ちる。
+  client.on('error', (e) => { client.__brokenBy = e; });
   return client;
 }
 
@@ -51,6 +93,9 @@ export async function embed(env, texts, inputType) {
   for (let i = 0; i < texts.length; i += 96) {
     const batch = texts.slice(i, i + 96);
     const res = await fetch(VOYAGE, {
+      // 取り込みは begin の中でここを呼ぶ。詰まった分だけ行のロックを持ち続けるので、
+      // 呼び出し側の都合ではなくここで切る。
+      signal: AbortSignal.timeout(30_000),
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${env.VOYAGE_API_KEY}` },
       body: JSON.stringify({

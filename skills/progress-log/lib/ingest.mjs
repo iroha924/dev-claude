@@ -101,6 +101,10 @@ export async function ingest(client, env, ir, scopeId, { onProgress } = {}) {
   try {
     // 記録。raw を持つので、投影はいつでも作り直せる。
     const recEmbed = (await embed(env, [[ir.meta.title, ir.background?.problem, ir.background?.goal].filter(Boolean).join('\n')], 'document'))[0];
+    // 記録の scope は最初に取り込んだものを正本にする。あとから別のディレクトリで
+    // 取り込み直したとき、新しい要素だけが別 scope に入ると 1 つの記録が 2 つに割れる。
+    const existingScope = (await client.query('select scope_id::int as s from record where id = $1', [ir.meta.id])).rows[0]?.s;
+    const effectiveScope = existingScope ?? scopeId;
     await client.query(
       `insert into record (id, scope_id, schema_ver, title, status, branch, hosts, problem, goal,
                            current_at, current_text, phases, next, created_at, updated_at, raw, raw_hash, embedding)
@@ -111,7 +115,7 @@ export async function ingest(client, env, ir, scopeId, { onProgress } = {}) {
          current_text=excluded.current_text, phases=excluded.phases, next=excluded.next,
          updated_at=excluded.updated_at, raw=excluded.raw, raw_hash=excluded.raw_hash,
          embedding=excluded.embedding, ingested_at=now()`,
-      [ir.meta.id, scopeId, ir.schema, ir.meta.title, ir.meta.status, ir.meta.branch ?? null,
+      [ir.meta.id, effectiveScope, ir.schema, ir.meta.title, ir.meta.status, ir.meta.branch ?? null,
        arr(ir.meta.hosts), ir.background?.problem ?? '', ir.background?.goal ?? '',
        ir.current?.at ?? null, ir.current?.text ?? null,
        JSON.stringify(arr(ir.current?.phases)), JSON.stringify(arr(ir.next)),
@@ -138,7 +142,7 @@ export async function ingest(client, env, ir, scopeId, { onProgress } = {}) {
                            polarity, confidence, attrs, content_hash, embed_text, embed_model, embedded_at, embedding)
          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
          on conflict (record_id, kind, key) do update set
-           ordinal=excluded.ordinal, at=excluded.at, text=excluded.text, subkind=excluded.subkind,
+           scope_id=excluded.scope_id, ordinal=excluded.ordinal, at=excluded.at, text=excluded.text, subkind=excluded.subkind,
            status=excluded.status, polarity=excluded.polarity, confidence=excluded.confidence,
            attrs=excluded.attrs, content_hash=excluded.content_hash, deleted_at=null,
            embed_text=coalesce(excluded.embed_text, node.embed_text),
@@ -146,7 +150,7 @@ export async function ingest(client, env, ir, scopeId, { onProgress } = {}) {
            embedded_at=coalesce(excluded.embedded_at, node.embedded_at),
            embedding=coalesce(excluded.embedding, node.embedding)
          returning id`,
-        [ir.meta.id, scopeId, n.kind, n.key, n.ordinal ?? 0, n.at ?? null, n.text,
+        [ir.meta.id, effectiveScope, n.kind, n.key, n.ordinal ?? 0, n.at ?? null, n.text,
          n.subkind ?? null, n.status ?? null, n.polarity, n.confidence ?? null,
          JSON.stringify(n.attrs ?? {}), n.contentHash,
          v ? embedText(ir, n) : null, v ? 'voyage-4-large' : null, v ? new Date().toISOString() : null, vec(v)]);
@@ -212,9 +216,11 @@ export async function ingest(client, env, ir, scopeId, { onProgress } = {}) {
       [ir.meta.id, nodes.map((n) => n.kind), nodes.map((n) => n.key)]);
 
     await client.query('commit');
-    return { nodes: nodes.length, embedded: need.length };
+    return { nodes: nodes.length, embedded: need.length, scopeId: effectiveScope, movedFrom: existingScope !== undefined && existingScope !== scopeId ? scopeId : null };
   } catch (e) {
-    await client.query('rollback');
+    // rollback 自体が投げると本来の原因が失われる。外部 API を begin の中で呼ぶ以上、
+    // 「Voyage が 429 かつ接続断」は現実に起きる組み合わせ。
+    try { await client.query('rollback'); } catch { /* 本来の例外を優先する */ }
     throw e;
   }
 }
