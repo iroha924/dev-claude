@@ -351,9 +351,10 @@ node "$PG" render ir.json --base-updated "<読み込んだ時点の updated>"
 他のセッションから引かれる。
 
 ```bash
-node "$PG" read <id>.progress.html > ir.json
-knowledge ingest ir.json          # 作業ディレクトリが未登録なら登録もする
+knowledge ingest <id>.progress.html   # 作業ディレクトリが未登録なら登録もする
 ```
+
+記録の HTML をそのまま渡す。IR は HTML に埋まっているので、取り出す工程は要らない。
 
 `knowledge` が入っていなければ**何もせず飛ばす。**このスキルは HTML と Markdown を
 出すのが仕事で、DB はその先の任意の層である。
