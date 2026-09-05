@@ -153,6 +153,52 @@ export async function ingest(client, env, ir, scopeId, { onProgress } = {}) {
       idOf.set(`${n.kind}|${n.key}`, r.rows[0].id);
     }
 
+    // 外部の実体（issue / PR / commit / file / url）を登録して node へ結ぶ。
+    // ここが埋まらないと、パスの完全一致で「このファイルは触らないと決めた」を引けない。
+    const putRef = async (kind, key, extra = {}) => {
+      if (!key) return null;
+      const r = await client.query(
+        `insert into ref (kind, repo, key, title, state, url, fetched)
+         values ($1,$2,$3,$4,$5,$6,$7)
+         on conflict (kind, coalesce(repo,''), key) do update set
+           title=coalesce(excluded.title, ref.title), state=coalesce(excluded.state, ref.state),
+           url=coalesce(excluded.url, ref.url), fetched=coalesce(excluded.fetched, ref.fetched)
+         returning id`,
+        [kind, extra.repo ?? null, String(key), extra.title ?? null, extra.state ?? null,
+         extra.url ?? null, extra.fetched ?? null]);
+      return r.rows[0].id;
+    };
+    const linkRef = async (refId, role, nodeId = null, note = null, exit = null) => {
+      if (!refId) return;
+      await client.query(
+        `insert into ref_link (ref_id, record_id, node_id, role, note, exit_code)
+         values ($1,$2,$3,$4,$5,$6)
+         on conflict (ref_id, record_id, role, coalesce(node_id, 0)) do nothing`,
+        [refId, ir.meta.id, nodeId, role, note, exit]);
+    };
+
+    for (const n of nodes) {
+      const nodeId = idOf.get(`${n.kind}|${n.key}`);
+      for (const e of arr(n.evidence)) {
+        if (!['file', 'commit', 'url', 'issue', 'command'].includes(e.kind)) continue;
+        // ファイルは行番号を落として登録する。行が違っても同じファイルとして引きたい。
+        const key = e.kind === 'file' ? String(e.ref).split(':')[0] : String(e.ref);
+        await linkRef(await putRef(e.kind, key), 'evidence', nodeId, e.note ?? null, e.exit ?? null);
+      }
+    }
+    for (const i of arr(ir.links?.issues)) {
+      await linkRef(await putRef('issue', i.key ?? i.url, { title: i.title, state: i.state, url: i.url, fetched: i.fetched }), 'link');
+    }
+    for (const p of arr(ir.links?.prs)) {
+      await linkRef(await putRef('pr', String(p.number), { title: p.title, state: p.state, url: p.url }), 'link');
+    }
+    for (const cm of arr(ir.links?.commits)) {
+      await linkRef(await putRef('commit', cm.sha, { title: cm.subject }), 'link');
+    }
+    for (const f of arr(ir.links?.files)) {
+      await linkRef(await putRef('file', String(f).split(':')[0]), 'touched');
+    }
+
     // 親子（option → decision）
     for (const n of nodes.filter((x) => x.parentKey)) {
       await client.query('update node set parent_id=$1 where id=$2',
