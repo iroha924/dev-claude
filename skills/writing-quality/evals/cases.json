@@ -43,6 +43,38 @@
       "expect_exit": 0,
       "expect_warnings": 1,
       "expect_in_output": "同じ段落が 2 回"
+    },
+    {
+      "id": "empty",
+      "draft": "empty.md",
+      "template": null,
+      "planted_defect": "下書きが空",
+      "expect_exit": 1,
+      "expect_in_output": "空である"
+    },
+    {
+      "id": "duplicate-heading",
+      "draft": "dup-once.md",
+      "template": "template-dup.md",
+      "planted_defect": "テンプレートは同名見出し 2 つ、下書きは 1 つ",
+      "expect_exit": 1,
+      "expect_in_output": "詳細"
+    },
+    {
+      "id": "fenced-heading",
+      "draft": "fence.md",
+      "template": "template.md",
+      "planted_defect": "コードフェンス内の見出しで欠落を満たそうとしている",
+      "expect_exit": 1,
+      "expect_in_output": "影響範囲"
+    },
+    {
+      "id": "bom",
+      "draft": "bom.md",
+      "template": "template.md",
+      "planted_defect": "BOM 付き（先頭見出しを取り落とすと誤って FAIL する）",
+      "expect_exit": 0,
+      "expect_warnings": 0
     }
   ]
 }

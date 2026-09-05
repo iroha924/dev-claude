@@ -200,7 +200,7 @@ def install_git_hooks() -> None:
     print("  hooks: core.hooksPath -> githooks（pull/checkout/commit 後に再配備）")
 
 
-def deploy_symlinks() -> None:
+def deploy_symlinks(build_dev: bool = True) -> None:
     for name in SYMLINKED:
         link(SRC / name, DST / name)
 
@@ -243,7 +243,7 @@ def deploy_symlinks() -> None:
 
     # dev は Go + bubbletea。バイナリは git へ入れず、ここでビルドして直接置く
     # （symlink 対象が無いので prune の対象にもならない）。
-    if shutil.which("go"):
+    if build_dev and shutil.which("go"):
         target = local_bin / "dev"
         # 旧版の symlink や別実装が残っていると go build が「object file でない」と拒否する。
         if target.exists() or target.is_symlink():
@@ -256,7 +256,7 @@ def deploy_symlinks() -> None:
             print(f"  build: {rel(target)}")
         else:
             print(f"  ERROR: dev のビルドに失敗した\n{r.stderr.strip()}", file=sys.stderr)
-    else:
+    elif build_dev:
         print("  skip : go が無いので dev をビルドできない（brew install go）", file=sys.stderr)
 
     # Ghostty。左 Option を Alt として送る設定だけを配る（zellij の Alt キーが届かないため）。
@@ -325,7 +325,12 @@ def main() -> None:
     DST.mkdir(parents=True, exist_ok=True)
 
     if args.deploy_only:
+        # symlink の作成と掃除もここでやる。実体配備だけだと、pull で入ってきた
+        # 新規スキルのリンクが張られず、改名前の壊れたリンクも残る。
+        # go build だけは毎コミット走らせたくないので外す。
+        deploy_symlinks(build_dev=False)
         materialize(args.force)
+        prune_broken_links()
         return
 
     print(f"リンク先: {SRC}")

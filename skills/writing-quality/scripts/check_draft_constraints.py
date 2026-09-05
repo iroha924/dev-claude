@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """下書きが外形上の契約を破っていないかだけを見る。**文章の質は測らない。**
 
-AI 臭さの機械判定は、このリポジトリの実データで判別力が無いと確認済みである
+AI 臭さの機械判定は、このリポジトリの実データでは修正判断に使える差が出なかった
 （定型句辞書は Claude 作 58,780 字と人間編集 5,558 字の両方で 0 件、
-文長の変動係数は 0.596 対 0.563・0.605 で分離しない）。だからここには
-文体統計も禁止語辞書も置かない。質は SKILL.md の rubric とレビューが担う。
+文長の変動係数は 0.596 対 0.563・0.605）。だからここには文体統計も禁止語辞書も置かない。
+質は SKILL.md の rubric とレビューが担う。
 
   python3 check_draft_constraints.py <draft> [--template <path>] [--max-chars <n>]
 
-終了コード 1 は、見出しの欠落と字数超過だけに割り当てる。未記入マーカーと
+終了コード 1 は、空の下書き・見出しの欠落・字数超過だけに割り当てる。未記入マーカーと
 逐語的重複は意図的なことがあるので、警告として出して終了コードを変えない。
 """
 
@@ -17,17 +17,39 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
-HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
+# closing sequence（`## 概要 ##`）は CommonMark では見出し名に入らない。
+HEADING = re.compile(r"^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$")
+FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 
 # 有限の固定リストにする。山括弧や HTML コメントを「プレースホルダーらしきもの」として
 # 拾い始めると、塞ぐ面に終端が無くなり、本文中の正当な表記を誤検出する。
 PLACEHOLDERS = ("TODO", "TBD", "FIXME", "XXX")
 
 
-def headings(text: str) -> list[str]:
-    return [m.group(2) for line in text.splitlines() if (m := HEADING.match(line))]
+def headings(text: str) -> list[tuple[int, str]]:
+    """ATX 見出しを (レベル, 名前) で返す。**コードフェンスの中は数えない。**
+
+    Setext（`概要` の下に `===`）は拾わない。GitHub の PR / issue テンプレートは
+    ATX で書かれるため、状態機械を増やす価値がない。
+    """
+    out: list[tuple[int, str]] = []
+    fence: str | None = None
+    for line in text.splitlines():
+        if m := FENCE.match(line):
+            token = m.group(1)[0]
+            if fence is None:
+                fence = token
+            elif fence == token:
+                fence = None
+            continue
+        if fence is not None:
+            continue
+        if h := HEADING.match(line):
+            out.append((len(h.group(1)), h.group(2)))
+    return out
 
 
 def body_paragraphs(text: str) -> list[str]:
@@ -51,20 +73,25 @@ def main() -> int:
     if not args.draft.is_file():
         print(f"下書きが無い: {args.draft}", file=sys.stderr)
         return 2
-    draft = args.draft.read_text(encoding="utf-8")
+    # BOM 付きで保存されると先頭の見出しが `﻿## 概要` になり、一致しなくなる。
+    draft = args.draft.read_text(encoding="utf-8-sig")
 
     failures: list[str] = []
     warnings: list[str] = []
+
+    if not draft.strip():
+        failures.append("下書きが空である")
 
     if args.template:
         if not args.template.is_file():
             print(f"テンプレートが無い: {args.template}", file=sys.stderr)
             return 2
-        want = headings(args.template.read_text(encoding="utf-8"))
-        have = set(headings(draft))
-        missing = [h for h in want if h not in have]
+        # 個数で比べる。同名の見出しが 2 つあるテンプレートを 1 つで満たさないため。
+        # 順序と、下書き側の余分な見出しは見ない（構造の追加まで縛る根拠がない）。
+        missing = Counter(headings(args.template.read_text(encoding="utf-8-sig"))) - Counter(headings(draft))
         if missing:
-            failures.append("テンプレートの見出しが欠けている: " + " / ".join(missing))
+            shown = " / ".join(f"{'#' * lv} {name}" + (f" ×{n}" if n > 1 else "") for (lv, name), n in missing.items())
+            failures.append("テンプレートの見出しが欠けている: " + shown)
 
     n_chars = len(draft)
     if args.max_chars is not None and n_chars > args.max_chars:
@@ -75,9 +102,7 @@ def main() -> int:
             if marker in line:
                 warnings.append(f"{i} 行目に未記入マーカー {marker}: {line.strip()[:60]}")
 
-    seen: dict[str, int] = {}
-    for para in body_paragraphs(draft):
-        seen[para] = seen.get(para, 0) + 1
+    seen: Counter[str] = Counter(body_paragraphs(draft))
     for para, n in seen.items():
         if n > 1:
             warnings.append(f"同じ段落が {n} 回: {para.splitlines()[0][:60]}")
