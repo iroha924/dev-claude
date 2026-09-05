@@ -12,7 +12,7 @@ description: >
   スキルやルールの作成にも使わない（docs-author）。
 argument-hint: "[作業テーマ / issue 番号 / URL]"
 disable-model-invocation: true
-allowed-tools: Read, Write, AskUserQuestion, Bash(node "$PG" *), Bash(node ${CLAUDE_SKILL_DIR}/bin/progress.mjs *), Bash(gh issue view *), Bash(gh pr list *), Bash(git log *)
+allowed-tools: Read, Write, AskUserQuestion, Bash(node "$PG" *), Bash(node ${CLAUDE_SKILL_DIR}/bin/progress.mjs *), Bash(knowledge *), Bash(gh issue view *), Bash(gh pr list *), Bash(git log *)
 ---
 
 # progress-log — 進捗を人間と AI の両方が使える形で残す
@@ -83,7 +83,7 @@ node "$PG" show d-store-on-desktop     # 決定の文脈・棄却理由・確か
 node "$PG" show e-midturn-messages-dropped
 ```
 
-## 0 〜 7 — 記録する
+## 0 〜 8 — 記録する
 
 ```
 0. 既存を探す      → verify: find の結果が 0 件か 1 件に確定する
@@ -94,6 +94,7 @@ node "$PG" show e-midturn-messages-dropped
 5. 漏れを検査する  → verify: progress cover が exit 0
 6. 描く            → verify: progress render が exit 0、html と md が出る
 7. レビューする    → verify: 新規レビュアーの指摘を全件裁定し終える
+8. ナレッジへ入れる → verify: knowledge ingest が exit 0（未導入なら飛ばす）
 ```
 
 **CLI の呼び方はホストで違う。**片方だけ書くともう片方で壊れる
@@ -343,6 +344,32 @@ node "$PG" render ir.json --base-updated "<読み込んだ時点の updated>"
 指摘を出した。生成物の絶対パスが無くてレビュー対象を特定できない、工程名を記録の外へ
 参照している、コミットのブランチと範囲が無い、といった**構造の契約では見えない欠落**である。
 検査は形を見るもので、自己完結しているかは見ていない。
+
+## Step 8 — ナレッジ DB へ入れる
+
+**レビューを裁定し終えてから入れる。**未裁定のまま入れると、後で撤回した主張が
+他のセッションから引かれる。
+
+```bash
+node "$PG" read <id>.progress.html > ir.json
+knowledge ingest ir.json          # 作業ディレクトリが未登録なら登録もする
+```
+
+`knowledge` が入っていなければ**何もせず飛ばす。**このスキルは HTML と Markdown を
+出すのが仕事で、DB はその先の任意の層である。
+
+入れると、以降どのプロジェクトからでも MCP の `search_knowledge` で引ける。
+何が引けるようになるかは `knowledge search "<質問>"` で先に確かめられる。
+
+**関連するリポジトリは人間が選ぶ。**推論で束ねない（org も親ディレクトリも実データで外れた）。
+
+```bash
+knowledge candidates              # 候補を並べる
+knowledge link <束の名前> <dir>...  # 選ばれたものだけを束にする
+```
+
+候補を `AskUserQuestion` で見せて選ばせ、選ばれたものだけを `link` に渡す。
+選ばれなかったものは独立したままで、互いの記録は引かれない。
 
 ## 検査に項目を足すとき
 
