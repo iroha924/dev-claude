@@ -30,7 +30,8 @@ const usage = () => `使い方:
   progress find [語]                    既存の記録を探す。**起動したら必ず最初にこれ**
   progress resume [語]                  前回の続きから始めるための要約を出す（行動の順に並ぶ）
   progress show <id>                    id で指した 1 件を引く（d-xxx / e-xxx / v-xxx / q-xxx）
-  progress collect [--cwd <path>]       いまのセッションから検証できる値だけを取り出す
+  progress collect [--cwd <path>] [--transcript <path>] [--out <file>]
+                                        いまのセッションから検証できる値だけを取り出す
   progress cover <digest.json> <ir.json>  材料にあったのに記録へ入らなかったものを探す
   progress validate <ir.json>           契約を検査する
   progress render <ir.json> [--out <html>]  html と md を書く
@@ -246,7 +247,7 @@ if (cmd === 'render') {
       die(`書き込み先が読み込み後に更新されている。\n  読んだ時点: ${base}\n  いまの中身: ${disk.meta.updated}\n  取り込み直してから書く。`, 1);
     }
   }
-  const res = render(ir, out);
+  const res = render(ir, out, SELF);
   const msg = { output: res.htmlPath, markdown: res.mdPath, bytes: res.bytes, mdBytes: res.mdBytes, warnings: r.warnings.length };
   console.log(jsonOut ? JSON.stringify(msg, null, 2)
     : `${res.htmlPath}  ${(res.bytes / 1024).toFixed(0)}KB\n${res.mdPath}  ${(res.mdBytes / 1024).toFixed(0)}KB\n警告 ${r.warnings.length} 件`);

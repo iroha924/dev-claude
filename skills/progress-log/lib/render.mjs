@@ -171,16 +171,38 @@ function bodyHtml(ir) {
     out.push(`<h2 id="events">経過</h2>`);
     out.push(`<p class="small">${['all', ...Object.keys(KIND_LABEL)].map((k) =>
       `<button data-filter="${k}" aria-pressed="${k === 'all'}">${k === 'all' ? 'すべて' : esc(KIND_LABEL[k])}</button>`).join(' ')}</p>`);
-    out.push(`<div class="tl">`);
+    // 既定の表示は、いまの工程を開いてそれ以前を畳む。**データは削らない。**
+    // 件数の閾値は置かない。閾値を決めるには測定が要り、測っていない数を固定すると
+    // 後から理由なく格上げされる。工程は記録が自分で持っている境界なので、数を使わずに済む。
+    // 止まっている工程も現在地である。doing だけを見ると、blocked のときに畳む基準が消える。
+    const cur = arr(ir.current?.phases).find((p) => p.state === 'doing' || p.state === 'blocked')?.id;
+    const byPhase = new Map();
     for (const e of [...ir.events].sort((a, b2) => String(a.at).localeCompare(String(b2.at)))) {
+      const k = e.phase || '';
+      if (!byPhase.has(k)) byPhase.set(k, []);
+      byPhase.get(k).push(e);
+    }
+    const grouped = cur && byPhase.size > 1;
+    for (const [phaseId, list] of byPhase) {
+      const label = arr(ir.current?.phases).find((p) => p.id === phaseId)?.label;
+      const openThis = !grouped || phaseId === cur || phaseId === '';
+      if (grouped && label) {
+        out.push(openThis
+          ? `<h3>${s(label)}</h3>`
+          : `<details><summary>${s(label)}（${list.length} 件）</summary>`);
+      }
+      out.push(`<div class="tl">`);
+      for (const e of list) {
       out.push(`<div class="ev k-${s(e.kind)}" id="${s(e.id)}">`);
       out.push(`<div class="head"><time>${jp(e.at)}</time><span class="badge ${e.kind === 'dead_end' ? 'b-blocked' : e.kind === 'finding' ? 'b-warn' : 'b-todo'}">${s(KIND_LABEL[e.kind] || e.kind)}</span>`);
       if (e.confidence && e.confidence !== 'fact') out.push(`<span class="conf conf-${s(e.confidence)}">${s(e.confidence)}</span>`);
       out.push(`</div><div>${s(e.text)}</div>`);
       if (has(e.evidence)) out.push(`<div class="ev-refs">${e.evidence.map((x) => `<span>${s(evidenceText(x))}</span>`).join('')}</div>`);
+        out.push(`</div>`);
+      }
       out.push(`</div>`);
+      if (grouped && label && !openThis) out.push(`</details>`);
     }
-    out.push(`</div>`);
   }
 
   if (has(ir.verification)) {
@@ -208,7 +230,7 @@ function bodyHtml(ir) {
   return out.join('\n');
 }
 
-function markdown(ir) {
+function markdown(ir, htmlName, invoke) {
   const m = ir.meta, b = ir.background || {}, o = [];
   const list = (xs, f) => arr(xs).map(f).join('\n');
   o.push(`# ${m.title}`, '');
@@ -216,7 +238,7 @@ function markdown(ir) {
   o.push(`- 状態: ${STATUS_LABEL[m.status] || m.status}`);
   o.push(`- 対象: ${m.repo || '-'}${m.branch ? ` (${m.branch})` : ''}`);
   o.push(`- 最終更新: ${m.updated}`);
-  o.push(`- 人間向けの表示: \`${m.id}.html\``, '');
+  o.push(`- 人間向けの表示: \`${htmlName}\``, '');
   o.push(`## いまここ`, '', ir.current?.text || '(未記入)', '');
   // 工程は HTML の工程バーと同じ内容。片方だけに出すと、md を読む側に「どこまで進んだか」が届かない。
   if (has(ir.current?.phases)) {
@@ -276,22 +298,28 @@ function markdown(ir) {
     o.push(list(ir.glossary, (g) => `- ${g.term}: ${g.meaning}`), '');
   }
   o.push(`## この文書について`, '');
-  o.push(`\`${m.id}.html\` から生成された投影で、手で編集しても次の書き出しで消える。`);
-  o.push(`書き換えるときは IR を取り出して直し、描き直す。\`progress read <html> > ir.json\` → 編集 → \`progress render ir.json\`。`);
+  o.push(`\`${htmlName}\` から生成された投影で、手で編集しても次の書き出しで消える。`);
+  // 呼び出し方は実際に走った CLI のパスを書く。素の `progress` は PATH に無く、
+  // 相対パスは Claude Code の cwd では当たらない（読み手が 2 回空振りした）。
+  o.push(`書き換えるときは IR を取り出して直し、描き直す。`);
+  o.push(`\`node ${invoke} read ${htmlName} > ir.json\` → 編集 → \`node ${invoke} render ir.json\`。`);
   return o.join('\n') + '\n';
 }
 
-export function render(ir, htmlPath) {
+export function render(ir, htmlPath, invoke = 'bin/progress.mjs') {
   const tpl = fs.readFileSync(path.join(ROOT, 'assets/template.html'), 'utf8');
   const html = tpl
     .replace('__TITLE__', () => esc(ir.meta.title))
     .replace('__IR__', () => embedJson(ir))
     .replace('__BODY__', () => bodyHtml(ir));
   const mdPath = htmlPath.replace(/\.html$/, '.md');
+  // 実ファイル名を渡す。meta.id から組み立てると、接尾辞が変わったときに
+  // 存在しないファイル名を書いてしまう（実測: <id>.html と書いたが実体は <id>.progress.html）。
+  const md = markdown(ir, path.basename(htmlPath), invoke);
   fs.mkdirSync(path.dirname(htmlPath), { recursive: true });
   fs.writeFileSync(htmlPath, html);
-  fs.writeFileSync(mdPath, markdown(ir));
-  return { htmlPath, mdPath, bytes: Buffer.byteLength(html), mdBytes: Buffer.byteLength(markdown(ir)) };
+  fs.writeFileSync(mdPath, md);
+  return { htmlPath, mdPath, bytes: Buffer.byteLength(html), mdBytes: Buffer.byteLength(md) };
 }
 
 /**

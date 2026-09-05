@@ -97,6 +97,14 @@ console.log('Markdown:');
   if (!/^---$/m.test(md)) ok('md-no-horizontal-rule'); else ng('md-no-horizontal-rule', '水平線が出力されている');
   // 見出しは ID だけ。1 文まるごとの見出しは一覧に使えない
   if (md.includes(`### ${irm.decisions[0].id}\n`)) ok('md-short-heading'); else ng('md-short-heading', '決定の見出しが ID だけになっていない');
+  // md が指す HTML のファイル名は、実際に書き出した名前でなければならない。
+  // meta.id から組み立てると、接尾辞が変わったときに存在しない名前を書く。
+  const realName = path.basename(out2);
+  if (md.includes(realName)) ok('md-points-to-real-html'); else ng('md-points-to-real-html', `md が ${realName} を指していない`);
+  if (!md.includes(`${irm.meta.id}.html\``)) ok('md-no-fabricated-name'); else ng('md-no-fabricated-name', '存在しないファイル名を書いている');
+  // 素の `progress` は PATH に無い。読み手がコピーして空振りする。
+  if (!/(?<![./\w])progress (read|render) /.test(md)) ok('md-no-bare-command');
+  else ng('md-no-bare-command', 'md に素の progress コマンドが残っている');
 }
 
 // HTML と Markdown は同じ IR から出るのに、節を別々に書いているのでずれる。
@@ -129,6 +137,28 @@ console.log('HTML と Markdown の一致:');
   }
   if (missing.length === 0) ok(`parity（${targets.length} 項目）`);
   else for (const msg of missing.slice(0, 6)) ng('parity', msg);
+}
+
+// 既定の表示は、いまの工程を開いてそれ以前を畳む。**データは削らない。**
+// 畳んだ中身が消えていると、記録としての「漏れなく」が壊れる。
+console.log('折りたたみ:');
+{
+  const irf = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures', 'phased.json'), 'utf8'));
+  const outf = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'progress-fold-')), 'f.html');
+  render(irf, outf);
+  const H = fs.readFileSync(outf, 'utf8');
+  const body = H.slice(H.indexOf('<body>'));
+  // 進行中の工程（retry）は開き、それ以前（design）は details に入る
+  if (/<details><summary>設計/.test(body)) ok('fold-past-phase'); else ng('fold-past-phase', '過去の工程が畳まれていない');
+  if (/<h3>再実行<\/h3>/.test(body)) ok('fold-current-open'); else ng('fold-current-open', 'いまの工程が開いていない');
+  // 畳んでも中身は全部ある
+  for (const e of irf.events) {
+    if (!body.includes(e.id)) { ng('fold-keeps-all', `${e.id} が消えている`); break; }
+  }
+  if (irf.events.every((e) => body.includes(e.id))) ok('fold-keeps-all');
+  // 件数の閾値でデータを削っていないこと
+  const md = fs.readFileSync(outf.replace(/\.html$/, '.md'), 'utf8');
+  if (irf.events.every((e) => md.includes(e.id))) ok('fold-md-unaffected'); else ng('fold-md-unaffected', 'md 側で欠けている');
 }
 
 // 採掘: 人の発話と通知を取り違えないこと。**ターン中の発言を落とさないこと。**

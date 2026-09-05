@@ -12,7 +12,7 @@ description: >
   スキルやルールの作成にも使わない（docs-author）。
 argument-hint: "[作業テーマ / issue 番号 / URL]"
 disable-model-invocation: true
-allowed-tools: Read, Glob, Grep, Write, AskUserQuestion, Bash(node ${CLAUDE_SKILL_DIR}/bin/progress.mjs *), Bash(gh issue view *), Bash(gh pr list *), Bash(git log *)
+allowed-tools: Read, Write, AskUserQuestion, Bash(node "$PG" *), Bash(node ${CLAUDE_SKILL_DIR}/bin/progress.mjs *), Bash(gh issue view *), Bash(gh pr list *), Bash(git log *)
 ---
 
 # progress-log — 進捗を人間と AI の両方が使える形で残す
@@ -83,7 +83,7 @@ node "$PG" show d-store-on-desktop     # 決定の文脈・棄却理由・確か
 node "$PG" show e-midturn-messages-dropped
 ```
 
-## 0 〜 6 — 記録する
+## 0 〜 7 — 記録する
 
 ```
 0. 既存を探す      → verify: find の結果が 0 件か 1 件に確定する
@@ -316,8 +316,8 @@ node "$PG" render ir.json --base-updated "<読み込んだ時点の updated>"
 |---|---|---|
 | **LLM が書いた文を、人間が書いた文より高く採点する** | 人間の評価者が人手要約を好んだ場合でも、LLM の要約へ高い点を付ける | G-Eval (EMNLP 2023) |
 | 評価者が自分の生成物を選好する | 自己認識の強さと自己選好の強さが相関する | Panickssery et al. (arXiv 2404.13076) |
-| 提示された順序で勝敗が変わる | 一致率 23.8〜65.0%。順序を入れ替えると 80 問中 66 問で反転しうる | LLMs are not Fair Evaluators (ACL 2024) |
-| 長いほうを良いと判定する | 情報を増やさず 2 倍にしただけの応答を good と判定する率 91.3% | 同上 |
+| 提示された順序で勝敗が変わる | 順序を入れ替えると 80 問中 66 問で判定が反転しうる | LLMs are not Fair Evaluators (ACL 2024) |
+| 長いほうを良いと判定する | 情報を増やさず繰り返しただけの応答を good と判定する率が **モデルによって 8.7% から 91.3%** | MT-Bench (NeurIPS 2023) Table 3 |
 | 参照なしの正しさ判定を外す | 数学問題で 14/20 失敗。参照を与えると 3/20 まで下がる | MT-Bench (NeurIPS 2023) |
 
 **MT-Bench 自身は self-enhancement bias を「確認した」とは書いていない**（原文は
@@ -346,7 +346,7 @@ node "$PG" render ir.json --base-updated "<読み込んだ時点の updated>"
 fixture の無い検査は、次の版で黙って落ちても気付けない。
 
 ```bash
-node "$PG/../evals/run.mjs"     # Claude Code
+node "$PG/../../evals/run.mjs"  # Claude Code（$PG は bin/progress.mjs なので 2 段上がる）
 node evals/run.mjs              # Codex
 ```
 
