@@ -155,13 +155,23 @@ function bodyHtml(ir) {
     for (const d of ir.decisions) {
       out.push(`<div class="card${d.status === 'superseded' ? ' sup' : ''}" id="${s(d.id)}">`);
       out.push(`<h3>${s(d.decision)}</h3>`);
-      out.push(`<p class="small muted"><code>${s(d.id)}</code> · ${jp(d.at)} · ${s(d.status)}${d.supersededBy ? ` → <a href="#${s(d.supersededBy)}">${s(d.supersededBy)}</a>` : ''}</p>`);
+      // 別の記録を指す参照はこのページにアンカーが無い。リンクにすると必ず切れる。
+      const sup = d.supersededBy
+        ? (String(d.supersededBy).includes('#')
+            ? ` → <code>${s(d.supersededBy)}</code>（別の記録）`
+            : ` → <a href="#${s(d.supersededBy)}">${s(d.supersededBy)}</a>`)
+        : '';
+      out.push(`<p class="small muted"><code>${s(d.id)}</code> · ${jp(d.at)} · ${s(d.status)}${sup}</p>`);
       out.push(`<p>${s(d.context)}</p>`);
       out.push(`<ul class="opts">${arr(d.options).map((o) =>
         `<li class="${o.chosen ? 'chosen' : ''}"><strong>${s(o.option)}</strong>${o.chosen ? '' : ` — ${s(o.whyNot)}`}</li>`).join('')}</ul>`);
       out.push(`<h3 class="small muted" style="margin-top:12px">結果</h3><ul class="cons">${arr(d.consequences).map((c) =>
         `<li class="${c.good === false ? 'bad' : ''}">${s(c.text)}</li>`).join('')}</ul>`);
-      out.push(`<p class="small"><strong>守られていることの確かめ方</strong>: ${s(d.confirmation)}</p>`);
+      const checks = arr(ir.verification).filter((v) => v.verifies === d.id);
+      const badge = checks.length === 0
+        ? ` <span class="badge b-warn">未検証</span>`
+        : checks.map((v) => ` <span class="badge ${v.result === 'pass' ? 'b-done' : v.result === 'fail' ? 'b-blocked' : 'b-warn'}"><a href="#${s(v.id)}">${s(v.id)}</a> ${s(v.result)}</span>`).join('');
+      out.push(`<p class="small"><strong>守られていることの確かめ方</strong>: ${s(d.confirmation)}${badge}</p>`);
       if (has(d.evidence)) out.push(`<div class="ev-refs">${d.evidence.map((e) => `<span>${s(evidenceText(e))}</span>`).join('')}</div>`);
       out.push(`</div>`);
     }
@@ -283,13 +293,15 @@ function markdown(ir, htmlName, invoke) {
       // 見出しは ID だけにする。1 文まるごとの見出しは目次にも一覧にも使えない。
       o.push(`### ${d.id}`, '');
       o.push(`**${d.decision}**`, '');
-      o.push(`- 状態: ${d.status}${d.supersededBy ? ` (→ ${d.supersededBy})` : ''} / ${short(d.at)}`);
+      o.push(`- 状態: ${d.status}${d.supersededBy ? ` (→ ${d.supersededBy}${String(d.supersededBy).includes('#') ? '、別の記録' : ''})` : ''} / ${short(d.at)}`);
       o.push(`- 文脈: ${d.context}`);
       o.push(`- 検討した案:`);
       o.push(list(d.options, (x) => `  - ${x.chosen ? '採用' : '棄却'}: ${x.option}${x.chosen ? '' : ` — ${x.whyNot}`}`));
       o.push(`- 結果:`);
       o.push(list(d.consequences, (c) => `  - ${c.good === false ? '(不利) ' : ''}${c.text}`));
+      const ck = arr(ir.verification).filter((v) => v.verifies === d.id);
       o.push(`- 守られていることの確かめ方: ${d.confirmation}`);
+      o.push(`- 検証: ${ck.length ? ck.map((v) => `${v.id} [${v.result}]`).join(' / ') : '**未検証**'}`);
       if (has(d.evidence)) o.push(`- 根拠: ${d.evidence.map(evidenceText).join(' / ')}`);
       o.push('');
     }
@@ -306,7 +318,8 @@ function markdown(ir, htmlName, invoke) {
     o.push(`## 検証`, '');
     o.push(list(ir.verification, (v) => {
       const how = v.cmd ? ` — \`${v.cmd}\`` : has(v.evidence) ? ` — ${v.evidence.map(evidenceText).join(' / ')}` : '';
-      return `- \`${v.id}\` [${v.result}] ${v.what}${how}${v.result === 'not-run' ? ` (未実行: ${v.whyNotRun})` : ''}`;
+      const of = v.verifies ? ` （${v.verifies} を確かめた）` : '';
+      return `- \`${v.id}\` [${v.result}] ${v.what}${of}${how}${v.result === 'not-run' ? ` (未実行: ${v.whyNotRun})` : ''}`;
     }), '');
   }
   if (has(ir.glossary)) {

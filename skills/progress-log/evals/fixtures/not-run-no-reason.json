@@ -253,7 +253,8 @@
       "id": "v-prod-batch",
       "at": "2026-09-04T19:40:00+09:00",
       "what": "本番の月次バッチが 30 分未満で終わる",
-      "result": "not-run"
+      "result": "not-run",
+      "verifies": "d-async-worker"
     }
   ],
   "links": {

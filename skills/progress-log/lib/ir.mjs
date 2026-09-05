@@ -18,6 +18,10 @@ export const VERIFY_RESULT = ['pass', 'fail', 'not-run'];
 // 意味のある語だけを id に許す。UUID や連番は retrieval の精度を落とす
 // （Anthropic "Writing tools for agents": 意味のある識別子へ解決するとハルシネーションが減る）。
 const ID = /^[a-z0-9][a-z0-9-]*$/;
+// 記録をまたぐ参照。`<記録の id>#<要素の id>` で書く。`#` が無ければ同じ記録の中を指す。
+// これが無いと「3 か月前の別作業の決定をいま覆した」が書けない。
+const REF = /^[a-z0-9][a-z0-9-]*(#[a-z0-9][a-z0-9-]*)?$/;
+const isLocalRef = (r) => typeof r === 'string' && !r.includes('#');
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
 const isStr = (v) => typeof v === 'string' && v.trim() !== '';
@@ -124,7 +128,8 @@ export function validate(ir) {
     if (cons.length === 0) P('decisions/consequences', `decisions "${d.id}" に結果が無い。`, '決定を適用した後どうなるかを書く');
     // Nygard 原典: "All consequences should be listed here, not just the positive ones"
     else if (cons.every((c) => c.good !== false)) W('decisions/only-good', `decisions "${d.id}" の結果が良いものだけ。`, '受け入れた不利な点も書く。無いなら無いと確かめる');
-    if (d.status === 'superseded' && !isStr(d.supersededBy)) P('decisions/superseded-by', `decisions "${d.id}" が superseded だが後続への指定が無い。`, 'supersededBy に後続の id を書く');
+    if (d.status === 'superseded' && !isStr(d.supersededBy)) P('decisions/superseded-by', `decisions "${d.id}" が superseded だが後続への指定が無い。`, 'supersededBy に後続の id を書く。別の記録なら <記録の id>#<決定の id>');
+    else if (isStr(d.supersededBy) && !REF.test(d.supersededBy)) P('decisions/superseded-by-form', `decisions "${d.id}" の supersededBy が参照の形でない: ${JSON.stringify(d.supersededBy)}`, '同じ記録なら d-xxx、別の記録なら <記録の id>#d-xxx');
   }
 
   for (const q of arr(ir.openQuestions)) {
@@ -154,6 +159,25 @@ export function validate(ir) {
   for (const i of arr(ir.links?.issues)) {
     if (!isStr(i.key) && !isStr(i.url)) P('links/issue', 'issue に key も url も無い。', '取得できなくても、せめて識別子は残す');
     if (i.fetched !== true && i.fetched !== false) P('links/issue-fetched', `issue "${i.key || i.url}" の fetched が真偽値でない。`, '本文を取得できたかを true / false で記録する');
+  }
+
+  // 同じ記録の中を指しているのに、その id が無いものは壊れた参照。
+  const decisionIds = new Set(arr(ir.decisions).map((d) => d.id));
+  for (const d of arr(ir.decisions)) {
+    if (isLocalRef(d.supersededBy) && !decisionIds.has(d.supersededBy)) {
+      P('decisions/superseded-by-missing', `decisions "${d.id}" の supersededBy "${d.supersededBy}" がこの記録に無い。`, '別の記録を指すなら <記録の id>#${d.supersededBy} と書く');
+    }
+  }
+  for (const v of ver) {
+    if (isLocalRef(v.verifies) && !decisionIds.has(v.verifies)) {
+      P('verification/verifies-missing', `verification "${v.id}" の verifies "${v.verifies}" がこの記録に無い。`, '別の記録を指すなら <記録の id>#... と書く');
+    }
+  }
+  // 「守ると決めたのに一度も確かめていない決定」。DB へ入れるとリポジトリ横断で引ける。
+  const verified = new Set(ver.map((v) => v.verifies).filter(Boolean));
+  const unverified = arr(ir.decisions).filter((d) => d.status === 'accepted' && isStr(d.confirmation) && !verified.has(d.id));
+  if (unverified.length > 0) {
+    W('decisions/unverified', `確かめ方を書いたのに検証と結び付いていない決定が ${unverified.length} 件（${unverified.map((d) => d.id).join(', ')}）。`, 'verification に verifies: <決定の id> を足す。まだ確かめていないなら result: not-run で理由を書く');
   }
 
   if (arr(ir.glossary).length === 0) W('glossary/empty', 'glossary が空。', '前提を知らない読み手向けに、プロジェクト固有語を残す');

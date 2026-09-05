@@ -161,6 +161,37 @@ console.log('折りたたみ:');
   if (irf.events.every((e) => md.includes(e.id))) ok('fold-md-unaffected'); else ng('fold-md-unaffected', 'md 側で欠けている');
 }
 
+// 記録をまたぐ参照と、決定と検証の接続。
+// 「3 か月前の別作業の決定をいま覆した」と「決めたのに確かめていない決定」は、
+// どちらも DB の中核になるのに、記録の側で表現できていなかった。
+console.log('参照と検証の接続:');
+{
+  const base = () => JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures', 'clean.json'), 'utf8'));
+  let x = base(); x.decisions[1].supersededBy = 'other-record#d-foo';
+  if (validate(x).ok) ok('ref-cross-record'); else ng('ref-cross-record', '記録をまたぐ参照が通らない');
+  x = base(); x.decisions[1].supersededBy = 'd-nope';
+  if (validate(x).problems.some((p) => p.code === 'decisions/superseded-by-missing')) ok('ref-dangling-detected');
+  else ng('ref-dangling-detected', '壊れた記録内参照を拾えていない');
+  x = base(); x.verification[0].verifies = 'd-missing';
+  if (validate(x).problems.some((p) => p.code === 'verification/verifies-missing')) ok('verifies-dangling-detected');
+  else ng('verifies-dangling-detected', '壊れた verifies を拾えていない');
+  // 結び付けを外すと警告が出て、戻すと消える。両方向を見ないと、
+  // 「いつも出ない」検査と「いつも出る」検査のどちらも見逃す。
+  x = base();
+  for (const v of x.verification) delete v.verifies;
+  if (validate(x).warnings.some((w) => w.code === 'decisions/unverified')) ok('unverified-warned');
+  else ng('unverified-warned', '結び付けが無いのに警告が出ない');
+  if (!validate(base()).warnings.some((w) => w.code === 'decisions/unverified')) ok('unverified-clears');
+  else ng('unverified-clears', '結び付けたのに警告が残る');
+  // 表示: 別の記録への参照をリンクにしない（必ず切れる）
+  const outr = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'progress-ref-')), 'r.html');
+  x = base(); x.decisions[1].supersededBy = 'other-record#d-foo';
+  render(x, outr);
+  const H2 = fs.readFileSync(outr, 'utf8');
+  if (!H2.includes('href="#other-record#d-foo"')) ok('ref-not-linked'); else ng('ref-not-linked', '別記録への参照をアンカーにしている');
+  if (H2.includes('未検証')) ok('unverified-shown'); else ng('unverified-shown', '未検証のバッジが出ていない');
+}
+
 // 工程は時刻から導出する。events[].phase を宣言させると書かれずに腐る
 // （実測: 例 5 件・実記録 34 件のいずれも phase 記入 0 件で、折りたたみが発火しなかった）。
 console.log('工程の導出:');
