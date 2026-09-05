@@ -26,23 +26,6 @@
       "Edit(//private/tmp/**)"
     ],
     "deny": [
-      "Read(~/.ssh/**)",
-      "Read(~/.aws/**)",
-      "Read(~/.gnupg/**)",
-      "Read(//**/.env)",
-      "Read(//**/.env.local)",
-      "Read(//**/.env.production)",
-      "Read(//**/.env.staging)",
-      "Read(//**/.env.development)",
-      "Read(//**/.env.test)",
-      "Read(//**/*.pem)",
-      "Read(//**/*.p12)",
-      "Read(//**/*.pfx)",
-      "Read(//**/*.key)",
-      "Read(//**/id_rsa*)",
-      "Read(//**/id_ed25519*)",
-      "Read(//**/id_ecdsa*)",
-      "Read(//**/id_dsa*)",
       "Bash(cat *.ssh/*)",
       "Bash(cat *.aws/*)",
       "Bash(cat *.gnupg/*)",
@@ -51,9 +34,6 @@
       "Bash(cat *id_ed25519*)",
       "Bash(head *.ssh/*)",
       "Bash(tail *.ssh/*)",
-      "Read(~/.npmrc)",
-      "Read(~/.config/gh/**)",
-      "Read(~/.docker/config.json)",
       "Edit(~/.ssh/**)",
       "Edit(~/.aws/**)",
       "Edit(~/.gnupg/**)",
@@ -74,10 +54,22 @@
       "Edit(~/.npmrc)",
       "Edit(~/.config/gh/**)",
       "Edit(~/.docker/config.json)",
-      "Read(~/.config/gcloud/**)",
       "Edit(~/.config/gcloud/**)"
     ],
     "defaultMode": "auto"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ \"${CLAUDE_CODEX_PAIR:-}\" = \"1\" ] && jq -nc --arg c 'このセッションは develop 経由で起動された Claude + Codex の協働モードである。rules/codex-collaboration.md のフローを必ず適用する。実装方針と設計判断は codex-talk で Codex と議論し、合意してから実装へ進む。人間へ返すのは同ruleが定める4点だけで、設計の選択で人間へ返さない。' '{hookSpecificOutput:{hookEventName:\"SessionStart\",additionalContext:$c}}' || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
   },
   "statusLine": {
     "type": "command",
@@ -132,19 +124,6 @@
       "### User-specific",
       "**Primary use of Claude Code**: software development",
       "**Org-specific CLIs**: None configured"
-    ]
-  },
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "[ \"${CLAUDE_CODEX_PAIR:-}\" = \"1\" ] && jq -nc --arg c 'このセッションは develop 経由で起動された Claude + Codex の協働モードである。rules/codex-collaboration.md のフローを必ず適用する。実装方針と設計判断は codex-talk で Codex と議論し、合意してから実装へ進む。人間へ返すのは同ruleが定める4点だけで、設計の選択で人間へ返さない。' '{hookSpecificOutput:{hookEventName:\"SessionStart\",additionalContext:$c}}' || true",
-            "timeout": 5
-          }
-        ]
-      }
     ]
   }
 }
