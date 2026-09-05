@@ -12,7 +12,7 @@ description: >
   「アーキテクチャ図を描いて」「構成図にして」「この手順を図にして」「シーケンス図にして」
   「状態遷移を図にして」「Mermaid を綺麗にして」と言われたとき、
   インフラ・クラウド構成・処理フロー・データの流れ・状態を可視化したいときに使う。
-  図そのものが要らない設計の相談には使わない（blueprint）。スキルの作成にも監査にも使わない
+  図そのものが要らない設計の相談には使わない。スキルの作成にも監査にも使わない
   （docs-author / skill-audit）。UI や画面の見た目づくり、グラフやチャートの作図にも使わない。
 argument-hint: "[描きたいもの]"
 allowed-tools: Read, Glob, Grep, Write, AskUserQuestion, Bash(node ${CLAUDE_SKILL_DIR}/bin/atlas.mjs *)
@@ -248,7 +248,6 @@ references を変えたとき。**
 
 | やりたいこと | 使うもの |
 |---|---|
-| 実装前に設計を固める | `blueprint` |
 | skill / agent / rule を作る | `docs-author` |
 | スキルを監査する | `skill-audit` |
 | 画面・UI の見た目を作る | atlas ではない。図ではなく画面を作る作業 |

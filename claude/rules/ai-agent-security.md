@@ -11,6 +11,7 @@ paths:
   - "**/.claude/settings.local.json"
   - "**/.claude/agents/**"
   - "**/.claude/skills/**"
+  - "skills/**"
   - "claude/hooks/**"
   - "claude/settings.json"
   - "claude/settings.local.json"

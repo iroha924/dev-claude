@@ -59,6 +59,7 @@ Claude Code のチェックポイント機能は、**symlink とハードリン�
 
 ```
 AGENTS.md              両ツール共通のルール（人間が編集するのはここ）
+skills/                両ツール共有のスキル（Claude と Codex の両方へ配る）
 .claude/
 └── skills/            このリポジトリ専用のスキル（設定の監査 2 本）。配らない
 claude/
@@ -67,7 +68,7 @@ claude/
 ├── statusline.sh      ステータスライン（git の状態・コンテキスト使用量・レート制限を表示）
 ├── agents/            サブエージェント定義
 ├── rules/             常駐ルールと、`paths` で対象ファイルを絞ったルール
-└── skills/            スキル
+└── skills/            Claude だけへ配るスキル（Claude 固有の機構が対象のもの）
 codex/
 └── agents/            Codex のサブエージェント定義（TOML）
 zellij/
@@ -86,6 +87,7 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 | `claude/agents/` `rules/` | ディレクトリごと symlink |
 | `.claude/skills/` | 張らない。プロジェクトスキルなので、このリポジトリで `claude` を起動したときだけ見える |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>` として**スキル個別に** symlink |
+| `skills/<name>/` | `~/.claude/skills/<name>` として symlink（Codex へも同じ実体を張る） |
 
 `~/.codex` 側での対応:
 
@@ -94,6 +96,19 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 | `AGENTS.md`（リポジトリ直下） | `~/.codex/AGENTS.md` として symlink |
 | `codex/agents/` | ディレクトリごと symlink |
 | `config.toml` | **配らない**。Codex 自身が marketplaces の `last_updated` などを書き換えるので、symlink にすると git が常に汚れる |
+| `skills/<name>/` | **`~/.codex` ではなく `~/.agents/skills/<name>`**。Codex がユーザースコープで走査するのはそちらで、[公式に symlink を追うと明記されている](https://learn.chatgpt.com/docs/build-skills) |
+
+**両ホストで使うスキルは `skills/` に置く。**判断は「Claude 固有の機構に依存するか」で行う。依存するなら `claude/skills/`（`AskUserQuestion` で聞く、`Agent` でレビュアーを起動する、`.claude/` 配下を検査対象にする、など）。
+
+配布は `install.py` が両方へ張るので置くだけでよいが、**中身は両方で動くように書く必要がある**。
+
+| 要素 | Claude | Codex |
+| --- | --- | --- |
+| スクリプトの参照 | `${CLAUDE_SKILL_DIR}/scripts/x.py` | スキルディレクトリからの相対パス `scripts/x.py` |
+| `allowed-tools` / `argument-hint` | 効く | 無視される（書いても害はない） |
+| `AskUserQuestion` / `Agent` ツール | ある | **無い** |
+
+スクリプトの呼び出しは**両方を併記する**。`${CLAUDE_SKILL_DIR}` は Codex では空に展開され、`/scripts/...` を探しにいって失敗する。
 
 `skills` だけディレクトリ単位で張らないのは、`~/.claude/skills` に外部インストールのスキルが同居するため。Skills CLI（`npx skills`）で入れたものは `~/.agents/.skill-lock.json` の hash 管理下にあり、ディレクトリごと置き換えると巻き込んでしまう（現在は `sentry-cli` が該当）。
 
@@ -127,7 +142,9 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 
 `settings.json` に `sandbox` は置かない。捨てたフックの受け皿として「実行後の到達範囲を OS に強制させる」狙いで入れたことがあるが、`~/.claude` の更新や `install.py` の再実行のような日常の書き込みが弾かれ、その都度サンドボックスを解除して回す運用になった。
 
-**削除で開いたままになる穴**は `rules/ai-agent-security.md` に書いてあるとおり。`permissions.deny` の `Read(...)` は Bash 経由を塞がず、Bash パターンは前方一致で迂回できる。`~/.ssh` `~/.aws` `~/.gnupg` は `permissions.deny` の `Read(...)` と一部の `Bash(cat ...)` パターンでのみ守られている状態に戻る。`autoAllowBashIfSandboxed` による確認プロンプトの削減も失われる（`permissions.defaultMode` が `auto` なので大半は分類器が処理する）。
+**削除で開いたままになる穴**は `rules/ai-agent-security.md` に書いてあるとおり。`permissions.deny` の `Read(...)` は Bash 経由を塞がず、Bash パターンは前方一致で迂回できる。
+
+**現在の `deny` は `Edit(...)` 21 件と `Bash(cat|head|tail ...)` 8 件だけで、`Read(...)` は 1 件も置いていない。**したがって `~/.ssh` `~/.aws` `~/.gnupg` `.env` 秘密鍵は、**書き込みだけが防がれていて読み取りは通る**。残る Bash パターンは `cat *.ssh/*` のような前方一致なので、`cd ~/.ssh && cat id_rsa` や `python3 -c` で迂回できる。読み取りを実際に塞ぐには `Read(...)` の deny を戻すか、`PreToolUse` フックか sandbox が要る（どちらも「フックを置く条件」「サンドボックスを使わない方針」で採らないと決めている）。`autoAllowBashIfSandboxed` による確認プロンプトの削減も失われる（`permissions.defaultMode` が `auto` なので大半は分類器が処理する）。
 
 導入時の設定内容・OS 別セットアップ・相性の悪いコマンドの調査結果（`gh` の TLS 検証失敗、SSH がプロキシを通らない、pnpm ストアだけを `allowWrite` する理由）は git 履歴に残している。
 

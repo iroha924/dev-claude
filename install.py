@@ -200,7 +200,7 @@ def install_git_hooks() -> None:
     print("  hooks: core.hooksPath -> githooks（pull/checkout/commit 後に再配備）")
 
 
-def deploy_symlinks() -> None:
+def deploy_symlinks(build_dev: bool = True) -> None:
     for name in SYMLINKED:
         link(SRC / name, DST / name)
 
@@ -210,6 +210,18 @@ def deploy_symlinks() -> None:
     (DST / "skills").mkdir(parents=True, exist_ok=True)
     for skill in sorted(p for p in (SRC / "skills").iterdir() if p.is_dir()):
         link(skill, DST / "skills" / skill.name)
+
+    # 両ホスト共有のスキル。リポジトリ直下の skills/ に置き、同じ実体を両方へ張る。
+    # Codex が読むのは ~/.agents/skills であって $CODEX_HOME/skills ではない。
+    # 公式に「follows the symlink target」と明記されているので symlink で足りる。
+    # <https://learn.chatgpt.com/docs/build-skills>
+    shared = REPO / "skills"
+    if shared.is_dir():
+        agents_skills = HOME / ".agents" / "skills"
+        agents_skills.mkdir(parents=True, exist_ok=True)
+        for skill in sorted(p for p in shared.iterdir() if p.is_dir()):
+            link(skill, DST / "skills" / skill.name)
+            link(skill, agents_skills / skill.name)
 
     # Codex 側。共通ルールの AGENTS.md と review エージェントだけを配る。
     # config.toml は配らない — Codex 自身が marketplaces の last_updated などを
@@ -231,7 +243,7 @@ def deploy_symlinks() -> None:
 
     # dev は Go + bubbletea。バイナリは git へ入れず、ここでビルドして直接置く
     # （symlink 対象が無いので prune の対象にもならない）。
-    if shutil.which("go"):
+    if build_dev and shutil.which("go"):
         target = local_bin / "dev"
         # 旧版の symlink や別実装が残っていると go build が「object file でない」と拒否する。
         if target.exists() or target.is_symlink():
@@ -244,7 +256,7 @@ def deploy_symlinks() -> None:
             print(f"  build: {rel(target)}")
         else:
             print(f"  ERROR: dev のビルドに失敗した\n{r.stderr.strip()}", file=sys.stderr)
-    else:
+    elif build_dev:
         print("  skip : go が無いので dev をビルドできない（brew install go）", file=sys.stderr)
 
     # Ghostty。左 Option を Alt として送る設定だけを配る（zellij の Alt キーが届かないため）。
@@ -279,7 +291,13 @@ def prune_broken_links() -> None:
     git は ~/.claude を触らないので、リポジトリ側でファイルを消しても矢印だけが残る。
     リンク先が REPO 配下のものだけを対象にする（外部インストールを巻き込まないため）。
     """
-    for parent in (DST, DST / "skills", HOME / ".local/bin", HOME / ".config/zellij/layouts"):
+    for parent in (
+        DST,
+        DST / "skills",
+        HOME / ".agents" / "skills",
+        HOME / ".local/bin",
+        HOME / ".config/zellij/layouts",
+    ):
         if not parent.is_dir():
             continue
         for entry in parent.iterdir():
@@ -307,7 +325,12 @@ def main() -> None:
     DST.mkdir(parents=True, exist_ok=True)
 
     if args.deploy_only:
+        # symlink の作成と掃除もここでやる。実体配備だけだと、pull で入ってきた
+        # 新規スキルのリンクが張られず、改名前の壊れたリンクも残る。
+        # go build だけは毎コミット走らせたくないので外す。
+        deploy_symlinks(build_dev=False)
         materialize(args.force)
+        prune_broken_links()
         return
 
     print(f"リンク先: {SRC}")
