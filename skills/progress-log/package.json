@@ -1,0 +1,9 @@
+{
+  "name": "progress-log",
+  "private": true,
+  "type": "module",
+  "description": "進捗と意思決定の記録。DB へ取り込むときだけ pg が要る（レンダリングと検査は Node 標準ライブラリだけで動く）",
+  "dependencies": {
+    "pg": "^8.16.3"
+  }
+}
