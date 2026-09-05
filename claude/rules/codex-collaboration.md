@@ -66,6 +66,11 @@ codex-talk [--resume] [--write] <prompt-file>
 `result` で本文を回収している。設計議論は**実測で 10 分を超える**ので、呼び出し側で秒数を切ると
 そこで諦めることになる。切っても Codex 側の job は走り続け、次の `--resume` を弾く原因になる。
 
+**ただし 40 分を超えたら prompt を疑う。**`status` の Phase が `investigating` のまま、log が
+`Starting collaboration tool: wait` だけを繰り返しているなら進んでいない。実測: 9 ファイルの全文
+レビューに仕様書 6 変更と検査器の検証を足して投げ、43 分ハングした。範囲を「blocking が残るかだけ」
+へ絞って投げ直したら通った。**読ませる対象を増やすほど、結論に到達しない確率が上がる。**
+
 **`codex-companion.mjs task` と `codex exec` を直接叩かない。**通っても会話がログに残らず中ペインが空になる。
 **hook で塞がないのは、シェル構文の面に終端が無いからである**（設定リポジトリ `README.md`「フックを置く条件」）。
 `status` / `result` / `cancel` は会話ではないので直接使ってよい。
