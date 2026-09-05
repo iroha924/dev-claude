@@ -69,6 +69,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "H=\"$HOME/Projects/knowledge-mcp/src/hook-check-path.ts\"; [ -f \"$H\" ] && exec node \"$H\" || exit 0",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   },
   "statusLine": {

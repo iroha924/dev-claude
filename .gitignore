@@ -6,3 +6,6 @@
 # secret は常にリポジトリの外 (rules/security.md)
 .env
 .env.*
+
+# 依存はコミットしない。progress-log は DB へ取り込むときだけ pg を使う
+node_modules/
