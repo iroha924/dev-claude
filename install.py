@@ -37,7 +37,10 @@ MANIFEST = DST / ".hir4ta-manifest.json"
 # 実体で配備するもの。Cowork が symlink を拒否する 2 つだけに絞る。
 # skills は公式に live reload を持つので symlink のままにする価値がある。
 MATERIALIZED = ("CLAUDE.md", "rules")
-SYMLINKED = ("settings.json", "statusline.py", "agents")
+# **agents は配らない。**レビュアーは mitos プラグインが `plugin/agents/` で配っており、
+# 個人設定側に同名を置くと**プラグイン側が上書きされて永久に効かなくなる**
+# （公式: user 定義は同名のプラグイン定義を上書きする）。
+SYMLINKED = ("settings.json", "statusline.py")
 
 IMPORT_RE = re.compile(r"^@(\S+)\s*$")
 
