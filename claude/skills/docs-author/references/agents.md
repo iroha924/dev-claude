@@ -121,14 +121,41 @@ description: いつ委譲するか
 
 本文がagentのシステムプロンプトになる。
 
-**agentはフルのClaude Codeシステムプロンプトを受け取らない。**本文と、作業ディレクトリなどの
-基本的な環境情報だけ。
+**agentはClaude Codeのシステムプロンプトを受け取らない。**受け取るのは本文と、
+Claude Codeが付け足す環境情報だけである。
+
+**CLAUDE.mdは別で、これは届く。**公式ドキュメント（<https://code.claude.com/docs/en/sub-agents>）の
+逐語:
+
+> A non-fork subagent's initial context contains: ... **CLAUDE.md files**: every level of the
+> CLAUDE.md hierarchy the main conversation loads, including `~/.claude/CLAUDE.md`, **project
+> rules**, `CLAUDE.local.md`, and managed policy files. The built-in Explore and Plan agents skip this.
+
+`@path`の取り込みも展開済みで入る（<https://code.claude.com/docs/en/memory>「Imported files are
+expanded and loaded into context at launch」）。**`CLAUDE.md`が`@AGENTS.md`の1行だけでも、
+`AGENTS.md`の本文がagentのコンテキストに入る**（実測: 非forkのsubagentが自分のコンテキストを
+数え上げて確認。加えて、公式`/code-review`のConventions角度が`AGENTS.md`を名指しして規約を
+逐語引用する対照実験でも確認）。
+
+| 届く | 届かない |
+|---|---|
+| `~/.claude/CLAUDE.md`とその`@`取り込み | 親の会話履歴・親が読んだファイル |
+| プロジェクトのCLAUDE.md階層とrules | **auto memory**（`memory`フィールドで自前のものは持てる） |
+| `CLAUDE.local.md`、managed policy | output style |
+| git status のスナップショット | 親のcontext window sizeの前提 |
+| `skills`フィールドでプリロードしたskillの全文 | |
+
+**例外はExploreとPlanだけ。**この2つはCLAUDE.mdもgit statusも読み飛ばす。
+**切り替えるフロントマターも設定も無い。**
 
 したがって:
 
-- **メイン会話のCLAUDE.md / rulesを前提にした指示を書かない。**届いていない
-- **必要な規約は本文に書くか、参照させる**
-- **auto memoryも継承されない**（`memory`フィールドでagent自身のものを持たせることはできる）
+- **CLAUDE.mdに書いた規約は前提にしてよい。**同じ内容をagent本文へ写さない — 写すと版がずれる
+- **`paths:`付きのrulesは、メイン会話が該当ファイルに触れていなければ載っていない。**
+  そこに依存する判断をさせるなら、パスを渡すか本文に書く
+- **プラグインとして配るagentは自己完結にする。**プラグインのキャッシュには
+  リポジトリ直下の`CLAUDE.md` / `AGENTS.md`が入らないので、**配布先の**規約は届くが、
+  **作者側の**規約は届かない
 
 出力形式を決めておく。agentは結果だけを返すので、**返す形が曖昧だと使う側が困る**。
 
