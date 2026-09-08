@@ -65,6 +65,27 @@ adding emphasis (e.g., 'IMPORTANT' or 'YOU MUST') to improve adherence." と推�
 判定の手順は「強い語を抽出する」ではなく、抽出したうえで**それを止める機構が存在するか**を
 問うこと。存在するならNG、存在しないなら強調は正しい。
 
+### C9 強調が飽和していないか
+
+**C8とは別項目。**C8は「強制を期待していないか」、C9は「強調が量で無力化していないか」を見る。
+公式は両方を書いており、片方だけ読むと逆の結論になる。
+
+> If Claude keeps skipping one instruction, add emphasis such as "IMPORTANT" to that line alone.
+> If you emphasize many lines, none of them stands out.
+> — <https://code.claude.com/docs/en/best-practices>
+
+測り方: `grep -c '\*\*' <file>` を全行数と比べる。**節ごとに数える**（全体の比率が低くても、
+1つの節に集中していればその節の中では何も目立たない）。
+
+| 判定 | 目安 |
+|---|---|
+| OK | 強調が「実際に破られた記録がある」「直感に反する」行に限られている |
+| NG | 見出しの言い換え、段落の主題、これから書くことの予告に付いている |
+
+**閾値を数字で固定しない。**公式に数値は無く、問うのは比率ではなく**残った強調が何を指しているか**。
+実測（2026-09-09、`mitos/AGENTS.md`）: 157行中39行が太字。基準を当てて14行になり、
+残ったものはすべて実行すべき1手か、実測で踏んだ罠だった。
+
 **C1の判定基準は公式の例そのまま**:
 
 ```

@@ -92,6 +92,16 @@ Claude Code と Codex の両方に効く、ツール非依存の規範。**人�
   - 太字: `✔` (U+2714) / `✘` (U+2718)
   - 汎用: `○` `×` `△` `※`
 - **タスクリストは GFM 構文** (`- [ ]` / `- [x]`) を使う。`☑` `☒` のような Unicode チェックボックス記号は使わない
+- **強調は飽和させない**。放っておくと段落ごとに `**` を付けてしまい、全部が太字になって
+  どれも目立たなくなる。公式の指針（<https://code.claude.com/docs/en/best-practices>）:
+
+  > If Claude keeps skipping one instruction, add emphasis such as "IMPORTANT" to that line alone.
+  > If you emphasize many lines, none of them stands out.
+
+  付けてよいのは、**実際に破られた記録がある**か**直感に反する**行だけ。見出しの言い換え、
+  段落の主題、これから書くことの予告には付けない。強調が遵守率を上げること自体は公式が
+  認めているので、禁じているのは強調そのものではなく全部に付けることである。
+  実測（2026-09-09、`mitos/AGENTS.md`）: 157 行中 39 行が太字だった。基準を当てて 14 行になった。
 
 ## 出力の量
 
