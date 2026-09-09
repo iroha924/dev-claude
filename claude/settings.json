@@ -96,7 +96,8 @@
       "source": {
         "source": "directory",
         "path": "/Users/shunichi/Projects/mitos"
-      }
+      },
+      "autoUpdate": true
     }
   },
   "language": "Japanese",
