@@ -94,8 +94,8 @@
     },
     "mitos": {
       "source": {
-        "source": "directory",
-        "path": "/Users/shunichi/Projects/mitos"
+        "source": "github",
+        "repo": "iroha924/mitos"
       },
       "autoUpdate": true
     }
