@@ -69,6 +69,17 @@
           }
         ]
       }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "codex-talk --end-session",
+            "timeout": 15
+          }
+        ]
+      }
     ]
   },
   "statusLine": {

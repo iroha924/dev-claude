@@ -136,7 +136,7 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 
 **プロジェクトリポジトリは自分の基準で判断してよい** — 例として nomophyl は `scripts/agent-hooks/block-main-writes.ts`（main への直接書き込みを拒否）と `scripts/agent-hooks/surface-path-rules.ts`（変更パスに対応するルールを提示）を持つ。
 
-個人用グローバル設定にフックは置いていない。**ナレッジ DB からの注入は `mitos` plugin が持つ**
+ナレッジ DB からの注入は個人用グローバル設定に置かず、**`mitos` plugin が持つ**
 （`iroha924/mitos`）。`PreToolUse`（Edit / Write）で、これから触るファイルのパスを完全一致で引き、
 そのパスについて「触らない」と決めた記録があれば提示する。上の条件に当てはまる。
 **plugin 側に置くのは、フックとスキルと MCP サーバーが 1 つの機能で、配布の単位が同じだからである。**
@@ -265,6 +265,28 @@ git worktree は別ディレクトリなので自然に分かれる。同じ wor
 `--resume-last` の対象を**その session の job だけ**に絞るので、**並列でも `codex-talk --resume` が
 自分の議論を継ぐ**（実測: 別 session を挟んでも合言葉を保持した）。この env が無い経路では
 リポジトリ全体の直前を拾うため、`codex-talk` 側が thread の食い違いを検出して止める。
+
+### Codex のスレッドは Claude の終了時に消す
+
+`codex-talk` が作った Codex のスレッドは、作った Claude のセッションが終わるときに `codex delete` で消す
+（dev の外から呼んだ分も含む）。消さないと ChatGPT アプリ（Codex）の履歴に溜まり続ける。
+
+- `codex-talk` が `--resume` なしで新しく作った thread の id を
+  `~/.claude/codex-talk/threads/<CLAUDE_CODE_SESSION_ID>` へ追記し、`SessionEnd` フックの
+  `codex-talk --end-session` がそこに書かれた id だけを消す。`--resume` の継続先は記録しない
+  （`/codex:rescue` や別セッションが作ったものでありうる）。Codex の DB を条件で探して消すこともしない
+  （アプリで自分が立てたスレッドを巻き込む）。Codex が内部で起こした子スレッドは親と一緒に消える（実測）
+- 1 往復ごとには消さない。`codex-talk --resume` が同じスレッドで議論を継ぐため。セッションが終わると
+  companion が job 記録を消して `--resume` の継続先は無くなる。往復の本文は会話ログに残るが、
+  そのスレッドを Codex アプリで開いて足した turn は一緒に消える
+- broker 配下の `codex app-server` がスレッドの writer lock を持つ間は `codex delete` が失敗する。broker は
+  companion の `SessionEnd` が止めるが、フックは並列に走るので `--end-session` は最大 10 秒リトライする。
+  `timeout` を 15 にしているのは、`SessionEnd` の既定の持ち時間が 1.5 秒しかないため
+- 消せなかったもの（実行途中で切れた呼び出しのスレッドを含む）は残るだけで、入れる前と同じ状態に戻る
+
+「フックを置く条件」のうち、判定対象が有限（記録した id の完全一致）・過小マッチなら現状維持・fail-open は
+満たす。削除するフックなので過剰マッチは無害ではなく（アプリで足した turn も消える）、最長 10 秒かかるので
+短くもない。それでも置くのは、アプリで手作業でアーカイブし続けるほうが負担が大きいため。
 
 ### 見た目
 

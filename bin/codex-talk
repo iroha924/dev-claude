@@ -6,6 +6,7 @@ companion を直接叩くとログに残らない。規範は rules/codex-collab
 
 使い方:
   codex-talk [--resume] [--write] <prompt-file>
+  codex-talk --end-session       SessionEnd フックから呼ぶ。このセッションで作った thread を消す
 
 prompt は必ず file で渡す。引数に長文を埋めるとクォートで壊れ、履歴も追えない。
 
@@ -21,6 +22,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -29,6 +31,10 @@ LOG = Path(os.environ.get("CODEX_TALK_LOG", HOME / ".claude/codex-talk.log"))
 COMPANION = HOME / ".claude/plugins/marketplaces/openai-codex/plugins/codex/scripts/codex-companion.mjs"
 # 直前に自分が話した thread。--resume の乗り換わりを検出するためだけに持つ。
 STATE = Path(os.environ.get("CODEX_TALK_STATE", HOME / ".claude/codex-talk-thread.json"))
+# Claude のセッションごとに、codex-talk が作った thread の id を持つ。--end-session が消す。
+THREADS = HOME / ".claude/codex-talk/threads"
+# plugin の SessionEnd が broker を止めて lock が外れるまでの待ち。plugin 側の timeout は 5 秒。
+END_SESSION_WAIT_S = 10
 
 RESET = "\033[0m"
 # gruvbox。statusline と同じパレットで揃える。
@@ -115,12 +121,42 @@ def unreachable_paths(prompt: str) -> list[str]:
     return out
 
 
+def end_session() -> int:
+    """このセッションで作った thread を Codex から消す。stdin は SessionEnd フックの JSON。
+
+    セッションが終わると plugin が job 記録を消すので、--resume の継続先はもう無い。
+    往復の本文は LOG に残る。
+    """
+    path = THREADS / json.load(sys.stdin)["session_id"]
+    try:
+        left = list(dict.fromkeys(path.read_text().split()))
+    except OSError:
+        return 0
+    path.unlink()
+    # broker が thread の writer lock を持つ間は delete が失敗し、broker は plugin の SessionEnd が
+    # 並列に止める。存在しない id も同じ文面で失敗するので、理由では分けず時間で打ち切る。
+    deadline = time.monotonic() + END_SESSION_WAIT_S
+    while left and time.monotonic() < deadline:
+        left = [t for t in left if subprocess.run(
+            ["codex", "delete", "--force", t], stdin=subprocess.DEVNULL, capture_output=True,
+        ).returncode != 0]
+        if left:
+            time.sleep(0.5)
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Codex と話す")
     parser.add_argument("--resume", action="store_true", help="直前のスレッドを継続する")
     parser.add_argument("--write", action="store_true", help="Codex に編集させる")
-    parser.add_argument("prompt_file", help="prompt を書いた file")
+    parser.add_argument("--end-session", action="store_true", help="SessionEnd フックから呼ぶ")
+    parser.add_argument("prompt_file", nargs="?", help="prompt を書いた file")
     args = parser.parse_args()
+
+    if args.end_session:
+        return end_session()
+    if not args.prompt_file:
+        parser.error("prompt file が要る")
 
     if not COMPANION.is_file():
         print(f"codex-talk: companion が無い ({COMPANION})。codex プラグインを入れる", file=sys.stderr)
@@ -204,12 +240,22 @@ def main() -> int:
     if re.search(r"^\[codex\] Turn failed\.|^ERROR: ", out, re.MULTILINE):
         rc = 1
 
-    m = THREAD_READY.search(out)
-    if m:
+    # companion は thread id を本文の後に付ける。本文が同じ形の行を引用しても拾わないよう最後を取る。
+    # 取り違えると --end-session が別の thread を消す。
+    ids = [a or b for a, b in THREAD_READY.findall(out)]
+    if ids:
+        thread = ids[-1]
         state = load_state()
-        state[cwd_key] = m.group(1) or m.group(2)
+        state[cwd_key] = thread
         STATE.parent.mkdir(parents=True, exist_ok=True)
         STATE.write_text(json.dumps(state, indent=2) + "\n")
+        # 消してよいのは --resume なしで新しく作った thread だけ。--resume の継続先は
+        # /codex:rescue や別セッションが作ったものでありうる。Claude の外から叩いたときは消す契機が無い。
+        session = os.environ.get("CLAUDE_CODE_SESSION_ID")
+        if session and not args.resume:
+            THREADS.mkdir(parents=True, exist_ok=True)
+            with (THREADS / session).open("a") as f:
+                f.write(thread + "\n")
 
     body = "\n".join(l for l in out.splitlines() if not PROGRESS.match(l)).strip()
     append(f"\n{bar(CODEX_BAR, 'CODEX  ->  CLAUDE')}\n\n{body}\n")
