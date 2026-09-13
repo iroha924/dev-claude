@@ -225,8 +225,8 @@ def main() -> int:
         rc = started.returncode or 1
     else:
         print(f"codex-talk: job {job} を待っている（Ctrl-C で抜けても Codex 側は走り続ける）", file=sys.stderr)
-        subprocess.run(
-            ["node", str(COMPANION), "status", job, "--wait", "--timeout-ms", str(WAIT_MS)],
+        waited = subprocess.run(
+            ["node", str(COMPANION), "status", job, "--wait", "--timeout-ms", str(WAIT_MS), "--json"],
             stdin=subprocess.DEVNULL, capture_output=True, text=True,
         )
         got = subprocess.run(
@@ -234,11 +234,11 @@ def main() -> int:
             stdin=subprocess.DEVNULL, capture_output=True, text=True,
         )
         out = got.stdout + got.stderr
-        rc = got.returncode
-
-    # companion は失敗しても 0 を返すことがある。本文の signature で判定する。
-    if re.search(r"^\[codex\] Turn failed\.|^ERROR: ", out, re.MULTILINE):
-        rc = 1
+        # result は job が失敗しても終了コード 0 を返し、本文も失敗の形をしていない。成否は status の job.status で取る。
+        try:
+            rc = 0 if json.loads(waited.stdout)["job"]["status"] == "completed" else 1
+        except (json.JSONDecodeError, KeyError, TypeError):
+            rc = 1
 
     # companion は thread id を本文の後に付ける。本文が同じ形の行を引用しても拾わないよう最後を取る。
     # 取り違えると --end-session が別の thread を消す。
@@ -266,7 +266,7 @@ def main() -> int:
     # 実際に失敗した瞬間にだけ出るので常時コンテキストを食わない。
     if rc != 0:
         print(
-            "\ncodex-talk: 失敗した。よくある原因は次の3つで、いずれも「動いているように見える」形で出る。\n"
+            "\ncodex-talk: 失敗した。よくある原因は次の4つで、いずれも「動いているように見える」形で出る。\n"
             "  1. Codex CLI を更新した後、常駐プロセスが旧版のまま\n"
             "     症状: failed to spawn code-mode host .../<旧version>/bin/codex-code-mode-host\n"
             "     shell を使う task だけ落ちる。次で落とす:\n"
@@ -277,6 +277,8 @@ def main() -> int:
             f'       node "{COMPANION}" cancel <job-id>\n'
             "  3. backend 障害。login status と setup が正常でも実行だけ落ちる\n"
             "     短い prompt で投げ直して切り分ける。setup は疎通を見ていない\n"
+            "  4. 利用上限。本文に hit your usage limit と再開時刻が出る\n"
+            "     再開までは Codex を呼べない\n"
             "\nCodex の沈黙を合意に読み替えない。復旧しないなら人間へ上げる。",
             file=sys.stderr,
         )
