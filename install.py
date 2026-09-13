@@ -226,14 +226,13 @@ def deploy_symlinks(build_dev: bool = True) -> None:
             link(skill, DST / "skills" / skill.name)
             link(skill, agents_skills / skill.name)
 
-    # Codex 側。共通ルールの AGENTS.md と review エージェントだけを配る。
+    # Codex 側。共通ルールの AGENTS.md だけを配る。
     # config.toml は配らない — Codex 自身が marketplaces の last_updated などを
     # 書き換えるので、symlink にすると git が常に汚れる。
     codex_dst = HOME / ".codex"
     if codex_dst.is_dir():
-        print(f"リンク先: {REPO / 'AGENTS.md'}, {REPO / 'codex'}")
+        print(f"リンク先: {REPO / 'AGENTS.md'}")
         link(REPO / "AGENTS.md", codex_dst / "AGENTS.md")
-        link(REPO / "codex" / "agents", codex_dst / "agents")
     else:
         print("  skip : ~/.codex が無いので Codex 分は張らない")
 
@@ -298,6 +297,7 @@ def prune_broken_links() -> None:
         DST,
         DST / "skills",
         HOME / ".agents" / "skills",
+        HOME / ".codex",
         HOME / ".local/bin",
         HOME / ".config/zellij/layouts",
     ):

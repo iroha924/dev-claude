@@ -2,7 +2,7 @@
 
 Claude Code と Codex の個人設定一式。`~/.claude` と `~/.codex` から symlink で参照させ、複数の PC で同じ設定を使う。
 
-**共通ルールは `AGENTS.md` 1 本**で、両ツールがこれを読む。ツール固有の指示だけを `claude/` と `codex/` に置く。
+**共通ルールは `AGENTS.md` 1 本**で、両ツールがこれを読む。ツール固有の指示だけを `claude/` に置く。
 
 ## Contents
 
@@ -69,8 +69,6 @@ claude/
 ├── agents/            サブエージェント定義
 ├── rules/             常駐ルールと、`paths` で対象ファイルを絞ったルール
 └── skills/            Claude だけへ配るスキル（Claude 固有の機構が対象のもの）
-codex/
-└── agents/            Codex のサブエージェント定義（TOML）
 zellij/
 ├── config.kdl         zellij 本体の設定（キーバインドとテーマ指定）
 ├── dev.kdl            開発用の 3 ペインレイアウト
@@ -94,7 +92,6 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 | リポジトリ側 | `~/.codex` 側 |
 | --- | --- |
 | `AGENTS.md`（リポジトリ直下） | `~/.codex/AGENTS.md` として symlink |
-| `codex/agents/` | ディレクトリごと symlink |
 | `config.toml` | **配らない**。Codex 自身が marketplaces の `last_updated` などを書き換えるので、symlink にすると git が常に汚れる |
 | `skills/<name>/` | **`~/.codex` ではなく `~/.agents/skills/<name>`**。Codex がユーザースコープで走査するのはそちらで、[公式に symlink を追うと明記されている](https://learn.chatgpt.com/docs/build-skills) |
 
