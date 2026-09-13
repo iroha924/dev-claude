@@ -5,7 +5,7 @@
 companion を直接叩くとログに残らない。規範は rules/codex-collaboration.md が持つ。
 
 使い方:
-  codex-talk [--resume] [--write] <prompt-file>
+  codex-talk [--resume] <prompt-file>
   codex-talk --end-session       SessionEnd フックから呼ぶ。このセッションで作った thread を消す
 
 prompt は必ず file で渡す。引数に長文を埋めるとクォートで壊れ、履歴も追えない。
@@ -148,7 +148,6 @@ def end_session() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Codex と話す")
     parser.add_argument("--resume", action="store_true", help="直前のスレッドを継続する")
-    parser.add_argument("--write", action="store_true", help="Codex に編集させる")
     parser.add_argument("--end-session", action="store_true", help="SessionEnd フックから呼ぶ")
     parser.add_argument("prompt_file", nargs="?", help="prompt を書いた file")
     args = parser.parse_args()
@@ -211,8 +210,6 @@ def main() -> int:
     cmd = ["node", str(COMPANION), "task", "--background"]
     if args.resume:
         cmd.append("--resume-last")
-    if args.write:
-        cmd.append("--write")
     cmd.append(prompt)
 
     started = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True)

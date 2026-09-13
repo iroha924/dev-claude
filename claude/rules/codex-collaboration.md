@@ -47,11 +47,11 @@ SessionStart hook が協働モードを注入する。素の `claude` では任�
 `dev` の中ペインがそれを流す。人間はそこで会話を読む。
 
 ```
-codex-talk [--resume] [--write] <prompt-file>
+codex-talk [--resume] <prompt-file>
 ```
 
 `--resume` は直前のスレッドを継続する。**議論の往復はこれを使い、毎回フルコンテキストを渡し直さない**
-（実測: 同一スレッドで文脈が保持される）。`--write` は Codex に編集させる。
+（実測: 同一スレッドで文脈が保持される）。
 
 **`--resume` を付けない呼び出しは毎回まっさらである。**Codex は前の会話を見ていない。
 
