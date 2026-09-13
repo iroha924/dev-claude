@@ -276,7 +276,7 @@ def main() -> int:
             "     短い prompt で投げ直して切り分ける。setup は疎通を見ていない\n"
             "  4. 利用上限。本文に hit your usage limit と再開時刻が出る\n"
             "     再開までは Codex を呼べない\n"
-            "\nCodex の沈黙を合意に読み替えない。復旧しないなら人間へ上げる。",
+            "\nCodex の沈黙を合意に読み替えない。復旧しないなら rules/codex-collaboration.md のとおり arbiter で進める。",
             file=sys.stderr,
         )
 

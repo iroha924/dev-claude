@@ -64,7 +64,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ \"${CLAUDE_CODEX_PAIR:-}\" = \"1\" ] && jq -nc --arg c 'このセッションは develop 経由で起動された Claude + Codex の協働モードである。rules/codex-collaboration.md のフローを必ず適用する。実装方針と設計判断は codex-talk で Codex と議論し、合意してから実装へ進む。人間へ返すのは同ruleが定める4点だけで、設計の選択で人間へ返さない。' '{hookSpecificOutput:{hookEventName:\"SessionStart\",additionalContext:$c}}' || true",
+            "command": "[ \"${CLAUDE_CODEX_PAIR:-}\" = \"1\" ] && jq -nc --arg c 'このセッションは dev 経由で起動された Claude + Codex の協働モードである。rules/codex-collaboration.md のフローを適用する。' '{hookSpecificOutput:{hookEventName:\"SessionStart\",additionalContext:$c}}' || true",
             "timeout": 5
           }
         ]
