@@ -37,9 +37,6 @@ MANIFEST = DST / ".hir4ta-manifest.json"
 # 実体で配備するもの。Cowork が symlink を拒否する 2 つだけに絞る。
 # skills は公式に live reload を持つので symlink のままにする価値がある。
 MATERIALIZED = ("CLAUDE.md", "rules")
-# **agents は配らない。**レビュアーは mitos プラグインが `plugin/agents/` で配っており、
-# 個人設定側に同名を置くと**プラグイン側が上書きされて永久に効かなくなる**
-# （公式: user 定義は同名のプラグイン定義を上書きする）。
 SYMLINKED = ("settings.json", "statusline.py")
 
 IMPORT_RE = re.compile(r"^@(\S+)\s*$")
@@ -214,6 +211,12 @@ def deploy_symlinks(build_dev: bool = True) -> None:
     for skill in sorted(p for p in (SRC / "skills").iterdir() if p.is_dir()):
         link(skill, DST / "skills" / skill.name)
 
+    # agents も個別に張る。mitos プラグインが配るレビュアーと同じ名前をここに置くと、
+    # user 定義が同名のプラグイン定義を上書きしてプラグイン側が永久に効かなくなる。
+    (DST / "agents").mkdir(parents=True, exist_ok=True)
+    for agent in sorted((SRC / "agents").glob("*.md")):
+        link(agent, DST / "agents" / agent.name)
+
     # 両ホスト共有のスキル。リポジトリ直下の skills/ に置き、同じ実体を両方へ張る。
     # Codex が読むのは ~/.agents/skills であって $CODEX_HOME/skills ではない。
     # 公式に「follows the symlink target」と明記されているので symlink で足りる。
@@ -226,13 +229,16 @@ def deploy_symlinks(build_dev: bool = True) -> None:
             link(skill, DST / "skills" / skill.name)
             link(skill, agents_skills / skill.name)
 
-    # Codex 側。共通ルールの AGENTS.md だけを配る。
+    # Codex 側。共通ルールの AGENTS.md と、サブエージェントの定義を配る。
     # config.toml は配らない — Codex 自身が marketplaces の last_updated などを
     # 書き換えるので、symlink にすると git が常に汚れる。
     codex_dst = HOME / ".codex"
     if codex_dst.is_dir():
         print(f"リンク先: {REPO / 'AGENTS.md'}")
         link(REPO / "AGENTS.md", codex_dst / "AGENTS.md")
+        (codex_dst / "agents").mkdir(exist_ok=True)
+        for agent in sorted((REPO / "codex" / "agents").glob("*.toml")):
+            link(agent, codex_dst / "agents" / agent.name)
     else:
         print("  skip : ~/.codex が無いので Codex 分は張らない")
 
@@ -295,9 +301,11 @@ def prune_broken_links() -> None:
     """
     for parent in (
         DST,
+        DST / "agents",
         DST / "skills",
         HOME / ".agents" / "skills",
         HOME / ".codex",
+        HOME / ".codex" / "agents",
         HOME / ".local/bin",
         HOME / ".config/zellij/layouts",
     ):

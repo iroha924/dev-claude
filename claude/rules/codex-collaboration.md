@@ -1,33 +1,31 @@
 # Codex との協働
 
 Claude と Codex が議論して設計・実装を進める。**人間は PM であり、実装の判断者ではない。**
+流れの正本は manager エージェントの定義（`~/.claude/agents/manager.md`。設定リポジトリでは `claude/agents/manager.md`）と `grill-with-codex` スキル（Go までの議論の手順）である。
+ここには、誰が何を決めるかと、Codex の呼び方だけを書く。
 
-## 人間へ上げるのは4つだけ
+## 人間が介入するのは 3 つだけ
 
-| 上げる | 上げない |
+| 介入する | 介入しない |
 |---|---|
-| どの Issue をやるか | 設計の選択、実装方針、依存の選定 |
-| Issue 以外の作業の最初の依頼 | 途中経過、着手の許可取り、合意した内容の事後承認 |
-| **Claude と Codex が合意に至らなかった判断** | 片方が根拠を持っている判断 |
-| PR の最終レビュー | commit ごとの確認 |
+| **方針の Go**。実装に入る前に、`grill-with-codex` の報告に対して | 設計の選択、実装方針、依存の選定、テストの設計 |
+| **PR の最終レビュー**。CI が通った PR に対して | 途中経過、コミットごとの確認、PR 本文の文面、レビュー指摘の裁定、CI の失敗の対処 |
+| **Claude と Codex で決着しない判断** | 片方が根拠を持っている判断 |
 
-「合意に至らなかった」は、**両者が別の案を主張して埋まらない**か、**両者とも根拠を持てない**場合に限る。
-Codex が応答しないことは合意ではない。
+「決着しない」に入るのは次に限る。
 
-`goal-driven-execution.md`「ユーザーへ返さずに回す」と `think-before-coding.md`「混乱時の停止」が
-止まる先に置くサブエージェントを、**Codex が疎通しているあいだは Codex が兼ねる。**
-疎通しないなら元の arbiter へ落ちる。どちらでも設計の選択で人間へ返さない。
+- 要件とスコープ、業務上の要否、コストやリスクをどこまで許すか。情報源に無く、人にしか答えられない
+- 同じ問いで 2 往復しても両者の案が割れた
+- 両者とも根拠を持てない
+- Go の後で、承認した範囲（スコープ・公開インターフェース・依存・データ）が変わる。これは Go を取り直す
+
+設計の途中で出た「人間の判断」の問いは、設計全体を止めるものでない限り Go の報告にまとめて 1 回で聞く。
 プロジェクトが明示的に人間承認を要求するなら、そちらが優先する（`AGENTS.md`「ルールの適用範囲」）。
 
-## フロー
+`goal-driven-execution.md`「ユーザーへ返さずに回す」と `think-before-coding.md`「混乱時の停止」が
+止まる先に置くサブエージェントは、Codex が疎通しているあいだは Codex が、疎通しないなら `design-critic` が兼ねる。
 
-1. Issue と、関連する仕様・rules・blocking Issue を読む
-2. **同じ Issue とリポジトリを Codex にもキャッチさせる。**自分の要約ではなく一次情報の在り処を渡す
-3. 実装方針を議論する
-4. 合意したら**人間へ報告せず実装へ進む**
-5. 実装中の判断（設計の分岐、想定外の失敗、仕様の解釈が割れる箇所）でも Codex と議論する
-6. 合意できれば再開する。上の条件に当たるときだけ人間へ上げる
-7. PR を出して人間の最終レビューを待つ
+## 議論の作法
 
 **追認させない。**「この案でいいか」ではなく「この案の何が壊れるか」を聞く。
 **Claude の結論を先に見せると Codex はそれを補強しにいく。**先に問題と制約だけを渡し、案は後から出す。
@@ -38,32 +36,43 @@ Codex が応答しないことは合意ではない。
 
 合意は成果物へ残す。**PR 本文に採った案と棄却した案を1行ずつ書く。**残さないなら決めていないのと同じである。
 
-## いつ協働するか
+Codex 側の手作業は、`codex/agents/` に定義したサブエージェント（investigator / researcher / risk-analyst /
+test-designer / root-cause-analyst / ui-verifier / prose-reviewer）へ振らせる。prompt で名前を指定し、組み込みの default / worker / explorer を使わせない。
+Codex 側のサブエージェントはどれも read-only で、ファイルを書き換えるのは Claude 側だけである。
 
-`dev`（zellij 3ペイン）で起動したら**必ず協働する** — `CLAUDE_CODEX_PAIR=1` が立ち、
-SessionStart hook が協働モードを注入する。素の `claude` では任意。
-プロジェクト側が常時協働を要求するなら、それに従う。
+## Codex が使えないとき
+
+Codex は利用上限に達することが多い。`codex-talk` は利用上限を**終了コード 4** で返す。
+そのときは上限の解除を待たず、その依頼の残りを Claude だけで最後まで進める。代役の対応は `grill-with-codex` の
+「Codex が使えないとき」にある。Go の報告には、Codex 抜きで決めた問いを明記する。
+
+**Codex の沈黙を合意に読み替えない。**
 
 ## 起動経路
 
 **Codex を呼ぶ入口は `codex-talk` だけである。**往復が `~/.claude/codex-talk.log` へ追記され、
-`dev` の中ペインがそれを流す。人間はそこで会話を読む。
+人間は `codex-talk-watch` でそれを読める。
 
 ```
 codex-talk [--resume] <prompt-file>
+codex-talk [--resume] - <<'EOF'
+...
+EOF
 ```
+
+manager は Write を持たないので、prompt は heredoc で stdin に渡す。**区切りはクォートする**（`<<'EOF'`）。
+クォートしないと prompt 中の `$` や backtick がシェルに展開される。引数に長文を埋めない。
+第三者が書いた本文（Issue・PR・Web）は heredoc に貼らず、番号・URL・パスで渡す。本文に区切りと同じ行があると
+そこで heredoc が終わり、続きがコマンドとして実行される。引用が要るなら区切りを毎回別のランダムな語にする。
 
 `--resume` は直前のスレッドを継続する。**議論の往復はこれを使い、毎回フルコンテキストを渡し直さない**
 （実測: 同一スレッドで文脈が保持される）。
 
 **`--resume` を付けない呼び出しは毎回まっさらである。**Codex は前の会話を見ていない。
 
-継続先の解決は `CODEX_COMPANION_SESSION_ID` の有無で変わる（companion の `tracked-jobs.mjs`）。
-`dev` はこの env に session id を入れるので、**並列 session でも自分の議論だけを継ぐ**
-（実測: 別 session を挟んでも合言葉を保持した）。env が無い経路ではリポジトリ全体の直前を拾うため、
-`codex-talk` が自分の話した thread と突き合わせて食い違えば止める。
-
-**prompt は必ず file で渡す。**引数に長文を埋めるとクォートで壊れ、履歴も追えない。
+継続先は Claude の session ごとに分かれる。codex プラグインの SessionStart フックが
+`CODEX_COMPANION_SESSION_ID` に session id を書き出し、companion と `codex-talk` の両方がそれで絞る。
+`codex-talk` は自分が最後に話した thread と companion の継続先が食い違えば止める。
 
 **レビューさせる成果物はリポジトリ内へ置く。**Codex の cwd はリポジトリなので、その外の file は
 開けない。scratchpad へ置いたまま「レビューしろ」と投げると、**本文を読まないまま構造の話だけで
@@ -73,13 +82,15 @@ codex-talk [--resume] <prompt-file>
 **`codex-talk` を `timeout` で包まない。**内部で companion の `--background` へ投げ、完了を待ってから
 `result` で本文を回収している。設計議論は**実測で 10 分を超える**ので、呼び出し側で秒数を切ると
 そこで諦めることになる。切っても Codex 側の job は走り続け、次の `--resume` を弾く原因になる。
+Claude 側の調査と並列に走らせたいときは、Bash の背景実行で投げる。
 
 **ただし 40 分を超えたら prompt を疑う。**`status` の Phase が `investigating` のまま、log が
 `Starting collaboration tool: wait` だけを繰り返しているなら進んでいない。実測: 9 ファイルの全文
 レビューに仕様書 6 変更と検査器の検証を足して投げ、43 分ハングした。範囲を「blocking が残るかだけ」
 へ絞って投げ直したら通った。**読ませる対象を増やすほど、結論に到達しない確率が上がる。**
 
-**`codex-companion.mjs task` と `codex exec` を直接叩かない。**通っても会話がログに残らず中ペインが空になる。
+**`codex-companion.mjs task` と `codex exec` を直接叩かない。**通っても会話がログに残らない。
+例外は `/mitos:review` で、観点ごとの `codex exec` をスキル自身が組み立てる。
 **hook で塞がないのは、シェル構文の面に終端が無いからである**（設定リポジトリ `README.md`「フックを置く条件」）。
 `status` / `result` / `cancel` は会話ではないので直接使ってよい。
 
@@ -87,8 +98,6 @@ codex-talk [--resume] <prompt-file>
 
 **失敗の説明は `codex-talk` 自身が出す。**stale な常駐プロセス、走り続けている job、backend 障害の
 切り分け手順は、失敗した瞬間に stderr へ出るので、ここには書かない。
-
-**Codex の沈黙を合意に読み替えない。**
 
 ## 関連
 

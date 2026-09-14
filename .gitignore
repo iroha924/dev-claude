@@ -9,3 +9,6 @@
 
 # 依存はコミットしない。progress-log は DB へ取り込むときだけ pg を使う
 node_modules/
+
+# Serena がプロジェクトを有効にしたときに作る。この設定リポジトリでは使わない
+.serena/

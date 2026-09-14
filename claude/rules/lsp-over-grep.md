@@ -1,17 +1,21 @@
-# シンボルのquestionはgrepではなくLSPに投げる
+# シンボルの問いはgrepではなくSerenaに投げる
 
-`LSP`ツールが使えるファイル（設定済みの言語サーバーがある拡張子）では、**シンボルに関する問いは
-grepより先にLSPを試す**。`LSP`はdeferredツールなので、意識しないと存在ごと忘れる。
+**シンボルに関する問いは、grepより先にSerena（`mcp__plugin_serena_serena__*`）で引く。**
+メインスレッドでもサブエージェントでも同じ手段を使う。組み込みの`LSP`はメインスレッドにしか無く、
+サブエージェントからは外されるため（下の「サブエージェントはLSPを持てない」）。
 
-呼ぶ前に`ToolSearch({query: "select:LSP"})`が要る。
+Serenaは最初に`activate_project`へリポジトリのルートを渡してから使う。有効にしていないと
+`No active project`で失敗する。有効にした時点でリポジトリ直下に`.serena/`が作られる。
 
-| 問い | 使うもの |
-|---|---|
-| この関数はどこで定義されている / 誰が呼んでいる | `goToDefinition` / `findReferences` |
-| この値の型は / このシンボルは何 | `hover` |
-| このファイル / プロジェクトにどんなシンボルがあるか | `documentSymbol` / `workspaceSymbol` |
-| このinterfaceの実装は / 呼び出し階層は | `goToImplementation` / `incomingCalls` / `outgoingCalls` |
-| 文字列そのものを探す（ログ文言、TODO、設定値、コメント） | grep |
+| 問い | Serena | メインスレッドのLSP |
+|---|---|---|
+| この関数はどこで定義されている | `find_symbol` / `find_declaration` | `goToDefinition` |
+| 誰が呼んでいる | `find_referencing_symbols` | `findReferences` |
+| このファイルにどんなシンボルがあるか | `get_symbols_overview` | `documentSymbol` |
+| このinterfaceの実装は | `find_implementations` | `goToImplementation` |
+| 型エラー・警告は | `get_diagnostics_for_file` | 編集時に自動で返る |
+| シンボル名を変える | `rename_symbol`（implementerだけが持つ） | — |
+| 文字列そのものを探す（ログ文言、TODO、設定値、コメント） | grep | grep |
 
 grepが劣るのは**同名の別物を拾い、別名や再エクスポート経由の参照を落とす**から。grepの件数は
 文字列一致の件数であって参照の件数ではない。ただし件数を言い切る前に、次の節を必ず確認する。
@@ -22,16 +26,19 @@ grepが劣るのは**同名の別物を拾い、別名や再エクスポート�
 ソースではなく、そこから生成されたインターフェース（型定義・パッケージメタデータ・
 コンパイル済みアーティファクト）に当たるため、定義まで辿り着けない。**言語を問わず起きる** —
 ワークスペース内パッケージを名前でimportする形、ベンダリングされた依存、
-ビルド済みライブラリへのリンク、いずれも同じ形になる。結果:
+ビルド済みライブラリへのリンク、いずれも同じ形になる。**Serenaも同じ言語サーバーを経由するので
+同じ形で外れる。** 結果:
 
-- `findReferences`は**自パッケージ内の参照しか返さない**
-- importしている側からの`goToDefinition`は**何も返さない**
-- `documentSymbol`はどこでも動くので、**サーバーは健全に見えて欠落だけが見えない**
+- 参照検索（`findReferences` / `find_referencing_symbols`）は**自パッケージ内の参照しか返さない**
+- importしている側からの定義検索は**何も返さない**
+- シンボル一覧はどこでも動くので、**サーバーは健全に見えて欠落だけが見えない**
 
 実測（TypeScript のワークスペース。言語サーバーが `@scope/b` を `dist/*.d.ts` へ解決し
 `packages/b/src` まで辿らなかった）: `findReferences`は2ファイル23箇所を返したが、grepでは
 別パッケージに4箇所あった。越境側からの`goToDefinition`は"No definition found"。
-**TypeScript固有ではない。**自分の言語の越境呼び出し1箇所で同じ検証を必ず行う。
+Serenaでも同じ報告がある（oraios/serena #1939。1.7.0、パッケージ間を`exports`経由でimportする構成で、
+実際は11ファイルから使われているのに結果は1件。tsconfigの`references`と`composite` / `declarationMap`を
+張ると直る）。**TypeScript固有ではない。**自分の言語の越境呼び出し1箇所で同じ検証を必ず行う。
 
 **grepより危険なのは、外す方向に外れること。** grepは過剰報告なので余計なヒットは見えて捨てられる。
 こちらは過少報告で、欠けた参照は痕跡を残さない。「2ファイルで使用」は事実として読まれ、
@@ -39,28 +46,30 @@ grepが劣るのは**同名の別物を拾い、別名や再エクスポート�
 
 - **リポジトリ全体の件数**を出すならgrep。パッケージ境界を越える参照はこれでしか数えられない
 - 境界の有無は**言語ではなく構成で決まる**。単一パッケージなら越境自体が無いので、この節は当たらない
-- **1パッケージ内**の精度が要るときは`findReferences`（同名の別物を避け、再エクスポートを追う）
-- 確かめ方: **越境していると分かっている呼び出し箇所**を1つ選んで`goToDefinition`する。
+- **1パッケージ内**の精度が要るときはSerenaの参照検索（同名の別物を避け、再エクスポートを追う）
+- 確かめ方: **越境していると分かっている呼び出し箇所**を1つ選んで定義検索する。
   何も返らなければ境界は不透明
 
 根底にあるのは、**ビルド成果物を経由して解決するツールはAPIの形しか見ておらず、それを使う
 コードを見ていない**ということ。
 
-`No LSP server available for file type: .xxx`が返ったら、その言語にはサーバーが無い。grepへ切り替える。
-導入はユーザーの判断なので勝手に入れない（現在有効: `typescript-lsp`、`gopls-lsp`）。
+Serenaの`activate_project`が返す`Active language servers:`に**対象ファイルの言語が無ければ**、その言語は
+Serenaで引けない。grepへ切り替える。空でなくても、別の言語だけが載っていることがある（実測: Python と Go を含む
+リポジトリで`typescript`だけが載り、`.py`への`get_symbols_overview`が`Cannot extract symbols`で失敗した）。
+言語サーバーの導入はユーザーの判断なので勝手に入れない。
 
-## 背景で走るsubagentはLSPを持てない
+## サブエージェントはLSPを持てない
 
-ここで押さえるのは配線の話:
+- エージェント定義（`.claude/agents/` と `~/.claude/agents/`。このリポジトリでは`claude/agents/`）の
+  `tools`へ`LSP`を足さない。**書いても取り除かれ、エラーも出ない**
+  （公式sub-agentsドキュメントの背景実行の許可リストに`LSP`が無い。対話セッションではフォークモードが既定で
+  オンなので、サブエージェントは既定で背景で動く）。代わりに**Serenaのツールを名前で列挙する**。
+  MCPツールは背景実行でも残る（公式）
+- Serenaのツールは役ごとに絞る。調査役は検索と`get_diagnostics_for_file`、implementerはそれに
+  `rename_symbol`を足す。ファイルの読み書きとシェル実行は組み込みの Read / Edit / Bash を使い、Serena のものは列挙しない
 
-- `.claude/agents/*.md`の`tools`へ`LSP`を足さない。**書いても取り除かれ、エラーも出ない**
-  （公式sub-agentsドキュメントのbuilt-in許可リストに`LSP`が無く、`tools`へ書いた分も外される）。
-  `Skill`を書き忘れるとスキルを呼べないのとは向きが逆で、書いた側は効いているつもりになる
-- `investigate-before-asking.md`の「必要ならサブエージェントへ委譲してでも調べ切る」に対する
-  **例外がここ**。シンボルの調査だけは自分で引く
+## 編集後の診断
 
-## 副次的な効果: 編集後の自動診断
-
-プラグインが有効なとき、LSPは**ファイル編集のたびに型エラーと警告を自動で返す**。
-ビルドを回さずに型エラー・import漏れ・構文エラーが分かるので、
-`goal-driven-execution.md`のverifyを1段速く回せる。ナビゲーションだけの機能ではない。
+メインスレッドでは、LSPプラグインが**ファイル編集のたびに型エラーと警告を自動で返す**。
+**サブエージェントにはこれが来ない。**Serenaにも編集後に自動で返す仕組みは無いので、
+編集したファイルごとに`get_diagnostics_for_file`を呼ぶ。そのうえでプロジェクトの型チェックを流す。

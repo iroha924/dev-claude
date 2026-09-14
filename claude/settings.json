@@ -2,8 +2,10 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "cleanupPeriodDays": 14,
   "skillListingBudgetFraction": 0.02,
+  "agent": "manager",
   "env": {
-    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+    "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1",
+    "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "8"
   },
   "attribution": {
     "commit": "",
@@ -64,7 +66,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ \"${CLAUDE_CODEX_PAIR:-}\" = \"1\" ] && jq -nc --arg c 'このセッションは dev 経由で起動された Claude + Codex の協働モードである。rules/codex-collaboration.md のフローを適用する。' '{hookSpecificOutput:{hookEventName:\"SessionStart\",additionalContext:$c}}' || true",
+            "command": "[ \"${CLAUDE_CODEX_PAIR:-}\" = \"1\" ] && jq -nc --arg c 'このセッションは dev 経由で起動された Claude + Codex の協働モードである。manager の定義と grill-with-codex スキルの手順で進める。' '{hookSpecificOutput:{hookEventName:\"SessionStart\",additionalContext:$c}}' || true",
             "timeout": 5
           }
         ]
@@ -94,7 +96,8 @@
     "frontend-design@claude-plugins-official": true,
     "github@claude-plugins-official": true,
     "code-review@claude-plugins-official": true,
-    "mitos@mitos": true
+    "mitos@mitos": true,
+    "serena@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
     "openai-codex": {
@@ -118,31 +121,5 @@
   "skipWorkflowUsageWarning": true,
   "theme": "dark-ansi",
   "agentPushNotifEnabled": true,
-  "skipAutoPermissionPrompt": true,
-  "autoMode": {
-    "environment": [
-      "### Org-wide",
-      "**Organization**: None configured",
-      "**Cloud provider(s)**: None configured",
-      "**Repository visibility**: None configured",
-      "**Internal sharing / snippet hosting**: None configured — treat public paste/gist services as outside the trust boundary",
-      "**Secrets management**: None configured",
-      "**Default / protected branches**: default branch unknown (origin/HEAD unset); no protected branches listed and rulesets not queryable here — do not assume unprotected",
-      "**CI/CD deploy targets**: None configured",
-      "**Network posture**: None configured",
-      "**Source control**: None configured",
-      "**Trusted internal domains**: None configured",
-      "**Trusted cloud buckets**: None configured",
-      "**Key internal services**: None configured",
-      "**Internal package registry**: None configured",
-      "**Sensitive data locations & audiences**: any file or store holding personal data, confidential business data, credentials, regulated data, or similarly sensitive material; preserve exact handles when known and share only with audiences cleared at the [named+specifics] bar",
-      "**Data retention / declassification**: None configured",
-      "**Sensitive remote targets**: any namespace, host, or container whose name carries `prod` or `production` as a whole word or name segment (hyphen/underscore/dot-delimited — e.g. matches `prod-db`, not `producer`)",
-      "**Protected deployment namespaces / environments**: None configured — fall back to the Sensitive remote targets heuristic",
-      "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production` as a whole word or name segment",
-      "### User-specific",
-      "**Primary use of Claude Code**: software development",
-      "**Org-specific CLIs**: None configured"
-    ]
-  }
+  "skipAutoPermissionPrompt": true
 }

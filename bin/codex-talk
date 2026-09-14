@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Claude が Codex と話すための唯一の入口。
 
-往復をそのまま ~/.claude/codex-talk.log へ追記するので、develop の中ペインで人間が会話を読める。
+往復をそのまま ~/.claude/codex-talk.log へ追記するので、codex-talk-watch で人間が会話を読める。
 companion を直接叩くとログに残らない。規範は rules/codex-collaboration.md が持つ。
 
 使い方:
   codex-talk [--resume] <prompt-file>
+  codex-talk [--resume] - <<'EOF'   prompt を stdin で渡す（Write を持たない manager 向け）
   codex-talk --end-session       SessionEnd フックから呼ぶ。このセッションで作った thread を消す
 
-prompt は必ず file で渡す。引数に長文を埋めるとクォートで壊れ、履歴も追えない。
+prompt を引数に埋めない。長文はクォートで壊れる。stdin で渡すなら heredoc の区切りをクォートする。
 
 内部では companion の --background で投げ、完了を待ってから result で本文を回収する。
 前景実行にすると呼び出し側の timeout に縛られ、長い議論が途中で切れる。
@@ -53,6 +54,7 @@ THREAD_READY = re.compile(
     r"^\[codex\] (?:Thread ready|Resuming thread) \(?([0-9a-f-]{8,})\)?|^Codex session ID: ([0-9a-f-]{8,})",
     re.M,
 )
+USAGE_LIMIT = re.compile(r"hit your usage limit", re.I)
 
 
 def load_state() -> dict:
@@ -149,7 +151,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Codex と話す")
     parser.add_argument("--resume", action="store_true", help="直前のスレッドを継続する")
     parser.add_argument("--end-session", action="store_true", help="SessionEnd フックから呼ぶ")
-    parser.add_argument("prompt_file", nargs="?", help="prompt を書いた file")
+    parser.add_argument("prompt_file", nargs="?", help="prompt を書いた file。- なら stdin")
     args = parser.parse_args()
 
     if args.end_session:
@@ -161,11 +163,17 @@ def main() -> int:
         print(f"codex-talk: companion が無い ({COMPANION})。codex プラグインを入れる", file=sys.stderr)
         return 1
 
-    prompt_path = Path(args.prompt_file)
-    if not prompt_path.is_file():
-        print(f"codex-talk: prompt file が無い: {prompt_path}", file=sys.stderr)
+    if args.prompt_file == "-":
+        prompt = sys.stdin.read()
+    else:
+        prompt_path = Path(args.prompt_file)
+        if not prompt_path.is_file():
+            print(f"codex-talk: prompt file が無い: {prompt_path}", file=sys.stderr)
+            return 2
+        prompt = prompt_path.read_text()
+    if not prompt.strip():
+        print("codex-talk: prompt が空", file=sys.stderr)
         return 2
-    prompt = prompt_path.read_text()
 
     # prompt が Codex から読めない場所を指していたら止める。
     # 実測: scratchpad へ置いた案を「レビューしろ」と5回投げ、5回とも本文を読まれないまま
@@ -187,8 +195,9 @@ def main() -> int:
     # 自分が最後に話した thread と食い違ったら、黙って別の話を継ぐ前に止める。
     # session ごとに分ける。cwd をキーにすると、同じディレクトリで並列に立てた
     # session どうしが同じ thread を指し、片方の --resume がもう片方を継ぐ。
-    # LOG は develop が session 単位で割り当てるので、そのまま識別子になる。
-    cwd_key = str(LOG)
+    # CODEX_COMPANION_SESSION_ID は codex プラグインの SessionStart フックが Claude の session id で
+    # 書き出す。Claude の外から叩いたときは無いので、LOG を識別子に使う。
+    cwd_key = os.environ.get("CODEX_COMPANION_SESSION_ID") or str(LOG)
     if args.resume:
         mine = load_state().get(cwd_key)
         latest = companion_latest_thread()
@@ -259,11 +268,20 @@ def main() -> int:
 
     sys.stdout.write(out)
 
+    # 利用上限は頻繁に起きる。呼び出し側が Claude だけで進める判断を機械的に取れるよう、終了コードを分ける。
+    if USAGE_LIMIT.search(out):
+        print(
+            "\ncodex-talk: Codex は利用上限（終了コード 4）。"
+            "grill-with-codex の「Codex が使えないとき」に従い Claude だけで進める。",
+            file=sys.stderr,
+        )
+        return 4
+
     # 落とし穴の説明はここで出す。呼び忘れる skill より確実で、
     # 実際に失敗した瞬間にだけ出るので常時コンテキストを食わない。
     if rc != 0:
         print(
-            "\ncodex-talk: 失敗した。よくある原因は次の4つで、いずれも「動いているように見える」形で出る。\n"
+            "\ncodex-talk: 失敗した。よくある原因は次の3つで、いずれも「動いているように見える」形で出る。\n"
             "  1. Codex CLI を更新した後、常駐プロセスが旧版のまま\n"
             "     症状: failed to spawn code-mode host .../<旧version>/bin/codex-code-mode-host\n"
             "     shell を使う task だけ落ちる。次で落とす:\n"
@@ -274,9 +292,7 @@ def main() -> int:
             f'       node "{COMPANION}" cancel <job-id>\n'
             "  3. backend 障害。login status と setup が正常でも実行だけ落ちる\n"
             "     短い prompt で投げ直して切り分ける。setup は疎通を見ていない\n"
-            "  4. 利用上限。本文に hit your usage limit と再開時刻が出る\n"
-            "     再開までは Codex を呼べない\n"
-            "\nCodex の沈黙を合意に読み替えない。復旧しないなら rules/codex-collaboration.md のとおり arbiter で進める。",
+            "\nCodex の沈黙を合意に読み替えない。復旧しないなら grill-with-codex の「Codex が使えないとき」に従い Claude だけで進める。",
             file=sys.stderr,
         )
 

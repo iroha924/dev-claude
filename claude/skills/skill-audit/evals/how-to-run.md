@@ -17,8 +17,10 @@
 - **baseline**: 同じ内容を自然言語で依頼し、**スキルを使わせない**
 
 ```bash
-claude -p "$PROMPT" --disallowed-tools Skill --output-format json < /dev/null > baseline.json
+claude -p "$PROMPT" --settings '{"agent":""}' --disallowed-tools Skill --output-format json < /dev/null > baseline.json
 ```
+
+`--settings '{"agent":""}'` は、`settings.json` の `"agent": "manager"` を外して素の Claude で走らせるためのもの。付けないと baseline が manager（Edit / Write を持たず、許可リストのエージェントしか起動できない）として走り、対照群にならない。
 
 採点は`expectations`を1件ずつ本文と突き合わせる。`NEGATIVE:`で始まる項目は**指摘していたら失点**。
 
