@@ -1,7 +1,7 @@
 # Codex との協働
 
-Claude と Codex が議論して設計・実装を進める。**人間は PM であり、実装の判断者ではない。**
-流れの正本は manager エージェントの定義（`~/.claude/agents/manager.md`。設定リポジトリでは `claude/agents/manager.md`）と `grill-with-codex` スキル（Go までの議論の手順）である。
+Claude と Codex が議論して設計・実装を進める。**人間はオーナーであり、実装の判断者ではない。**
+流れの正本は lead エージェントの定義（`~/.claude/agents/lead.md`。設定リポジトリでは `claude/agents/lead.md`）と `grill-with-codex` スキル（Go までの議論の手順）である。
 ここには、誰が何を決めるかと、Codex の呼び方だけを書く。
 
 ## 人間が介入するのは 3 つだけ
@@ -60,7 +60,7 @@ codex-talk [--resume] - <<'EOF'
 EOF
 ```
 
-manager は Write を持たないので、prompt は heredoc で stdin に渡す。**区切りはクォートする**（`<<'EOF'`）。
+lead は Write を持たないので、prompt は heredoc で stdin に渡す。**区切りはクォートする**（`<<'EOF'`）。
 クォートしないと prompt 中の `$` や backtick がシェルに展開される。引数に長文を埋めない。
 第三者が書いた本文（Issue・PR・Web）は heredoc に貼らず、番号・URL・パスで渡す。本文に区切りと同じ行があると
 そこで heredoc が終わり、続きがコマンドとして実行される。引用が要るなら区切りを毎回別のランダムな語にする。

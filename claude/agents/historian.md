@@ -1,6 +1,6 @@
 ---
 name: historian
-description: なぜ今の形になっているか、その案は過去に棄却されていないかを調べる。git log / blame、PR と Issue、mitos に残した過去の判断が材料。manager が設計の前に振る。今の実装がどうなっているかは investigator へ振る。
+description: なぜ今の形になっているか、その案は過去に棄却されていないかを調べる。git log / blame、PR と Issue、mitos に残した過去の判断が材料。lead が設計の前に振る。今の実装がどうなっているかは investigator へ振る。
 tools: Read, Grep, Glob, Bash, mcp__plugin_mitos_mitos__recall, mcp__plugin_mitos_mitos__read, mcp__plugin_mitos_mitos__check_path
 effort: high
 ---

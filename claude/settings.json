@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "cleanupPeriodDays": 14,
   "skillListingBudgetFraction": 0.02,
-  "agent": "manager",
+  "agent": "lead",
   "env": {
     "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1",
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "8"
@@ -66,7 +66,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ \"${CLAUDE_CODEX_PAIR:-}\" = \"1\" ] && jq -nc --arg c 'このセッションは dev 経由で起動された Claude + Codex の協働モードである。manager の定義と grill-with-codex スキルの手順で進める。' '{hookSpecificOutput:{hookEventName:\"SessionStart\",additionalContext:$c}}' || true",
+            "command": "[ \"${CLAUDE_CODEX_PAIR:-}\" = \"1\" ] && jq -nc --arg c 'このセッションは dev 経由で起動された Claude + Codex の協働モードである。lead の定義と grill-with-codex スキルの手順で進める。' '{hookSpecificOutput:{hookEventName:\"SessionStart\",additionalContext:$c}}' || true",
             "timeout": 5
           }
         ]

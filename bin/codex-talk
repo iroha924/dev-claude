@@ -6,7 +6,7 @@ companion を直接叩くとログに残らない。規範は rules/codex-collab
 
 使い方:
   codex-talk [--resume] <prompt-file>
-  codex-talk [--resume] - <<'EOF'   prompt を stdin で渡す（Write を持たない manager 向け）
+  codex-talk [--resume] - <<'EOF'   prompt を stdin で渡す（Write を持たない lead 向け）
   codex-talk --end-session       SessionEnd フックから呼ぶ。このセッションで作った thread を消す
 
 prompt を引数に埋めない。長文はクォートで壊れる。stdin で渡すなら heredoc の区切りをクォートする。

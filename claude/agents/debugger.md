@@ -1,6 +1,6 @@
 ---
 name: debugger
-description: バグや想定外の挙動の根本原因を特定する。再現させ、範囲を絞り、原因となる箇所を示す。直しはしない。manager がバグの Issue を受けたとき、および実装や CI で原因の分からない失敗が出たときに振る。
+description: バグや想定外の挙動の根本原因を特定する。再現させ、範囲を絞り、原因となる箇所を示す。直しはしない。lead がバグの Issue を受けたとき、および実装や CI で原因の分からない失敗が出たときに振る。
 tools: Read, Grep, Glob, Bash, mcp__plugin_serena_serena__activate_project, mcp__plugin_serena_serena__initial_instructions, mcp__plugin_serena_serena__find_symbol, mcp__plugin_serena_serena__find_referencing_symbols, mcp__plugin_serena_serena__get_symbols_overview, mcp__plugin_serena_serena__find_declaration, mcp__plugin_serena_serena__find_implementations, mcp__plugin_serena_serena__get_diagnostics_for_file
 effort: xhigh
 ---

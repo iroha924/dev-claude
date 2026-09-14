@@ -13,7 +13,7 @@ Claude Code と Codex の個人設定一式。`~/.claude` と `~/.codex` から 
 - Bash のサンドボックスを使わない方針
 - 設定の監査（手で叩く）
 - dev コマンド（Claude と Codex を並べる）
-- マネージャー構成（素の claude）
+- lead 構成（素の claude）
 - このリポジトリに入れていないもの
 
 ## セットアップ
@@ -67,7 +67,7 @@ claude/
 ├── CLAUDE.md          Claude 固有の指示。1 行目の @../AGENTS.md で共通ルールを取り込む
 ├── settings.json      権限・プラグイン・言語設定
 ├── statusline.sh      ステータスライン（git の状態・コンテキスト使用量・レート制限を表示）
-├── agents/            manager と、manager が振るサブエージェントの定義
+├── agents/            lead と、lead が振るサブエージェントの定義
 ├── rules/             常駐ルールと、`paths` で対象ファイルを絞ったルール
 └── skills/            Claude だけへ配るスキル（Claude 固有の機構が対象のもの）
 zellij/
@@ -214,10 +214,10 @@ git log -S'excludedCommands' -- README.md
 
 **中ペインで Codex を対話起動しない。**Claude が `codex-talk` で Codex を呼び、往復が
 `~/.claude/codex-talk.log` へ流れる。中ペインはそれを `tail -f` している。発言者ごとに
-背景色の帯が入るので境目が分かる。誰が何を決めるかは `claude/rules/codex-collaboration.md`、流れは `claude/agents/manager.md` と `grill-with-codex` スキル。
+背景色の帯が入るので境目が分かる。誰が何を決めるかは `claude/rules/codex-collaboration.md`、流れは `claude/agents/lead.md` と `grill-with-codex` スキル。
 
 `dev` で起動した開発は**必ず Claude + Codex の協働になる** — `CLAUDE_CODEX_PAIR=1` が立ち、
-`SessionStart` フックが Claude 側へ協働モードを注入する。素の `claude` で起動しても、親の manager が同じ協働で進める（「マネージャー構成」の節）。
+`SessionStart` フックが Claude 側へ協働モードを注入する。素の `claude` で起動しても、親の lead が同じ協働で進める（「lead 構成」の節）。
 
 ### session の扱い
 
@@ -329,16 +329,16 @@ brew install zellij
 
 `install.py` は zellij が入っていなければレイアウトを張らずにスキップする。
 
-## マネージャー構成（素の claude）
+## lead 構成（素の claude）
 
-`settings.json` の `"agent": "manager"` で、`claude` を起動すると親が `claude/agents/manager.md` になる。
+`settings.json` の `"agent": "lead"` で、`claude` を起動すると親が `claude/agents/lead.md` になる。
 親は Edit / Write を持たず、依頼を Codex と詰め（`grill-with-codex` スキル）、事前に定義したサブエージェントへ振る。
-流れの正本は `manager.md` と `grill-with-codex`、人間が介入する 3 点（方針の Go・PR の最終レビュー・決着しない判断）の正本は
+流れの正本は `lead.md` と `grill-with-codex`、人間が介入する 3 点（方針の Go・PR の最終レビュー・決着しない判断）の正本は
 `claude/rules/codex-collaboration.md` にある。
 
 | 側 | 役 | effort |
 | --- | --- | --- |
-| Claude | manager（親） | セッションの既定（high） |
+| Claude | lead（親） | セッションの既定（high） |
 | Claude | investigator / historian / researcher / ci-triager / doc-writer / prose-reviewer | high |
 | Claude | debugger / test-writer / implementer | xhigh |
 | Claude | design-critic / ui-verifier（Codex が使えないときの代役） | xhigh / high |
@@ -351,16 +351,16 @@ Codex 側はどれも `sandbox_mode = "read-only"` で、ファイルを書き�
 
 仕組みで縛っているもの:
 
-- manager の `tools` の `Agent(...)` は許可リストで、そこに無い種類（組み込みの Explore / general-purpose / Plan を含む）は起動できない（実測: `Agent type 'Explore' not found`）。ただし `context: fork` のスキル（監査系）はこの許可リストの外で、`general-purpose` として起動する（実測）。中身はスキル側に定義されているので、その場で役を作ることにはならない
+- lead の `tools` の `Agent(...)` は許可リストで、そこに無い種類（組み込みの Explore / general-purpose / Plan を含む）は起動できない（実測: `Agent type 'Explore' not found`）。ただし `context: fork` のスキル（監査系）はこの許可リストの外で、`general-purpose` として起動する（実測）。中身はスキル側に定義されているので、その場で役を作ることにはならない
 - サブエージェントの入れ子は `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1` で禁じる。孫エージェントの完了通知が親に届かず止まる報告（anthropics/claude-code #75043）と、再帰起動でのトークン暴走の報告（#68110）があるため
 - 同時に動くサブエージェントは `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=8` まで（既定は 20）
 - Serena はマーケットプレイス版を最新のまま使い、全ツールを許可する（信頼範囲 `trusted_project_path_patterns` も `**` のまま）。シェル実行やファイル系のツールは `Read(...)` / `Edit(...)` の deny の外を通り、`.serena/project.yml` の `activation_command` は `activate_project` のたびに走るが、ユーザーが承知のうえで採った（2026-09-14）。エージェント定義の `tools` では、役ごとにシンボル単位のツールだけを列挙している
 
 `agent` キーは本文で Claude Code の既定のシステムプロンプトを丸ごと置き換える。CLAUDE.md と rules は通常どおり載る
-（<https://code.claude.com/docs/en/sub-agents>）。dev の左ペインの `claude` と、`claude -p` もマネージャーとして起動する。
+（<https://code.claude.com/docs/en/sub-agents>）。dev の左ペインの `claude` と、`claude -p` も lead として起動する。
 素の Claude で走らせたいとき（eval の対照群など）は `claude --settings '{"agent":""}'` で外す（実測: Edit と Agent を持つ素の構成になる）。
 
-Codex は利用上限に達することが多い。`codex-talk` は上限を終了コード 4 で返し、manager はそれを見て
+Codex は利用上限に達することが多い。`codex-talk` は上限を終了コード 4 で返し、lead はそれを見て
 Claude だけの構成（`design-critic` ほか）へ切り替える。
 
 ### エージェントチームを有効にしない理由

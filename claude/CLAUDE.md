@@ -32,24 +32,24 @@
 
 一般則は `AGENTS.md`「委任（サブエージェント）」にある。Claude 固有の補足:
 
-- セッションの親は manager エージェントである（`settings.json` の `"agent": "manager"`）。構成と、採らなかった機構（エージェントチームなど）の理由は設定リポジトリの `README.md`「マネージャー構成」にある
-- レビュアーは mitos プラグインが `plugin/agents/` で配る（manager の許可リストの `mitos:review-*`）。**個人設定側の `claude/agents/` に同名で置かない** — user 定義がプラグイン定義を上書きする
+- セッションの親は lead エージェントである（`settings.json` の `"agent": "lead"`）。構成と、採らなかった機構（エージェントチームなど）の理由は設定リポジトリの `README.md`「lead 構成」にある
+- レビュアーは mitos プラグインが `plugin/agents/` で配る（lead の許可リストの `mitos:review-*`）。**個人設定側の `claude/agents/` に同名で置かない** — user 定義がプラグイン定義を上書きする
 
 ## コードの調べ方（Serena）
 
-**シンボルの定義・参照・実装・型エラーは、grep より先に Serena（`mcp__plugin_serena_serena__*`）で引く。**manager もサブエージェントも同じで、サブエージェントには組み込みの `LSP` が無いので Serena が唯一の手段になる。使い方と落とし穴の正本は `rules/lsp-over-grep.md`。
+**シンボルの定義・参照・実装・型エラーは、grep より先に Serena（`mcp__plugin_serena_serena__*`）で引く。**lead もサブエージェントも同じで、サブエージェントには組み込みの `LSP` が無いので Serena が唯一の手段になる。使い方と落とし穴の正本は `rules/lsp-over-grep.md`。
 
 ## Codex への委任とレビュー
 
 `codex@openai-codex` プラグインは **MCP サーバーではない**。`node scripts/codex-companion.mjs` 経由で Codex CLI を Bash で叩く wrapper であり、`claude mcp list` に codex は出ない。MCP を使っているのは Codex 側（`~/.codex/config.toml` の `mcp_servers`）で、向きが逆である。**「プラグインが繋がっている」を「MCP で呼べる」と読み替えない。**
 
-誰が何を決めるか、Codex の呼び方と落とし穴の正本は `rules/codex-collaboration.md`（`paths` なしで常時ロードされる）、流れの正本は `agents/manager.md` と `grill-with-codex` スキルである。ここには重複して書かない。
+誰が何を決めるか、Codex の呼び方と落とし穴の正本は `rules/codex-collaboration.md`（`paths` なしで常時ロードされる）、流れの正本は `agents/lead.md` と `grill-with-codex` スキルである。ここには重複して書かない。
 
 ## Claude Code のドキュメント参照
 
 Claude Code / Claude API について答えるときは**記憶から答えない**。学習時点より後の変更があり、古い事実を自信ありげに述べるのが最悪の失敗になる。
 
-- manager は `researcher` に調べさせる。サブエージェントは手元のツールで公式ドキュメントを引き、引けなければ未検証と書く（全ページ索引: <https://code.claude.com/docs/llms.txt>）
+- lead は `researcher` に調べさせる。サブエージェントは手元のツールで公式ドキュメントを引き、引けなければ未検証と書く（全ページ索引: <https://code.claude.com/docs/llms.txt>）
 
 外部のライブラリ・サービスについての一般則は `AGENTS.md`「ドキュメント参照」にある。
 

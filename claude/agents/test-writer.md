@@ -1,6 +1,6 @@
 ---
 name: test-writer
-description: 実装の前にテストを書く。受け入れ条件（Codex の test-designer が出したテストケースがあればそれ）をテストコードにし、今のコードで失敗することを確かめる。実装はしない。manager が方針の Go の後、implementer より先に振る。
+description: 実装の前にテストを書く。受け入れ条件（Codex の test-designer が出したテストケースがあればそれ）をテストコードにし、今のコードで失敗することを確かめる。実装はしない。lead が方針の Go の後、implementer より先に振る。
 tools: Read, Grep, Glob, Bash, Edit, Write, Skill, mcp__plugin_serena_serena__activate_project, mcp__plugin_serena_serena__initial_instructions, mcp__plugin_serena_serena__find_symbol, mcp__plugin_serena_serena__find_referencing_symbols, mcp__plugin_serena_serena__get_symbols_overview, mcp__plugin_serena_serena__find_declaration, mcp__plugin_serena_serena__find_implementations, mcp__plugin_serena_serena__get_diagnostics_for_file, mcp__plugin_context7_context7__resolve-library-id, mcp__plugin_context7_context7__query-docs
 effort: xhigh
 ---
