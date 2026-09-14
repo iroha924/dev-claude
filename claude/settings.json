@@ -90,10 +90,7 @@
   "enabledPlugins": {
     "context7@claude-plugins-official": true,
     "codex@openai-codex": true,
-    "gopls-lsp@claude-plugins-official": false,
-    "typescript-lsp@claude-plugins-official": true,
     "frontend-design@claude-plugins-official": true,
-    "github@claude-plugins-official": true,
     "code-review@claude-plugins-official": true,
     "mitos@mitos": true,
     "serena@claude-plugins-official": true
