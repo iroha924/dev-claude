@@ -356,7 +356,7 @@ Codex 側はどれも `sandbox_mode = "read-only"` で、ファイルを書き�
 **各 PC の `~/.codex/config.toml` に `web_search = "live"` を手で入れる**（`config.toml` は配っていない）。既定の `cached` は
 OpenAI の索引だけを引き、現行のドキュメントを外へ取りに行かないので、外部の一次情報の調査を Codex に任せられない。
 入れていない PC では、lead は外部の調査を Claude の `researcher` へ振る。
-**承知の上で採ったリスク（2026-09-15）:** Codex の read-only の sandbox は読み取りを制限せず（実測でリポジトリの外も読めた）、codex プラグインは承認なしで Codex を動かす。live にすると、Issue や Web の本文に仕込まれた指示で、読んだファイルの中身を検索クエリに乗せて外へ出す経路ができる。Claude の `researcher`（Read と WebFetch を持つ）と同じ種類の経路で、エージェント単位の設定だけに頼る案は効くかが未検証のため採らなかった。
+**承知の上で採ったリスク（2026-09-15）:** Codex の read-only の sandbox は読み取りを制限せず（実測でリポジトリの外も読めた）、codex プラグインは承認なしで Codex を動かす。live にすると、Issue や Web の本文に仕込まれた指示で、読んだファイルの中身を検索クエリに乗せて外へ出す経路ができる。読めるものには `~/.codex/auth.json` や `~/.claude/.credentials.json`、リポジトリの `.env` も含まれる。Claude の `researcher`（Read と WebFetch を持つ）と同じ種類の経路である。`codex/agents/researcher.toml` もエージェント単位で `live` を持つので、それが効くなら live でない PC でも同じ経路がある（効くかは未検証）。
 最初の `[...]` の表より前（`model` の行の近く）に書く。ファイルの末尾に足すと、直前の表のキーとして読まれる。
 
 ```toml

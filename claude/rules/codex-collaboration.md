@@ -56,7 +56,7 @@ Claude 側の調査役ではなく Codex へ振る。ただし次は Claude 側�
 | Codex が走っている間に要るもの、Codex が上限のとき | `--resume` は走行中の task があると弾かれる | `grill-with-codex`「Codex が使えないとき」の表の役 |
 | Codex の主張の裏付け | 主張した側とは独立に確かめるため | lead か `investigator` |
 
-外部の一次情報の調査は、その PC の `~/.codex/config.toml` に `web_search = "live"` があるときだけ Codex へ振る。
+外部の一次情報の調査は、その PC の `~/.codex/config.toml` の最初の表より前に `web_search = "live"` があるときだけ Codex へ振る（末尾に足すと直前の表のキーになり効かない）。
 既定の `cached` は OpenAI の索引だけを引き、現行のドキュメントを外へ取りに行かない。無い PC では `researcher` に振る。
 
 **1 つの依頼で Codex のスレッドは 1 本にする。**`--resume` なしで投げるのは最初の 1 回だけで、以後の調査・議論・レビューは
@@ -110,10 +110,10 @@ heredoc の**区切りはクォートする**（`<<'EOF'`）。
 `CODEX_COMPANION_SESSION_ID` に session id を書き出し、companion と `codex-talk` の両方がそれで絞る。
 `codex-talk` は自分が最後に話した thread と companion の継続先が食い違えば止める。
 
-**レビューさせる成果物はリポジトリ内へ置く。**Codex の cwd はリポジトリなので、その外の file は
-開けない。scratchpad へ置いたまま「レビューしろ」と投げると、**本文を読まないまま構造の話だけで
+**レビューさせる成果物はリポジトリ内へ置く。**Codex の作業ディレクトリはリポジトリで、scratchpad へ置いたまま「レビューしろ」と投げると、**本文を読まないまま構造の話だけで
 往復する**（実測: 5 版を無駄にした）。gitignore 対象で構わないので、リポジトリ配下へ置く。
 `codex-talk` が prompt 中の到達不能な絶対 path を検出して止める。
+これは読ませ損ねを防ぐためのもので、読み取りを制限する境界ではない。Codex の read-only の sandbox はリポジトリの外も読める（実測）。
 
 **`codex-talk` を `timeout` で包まない。**内部で companion の `--background` へ投げ、完了を待ってから
 `result` で本文を回収している。設計議論は**実測で 10 分を超える**ので、呼び出し側で秒数を切ると
