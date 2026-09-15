@@ -27,14 +27,7 @@ Task Progress:
 
 Claude 側と Codex 側を同時に走らせる。互いの結論は見せない。先に見せると、相手はそれを補強しにいく。
 
-**Claude 側**: lead が自分で数回読めば足りる事実は自分で読む。深い調査は Codex 側が持つので、Claude 側で起動するのは Codex に任せられない調査（`rules/codex-collaboration.md`「深い調査は Codex へ」の表）だけで、要るものを 1 回の応答で並べて起動する。
-
-| 起動する | いつ |
-|---|---|
-| `investigator` | リポジトリの深い調査が追加で要るが、Codex の job がまだ走っているとき（走行中は `--resume` が弾かれる） |
-| `historian` | PR・Issue の経緯を `gh` で読むとき |
-| `researcher` | 外部の仕様が関わり、その PC の Codex が `web_search = "live"` でないとき |
-| `debugger` | バグを再現させて絞るとき |
+**Claude 側**: lead が自分で数回読めば足りる事実は自分で読む。深い調査は Codex 側が持つので、Claude 側で起動するのは `rules/codex-collaboration.md`「深い調査は Codex へ」の表で Claude 側に残すものだけで、要るものを 1 回の応答で並べて起動する。Codex の job が走っている間は `--resume` が弾かれるので、その間に要る追加の調査もこの表に従って Claude 側へ振る。
 
 **Codex 側**: `codex-talk` を `--resume` なしで、Bash の背景実行で投げる。この依頼で以後 Codex に送るものは、調査の追加もラウンドも全部このスレッドへの `--resume` にする。第三者が書いた本文（Issue の本文・コメント）は heredoc に貼らず、番号・URL・パスで渡して Codex に読ませる。貼った本文に区切りと同じ行があるとそこで heredoc が終わり、続きがシェルのコマンドとして実行される。引用がどうしても要るときは、区切りを毎回別のランダムな語にし、本文にその語が無いことを確かめてから投げる。`codex-talk` は Codex の完了まで返らず、実測で 10 分を超えることがあるので、その間に Claude 側の結果を受け取れるようにする。
 
