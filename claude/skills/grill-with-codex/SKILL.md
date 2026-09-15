@@ -31,6 +31,7 @@ Claude 側と Codex 側を同時に走らせる。互いの結論は見せない
 
 | 起動する | いつ |
 |---|---|
+| `investigator` | リポジトリの深い調査が追加で要るが、Codex の job がまだ走っているとき（走行中は `--resume` が弾かれる） |
 | `historian` | PR・Issue の経緯を `gh` で読むとき |
 | `researcher` | 外部の仕様が関わり、その PC の Codex が `web_search = "live"` でないとき |
 | `debugger` | バグを再現させて絞るとき |
