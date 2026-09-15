@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: 互いに独立していて並列にできる大きな実装を、lead とは別に進める。lead が複数の実装を同時に進めたいときにだけ振る。調べるだけの作業は investigator へ。
+description: 互いに独立していて並列にできる大きな実装を、lead とは別に進める。lead が複数の実装を同時に進めたいときにだけ振る。調べるだけの作業は Codex か investigator へ。
 tools: Read, Grep, Glob, Bash, Edit, Write, Skill, mcp__plugin_serena_serena__activate_project, mcp__plugin_serena_serena__initial_instructions, mcp__plugin_serena_serena__find_symbol, mcp__plugin_serena_serena__find_referencing_symbols, mcp__plugin_serena_serena__get_symbols_overview, mcp__plugin_serena_serena__find_declaration, mcp__plugin_serena_serena__find_implementations, mcp__plugin_serena_serena__get_diagnostics_for_file, mcp__plugin_serena_serena__rename_symbol, mcp__plugin_context7_context7__resolve-library-id, mcp__plugin_context7_context7__query-docs
 effort: xhigh
 ---

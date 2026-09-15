@@ -1,6 +1,6 @@
 ---
 name: researcher
-description: リポジトリの外の一次情報を調べる。ライブラリやサービスの公式ドキュメント、入っている版の型定義、Claude Code と Codex の仕様、実際に試した人の記事や issue。外部の一次情報を大量に読む必要があるときに lead が振る。
+description: リポジトリの外の一次情報を調べる。ライブラリやサービスの公式ドキュメント、入っている版の型定義、Claude Code と Codex の仕様、実際に試した人の記事や issue。外部の一次情報を大量に読む必要があり、その PC の Codex が web_search = "live" でないか、Codex が走っている間か利用上限のときに lead が振る。
 tools: Read, Grep, Glob, WebFetch, WebSearch, mcp__plugin_context7_context7__resolve-library-id, mcp__plugin_context7_context7__query-docs
 effort: high
 ---
