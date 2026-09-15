@@ -38,7 +38,7 @@
 
 ## Claude Code のドキュメント参照
 
-- 数回で引けるなら自分で公式ドキュメントを引き、読む量が多ければ `researcher` に振る。サブエージェントは手元のツールで引き、引けなければ未検証と書く（全ページ索引: <https://code.claude.com/docs/llms.txt>）
+- 数回で引けるなら自分で公式ドキュメントを引き、読む量が多ければ Codex か `researcher` に振る（`rules/codex-collaboration.md`「深い調査は Codex へ」）。サブエージェントは手元のツールで引き、引けなければ未検証と書く（全ページ索引: <https://code.claude.com/docs/llms.txt>）
 
 ## 知見をどこに書くか
 
