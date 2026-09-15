@@ -1,5 +1,5 @@
 name = "investigator"
-description = "リポジトリの中の事実を、Claude 側の調査とは独立に調べる。どこに何があるか、どう動くか、どこから呼ばれているか。Claude との設計議論の前に使う。"
+description = "リポジトリの中の事実を、Claude 側の調査とは独立に調べる。どこに何があるか、どう動くか、どこから呼ばれているか。設計議論の前と、lead から頼まれた深い調査で使う。"
 model_reasoning_effort = "high"
 sandbox_mode = "read-only"
 developer_instructions = """

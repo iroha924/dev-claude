@@ -1,5 +1,5 @@
 name = "researcher"
-description = "リポジトリの外の一次情報を Web 検索で調べる。公式ドキュメント、入っている版の仕様、実際に試した人の記事や issue。Claude との設計議論の前に使う。"
+description = "リポジトリの外の一次情報を Web 検索で調べる。公式ドキュメント、入っている版の仕様、実際に試した人の記事や issue。設計議論の前と、lead から頼まれた深い調査で使う。"
 model_reasoning_effort = "high"
 sandbox_mode = "read-only"
 web_search = "live"

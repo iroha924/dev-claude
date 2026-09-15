@@ -335,6 +335,8 @@ brew install zellij
 `settings.json` の `"agent": "lead"` で、`claude` を起動すると親が `claude/agents/lead.md` になる。
 lead は方針・実装・テスト・コミット・PR までを自分で進め、大量の読み込み・独立したレビュー・並列にできる大きな作業だけを
 事前に定義したサブエージェントへ振る。設計に分岐がある依頼は、Go の前に Codex と詰める（`grill-with-codex` スキル）。
+書くのは Claude だけで、Codex の役は深い調査とレビューである。深い調査は Codex へ振り、実行や `gh` が要るものと
+Codex が使えないときだけ Claude 側の調査役へ振る。レビューは Claude と Codex の両方で回し、3 ラウンドで収束しなければオーナーに判断を求める。
 流れの正本は `lead.md` と `grill-with-codex`、人間が介入する 3 点（方針の Go・PR の最終レビュー・決着しない判断）の正本は
 `claude/rules/codex-collaboration.md` にある。
 
@@ -351,6 +353,15 @@ lead は方針・実装・テスト・コミット・PR までを自分で進め
 
 Codex 側はどれも `sandbox_mode = "read-only"` で、ファイルを書き換えるのは Claude 側だけである。
 
+**各 PC の `~/.codex/config.toml` に `web_search = "live"` を手で入れる**（`config.toml` は配っていない）。既定の `cached` は
+OpenAI の索引だけを引き、現行のドキュメントを外へ取りに行かないので、外部の一次情報の調査を Codex に任せられない。
+入れていない PC では、lead は外部の調査を Claude の `researcher` へ振る。
+最初の `[...]` の表より前（`model` の行の近く）に書く。ファイルの末尾に足すと、直前の表のキーとして読まれる。
+
+```toml
+web_search = "live"
+```
+
 仕組みで縛っているもの:
 
 - lead の `tools` の `Agent(...)` は許可リストで、そこに無い種類（組み込みの Explore / general-purpose / Plan を含む）は起動できない（実測: `Agent type 'Explore' not found`）。ただし `context: fork` のスキル（監査系）はこの許可リストの外で、`general-purpose` として起動する（実測）。中身はスキル側に定義されているので、その場で役を作ることにはならない
@@ -363,7 +374,7 @@ Codex 側はどれも `sandbox_mode = "read-only"` で、ファイルを書き�
 素の Claude で走らせたいとき（eval の対照群など）は `claude --settings '{"agent":""}'` で外す（実測: Edit と Agent を持つ素の構成になる）。
 
 Codex は利用上限に達することが多い。`codex-talk` は上限を終了コード 4 で返し、lead はそれを見て
-Claude だけの構成（`design-critic` ほか）へ切り替える。
+Claude だけの構成（`design-critic`、Claude 側の調査役ほか）へ切り替える。
 
 ### 設計の判断と実測
 
