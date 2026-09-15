@@ -20,7 +20,7 @@
 claude -p "$PROMPT" --settings '{"agent":""}' --disallowed-tools Skill --output-format json < /dev/null > baseline.json
 ```
 
-`--settings '{"agent":""}'` は、`settings.json` の `"agent": "lead"` を外して素の Claude で走らせるためのもの。付けないと baseline が lead（Edit / Write を持たず、許可リストのエージェントしか起動できない）として走り、対照群にならない。
+`--settings '{"agent":""}'` は、`settings.json` の `"agent": "lead"` を外して素の Claude で走らせるためのもの。付けないと baseline が lead（Claude Code の既定のシステムプロンプトを置き換え、許可リストのエージェントしか起動できない）として走り、対照群にならない。
 
 採点は`expectations`を1件ずつ本文と突き合わせる。`NEGATIVE:`で始まる項目は**指摘していたら失点**。
 

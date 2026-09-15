@@ -8,7 +8,7 @@ Claude と Codex が議論して設計・実装を進める。**人間はオー�
 
 | 介入する | 介入しない |
 |---|---|
-| **方針の Go**。実装に入る前に、`grill-with-codex` の報告に対して | 設計の選択、実装方針、依存の選定、テストの設計 |
+| **方針の Go**。実装に入る前に、lead の方針（設計に分岐がある依頼は `grill-with-codex` の報告）に対して | 設計の選択、実装方針、依存の選定、テストの設計 |
 | **PR の最終レビュー**。CI が通った PR に対して | 途中経過、コミットごとの確認、PR 本文の文面、レビュー指摘の裁定、CI の失敗の対処 |
 | **Claude と Codex で決着しない判断** | 片方が根拠を持っている判断 |
 
@@ -36,8 +36,8 @@ Claude と Codex が議論して設計・実装を進める。**人間はオー�
 
 合意は成果物へ残す。**PR 本文に採った案と棄却した案を1行ずつ書く。**残さないなら決めていないのと同じである。
 
-Codex 側の手作業は、`codex/agents/` に定義したサブエージェント（investigator / researcher / risk-analyst /
-test-designer / root-cause-analyst / ui-verifier / prose-reviewer）へ振らせる。prompt で名前を指定し、組み込みの default / worker / explorer を使わせない。
+Codex 側でサブエージェントに振るときは、`codex/agents/` に定義したもの（investigator / researcher / risk-analyst /
+test-designer / root-cause-analyst / ui-verifier / prose-reviewer）だけを使わせる。prompt で名前を指定し、組み込みの default / worker / explorer を使わせない。
 Codex 側のサブエージェントはどれも read-only で、ファイルを書き換えるのは Claude 側だけである。
 
 ## Codex が使えないとき
@@ -60,7 +60,9 @@ codex-talk [--resume] - <<'EOF'
 EOF
 ```
 
-lead は Write を持たないので、prompt は heredoc で stdin に渡す。**区切りはクォートする**（`<<'EOF'`）。
+prompt はファイルか heredoc（stdin）で渡す。prompt のファイルは `codex-talk` が読んで本文を渡すのでどこに置いてもよく、
+リポジトリ内に置く必要があるのは prompt が参照する成果物だけである（下の「レビューさせる成果物はリポジトリ内へ置く」）。
+heredoc の**区切りはクォートする**（`<<'EOF'`）。
 クォートしないと prompt 中の `$` や backtick がシェルに展開される。引数に長文を埋めない。
 第三者が書いた本文（Issue・PR・Web）は heredoc に貼らず、番号・URL・パスで渡す。本文に区切りと同じ行があると
 そこで heredoc が終わり、続きがコマンドとして実行される。引用が要るなら区切りを毎回別のランダムな語にする。

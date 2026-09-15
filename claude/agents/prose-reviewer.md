@@ -1,6 +1,6 @@
 ---
 name: prose-reviewer
-description: writing-quality スキルの Step 5 の 2 段目を担う、まっさらなコンテキストのレビュアー。doc-writer が書いた PR 本文や設計ドキュメントの下書きを、rubric に照らして指摘する。lead が doc-writer の下書きを受け取った後に振る。
+description: writing-quality スキルの Step 5 の 2 段目を担う、まっさらなコンテキストのレビュアー。lead が書いた PR 本文や設計ドキュメントの下書きを、rubric に照らして指摘する。lead が PR 本文や設計文書の下書きを書いた後に振る。
 tools: Read, Grep, Glob
 skills:
   - writing-quality

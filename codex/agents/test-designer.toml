@@ -1,5 +1,5 @@
 name = "test-designer"
-description = "受け入れ条件からテストケースの一覧を設計する。コードは書かない。Claude 側の test-writer がこの一覧をテストコードにする。設計議論で受け入れ条件が固まったら使う。"
+description = "受け入れ条件からテストケースの一覧を設計する。コードは書かない。Claude 側の lead がこの一覧をテストコードにする。設計議論で受け入れ条件が固まったら使う。"
 model_reasoning_effort = "high"
 sandbox_mode = "read-only"
 developer_instructions = """
