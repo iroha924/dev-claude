@@ -51,6 +51,8 @@ description: この設定リポジトリ(CLAUDE.md / AGENTS.md / rules / skills 
 3. **フックを追加しない**: このリポジトリは `PreToolUse` フックを意図的に廃止している(README「フックを置く条件」)。公式に新しいフックイベントが増えても、それ自体は導入の根拠にならない。判断を覆すには「ルールのテキストと `permissions` では防げない実害が実際に起きた」という具体的な事実が要る
 4. **敵対的セルフレビュー**: 残った指摘を 1 ファイルへ番号付きで書き出し、`proposal-challenge <そのパス>` を実行する。反論に耐えたものだけ残し、棄却された分は理由ごと手順 6 のレポートへ載せる
 
+   **Cowork と cloud のセッションではこの手順が空振りする。** `proposal-challenge` は `install.py` が `~/.claude/skills/` へ張る personal skill で、公式の探索表は personal skill を "Not in Cowork, cloud, or synced sessions" としている。このスキル自身は `.claude/skills/` の project skill なのでそこでもロードされ、**呼び出し元だけが載って呼ばれる側が無い**状態になる。not found で静かに終わるので、**その回は「敵対的セルフレビュー未実施」とレポートへ明記し、耐えたかどうかを判定しないまま指摘を反映しない。**回すなら `proposal-challenge` を一時的に `.claude/skills/` へ置く
+
 ### 5. 作業ツリーへ反映する
 
 耐えた指摘だけを直す。**commit も push もしない** — diff を見て採否を決めるのは人。反映後に `git diff` で意図しない変更が混ざっていないことを確認する。
