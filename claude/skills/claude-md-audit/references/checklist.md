@@ -149,13 +149,21 @@ adding emphasis (e.g., 'IMPORTANT' or 'YOU MUST') to improve adherence." と推�
 
 | 測れない | 測るには |
 |---|---|
-| 実際にロードされているか | `/context`の **Memory files** を見る。**直接読まれた`AGENTS.md`はここに出ない**ので、セッション開始時の`AGENTS.md loaded:`行を見る |
+| 実際にロードされているか | `/context`の **Memory files** を見る。**直接読まれた`AGENTS.md`はここに出ない**ので、対話セッションの開始時に出る`no CLAUDE.md found; AGENTS.md loaded: <path>`の行を見る（`claude -p`には出ない。実測 2026-09-19） |
 | 守られているか | 該当する作業を実際に回して観察する |
 | どのファイルがいつ・なぜロードされたか | **`InstructionsLoaded`フック**でログを取る。**直接読まれた`AGENTS.md`では発火しない**（`CLAUDE.md`がimport / symlinkした`AGENTS.md`なら発火する） |
 | 削れる行はどれか | `/doctor`のtrim提案（v2.1.206以降。コードベースから導ける内容を切り、落とし穴・理由・ツール既定と違う規約を残す） |
 
 **`AGENTS.md`は、作業ディレクトリとその上位に`CLAUDE.md` / `.claude/CLAUDE.md` / `CLAUDE.local.md`が
 1つも無いときだけプロジェクト指示として読まれる**（v2.1.277以降）。`~/.claude/CLAUDE.md`とmanaged policy、
-`.claude/rules/`はこの判定に数えられず、`AGENTS.md`と並んでロードされる。`CLAUDE.md`を持つリポジトリでは
-読まれないので、その構成でだけ`CLAUDE.md`から`@AGENTS.md`でimportするかsymlinkを張る。
-**既にimportしてある構成は二重には読まれないので指摘しない。**
+`.claude/rules/`はこの判定に数えられず、`AGENTS.md`と並んでロードされる。空ファイルと空白だけのファイルは
+無いものとして扱われ、`AGENTS.md`側へ倒れる（実測 2026-09-19 / v2.1.278）。
+
+**直読みが効かないセッションがある。**Bedrock / Vertex / Foundry、telemetryを切った環境、インストールや
+アップグレード直後の初回セッション、`disableAllHooks` / `allowManagedHooksOnly`、`agents-md`プラグインを
+無効にした場合は`CLAUDE.md`しか読まない。**`CLAUDE.md`を持たず`@AGENTS.md`のimportもsymlinkも張っていない
+構成は、これらのセッションで規約が0枚になる。**そこを使う可能性があるなら指摘する。
+
+**二重に載るかはパスで決まる。**重複排除が効くのは`CLAUDE.md`が同じパスをimportまたはsymlinkしている
+ときで、これは指摘しない。**内容をコピーしたり`@import`を展開したりして別ファイルにした構成は二重に載る**ので、
+`claudeMdExcludes`でどちらかを落とすまで指摘する。

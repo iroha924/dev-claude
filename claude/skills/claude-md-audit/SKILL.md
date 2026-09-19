@@ -46,9 +46,12 @@ context: fork
   - `./CLAUDE.md`, `./.claude/CLAUDE.md`, **`./CLAUDE.local.md`**, `./claude/CLAUDE.md`
   - gitルートまでの親ディレクトリ（各階層で上の4種）
   - `~/.claude/CLAUDE.md`
-  - **`./AGENTS.md`と`./.claude/AGENTS.md`**（作業ディレクトリと親階層にCLAUDE.md / `.claude/CLAUDE.md` /
-    `CLAUDE.local.md`が1つも無いときだけプロジェクト指示として読まれる。v2.1.277以降）
-- 引数なし → `./CLAUDE.md`と`./claude/CLAUDE.md`のうち存在する方。どちらも無ければ`./AGENTS.md`
+  - **`./AGENTS.md`と`./.claude/AGENTS.md`**、および**gitルートまでの親ディレクトリの同じ2種**
+    （作業ディレクトリと親階層にCLAUDE.md / `.claude/CLAUDE.md` / `CLAUDE.local.md`が1つも無いときだけ
+    プロジェクト指示として読まれる。v2.1.277以降）
+- 引数なし → `./CLAUDE.md`, `./.claude/CLAUDE.md`, `./CLAUDE.local.md`, `./claude/CLAUDE.md`のうち存在するもの。
+  **最初の3つがどれも無ければ`./AGENTS.md`と`./.claude/AGENTS.md`も見る**（`./claude/CLAUDE.md`はドットなしで
+  ロード対象ではないため、この判定には数えない）
 
 ※ `claude/`（ドットなし）も見るのは、設定の実体を`claude/`に置いて`~/.claude/`からsymlinkする
 構成があるため。片側だけだと、呼び出し元が明示パスを渡し損ねた実行が黙って0件で終わる。
@@ -141,7 +144,7 @@ CRITICALの主戦場を丸ごと素通りする。
 
 | 測れない | 測るには |
 |---|---|
-| ロードされているか | `/context`の **Memory files**。**直接読まれた`AGENTS.md`はここに出ない**ので、開始時の`AGENTS.md loaded:`行を見る |
+| ロードされているか | `/context`の **Memory files**。**直接読まれた`AGENTS.md`はここに出ない**ので、対話セッションの開始時に出る`no CLAUDE.md found; AGENTS.md loaded: <path>`の行を見る |
 | 守られているか | 該当する作業を実際に回す |
 | どのファイルがいつ・なぜロードされたか | **`InstructionsLoaded`フック**。**直接読まれた`AGENTS.md`では発火しない** |
 | 削れる行はどれか | `/doctor`のtrim提案（v2.1.206以降） |
@@ -181,7 +184,6 @@ CRITICALの主戦場を丸ごと素通りする。
 ### この監査で測れないこと
 静的検査のみ。ロードされているかは `/context` の Memory files、
 どのファイルがいつロードされたかは `InstructionsLoaded` フックで確かめる。
-**どちらも直接読まれた `AGENTS.md` には効かない**ので、そちらは開始時の `AGENTS.md loaded:` 行を見る。
 ```
 
 ## トラブルシューティング

@@ -42,10 +42,11 @@
 **`memory`の自動有効化が`tools`の明示リストを上書きするかは公式に記述が無い（未検証）。**
 `tools`からWrite / Editを外したエージェントに`memory`が付いているとき、
 「書き込めない」とも「書き込める」とも断定しない。指摘するなら両方の可能性を書く。
-| `omitClaudeMd` | | `true`でuser / project / localのCLAUDE.md（**プロジェクト指示として読まれる`AGENTS.md`も含む**）を載せずに起動する。managed policyのCLAUDE.mdは残り、managed設定由来のagentではそれも載らない。**`--agent`か`agent`設定でメインセッションのagentとして走るときは無視される**（v2.1.271以降） |
+| `omitClaudeMd` | | `true`でuser / project / localのCLAUDE.md（**プロジェクト指示として読まれる`AGENTS.md`も含む**）を載せずに起動する。managed policyのCLAUDE.mdは残り、managed設定由来のagentではそれも載らない。**`--agent`か`agent`設定でメインセッションのagentとして走るときは無視される**（v2.1.271以降）。**`Write` / `Edit` / `Bash`を持つagentに付いていたら指摘する** — 規範が載らないまま書き込む構成になる |
 | `background` | | `true`で常に背景実行。未設定ならClaudeが選ぶ。**`false`の効果は公式に記述がない**。`CLAUDE_CODE_FORK_SUBAGENT=1`では無効化される |
 | `isolation` | | `worktree`で独立したgit worktreeを与える |
 | `color` | | 表示色。MP8 |
+| `experimental` | | `cacheTtl`に`5m`か`1h`でプロンプトキャッシュの寿命を選ぶ。**サブエージェントのファイルからしか読まれず**、他のキーは無視される（v2.1.248以降） |
 | `prompt` | | プログラマティック定義でのシステムプロンプト。ファイル定義では本文がこれに当たる |
 
 **`skills`と`tools: Skill`の混同は頻出。** 公式は "To preload Skills into context, use the `skills` field rather than listing `Skill` here" と明記している。
@@ -251,13 +252,14 @@ ultracodeが有効なセッションは上限を適用しない。workflowエー
 
 | 非forkサブエージェントに | 内訳 |
 |---|---|
-| **届く** | 自分のシステムプロンプト（本文 / `prompt`）+ 環境情報、委譲メッセージ、**CLAUDE.md階層全体**（`~/.claude/CLAUDE.md` / project rules / `CLAUDE.local.md` / managed policy）、git statusのスナップショット、`skills`でプリロードしたスキルの全文、兄弟エージェントの名簿 |
+| **届く** | 自分のシステムプロンプト（本文 / `prompt`）+ 環境情報、委譲メッセージ、**CLAUDE.md階層全体**（`~/.claude/CLAUDE.md` / project rules / `CLAUDE.local.md` / managed policy / **プロジェクト指示として読まれた`AGENTS.md`**）、git statusのスナップショット、`skills`でプリロードしたスキルの全文、兄弟エージェントの名簿 |
 | **届かない** | 会話履歴、**メイン会話が既に読んだファイル**、既に起動したスキル、output style、**親のauto memory**、フルのClaude Codeシステムプロンプト |
 
-**「届く」のうち2つは条件付きなので、無条件に当てにする本文は指摘する。**
+**「届く」のうち3つは条件付きなので、無条件に当てにする本文は指摘する。**
 
 | 条件付きのもの | 出ない条件 |
 |---|---|
+| **CLAUDE.md階層**（`AGENTS.md`を含む） | **`omitClaudeMd: true`のとき**（v2.1.271以降）。managed policyだけが残る |
 | git statusのスナップショット | 作業ディレクトリがgitリポジトリでないとき、`includeGitInstructions: false`のとき。組み込みのExplore / Planは常に省く |
 | **兄弟エージェントの名簿** | **`tools`に`SendMessage`が無いとき、または他に名前付きエージェントが1体も無いとき**（v2.1.206+）。**起動時のスナップショット**なので、後から名前が付いたエージェントは載らない |
 
@@ -266,12 +268,12 @@ extended thinkingはメイン会話の設定を**継承する**（v2.1.198+）�
 そう書かれた本文は指摘する。
 
 **組み込みのExploreとPlanだけ**がCLAUDE.mdとgit statusを常にスキップする。
-git statusを外す手段は無いが、CLAUDE.md階層は`omitClaudeMd: true`（v2.1.271以降）で外せる
-（managed policyのCLAUDE.mdだけは残る。managed設定由来のagentではそれも載らない）。
+git statusを外す手段は無いが、CLAUDE.md階層は`omitClaudeMd: true`で外せる（上の表）。
 
 したがって:
 
-- 「CLAUDE.mdのルールに従え」「`.claude/rules/`の規約どおりに」は**成立する**。指摘しない
+- 「CLAUDE.mdのルールに従え」「`.claude/rules/`の規約どおりに」は、`omitClaudeMd`が無ければ**成立する**。指摘しない
+- **`omitClaudeMd: true`を持つ定義が、本文でCLAUDE.mdや`rules/`の規約を前提にしていたら指摘する。**届かない
 - 「さっき読んだファイル」「前のターンの結論」「先ほどの方針」は**成立しない**。指摘する
 - 親のauto memoryを当てにした手順も成立しない。持たせたいなら`memory`フィールド
 

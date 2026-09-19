@@ -209,17 +209,48 @@ def loaded_for(rules: dict, file_path: str | None) -> tuple[list[str], int]:
     return names, tok
 
 
+def claude_md_excludes() -> list[str]:
+    """project / local settings の claudeMdExcludes。絶対パスに対する glob。"""
+    pats: list[str] = []
+    for path in (".claude/settings.json", ".claude/settings.local.json"):
+        if not os.path.exists(path):
+            continue
+        try:
+            pats += json.load(open(path, encoding="utf-8")).get("claudeMdExcludes", [])
+        except (json.JSONDecodeError, OSError):
+            print(f"警告: {path} を読めず claudeMdExcludes を無視した", file=sys.stderr)
+    return pats
+
+
 def claude_md_tokens(ref: str | None) -> int:
+    """プロジェクト指示として載る分のトークン数。
+
+    数えないもの: user scope の ~/.claude/CLAUDE.md、作業ディレクトリより上の階層、
+    gitignore される CLAUDE.local.md。上の階層に CLAUDE.md があると実機は AGENTS.md を
+    読まないが、ここでは検出できない（git ルートで実行する前提）。
+
+    どのファイルが載るかは作業ツリーで判定する。--base と判定を揃えないと、
+    before にだけ存在するファイルで差が出て、実体の変化と区別が付かなくなる。
+    """
+    excludes = claude_md_excludes()
+
+    def loaded(path: str) -> bool:
+        if not os.path.exists(path) or matches(excludes, os.path.abspath(path)):
+            return False
+        # 空ファイルと空白だけのファイルは無いものとして扱われ、AGENTS.md 側へ倒れる
+        # （実測 2026-09-19 / v2.1.278: 0 バイトでも空白だけでも AGENTS.md が読まれた）
+        return bool(open(path, encoding="utf-8").read().strip())
+
     def read(path: str) -> str:
         if ref:
             return sh("git", "show", f"{ref}:{path}")
-        return open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+        return open(path, encoding="utf-8").read()
 
-    texts = [read(p) for p in ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md")]
+    claude_md = [p for p in ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md") if loaded(p)]
     # CLAUDE.md 系が 1 つも無いときだけ AGENTS.md がプロジェクト指示として載る（v2.1.277 以降）
-    if not any(texts):
-        texts = [read(p) for p in ("AGENTS.md", ".claude/AGENTS.md")]
-    return sum(tokens(t) for t in texts)
+    counted = ([p for p in claude_md if p != "CLAUDE.local.md"] if claude_md
+               else [p for p in ("AGENTS.md", ".claude/AGENTS.md") if loaded(p)])
+    return sum(tokens(read(p)) for p in counted)
 
 
 def main() -> int:

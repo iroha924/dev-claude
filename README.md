@@ -45,7 +45,7 @@ git add -A && git commit -m "docs: ルールを更新" && git push
 
 他の PC では `git pull` だけで反映される（symlink なので再コピーは不要）。
 
-`~/.claude/CLAUDE.md` は `AGENTS.md` と `claude/CLAUDE.md` から生成する。追随するのは `post-commit` なので、**コミット前の編集は配備物に入っていない**。このリポジトリで Claude を開いているあいだ、共通ルールとして載っているのは最後のコミット時点の版である。
+`~/.claude/CLAUDE.md` は `AGENTS.md` と `claude/CLAUDE.md` の**作業ツリー**から生成する。生成が走るのは上の 4 フックが動いたとき（commit / merge / rebase / branch 切り替え）なので、**編集しただけでは配備物は変わらない**。このリポジトリで Claude を開いているあいだ、共通ルールとして載っているのは最後にフックが走った時点の版である。
 
 ### なぜ symlink 側で編集しないのか
 

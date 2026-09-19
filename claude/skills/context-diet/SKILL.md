@@ -131,7 +131,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/verify.py --base <変更前の ref>
 
 | 測れない | 測るには |
 |---|---|
-| 実際にロードされたか | `/context` の Memory files、`InstructionsLoaded` hook。**直接読まれた `AGENTS.md` はどちらにも出ない**ので開始時の `AGENTS.md loaded:` 行を見る |
+| 実際にロードされたか | `/context` の Memory files、`InstructionsLoaded` hook。**直接読まれた `AGENTS.md` はどちらにも出ない**ので、対話セッションの開始時に出る `no CLAUDE.md found; AGENTS.md loaded: <path>` の行を見る |
 | ロードされたうえで守られたか | 該当する作業を実際に回す |
 | 正確なトークン数 | `/context`（`measure.py` は CJK 1.0 / 他 3.7 char の概算） |
 
