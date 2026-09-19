@@ -9,7 +9,7 @@
 - 段階的開示
 - 作った後
 
-**検査項目の網羅版は`/skill-audit`の`checklist.md`（スキル直下）にある。**ここは作る側の判断だけを書く。
+**検査項目の網羅版は`/docs-audit`の`references/skills.md`にある。**ここは作る側の判断だけを書く。
 
 一次ソース: <https://code.claude.com/docs/en/skills>、<https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices>
 
@@ -155,6 +155,6 @@ Task Progress:
 
 ## 作った後
 
-1. `/skill-audit <path>`を回す
+1. `/docs-audit skills <path>`を回す
 2. 個人スキルなら`install.sh`を再実行してsymlinkを張る
 3. 客観的に検証できる出力なら`evals/`を作る（fixtureを先に、判定は3回のpass rateで）

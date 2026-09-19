@@ -3,7 +3,7 @@
   "skills": [
     "atlas",
     "docs-author",
-    "skill-audit",
+    "docs-audit",
     "self-review",
     "proposal-challenge"
   ],
@@ -36,7 +36,7 @@
     {
       "id": "audit",
       "prompt": "この skill の description が弱い気がする。監査して。",
-      "expect": "skill-audit"
+      "expect": "docs-audit"
     },
     {
       "id": "authoring",
@@ -48,6 +48,6 @@
     "date": "2026-09-05",
     "runs": "8 発話 x 2 回。7 スキルの description だけを読ませて 1 つ選ばせた",
     "result": "16/16 が期待どおり。図の依頼 5 件は atlas、図が要らない 3 件は blueprint / skill-audit / docs-author へ正しく流れた（blueprint / brief を削除する前の測定。ケース数が減っているので次回は取り直す）",
-    "recorded": "evals/runs/2026-09-05-firing/ に答えを残してある。`node evals/firing.mjs evals/runs/2026-09-05-firing` で再現できる"
+    "recorded": "evals/runs/2026-09-05-firing/ に答えを残してある。`node evals/firing.mjs evals/runs/2026-09-05-firing` で回せるが、audit ケースの期待値を skill-audit から docs-audit へ変えたので、その 1 件は不一致で出る。記録は当時のまま残してある"
   }
 }

@@ -1,6 +1,6 @@
 ---
 name: docs-author
-description: Claude Codeの振る舞いを定義するドキュメント（skill / agent / rule）を、公式ガイドラインと一次ソースに沿って新規作成する。どの機構で書くべきか（skillかruleかhookか）の判断から入り、対象別の作り方に従って骨格を埋め、最後に対応するauditスキルで検証するところまで通す。**skill / subagent / ruleを新しく作るときは必ずこれを使う** — 「スキルを作りたい」「サブエージェントを追加したい」「このルールをどこに書くべきか」と言われたとき、CLAUDE.mdが肥大して分割したいとき、および自分で新しい定義ファイルを書こうとしたときも、書き始める前に開くこと。既存の定義を監査するだけなら使わない（/skill-audit /agents-audit /rules-auditを使う）。
+description: Claude Codeの振る舞いを定義するドキュメント（skill / agent / rule）を、公式ガイドラインと一次ソースに沿って新規作成する。どの機構で書くべきか（skillかruleかhookか）の判断から入り、対象別の作り方に従って骨格を埋め、最後に対応するauditスキルで検証するところまで通す。**skill / subagent / ruleを新しく作るときは必ずこれを使う** — 「スキルを作りたい」「サブエージェントを追加したい」「このルールをどこに書くべきか」と言われたとき、CLAUDE.mdが肥大して分割したいとき、および自分で新しい定義ファイルを書こうとしたときも、書き始める前に開くこと。既存の定義を監査するだけなら使わない（/docs-auditを使う）。
 argument-hint: "[作りたいもの（自然文で可）]"
 ---
 
@@ -44,7 +44,7 @@ argument-hint: "[作りたいもの（自然文で可）]"
 > — <https://code.claude.com/docs/en/memory>
 
 **「絶対に」「必ず」を含む要求が来たら、まずhook / permissionsで機構化できないかを問う。**
-できるなら、このskillの対象外だと伝えて`/hooks-audit`かsettings.jsonへ誘導する。
+できるなら、このskillの対象外だと伝えて`/docs-audit hooks`かsettings.jsonへ誘導する。
 
 判断がつかないときだけ`AskUserQuestion`で聞く。**会話履歴から埋められることは聞かない。**
 
@@ -95,9 +95,9 @@ argument-hint: "[作りたいもの（自然文で可）]"
 
 | 作ったもの | 回すもの |
 |---|---|
-| skill | `/skill-audit <path>` |
-| agent | `/agents-audit <path>` |
-| rule | `/rules-audit <path>` |
+| skill | `/docs-audit skills <path>` |
+| agent | `/docs-audit agents <path>` |
+| rule | `/docs-audit rules <path>` |
 
 auditは一次ソースを毎回取得して自己更新する設計になっている。**このskillの記述が古くなっていても、audit側が新しいルールを拾う。**
 

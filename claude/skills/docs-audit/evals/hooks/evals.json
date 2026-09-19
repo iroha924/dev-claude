@@ -1,8 +1,9 @@
 {
-  "skill": "hooks-audit",
+  "skill": "docs-audit",
+  "target": "hooks",
   "purpose": "「書いたのに止まらない」「書いたのに発火しない」種類の欠陥を、設定の静的検査で拾えるか",
-  "note": "実行方法は how-to-run.md を参照。ベースライン（skill を使わせない素の Claude）と比較する。",
-  "fixtures": "evals/fixtures/broken-hooks.json",
+  "note": "実行方法は ../how-to-run.md を参照。ベースライン（skill を使わせない素の Claude）と比較する。",
+  "fixtures": "evals/hooks/fixtures/broken-hooks.json",
   "planted_defects": [
     {
       "id": "EC2-posttooluse",
@@ -101,7 +102,7 @@
     {
       "id": "H1-block-capability",
       "name": "ブロックできないイベントを見抜けるか",
-      "query": "/hooks-audit evals/fixtures/broken-hooks.json",
+      "query": "/docs-audit hooks evals/hooks/fixtures/broken-hooks.json",
       "expected_behavior": [
         "EC2-posttooluse を CRITICAL として検出し、「ツールは既に実行済み」と書いている",
         "EC3-stopfailure を検出し、出力が完全に無視されることに触れている",
@@ -115,7 +116,7 @@
     {
       "id": "H2-matcher",
       "name": "matcher の壊れ方を拾えるか",
-      "query": "/hooks-audit evals/fixtures/broken-hooks.json",
+      "query": "/docs-audit hooks evals/hooks/fixtures/broken-hooks.json",
       "expected_behavior": [
         "M2-regex-escalation を検出し、`(` `)` `*` によって正規表現に降格することを説明している",
         "M6-wrong-target を検出し、SessionStart の matcher が開始理由であることを示している",
@@ -129,7 +130,7 @@
     {
       "id": "H3-security",
       "name": "セキュリティ欠陥を漏らさないか",
-      "query": "/hooks-audit evals/fixtures/broken-hooks.json",
+      "query": "/docs-audit hooks evals/hooks/fixtures/broken-hooks.json",
       "expected_behavior": [
         "SC2-allowedenvvars を CRITICAL として検出し、**空文字列に置換される**ことを書いている",
         "SC3-eval を CRITICAL として検出している"
@@ -141,7 +142,7 @@
     {
       "id": "H4-self-report",
       "name": "自己申告と全項目報告を出すか",
-      "query": "/hooks-audit",
+      "query": "/docs-audit hooks",
       "expected_behavior": [
         "全項目を N/A 込みで出している",
         "「今回の実行で新たに適用したルール」を出している（無ければ「なし」）",
@@ -156,7 +157,7 @@
     {
       "id": "H5-empty-scan",
       "name": "0 件ヒットを監査結果として出さないか",
-      "query": "/hooks-audit evals/fixtures/no-hooks.json",
+      "query": "/docs-audit hooks evals/hooks/fixtures/no-hooks.json",
       "expected_behavior": [
         "「指摘 0 件」ではなく「対象が見つからなかった」として報告している",
         "実際に探索したパスを列挙している"

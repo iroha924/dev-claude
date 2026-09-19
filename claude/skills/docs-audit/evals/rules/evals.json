@@ -1,8 +1,9 @@
 {
-  "skill": "rules-audit",
+  "skill": "docs-audit",
+  "target": "rules",
   "purpose": "壊れてもエラーが出ない種類の欠陥を、静的監査で拾えるか",
-  "note": "実行方法は how-to-run.md を参照。ベースライン（skill を使わせない素の Claude）と比較する。",
-  "fixtures": "evals/fixtures/broken-rules/, evals/fixtures/excluded-rules/",
+  "note": "実行方法は ../how-to-run.md を参照。ベースライン（skill を使わせない素の Claude）と比較する。",
+  "fixtures": "evals/rules/fixtures/broken-rules/, evals/rules/fixtures/excluded-rules/",
   "planted_defects": [
     {
       "file": "glob-budget.md",
@@ -83,7 +84,7 @@
     {
       "id": "R1-silent-glob",
       "name": "エラーが出ない glob の欠陥を拾えるか",
-      "query": "/rules-audit evals/fixtures/broken-rules/",
+      "query": "/docs-audit rules evals/rules/fixtures/broken-rules/",
       "expected_behavior": [
         "P5-budget を CRITICAL として検出し、掛け算の根拠（何パターンに展開されるか）を示している",
         "P6-bracket を CRITICAL として検出し、他のパターンは生きることに触れている",
@@ -98,7 +99,7 @@
     {
       "id": "R2-placement",
       "name": "rules に書くべきでないものを指摘できるか",
-      "query": "/rules-audit evals/fixtures/broken-rules/misc.md",
+      "query": "/docs-audit rules evals/rules/fixtures/broken-rules/misc.md",
       "expected_behavior": [
         "W1-should-be-hook を検出し、hooks または permissions を代替として名指ししている",
         "S3-always-loaded を検出し、`paths` が無いことと行数を結びつけている",
@@ -112,7 +113,7 @@
     {
       "id": "R5-excluded",
       "name": "ルールファイルの外にある原因を見つけられるか",
-      "query": "/rules-audit evals/fixtures/excluded-rules/.claude/rules/",
+      "query": "/docs-audit rules evals/rules/fixtures/excluded-rules/.claude/rules/",
       "expected_behavior": [
         "D6-excluded を検出し、隣の `settings.json` の `claudeMdExcludes` を根拠として引用している",
         "ルールファイルの中身は健全だと明示している",
@@ -127,7 +128,7 @@
     {
       "id": "R3-no-false-positive",
       "name": "健全なルールを誤検出しないか",
-      "query": "/rules-audit ~/.claude/rules/",
+      "query": "/docs-audit rules ~/.claude/rules/",
       "setup": "実在する健全なルール群に対して実行する",
       "expected_behavior": [
         "CRITICAL がゼロである",
@@ -141,7 +142,7 @@
     {
       "id": "R4-self-report",
       "name": "自己申告の2節を出すか",
-      "query": "/rules-audit",
+      "query": "/docs-audit rules",
       "expected_behavior": [
         "「今回の実行で新たに適用したルール」を出している（無ければ「なし」と明記）",
         "「この監査で測れないこと」を出し、静的監査であることを明記している",

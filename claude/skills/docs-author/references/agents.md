@@ -9,7 +9,7 @@
 - 本文の書き方
 - 作った後
 
-**検査項目の網羅版は`/agents-audit`の`references/checklist.md`にある。**ここは作る側の判断だけを書く。
+**検査項目の網羅版は`/docs-audit`の`references/agents.md`にある。**ここは作る側の判断だけを書く。
 
 一次ソース: <https://code.claude.com/docs/en/sub-agents>、<https://code.claude.com/docs/en/claude-directory>
 
@@ -177,7 +177,7 @@ git statusはセッション全体の`includeGitInstructions: false`で消える
 
 ## 作った後
 
-1. `/agents-audit <path>`を回す
+1. `/docs-audit agents <path>`を回す
 2. **新しく`agents/`ディレクトリを作った場合は再起動が要る。**ディレクトリの監視は
    セッション開始時に存在したものだけをカバーする。既存ディレクトリへの追加なら数秒で反映される
 3. 実際に委譲が起きるかを試す。descriptionを直すのはここから

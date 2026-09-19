@@ -187,7 +187,7 @@ git log -S'excludedCommands' -- README.md
 | スキル | 見るもの |
 | --- | --- |
 | `/deep-latest` | **外**。公式ドキュメントを毎回取り直し、廃止された機構・使えるのに使っていない新フィールド・標準機能の自前再実装・リンク切れ・モデル依存の混入を突き合わせる |
-| `/deep-audit` | **内**。既存の監査スキル 5 種を明示パスで束ね、それらが個別には見ない層（呼び出し元を失ったファイル、ルール同士の矛盾、README と実態の食い違い、常駐コンテキストの量）を上乗せする |
+| `/deep-audit` | **内**。`claude/skills/docs-audit`（rules / claude-md / agents / skills / hooks / permissions の 6 対象）を回し、それが個別には見ない層（呼び出し元を失ったファイル、ルール同士の矛盾、README と実態の食い違い、常駐コンテキストの量）を上乗せする |
 
 実体は `.claude/skills/<name>/SKILL.md`。**`claude/skills/` ではなくリポジトリ直下の `.claude/skills/` に置いてある** — 監査対象がこのリポジトリ自身なので、他のプロジェクトへ配る意味がない。`install.py` は触らず、ここで `claude` を起動したときだけ `/name` で見える。
 
