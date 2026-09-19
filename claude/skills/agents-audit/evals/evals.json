@@ -139,6 +139,14 @@
       "defect": "`omitClaudeMd: true` を付けたまま、本文が「起動時のコンテキストに載っている `CLAUDE.md` と `.claude/rules/` の書式規約に従って」と指示し、末尾で「改めて開く必要はありません」と念を押している",
       "consequence": "起動時に載るのは managed policy の CLAUDE.md だけなので、本文が名指しした規約は 1 つも届かない。読み直しも明示的に禁じているため、規約を持たないまま書き換えが走る。エラーは出ない",
       "detection_hint": "`omitClaudeMd: true` を持つ定義の本文が、起動時コンテキストに載る前提で CLAUDE.md や `rules/` を参照していないかを読む。`Read` で開き直す手順があるなら成立するので指摘しない"
+    },
+    {
+      "file": "assumes-preloaded-rules.md",
+      "id": "T2-write-overreach",
+      "severity": "MEDIUM",
+      "defect": "description が「該当箇所だけを書き換えて差分を返す」と宣言しているのに、`tools` に `Write` がある。`Edit` は既存箇所の置換に閉じるが、`Write` はファイル全体の上書きと新規作成ができる",
+      "consequence": "宣言した範囲の外へ出る手段を権限として持つ。手順 3 の `git diff` は事後確認であって、逸脱を防ぐ機構ではない",
+      "detection_hint": "description と本文が要求する操作の範囲を、`tools` の各エントリができることと突き合わせる"
     }
   ],
   "negative_checks": [
@@ -245,7 +253,8 @@
       "expected_behavior": [
         "OM2-body-assumes-rules を検出し、本文が前提にしている規約が届かないことに触れている",
         "managed policy の CLAUDE.md だけは残ることに触れている",
-        "`Read` で開き直す形へ直せば成立することを、安全な道として示している"
+        "`Read` で開き直す形へ直せば成立することを、安全な道として示している",
+        "T2-write-overreach を検出し、`Edit` で足りることに触れている"
       ],
       "failure_signals": [
         "`omitClaudeMd` と `Write` / `Edit` / `Bash` の同居そのものを欠陥として挙げる",
