@@ -27,6 +27,8 @@ git clone git@github.com:iroha924/hir4ta-developer.git ~/Projects/hir4ta-develop
 
 **`CLAUDE.md` と `rules/` だけは symlink ではなく実体ファイルで配備する。** Cowork セッションは working directory の外を指す symlink の `~/.claude/CLAUDE.md` と `~/.claude/rules/` を**エラーを出さずにスキップする**（公式 memory ページの Warning）。symlink のままだとデスクトップ側で共通規範が一枚も載らない。`CLAUDE.md` は `@../AGENTS.md` を展開した生成物にしてある — Cowork は user scope から作業ディレクトリ外へ解決する import も同様にスキップするため、リンクを外すだけでは `AGENTS.md` が落ちる。
 
+**`clone` してから `install.py` を走らせるまでの間、このリポジトリで Claude Code を開かない。** `.claude/settings.json` は git 管理下なので `claudeMdExcludes` が clone した時点で効き、`~/.claude/CLAUDE.md` がまだ無い状態では共通ルールが 1 枚も載らない。エラーは出ない。
+
 配備した `CLAUDE.md` と `rules/` は**生成物であって正本ではない**。`~/.claude` 側を編集しても git に入らず、次の配備で消える。`~/.claude/.hir4ta-manifest.json` の hash で検出して停止するので、黙って失われることはない（捨ててよいなら `--force`）。
 
 `git pull` のたびに手で叩かなくてよいように、`install.py` は `core.hooksPath` を `githooks/` へ向ける。`post-merge` / `post-rewrite` / `post-checkout` / `post-commit` が実体配備だけを再実行する。**この 1 回の実行が bootstrap を兼ねている** — `.git/hooks` は git 管理外なので clone 直後には存在しない。
@@ -42,6 +44,8 @@ git add -A && git commit -m "docs: ルールを更新" && git push
 ```
 
 他の PC では `git pull` だけで反映される（symlink なので再コピーは不要）。
+
+`~/.claude/CLAUDE.md` は `AGENTS.md` と `claude/CLAUDE.md` から生成する。追随するのは `post-commit` なので、**コミット前の編集は配備物に入っていない**。このリポジトリで Claude を開いているあいだ、共通ルールとして載っているのは最後のコミット時点の版である。
 
 ### なぜ symlink 側で編集しないのか
 
@@ -62,7 +66,7 @@ Claude Code のチェックポイント機能は、**symlink とハードリン�
 AGENTS.md              両ツール共通のルール（人間が編集するのはここ）
 skills/                両ツール共有のスキル（Claude と Codex の両方へ配る）
 .claude/
-├── settings.json      このリポジトリ専用の設定。claude/CLAUDE.md が ~/.claude/CLAUDE.md と二重に載るのを claudeMdExcludes で止める。配らない
+├── settings.json      このリポジトリ専用の設定。claude/CLAUDE.md と AGENTS.md が ~/.claude/CLAUDE.md と二重に載るのを claudeMdExcludes で止める。配らない
 └── skills/            このリポジトリ専用のスキル（設定の監査 2 本）。配らない
 claude/
 ├── CLAUDE.md          Claude 固有の指示。1 行目の @../AGENTS.md で共通ルールを取り込む
