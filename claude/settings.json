@@ -87,11 +87,6 @@
     "type": "command",
     "command": "python3 ~/.claude/statusline.py"
   },
-  "pluginConfigs": {
-    "agents-md@builtin": {
-      "options": { "instructionFiles": "claude-md" }
-    }
-  },
   "enabledPlugins": {
     "context7@claude-plugins-official": true,
     "codex@openai-codex": true,
