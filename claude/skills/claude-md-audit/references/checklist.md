@@ -14,6 +14,7 @@
 - コンパクション後の挙動
 - セキュリティ
 - 静的監査では測れないもの
+- ロードの確かめ方
 
 ## ロードの仕組み（判定の前提）
 
@@ -27,7 +28,7 @@
 | 各ディレクトリ内では`CLAUDE.local.md`が`CLAUDE.md`の後に来る | — |
 | **ブロックレベルのHTMLコメントはcontextに載る前に除去される** | 人間向けのメモをトークンを使わずに書ける |
 
-読み込み順（広い→狭い）: managed policy → user(`~/.claude/CLAUDE.md`) → project(`./CLAUDE.md` or `./.claude/CLAUDE.md`) → local(`./CLAUDE.local.md`)
+読み込み順（広い→狭い）: managed policy → user(`~/.claude/CLAUDE.md`) → project(`./CLAUDE.md` / `./.claude/CLAUDE.md` / `./AGENTS.md`。どれが載るかは`instructionFiles`の値で決まる) → local(`./CLAUDE.local.md`)
 
 ## サイズと構造
 
@@ -103,7 +104,7 @@ adding emphasis (e.g., 'IMPORTANT' or 'YOU MUST') to improve adherence." と推�
 | I3 | 循環importがない | A→B→A | MEDIUM |
 | **I4** | **相対パスの基準を取り違えていない** | 相対パスは**そのファイルからの相対**であって、作業ディレクトリからではない | MEDIUM |
 | **I5** | **リテラルの`@`をバッククォートで囲んでいる** | import解析は**コードスパンとコードブロックをスキップする**。`` `@README` ``はリテラル、`@README`はimport | LOW |
-| **I6** | **外部importの承認が要ることを認識している** | projectスコープのCLAUDE.mdから作業ディレクトリ外をimportすると、**初回に承認ダイアログ**が出る。断ると以降無効のまま。userスコープ（`~/.claude/`）は自分が書いたものとして無条件でロードされる | LOW |
+| **I6** | **外部importの承認が要ることを認識している** | projectスコープのCLAUDE.mdから作業ディレクトリ外をimportすると、**初回に承認ダイアログ**が出る。断ると以降無効のまま。userスコープ（`~/.claude/`）は自分が書いたものとして無条件でロードされる。**`AGENTS.md`からの外部importではダイアログが出ず、そのプロジェクトで既に承認済みのときだけロードされる**（未承認なら黙って落ちる） | LOW |
 
 **`@import`はコンテキストを減らさない。**起動時に全部展開される。減らしたいなら
 `paths`付きのruleかskillへ移す。
@@ -147,10 +148,24 @@ adding emphasis (e.g., 'IMPORTANT' or 'YOU MUST') to improve adherence." と推�
 
 | 測れない | 測るには |
 |---|---|
-| 実際にロードされているか | `/context`の **Memory files** を見る |
+| 実際にロードされているか | `/context`の **Memory files** を見る。**直接読まれた`AGENTS.md`はここに出ない**ので、対話セッションの開始時に出る`no CLAUDE.md found; AGENTS.md loaded: <path>`の行を見る（`claude -p`には出ない。実測 2026-09-19） |
 | 守られているか | 該当する作業を実際に回して観察する |
-| どのファイルがいつ・なぜロードされたか | **`InstructionsLoaded`フック**でログを取る |
+| どのファイルがいつ・なぜロードされたか | **`InstructionsLoaded`フック**でログを取る。**直接読まれた`AGENTS.md`では発火しない**（`CLAUDE.md`がimport / symlinkした`AGENTS.md`なら発火する） |
 | 削れる行はどれか | `/doctor`のtrim提案（v2.1.206以降。コードベースから導ける内容を切り、落とし穴・理由・ツール既定と違う規約を残す） |
 
-**`AGENTS.md`は読まれない。**他のエージェント向けに`AGENTS.md`を持つリポジトリでは、
-`CLAUDE.md`から`@AGENTS.md`でimportするかsymlinkを張る。監査でこれを見つけたら指摘する。
+## ロードの確かめ方
+
+**どの指示ファイルが読まれるかは、版・`instructionFiles`の値・実行環境で決まる。条件をここへ写さない** —
+版が上がるたびにずれる。正本は公式の[AGENTS.md の節](https://code.claude.com/docs/en/memory#agents-md)と
+[直読みが効かないセッション](https://code.claude.com/docs/en/memory#when-agents-md-support-is-unavailable)。
+監査は**候補を全部見る**。
+
+実際に何が載ったかは、対話セッションの開始時に出る`no CLAUDE.md found; AGENTS.md loaded: <path>`の行か、
+Claudeにproject instructionsの内容を尋ねて確かめる（上の表のとおり`/context`と`InstructionsLoaded`には
+直読みの`AGENTS.md`が出ない）。
+
+**`CLAUDE.md`を持たず、`@AGENTS.md`のimportもsymlinkも張っていない構成は指摘する。**直読みが効かない
+セッション（公式の上記ページに一覧がある）では規約が0枚になり、しかも無音で失敗する。
+
+**`claudeMdExcludes`のglobに当たっていてロードされないファイルも指摘する。**settingsの各層をマージして
+突き合わせる（`rules-audit`のD6と同じ検査）。除外は無音なので、ファイルが在ることを根拠にしない。

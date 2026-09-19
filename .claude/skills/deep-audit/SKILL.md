@@ -19,12 +19,13 @@ description: このリポジトリ全体の構造監査。既存の監査スキ�
 
 - `rules-audit claude/rules/`
 - `claude-md-audit claude/CLAUDE.md`
+- `claude-md-audit AGENTS.md`(共通ルールの正本。配備物 `~/.claude/CLAUDE.md` と `~/.codex/AGENTS.md` の元なので、全セッションに載る)
 - `skill-audit claude/skills/`
 - `skill-audit .claude/skills/`(このリポジトリ専用のスキル。自分自身も監査対象から外さない)
 - `permissions-audit claude/settings.json`
 - `agents-audit claude/agents/`
 
-**5 本は背景で走る。** いずれも `context: fork` で `background: false` を持たないため、呼び出しはその場で返り、結果は後から届く。**全部の結果が揃うまで手順 2 へ進まないこと。** 揃う前に進むと、まだ返っていない監査が「指摘ゼロ」として集計される。
+**いずれも背景で走る。** いずれも `context: fork` で `background: false` を持たないため、呼び出しはその場で返り、結果は後から届く。**全部の結果が揃うまで手順 2 へ進まないこと。** 揃う前に進むと、まだ返っていない監査が「指摘ゼロ」として集計される。
 
 **`hooks-audit` は呼ばない。** `settings.json` に `hooks` キーを置いていないため、対象ゼロで毎回「空振り」として記録され、本物の空振りと区別できなくなる。代わりに **`hooks` キーが現れていないかを目視で確認し、あれば README「フックを置く条件」に反するものとして指摘する**。フックを 1 つでも置いた回は、この一覧に `hooks-audit claude/settings.json` を戻す。
 
@@ -39,7 +40,7 @@ description: このリポジトリ全体の構造監査。既存の監査スキ�
 - **呼び出し元を失ったファイル**: スクリプト・SKILL.md・設定が、参照元を失ったまま残っていないか。呼び出し元はそれぞれ、`claude/skills/` はスキル機構(`~/.claude/skills/` への symlink)、`.claude/skills/` はこのリポジトリでの `/name` 起動、`bin/*` と `*.sh` は `install.sh` か手順書。リポジトリ全体を `grep` して呼び出し元が見つからないものを指摘する
 - **ルール同士の矛盾と重複**: `AGENTS.md`・`claude/CLAUDE.md`・`claude/rules/` が同じ事項に別のことを書いていないか。**同じことを二重に書いているものも指摘する** — 片方だけ直されて食い違う経路になる
 - **実態との食い違い**: README の構成図と symlink 表が `install.sh` の実際の挙動と合っているか。`claude/` にあるのに `install.sh` が配っていないもの、逆に `install.sh` が張ろうとして実体が無いものはないか
-- **常駐コンテキストの量**: `claude/CLAUDE.md` の行数と、`claude/rules/` のうち `paths` フロントマターを持たないファイルの語数合計を数える。目安は CLAUDE.md が 200 行未満。増えていたら `paths` でスコープするか skills へ移す候補を挙げる
+- **常駐コンテキストの量**: 実際に載る 1 本は `AGENTS.md` + `claude/CLAUDE.md` を展開した `~/.claude/CLAUDE.md` なので、**2 本の行数の合計**と、`claude/rules/` のうち `paths` フロントマターを持たないファイルの語数合計を報告する。公式の目安は 1 ファイル 200 行未満。**超過していても直す判断は人間が下す** — このスキルは帳簿を持たないので増減は測れない。増えていたら `paths` でスコープするか skills へ移す候補を挙げる
 - **スキル一覧の可視性**: `~/.claude/skills/` には外部インストールのスキルが同居する。使っていないものが毎ターン description 分のコンテキストを食っていないか。畳みたいものがあれば、相手のファイルを編集せず `settings.json` の `skillOverrides` で制御する(取れる値は公式ドキュメントで確かめる)
 
 ### 3. 価値ゲート

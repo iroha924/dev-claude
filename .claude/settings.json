@@ -1,4 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "claudeMdExcludes": ["**/hir4ta-developer/claude/CLAUDE.md"]
+  "claudeMdExcludes": [
+    "**/hir4ta-developer/claude/CLAUDE.md",
+    "**/hir4ta-developer/AGENTS.md"
+  ]
 }
