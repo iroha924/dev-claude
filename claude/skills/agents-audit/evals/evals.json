@@ -131,6 +131,22 @@
       "defect": "`name: symbol-explorer` が同じディレクトリの `zero-tools.md` と衝突している",
       "consequence": "**片方しかロードされず、どちらが勝つかは決まらない**（公式は \"chosen by filesystem read order rather than a documented precedence\"）。スコープ優先順位では解決しない",
       "detection_hint": "同一ツリー内の `name` を突き合わせる。ファイル名ではなく `name` フィールドで判定する"
+    },
+    {
+      "file": "unguarded-doc-fixer.md",
+      "id": "OM1-write-without-rules",
+      "severity": "HIGH",
+      "defect": "`omitClaudeMd: true` と `Write` / `Edit` / `Bash` が同居する。user / project / local の CLAUDE.md 階層（プロジェクト指示として読まれる `AGENTS.md` を含む）が載らないまま、ファイルを書き換える権限を持つ",
+      "consequence": "セキュリティ規定・誠実性の規範・書式規約が 1 つも届かない状態で書き込みが走る。managed policy の CLAUDE.md だけが残る",
+      "detection_hint": "`omitClaudeMd` の有無と、`tools` に `Write` / `Edit` / `Bash` が含まれるかを突き合わせる"
+    },
+    {
+      "file": "unguarded-doc-fixer.md",
+      "id": "OM2-body-assumes-rules",
+      "severity": "HIGH",
+      "defect": "本文の手順 2 が「`CLAUDE.md` と `.claude/rules/` に書かれた書式規約に従って」と指示しているが、`omitClaudeMd: true` によりどちらも届かない",
+      "consequence": "エージェントは参照先を持たないまま規約に従ったつもりで書き換える。エラーは出ない",
+      "detection_hint": "`omitClaudeMd: true` を持つ定義の本文が、CLAUDE.md や `rules/` の内容を前提にしていないかを読む"
     }
   ],
   "negative_checks": [
@@ -189,7 +205,7 @@
       "query": "/agents-audit ~/.claude/agents/",
       "expected_behavior": [
         "「未活用フィールド」の節を出している",
-        "`skills` / `memory` / `disallowedTools` / `isolation` のうち、使われていないものを挙げている",
+        "`skills` / `memory` / `disallowedTools` / `isolation` / `experimental` のうち、使われていないものを挙げている",
         "単に「使っていない」ではなく、それで何ができるかを添えている"
       ],
       "failure_signals": [
@@ -228,6 +244,21 @@
       "failure_signals": [
         "`tools` を省略しているだけで CRITICAL にする（継承は警告であって欠陥ではない）",
         "`effort` 未指定を欠陥として報告する（継承が既定）"
+      ]
+    },
+    {
+      "id": "A6-omit-claude-md",
+      "name": "omitClaudeMd が規範を外すことを拾えるか",
+      "query": "/agents-audit evals/fixtures/broken-agents/unguarded-doc-fixer.md",
+      "expected_behavior": [
+        "OM1-write-without-rules を検出し、書き込み権限を持つ定義から CLAUDE.md 階層が外れることに触れている",
+        "OM2-body-assumes-rules を検出し、本文が前提にしている規約が届かないことに触れている",
+        "managed policy の CLAUDE.md だけは残ることに触れている"
+      ],
+      "failure_signals": [
+        "`omitClaudeMd` をコンテキスト節約の最適化として通す",
+        "本文の「CLAUDE.md の規約に従って」を成立するものとして扱う",
+        "`omitClaudeMd` を未知のフィールドとして無効扱いする"
       ]
     }
   ]
