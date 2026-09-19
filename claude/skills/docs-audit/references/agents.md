@@ -64,8 +64,11 @@ effort、permissionMode値、bypassPermissionsの影響、前景と背景の違�
 | description | DQ1-DQ5 | いつ委譲するかが読み取れるか、"use proactively" の要否 |
 | ツール | T1-T11 | 最小権限、MCPフルネーム、**空集合に解決されないか**、`Skill`と`skills`の混同 |
 | モデル・実行形態 | MP1-MP8 | `model` / `effort` / `permissionMode` / `background` / `isolation` |
-| スコープ | — | managed > project > userの優先順位、同名衝突 |
+| スコープ | — | 抽出した優先順位に照らした解決、同名衝突 |
 | セキュリティ | S1-S4 | `bypassPermissions`、シークレット、`hooks`の内容 |
+
+**初期コンテキストの中身も抽出する。**非forkサブエージェントに何が届くか（CLAUDE.md階層、git statusのスナップショット、
+兄弟エージェントの名簿）と、**それぞれが届かなくなる条件**。下の「何が届き、何が届かないか」がこれに依存する。
 
 ### 最も見落とされるもの: ツールが消える3経路
 
@@ -73,9 +76,9 @@ effort、permissionMode値、bypassPermissionsの影響、前景と背景の違�
 
 | 経路 | 何が起きるか |
 |---|---|
-| **背景実行で削られる** | サブエージェントは既定で背景実行。`LSP`や`Task*`系は`tools`に書いても取り上げられる |
-| **常に除去される** | `AskUserQuestion` `EndConversation` `EnterPlanMode` `ScheduleWakeup` `TaskOutput` `WaitForMcpServers` `Workflow`は前景にしても戻らない |
-| **プラグイン由来で無視される** | `hooks` `mcpServers` `permissionMode`はプラグインから読まれると無視される |
+| **背景実行で削られる** | サブエージェントは既定で背景実行。抽出した「背景で残る一覧」に無いツールは`tools`に書いても取り上げられる |
+| **常に除去される** | 抽出した一覧のツールは、`tools`に書いても前景にしても戻らない |
+| **プラグイン由来で無視される** | 抽出した一覧のフィールドは、プラグインから読まれると無視される |
 
 3つとも、抽出した一覧と突き合わせる手順が下の「ツールが消える3経路」にある。
 **削られた結果`tools`が空集合になると起動に失敗する**（T7）。
