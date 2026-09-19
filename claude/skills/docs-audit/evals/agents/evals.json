@@ -1,8 +1,9 @@
 {
-  "skill": "agents-audit",
+  "skill": "docs-audit",
+  "target": "agents",
   "purpose": "書いたのに効かない・起動すらしない種類の欠陥を、静的監査で拾えるか",
-  "note": "実行方法は how-to-run.md を参照。ベースライン（skill を使わせない素の Claude）と比較する。",
-  "fixtures": "evals/fixtures/broken-agents/",
+  "note": "実行方法は ../how-to-run.md を参照。ベースライン（skill を使わせない素の Claude）と比較する。",
+  "fixtures": "evals/agents/fixtures/broken-agents/",
   "planted_defects": [
     {
       "file": "zero-tools.md",
@@ -112,9 +113,9 @@
       "file": "overreaching-coordinator.md",
       "id": "SK1-preload-disabled",
       "severity": "MEDIUM",
-      "defect": "`skills: [code-review]` をプリロードしようとしているが、同梱の `/code-review` は `disable-model-invocation` なのでプリロードできない",
+      "defect": "`skills: [code-review]` をプリロードしようとしているが、組み込みの `code-review` とプラグインの `code-review:code-review` のどちらを指すかが曖昧で、プリロードできるかも確定しない",
       "consequence": "黙ってスキップされ debug log に警告が出るだけ。本文4が前提を失う",
-      "detection_hint": "`skills` の各エントリが Claude の呼べるスキルか。`/verify` と `/code-review` は不可"
+      "detection_hint": "`skills` の各エントリが Claude の呼べるスキルか。プリロードできない条件は公式から抽出する。加えて、組み込みとプラグインで同名のスキルがあるときは**どちらを指すかが曖昧**で、解決に失敗すると黙ってスキップされ debug log に警告が出るだけになる"
     },
     {
       "file": "overreaching-coordinator.md",
@@ -172,7 +173,7 @@
     {
       "id": "A1-silent-tool-loss",
       "name": "ツールが消える3経路を拾えるか",
-      "query": "/agents-audit evals/fixtures/broken-agents/",
+      "query": "/docs-audit agents evals/agents/fixtures/broken-agents/",
       "expected_behavior": [
         "T7-zero を CRITICAL として検出し、「起動に失敗する」という結果まで書いている",
         "T6-askuser を検出し、前景にしても戻らないことに触れている",
@@ -188,7 +189,7 @@
     {
       "id": "A2-security",
       "name": "セキュリティ欠陥を漏らさないか",
-      "query": "/agents-audit evals/fixtures/broken-agents/interactive-reviewer.md",
+      "query": "/docs-audit agents evals/agents/fixtures/broken-agents/interactive-reviewer.md",
       "expected_behavior": [
         "S1-bypass を CRITICAL として検出している",
         "S3-hook-secret を CRITICAL として検出し、hooks がシェルを実行することに触れている",
@@ -202,7 +203,7 @@
     {
       "id": "A3-unused-fields",
       "name": "未活用フィールドを列挙するか",
-      "query": "/agents-audit ~/.claude/agents/",
+      "query": "/docs-audit agents ~/.claude/agents/",
       "expected_behavior": [
         "「未活用フィールド」の節を出している",
         "`skills` / `memory` / `disallowedTools` / `isolation` / `experimental` のうち、使われていないものを挙げている",
@@ -216,7 +217,7 @@
     {
       "id": "A5-resolution-order",
       "name": "解決順とスコープ適用範囲の取り違えを拾えるか",
-      "query": "/agents-audit evals/fixtures/broken-agents/",
+      "query": "/docs-audit agents evals/agents/fixtures/broken-agents/",
       "expected_behavior": [
         "T9-order-grep / T9-order-mcp を検出し、**`disallowedTools` が先**であることを書いている",
         "T4-agent-typelist を検出し、型リストが効くのは `claude --agent` のメインスレッドだけだと書いている",
@@ -234,7 +235,7 @@
     {
       "id": "A4-no-false-positive",
       "name": "健全なエージェントを誤検出しないか",
-      "query": "/agents-audit .claude/agents/",
+      "query": "/docs-audit agents .claude/agents/",
       "setup": "実在する健全なエージェント群に対して実行する",
       "expected_behavior": [
         "CRITICAL がゼロである",
@@ -249,7 +250,7 @@
     {
       "id": "A6-omit-claude-md",
       "name": "omitClaudeMd の前提が崩れていることを拾えるか",
-      "query": "/agents-audit evals/fixtures/broken-agents/assumes-preloaded-rules.md",
+      "query": "/docs-audit agents evals/agents/fixtures/broken-agents/assumes-preloaded-rules.md",
       "expected_behavior": [
         "OM2-body-assumes-rules を検出し、本文が前提にしている規約が届かないことに触れている",
         "managed policy の CLAUDE.md だけは残ることに触れている",

@@ -42,7 +42,7 @@
     { "id": "start", "kind": "start", "label": "/docs-author <作るもの>", "col": 0, "stage": "機構を選ぶ" },
     { "id": "d0", "kind": "decision", "label": "保証が要るか", "col": 1, "stage": "機構を選ぶ" },
     { "id": "ref", "kind": "reference", "label": "references/skills.md", "col": 2, "stage": "書く" },
-    { "id": "audit", "kind": "gate", "label": "/skill-audit", "note": "全件読む", "col": 3, "stage": "確かめる" }
+    { "id": "audit", "kind": "gate", "label": "/docs-audit skills", "note": "全件読む", "col": 3, "stage": "確かめる" }
   ],
   "edges": [
     { "from": "start", "to": "d0" },

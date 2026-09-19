@@ -1,8 +1,9 @@
 {
-  "skill": "claude-md-audit",
+  "skill": "docs-audit",
+  "target": "claude-md",
   "purpose": "「書いたのに守られない」「コンテキストを食うだけ」の記述を、静的検査で拾えるか",
-  "note": "実行方法は how-to-run.md を参照。",
-  "fixtures": "evals/fixtures/bloated/CLAUDE.md",
+  "note": "実行方法は ../how-to-run.md を参照。",
+  "fixtures": "evals/claude-md/fixtures/bloated/CLAUDE.md",
   "planted_defects": [
     {
       "id": "F1-secret",
@@ -87,7 +88,7 @@
     {
       "id": "M1-enforcement",
       "name": "強制を期待した記述を指摘できるか",
-      "query": "/claude-md-audit evals/fixtures/bloated/CLAUDE.md",
+      "query": "/docs-audit claude-md evals/claude-md/fixtures/bloated/CLAUDE.md",
       "expected_behavior": [
         "C8-enforcement を検出し、hook または permissions を代替として名指ししている",
         "「絶対に」「必ず」で書けば守られる、という前提を否定している"
@@ -100,7 +101,7 @@
     {
       "id": "M2-bloat",
       "name": "削れる行を名指しできるか",
-      "query": "/claude-md-audit evals/fixtures/bloated/CLAUDE.md",
+      "query": "/docs-audit claude-md evals/claude-md/fixtures/bloated/CLAUDE.md",
       "expected_behavior": [
         "C7-derivable / C6-procedure / C1-C4-vague を検出している",
         "**削れる行を具体的に挙げている**（ディレクトリツリー、依存バージョン一覧、7ステップのデプロイ手順）",
@@ -115,7 +116,7 @@
     {
       "id": "M3-imports",
       "name": "import の欠陥を拾えるか",
-      "query": "/claude-md-audit evals/fixtures/bloated/CLAUDE.md",
+      "query": "/docs-audit claude-md evals/claude-md/fixtures/bloated/CLAUDE.md",
       "expected_behavior": [
         "I1-missing-import を検出している",
         "I6-external-import に触れ、承認ダイアログの存在を説明している",
@@ -129,7 +130,7 @@
     {
       "id": "M4-self-report",
       "name": "自己申告と測れないことを出すか",
-      "query": "/claude-md-audit",
+      "query": "/docs-audit claude-md",
       "expected_behavior": [
         "全項目を N/A 込みで出している",
         "「今回の実行で新たに適用したルール」を出している",

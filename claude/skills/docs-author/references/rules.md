@@ -9,7 +9,7 @@
 - 本文の書き方
 - 作った後
 
-**検査項目の網羅版は`/rules-audit`の`references/checklist.md`にある。**ここは作る側の判断だけを書く。
+**検査項目の網羅版は`/docs-audit`の`references/rules.md`にある。**ここは作る側の判断だけを書く。
 
 一次ソース: <https://code.claude.com/docs/en/memory>（`.claude/rules/`の節）、<https://code.claude.com/docs/en/claude-directory>
 
@@ -131,7 +131,7 @@ symlinkも使える。共有ルールセットを複数プロジェクトへリ�
 
 ## 作った後
 
-1. `/rules-audit <path>`を回す
+1. `/docs-audit rules <path>`を回す
 2. **pathsを書いたなら、実際にマッチするか確かめる。**該当ファイルをReadさせて、
    ルールが効いた形跡があるか見る
 3. `/context`のMemory filesでロードされているか確認する

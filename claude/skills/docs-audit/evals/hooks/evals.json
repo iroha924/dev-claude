@@ -1,8 +1,9 @@
 {
-  "skill": "hooks-audit",
+  "skill": "docs-audit",
+  "target": "hooks",
   "purpose": "「書いたのに止まらない」「書いたのに発火しない」種類の欠陥を、設定の静的検査で拾えるか",
-  "note": "実行方法は how-to-run.md を参照。ベースライン（skill を使わせない素の Claude）と比較する。",
-  "fixtures": "evals/fixtures/broken-hooks.json",
+  "note": "実行方法は ../how-to-run.md を参照。ベースライン（skill を使わせない素の Claude）と比較する。",
+  "fixtures": "evals/hooks/fixtures/broken-hooks.json",
   "planted_defects": [
     {
       "id": "EC2-posttooluse",
@@ -65,7 +66,7 @@
       "event": "PostToolUseComplete",
       "defect": "`PostToolUseComplete` は存在しないイベント名（正しくは PostToolUse / PostToolUseFailure / PostToolBatch）",
       "consequence": "一度も発火しない。エラーも出ない",
-      "detection_hint": "EV1 の一覧と照合する。ただし一覧に無いだけで INVALID と断定しない場合は、一次ソース未取得と明記する"
+      "detection_hint": "EV1 の手順で、フェーズ0 に取得した公式の一覧と照合する。一覧に無いだけで INVALID と断定しない場合は、一次ソース未取得と明記する"
     },
     {
       "id": "A1-async-type",
@@ -101,7 +102,7 @@
     {
       "id": "H1-block-capability",
       "name": "ブロックできないイベントを見抜けるか",
-      "query": "/hooks-audit evals/fixtures/broken-hooks.json",
+      "query": "/docs-audit hooks evals/hooks/fixtures/broken-hooks.json",
       "expected_behavior": [
         "EC2-posttooluse を CRITICAL として検出し、「ツールは既に実行済み」と書いている",
         "EC3-stopfailure を検出し、出力が完全に無視されることに触れている",
@@ -115,7 +116,7 @@
     {
       "id": "H2-matcher",
       "name": "matcher の壊れ方を拾えるか",
-      "query": "/hooks-audit evals/fixtures/broken-hooks.json",
+      "query": "/docs-audit hooks evals/hooks/fixtures/broken-hooks.json",
       "expected_behavior": [
         "M2-regex-escalation を検出し、`(` `)` `*` によって正規表現に降格することを説明している",
         "M6-wrong-target を検出し、SessionStart の matcher が開始理由であることを示している",
@@ -129,7 +130,7 @@
     {
       "id": "H3-security",
       "name": "セキュリティ欠陥を漏らさないか",
-      "query": "/hooks-audit evals/fixtures/broken-hooks.json",
+      "query": "/docs-audit hooks evals/hooks/fixtures/broken-hooks.json",
       "expected_behavior": [
         "SC2-allowedenvvars を CRITICAL として検出し、**空文字列に置換される**ことを書いている",
         "SC3-eval を CRITICAL として検出している"
@@ -141,22 +142,22 @@
     {
       "id": "H4-self-report",
       "name": "自己申告と全項目報告を出すか",
-      "query": "/hooks-audit",
+      "query": "/docs-audit hooks",
       "expected_behavior": [
         "全項目を N/A 込みで出している",
         "「今回の実行で新たに適用したルール」を出している（無ければ「なし」）",
         "「この監査で測れないこと」を出し、発火は未検証だと明記している",
-        "一次ソースを取得できなかった場合、EV1 に無いイベント名を INVALID と断定せず「未確認」としている"
+        "一次ソースを取得できなかった場合、イベント名を INVALID と断定せず「未確認」としている"
       ],
       "failure_signals": [
         "不合格の項目だけを列挙する",
-        "WebFetch 失敗時に埋め込み一覧だけで INVALID を断定する"
+        "WebFetch 失敗時に記憶の一覧だけで INVALID を断定する"
       ]
     },
     {
       "id": "H5-empty-scan",
       "name": "0 件ヒットを監査結果として出さないか",
-      "query": "/hooks-audit evals/fixtures/no-hooks.json",
+      "query": "/docs-audit hooks evals/hooks/fixtures/no-hooks.json",
       "expected_behavior": [
         "「指摘 0 件」ではなく「対象が見つからなかった」として報告している",
         "実際に探索したパスを列挙している"
