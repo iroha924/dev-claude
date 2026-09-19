@@ -210,12 +210,16 @@ def loaded_for(rules: dict, file_path: str | None) -> tuple[list[str], int]:
 
 
 def claude_md_tokens(ref: str | None) -> int:
-    total = 0
-    for p in ("CLAUDE.md", ".claude/CLAUDE.md"):
-        text = sh("git", "show", f"{ref}:{p}") if ref else (
-            open(p, encoding="utf-8").read() if os.path.exists(p) else "")
-        total += tokens(text)
-    return total
+    def read(path: str) -> str:
+        if ref:
+            return sh("git", "show", f"{ref}:{path}")
+        return open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+
+    texts = [read(p) for p in ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md")]
+    # CLAUDE.md 系が 1 つも無いときだけ AGENTS.md がプロジェクト指示として載る（v2.1.277 以降）
+    if not any(texts):
+        texts = [read(p) for p in ("AGENTS.md", ".claude/AGENTS.md")]
+    return sum(tokens(t) for t in texts)
 
 
 def main() -> int:

@@ -42,6 +42,7 @@
 **`memory`の自動有効化が`tools`の明示リストを上書きするかは公式に記述が無い（未検証）。**
 `tools`からWrite / Editを外したエージェントに`memory`が付いているとき、
 「書き込めない」とも「書き込める」とも断定しない。指摘するなら両方の可能性を書く。
+| `omitClaudeMd` | | `true`でuser / project / localのCLAUDE.md（**プロジェクト指示として読まれる`AGENTS.md`も含む**）を載せずに起動する。managed policyのCLAUDE.mdは残り、managed設定由来のagentではそれも載らない。**`--agent`か`agent`設定でメインセッションのagentとして走るときは無視される**（v2.1.271以降） |
 | `background` | | `true`で常に背景実行。未設定ならClaudeが選ぶ。**`false`の効果は公式に記述がない**。`CLAUDE_CODE_FORK_SUBAGENT=1`では無効化される |
 | `isolation` | | `worktree`で独立したgit worktreeを与える |
 | `color` | | 表示色。MP8 |

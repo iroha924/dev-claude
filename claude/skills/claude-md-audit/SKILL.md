@@ -1,7 +1,8 @@
 ---
 name: claude-md-audit
 description: >
-  CLAUDE.mdファイルのサイズ、構造、具体性、矛盾、@importの有効性を監査する。
+  CLAUDE.mdファイル（CLAUDE.mdを持たないプロジェクトでプロジェクト指示として読まれるAGENTS.mdを含む）の
+  サイズ、構造、具体性、矛盾、@importの有効性を監査する。
   全階層をチェック: プロジェクトルート、.claude/、親ディレクトリ、ユーザーレベル
   (~/.claude/CLAUDE.md)。公式ガイドラインに基づく検証: 削ってもClaudeが間違えない
   行の検出、Markdownヘッダーと箇条書き、具体的で検証可能な指示、自明なルールの排除、
@@ -9,7 +10,7 @@ description: >
   Claudeのルール遵守率向上に使用。rules/ ファイルには使わない（/rules-auditを
   使用）。コードレビューには使わない。
 when_to_use: >
-  「CLAUDE.mdを見直して」「メモリファイルが長すぎる」と言われたとき。CLAUDE.mdを編集した直後や、**CLAUDE.mdに書いた**指示が守られないとき。`.claude/rules/`配下のルールが効かない場合はこれではなく /rules-auditを使う。
+  「CLAUDE.mdを見直して」「AGENTS.mdを見直して」「メモリファイルが長すぎる」と言われたとき。CLAUDE.mdやAGENTS.mdを編集した直後や、**そこに書いた**指示が守られないとき。`.claude/rules/`配下のルールが効かない場合はこれではなく /rules-auditを使う。
 argument-hint: "[path] [--all]"
 allowed-tools: Read, Glob, Grep, WebFetch(domain:code.claude.com)
 disallowed-tools: Edit, Write, NotebookEdit
@@ -45,7 +46,9 @@ context: fork
   - `./CLAUDE.md`, `./.claude/CLAUDE.md`, **`./CLAUDE.local.md`**, `./claude/CLAUDE.md`
   - gitルートまでの親ディレクトリ（各階層で上の4種）
   - `~/.claude/CLAUDE.md`
-- 引数なし → `./CLAUDE.md`と`./claude/CLAUDE.md`のうち存在する方
+  - **`./AGENTS.md`と`./.claude/AGENTS.md`**（作業ディレクトリと親階層にCLAUDE.md / `.claude/CLAUDE.md` /
+    `CLAUDE.local.md`が1つも無いときだけプロジェクト指示として読まれる。v2.1.277以降）
+- 引数なし → `./CLAUDE.md`と`./claude/CLAUDE.md`のうち存在する方。どちらも無ければ`./AGENTS.md`
 
 ※ `claude/`（ドットなし）も見るのは、設定の実体を`claude/`に置いて`~/.claude/`からsymlinkする
 構成があるため。片側だけだと、呼び出し元が明示パスを渡し損ねた実行が黙って0件で終わる。
