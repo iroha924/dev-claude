@@ -1,7 +1,7 @@
 ---
 name: context-diet
 description: >
-  .claude/rules/ と CLAUDE.md が毎ターン食っているコンテキストを実測し、削減する。
+  .claude/rules/ が毎ターン食っているコンテキストを実測し、削減する。
   何がいつロードされるかを frontmatter から計測し、壊れた paths・どこでも発火しない
   paths・振る舞いがトリガーなのに paths で絞られたルールを検出して是正する。
   削るのは誤り・重複・参照先の消滅に限定し、削減後は参照が切れていないことを機械的に
@@ -17,6 +17,9 @@ allowed-tools: Read, Glob, Grep, Edit, Write, WebFetch, Bash(python3 ${CLAUDE_SK
 ---
 
 # /context-diet — ロード量の実測と削減
+
+**N が数えるのは `rules/` のファイル数だけである。**CLAUDE.md と AGENTS.md は含まない —
+どれが実際に載るかは版・`instructionFiles`・実行環境で決まり、静的には決まらない。
 
 **目的は行数を減らすことではない。** 任意の 1 タスクで同時に有効になるルールの数 N を下げる。指示数が増えると全指示の同時遵守が大きく落ちるという実証（[references/evidence.md](references/evidence.md) §1）に接続する指標がこれだけで、トークン数はその理論と接続しない。
 
@@ -104,7 +107,6 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/verify.py --base <変更前の ref>
 | frontmatter の YAML 妥当性 | `paths` が無効化され常時ロードに落ちた |
 
 そのうえで `measure.py --base` を再実行し、N が実際に下がったことを確認する。
-指示ファイル全体の固定費が下がったかは、`claude -p "ok" --output-format json` の `usage` を変更の前後で比べる。
 
 ## フェーズ6: 報告
 
@@ -135,7 +137,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/verify.py --base <変更前の ref>
 | 実際にロードされたか | `/context` の Memory files、`InstructionsLoaded` hook。**直接読まれた `AGENTS.md` はどちらにも出ない**ので、対話セッションの開始時に出る `no CLAUDE.md found; AGENTS.md loaded: <path>` の行を見る |
 | ロードされたうえで守られたか | 該当する作業を実際に回す |
 | 正確なトークン数 | `/context`（`measure.py` は CJK 1.0 / 他 3.7 char の概算） |
-| セッション開始時に実際に載っている総量 | `claude -p "ok" --output-format json` の `usage`（`input_tokens` + `cache_creation_input_tokens` + `cache_read_input_tokens`）を変更の前後で 2 回。**`measure.py` が数えるのは `rules/` だけ**で、CLAUDE.md と AGENTS.md は含まない |
+| セッション開始時に実際に載っている総量 | `claude -p "ok" --output-format json` の `usage`（`input_tokens` + `cache_creation_input_tokens` + `cache_read_input_tokens`）。**`measure.py` が数えるのは `rules/` だけ**で、CLAUDE.md と AGENTS.md は含まない。配備物を使う構成では、生成物が更新されるまで編集が反映されない点に注意 |
 
 ## トラブルシューティング
 

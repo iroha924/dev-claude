@@ -82,15 +82,21 @@ def main() -> int:
     problems, rows = [], []
     tb = ta = lb = la = 0
 
+    # ref が解決しないまま進むと、before が全て空になり「削除なし」と読めてしまう
+    if subprocess.run(["git", "rev-parse", "--verify", "--end-of-options",
+                       f"{args.base}^{{commit}}"], capture_output=True).returncode != 0:
+        print(f"--base が解決しない: {args.base}", file=sys.stderr)
+        return 1
+
     names = sorted(set(
         [os.path.basename(p) for p in globmod.glob(f"{rules_dir}/*.md")]
-        + [n for n in sh("git", "ls-tree", "--name-only",
+        + [n for n in sh("git", "ls-tree", "--name-only", "--end-of-options",
                          f"{args.base}:{rules_dir}").split() if n.endswith(".md")]
     ))
 
     for name in names:
         path = f"{rules_dir}/{name}"
-        before = sh("git", "show", f"{args.base}:{path}")
+        before = sh("git", "show", "--end-of-options", f"{args.base}:{path}")
         after = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
         if not before and not after:
             continue

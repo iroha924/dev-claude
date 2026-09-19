@@ -14,6 +14,7 @@
 - コンパクション後の挙動
 - セキュリティ
 - 静的監査では測れないもの
+- ロードの確かめ方
 
 ## ロードの仕組み（判定の前提）
 
@@ -27,7 +28,7 @@
 | 各ディレクトリ内では`CLAUDE.local.md`が`CLAUDE.md`の後に来る | — |
 | **ブロックレベルのHTMLコメントはcontextに載る前に除去される** | 人間向けのメモをトークンを使わずに書ける |
 
-読み込み順（広い→狭い）: managed policy → user(`~/.claude/CLAUDE.md`) → project(`./CLAUDE.md` or `./.claude/CLAUDE.md` or `./AGENTS.md`) → local(`./CLAUDE.local.md`)
+読み込み順（広い→狭い）: managed policy → user(`~/.claude/CLAUDE.md`) → project(`./CLAUDE.md` / `./.claude/CLAUDE.md` / `./AGENTS.md`。どれが載るかは`instructionFiles`の値で決まる) → local(`./CLAUDE.local.md`)
 
 ## サイズと構造
 
@@ -165,3 +166,6 @@ Claudeにproject instructionsの内容を尋ねて確かめる（上の表のと
 
 **`CLAUDE.md`を持たず、`@AGENTS.md`のimportもsymlinkも張っていない構成は指摘する。**直読みが効かない
 セッション（公式の上記ページに一覧がある）では規約が0枚になり、しかも無音で失敗する。
+
+**`claudeMdExcludes`のglobに当たっていてロードされないファイルも指摘する。**settingsの各層をマージして
+突き合わせる（`rules-audit`のD6と同じ検査）。除外は無音なので、ファイルが在ることを根拠にしない。
