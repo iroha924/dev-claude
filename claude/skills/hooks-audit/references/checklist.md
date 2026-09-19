@@ -4,11 +4,16 @@
 
 一次ソース: <https://code.claude.com/docs/en/hooks>
 
+**公式の値をここへ写さない。**イベント名・フィールド・既定値・上限・版要件・優先順位は、フェーズ0で取得した
+公式ドキュメントから毎回抽出する。ここが持つのは、抽出したものを対象へ当てる**比較手順**と、
+公式に書かれていない**実測の知見**だけである。写した値は版が上がるたびに古くなり、古いまま監査すると
+「公式にはこう書いてある」と誤って指摘する。実際にそれで誤指摘を出した（下の「写しが古くなった記録」）。
+
 ## Contents
 
 - イベント名
 - ハンドラータイプと必須フィールド
-- **exit code 2が効くイベント / 効かないイベント**
+- ブロックできるイベント / できないイベント
 - matcherの評価方式は2種類
 - matcherの対象フィールドはイベントごとに違う
 - timeout
@@ -18,139 +23,71 @@
 - 出力の制約
 - JSON出力のスキーマ
 - 静的監査では測れないもの
+- 写しが古くなった記録
 
 ## イベント名
 
-**EV1**: 下記以外の名前は無効。PascalCaseで大文字小文字を区別する。
+| # | チェック | 判定の仕方 |
+|---|---|---|
+| EV1 | 設定に書かれたイベント名が公式の一覧にあるか | フェーズ0で**公式のイベント一覧を完全に抽出**し、名前を1つずつ突き合わせる。一覧に無い名前は**黙って発火しない**（エラーも警告も出ない）。大文字小文字を区別する |
+| EV2 | 一覧に無い名前を**INVALIDと断定していないか** | イベントは追加され続ける。一次ソースを取得できなかった実行では「未確認」と報告して判断を委ねる。**記憶の一覧で代用しない** |
 
-| 群 | イベント |
-|---|---|
-| Session | `SessionStart` `SessionEnd` |
-| Per-turn | `UserPromptSubmit` `Stop` `StopFailure` |
-| Tool loop | `PreToolUse` `PostToolUse` `PostToolUseFailure` **`PostToolBatch`** `PermissionRequest` `PermissionDenied` |
-| Command展開 | **`UserPromptExpansion`** |
-| Agent | `SubagentStart` `SubagentStop` `TaskCreated` `TaskCompleted` |
-| Context / config | `InstructionsLoaded` `ConfigChange` `CwdChanged` `DirectoryAdded` `FileChanged` |
-| Maintenance | **`Setup`** `WorktreeCreate` `WorktreeRemove` `PreCompact` `PostCompact` |
-| MCP / 表示 | `Elicitation` `ElicitationResult` `Notification` **`MessageDisplay`** |
-| Idle | `TeammateIdle` |
-
-**件数はここに書かない。**数えるのは常にこの表そのもので、本文へ書き写した数値は
-公式に1つ足された瞬間に誤りになる（実測: 「36個」と書いてあったが表も公式も31個だった）。
-
-**EV2**: この表に無い名前を **INVALIDと断定しない**。イベントは追加され続ける。
-一次ソースを取得できなかった実行では「この表に無いが未確認」と報告し、判断を委ねる。
+**件数を本文にもレポートにも書かない。**数えるのは常に、その実行で抽出した一覧そのもの。
 
 ## ハンドラータイプと必須フィールド
 
-| type | 必須 | 備考 |
+**typeごとに必須フィールドが違い、欠けても静かに落ちる。**公式の「type → 必須フィールド」の対応を抽出し、
+ハンドラーごとに突き合わせる。
+
+| # | チェック | 判定の仕方 |
 |---|---|---|
-| `command` | `command` | `args`があればexec形式 |
-| `http` | `url` | POST |
-| **`mcp_tool`** | `server`, `tool` | MCPサーバー上のツールを呼ぶ |
-| `prompt` | `prompt` | モデルへの単一ターン |
-| `agent` | `prompt` | サブエージェント実行（実験的） |
+| H1 | `type`があるか | |
+| H2 | その`type`が公式の一覧にあるか | 抽出したtypeの一覧と照合する |
+| H3 | そのtypeの必須フィールドが揃っているか | 抽出した対応表と照合する |
+| H4 | **適用範囲が限定されたフィールドを、効かない場所に書いていないか** | `once`のように「どこで宣言したときだけ有効か」を公式が名指ししているフィールドがある。**有効な場所と無視される場所の両方を抽出する** — settingsだけ見て判定すると、skill / agent frontmatter側を素通りする |
+| H5 | `if`を、適用されるイベントにだけ書いているか | 対象外のイベントでは**一度も走らない**。対象イベントの一覧を抽出して照合する |
+| H6 | `if`が受け付ける形で書かれているか | 条件を重ねられるか（論理演算子・リスト構文）を抽出する。重ねられないなら、条件ごとにハンドラーを分ける |
+| H7 | `if`を硬い許可・拒否の保証として使っていないか | 公式が`if`の保証の強さ（best-effortか、パースできないときに走るか止まるか）をどう書いているか抽出する。fail openなら、硬い境界はhookではなくpermission systemの仕事 |
 
-全タイプ共通の任意フィールド: `if`（permission rule syntaxでツール呼び出しをフィルタ。**tool eventsのみ有効**）、`timeout`、`statusMessage`、`once`（**スキルfrontmatter内のみ有効**）。
+`if`はpermission rule構文なので、**パターンの解釈もそちらの規則に従う**。相対パターンがどの深さに当たるかは
+permission側の規則（と版）で変わるので、`if`のパターンを深さで判定するときは公式から引き直す。
 
-`once`の有効範囲は公式が名指ししている: "Only honored for hooks declared in skill frontmatter;
-ignored in settings files **and agent frontmatter**"。**エージェントfrontmatterも無視側**であり、
-settingsだけを見て判定すると`.claude/agents/*.md`の`once`を素通しする。
-
-| # | チェック |
-|---|---|
-| H1 | `type`がある |
-| H2-H5 | typeごとの必須フィールドがある（上表） |
-| H6 | `once`を**スキルfrontmatter以外**に書いていない（settings 3種 / plugin / **agent frontmatter** すべて無視される） |
-| H7 | `if`をtool events以外に書いていない（`PreToolUse` / `PostToolUse` / `PostToolUseFailure` / `PermissionRequest` / `PermissionDenied`以外では**一度も走らない**） |
-| H8 | `if`に**ルールを1つだけ**書いている（`&&` `\|\|`もリスト構文も無い。条件を重ねるならハンドラーを分ける） |
-
-**`if`は保証にならない。**公式は "the `if` filter is best-effort" と書いており、
-**Bashコマンドをパースできないときはpatternを無視してhookを走らせる**（fail open）。
-硬い許可・拒否が要るならhookではなくpermission systemを使う。
-
-`if`はpermission rule構文なので、**単一セグメントの相対パターンの深さもそちらの規則に従う**。
-`"Edit(src/**)"`は作業ディレクトリ直下の`src`だけに当たる。任意の深さなら`"Edit(**/src/**)"`
-（v2.1.214より前は`"Edit(src/**)"`が任意の深さに当たっていた）。
-
-## exit code 2が効くイベント / 効かないイベント
+## ブロックできるイベント / できないイベント
 
 **最も見落とされる。**ブロックのつもりで書いたhookが、後の祭りにしかならない。
 
-| code | 意味 |
-|---|---|
-| `0` | 成功。stdoutをJSONとしてパースする |
-| `2` | **ブロッキングエラー。**stdoutは無視され、stderrが利用者に返る |
-| その他 | 非ブロッキングエラー。実行は継続し、stderrがログに残る |
+公式から次の3つを抽出し、ブロック目的のhookが置かれたイベントへ当てる。
 
-### ブロックできる
+- exit codeの意味（成功 / ブロッキング / 非ブロッキング）と、**どのcodeのときstdoutがJSONとしてパースされるか**
+- **イベントごとのブロック可否。**止める効果を持つイベントと、出力もexit codeも効かないイベントの両方
+- 例外の扱い（他と違うcodeで別の結果になるイベント、拒否済みの後にリトライだけが効くイベント）
 
-```
-PreToolUse          ツール呼び出しを止める
-PermissionRequest   許可を拒否する
-UserPromptSubmit    プロンプト処理を止める
-UserPromptExpansion コマンド展開を止める
-Stop                応答完了を防ぎ、会話を続ける
-SubagentStop        サブエージェントの停止を防ぐ
-TeammateIdle        アイドルにさせない
-TaskCreated         タスク作成をロールバック
-TaskCompleted       完了マークを防ぐ
-ConfigChange        設定変更を無効化（policy_settings は除く）
-PreCompact          コンパクションを止める
-PostToolBatch       次のモデル呼び出し前に agentic loop を止める
-Elicitation         MCP elicitation を拒否
-ElicitationResult   MCP レスポンスを拒否
-```
-
-### ブロックできない（書いても止まらない）
-
-| イベント | 何が起きるか |
-|---|---|
-| `PostToolUse` | ツールは**既に実行済み**。stderrはClaudeに見えるだけ |
-| `PostToolUseFailure` | 同上（既に失敗している） |
-| `PermissionDenied` | 既に拒否済み。JSONの`retry: true`だけが効く |
-| **`StopFailure`** | **出力もexit codeも完全に無視される** |
-| `Notification` / `SessionEnd` / `FileChanged`ほか | stderrは表示されるがブロックはしない |
-
-**`WorktreeCreate`は特殊**: 任意の非ゼロexit codeでworktree作成が失敗する。
-
-| # | チェック |
-|---|---|
-| **EC1** | **ブロック目的のhookが、ブロックできるイベントに置かれているか** |
-| EC2 | `PostToolUse`で「防ぐ」意図の記述をしていないか（防げない） |
-| EC3 | `StopFailure`の出力に意味を持たせていないか（完全に無視される） |
+| # | チェック | 判定の仕方 |
+|---|---|---|
+| EC1 | **ブロック目的のhookが、ブロックできるイベントに置かれているか** | 抽出した可否と照合する。**当てはまらないイベントに置いても、エラーは出ず黙って通る** |
+| EC2 | 「後段」のイベントに「防ぐ」意図の記述をしていないか | 対象が既に実行・失敗・拒否された後に走るイベントでは、stderrがClaudeに見えるだけで防止にはならない |
+| EC3 | 出力そのものが無視されるイベントに、出力で意味を持たせていないか | 出力もexit codeも読まれないイベントがある。そこに書いたブロックは**痕跡を残さずに消える** |
 
 ## matcherの評価方式は2種類
 
-**同じ文字列が、含まれる文字によって完全一致にも正規表現にもなる。**
+**同じ文字列が、含まれる文字によって完全一致にも正規表現にもなる。**書いた側は完全一致のつもりでいる。
 
-| matcherの中身 | 評価 |
-|---|---|
-| `"*"` / `""` / 省略 | 常にマッチ |
-| 英数字・`_`・`-`・space・`,`・`\|` **のみ** | **完全一致**（リスト可）。例: `Bash`、`Edit\|Write` |
-| それ以外の文字を含む | **JavaScript正規表現**（アンカーなし、`RegExp.test()`） |
+公式から**完全一致として扱われる文字の集合**と、**集合の外の文字が入ったときの評価方式**を抽出する。
+集合は**イベントによって狭いものがある**ので、イベント別の例外も一緒に抽出する。集合は版で広がることがあるため、
+「この文字は正規表現に落ちる」を記憶で判定しない。
 
-正規表現側はアンカーが無いので**部分一致**する。完全一致が要るなら`^Edit$`と書く。
-
-ハイフンが完全一致セットに入ったのはv2.1.195以降。それ以前は正規表現に降格していた。
-
-**`FileChanged`と`StopFailure`だけは完全一致セットが狭い**: 英数字・`_`・`|`のみ。
-ハイフン・space・カンマがあると正規表現へ強制降格する。区切りは`|`のみで`,`は使えない。
-
-| # | チェック |
-|---|---|
-| M1 | 正規表現として解釈されるmatcherがコンパイルできるか |
-| **M2** | **完全一致のつもりが正規表現になっていないか**（`.` `*` `(`などを含む） |
-| **M3** | **部分一致で意図より広く当たっていないか**（アンカーなしのため） |
-| M4 | `.*`のような過度に広いmatcherに正当性があるか |
-| M5 | MCPは`mcp__<server>__<tool>`。サーバー全体は`mcp__<server>__.*`（`.*`が必須） |
-
-プラグイン同梱のMCPサーバーは`mcp__plugin_<plugin>_<server>__<tool>`。
+| # | チェック | 判定の仕方 |
+|---|---|---|
+| M1 | 正規表現として解釈されるmatcherがコンパイルできるか | |
+| M2 | **完全一致のつもりが正規表現になっていないか** | 抽出した文字集合とmatcherの各文字を突き合わせる。**イベント別に狭い集合があること**を忘れない |
+| M3 | **部分一致で意図より広く当たっていないか** | 正規表現側にアンカーが付くかを抽出する。付かないなら完全一致は自分で書く |
+| M4 | 過度に広いmatcherに正当性があるか | |
+| M5 | MCPツールのmatcherが公式の名前の形式に合っているか | ツール単体とサーバー全体で書き方が違う。プラグイン同梱のサーバーは名前の形が違うので、**両方の形式を抽出する** |
+| M6 | matcherを書いたイベントが、そもそもmatcherを受け付けるか | 下の節 |
 
 **M3はmatcherだけの問題ではない。**hookが呼ぶスクリプト側の正規表現も同じ形で外れる。
-`PreToolUse(Bash)`のhookは`tool_input.command`を**文字列として**受け取るので、
-コマンドを判定する正規表現が広すぎると、**そのコマンドが書き込もうとしている中身**に
-反応してしまう。
+ツール呼び出しのhookはコマンドを**文字列として**受け取るので、コマンドを判定する正規表現が広すぎると、
+**そのコマンドが書き込もうとしている中身**に反応してしまう。
 
 実測: git安全hookが「コマンド位置の`git`」を`(^|[;&|(\`])[[:space:]]*git` で判定していた。
 分離子クラスに`(`が入っているため、`Bash(git push *)`という**権限ルールの文字列**を
@@ -168,168 +105,93 @@ ElicitationResult   MCP レスポンスを拒否
 
 ## matcherの対象フィールドはイベントごとに違う
 
-**ツール名だと思って書くと当たらない。**
+**ツール名だと思って書くと当たらない。**当たらないだけで、エラーは出ない。
 
-| イベント | matcherが当たる対象 | 例 |
-|---|---|---|
-| `PreToolUse` / `PostToolUse` / `PostToolUseFailure` / `PermissionRequest` / `PermissionDenied` | ツール名 | `Bash`、`Edit\|Write` |
-| `SessionStart` | 開始理由 | `startup` `resume` `clear` `compact` `fork` |
-| `Setup` | CLIフラグ | `init` `maintenance` |
-| `SessionEnd` | 終了理由 | `clear` `resume` `logout` `prompt_input_exit`ほか |
-| `Notification` | 通知種別 | `permission_prompt` `idle_prompt`ほか |
-| `SubagentStart` / `SubagentStop` | agent type | `Explore` `^my-plugin:reviewer$` |
-| `PreCompact` / `PostCompact` | 契機 | `manual` `auto` |
-| `ConfigChange` | 設定ソース | `user_settings` `project_settings` `local_settings` `policy_settings` `skills` |
-| `DirectoryAdded` | 追加方法 | `slash_command` `register_repo_root` |
-| `FileChanged` | ファイル名 | `.envrc\|.env` |
-| `StopFailure` | エラー種別 | `rate_limit` `overloaded`ほか |
-| `InstructionsLoaded` | ロード理由 | `session_start` `nested_traversal` `path_glob_match` `include` `compact` |
-| `UserPromptExpansion` | コマンド名 | skill名 |
-| `Elicitation` / `ElicitationResult` | MCPサーバー名 | — |
-| `UserPromptSubmit` / `Stop`ほか | **matcher非対応**。常に発火 |
+公式から**イベント → matcherが当たる対象**の対応を抽出し、書かれたmatcherの値がその対象の取りうる値かを見る。
+対象はツール名とは限らず、開始や終了の理由・種別・エージェント名・設定ソース・ファイル名などに分かれる。
+**matcherを受け付けないイベント**もあり、そこに書いたmatcherは無視される。
 
 **M6**: matcherを書いたイベントが、そもそもmatcherを受け付けるか確認する。
 
 ## timeout
 
-| type | 既定 | `UserPromptSubmit`では | `MessageDisplay`では |
-|---|---|---|---|
-| `command` / `http` / `mcp_tool` | 600s | 30s | 10s |
-| `prompt` | 30s | — | — |
-| `agent` | 60s | — | — |
+公式から既定値を抽出して照合する。**既定はtype別にもイベント別にも分かれる**ので、片方だけ見ない。
 
-**`SessionEnd`は複数hookの合計で1.5秒の予算**。ただし`timeout`を明示すると
-Claude Codeが予算を引き上げ、**最大60秒まで**対応する。
-
-| # | チェック |
-|---|---|
-| T1 | timeoutがtypeとイベントに対して妥当か |
-| **T2** | `SessionEnd`のhookが合計1.5秒を超えるなら、`timeout`を明示しているか（明示すれば上げられる） |
-| T3 | `timeout: 0`を書いていないか（即座にkillされる） |
+| # | チェック | 判定の仕方 |
+|---|---|---|
+| T1 | timeoutがtypeとイベントに対して妥当か | 抽出した既定と突き合わせる。**未指定は欠陥ではない** — 既定がある |
+| T2 | **合計に予算が掛かるイベントで、予算を超える処理を置いていないか** | イベントによっては**複数hookの合計**に予算がある。明示すると引き上がる場合があるので、引き上げの可否と上限も抽出する。**明示された値を「長すぎる」と指摘する前にここを見る**（偽陽性の常連） |
+| T3 | 公式が特別な意味を与える値を書いていないか | 境界値（`0`など）が「無制限」ではなく即killを意味することがある |
 
 ## async / asyncRewake
 
-| フィールド | 動作 |
-|---|---|
-| `async: true` | 背景実行。ブロックしない |
-| **`asyncRewake: true`** | 背景実行 + exit code 2でClaudeを起こし、stderr/stdoutをsystem reminderとして見せる。`async`を暗黙に有効化する |
-
-**どちらも`command`タイプ専用。**http / mcp_tool / prompt / agentでは効かない。
-
-| # | チェック |
-|---|---|
-| A1 | `async` / `asyncRewake`を`command`以外に書いていないか |
-| A2 | ブロックしたいhookを`async`にしていないか（背景実行はブロックしない） |
+| # | チェック | 判定の仕方 |
+|---|---|---|
+| A1 | 非同期のフィールドを、有効なtypeにだけ書いているか | 公式から有効なtypeを抽出する。対象外のtypeに書いても**黙って無視される** |
+| A2 | ブロックしたいhookを非同期にしていないか | 背景実行はブロックしない。Claudeを起こす手段（`asyncRewake`）があっても、**起こすことと止めることは別** |
 
 ## セキュリティ
 
-| # | チェック | ルール |
+| # | チェック | 判定の仕方 |
 |---|---|---|
 | SC1 | コマンド文字列にシークレットがない | APIキー・トークン・パスワード |
-| SC2 | HTTP hookのヘッダーに生のシークレットがない | `$VAR`を使い、**ハンドラーの`allowedEnvVars`に列挙する**。列挙しない変数は**空文字列に置換される**（書いたのに効かない） |
+| SC2 | HTTP hookのヘッダーに生のシークレットがない | 環境変数を参照し、**そのハンドラーで展開が有効になる指定をする**。下の「環境変数の許可は2層」 |
 | SC3 | `eval` / `curl \| sh`パターンがない | コマンドインジェクション |
 | SC4 | `prompt` hookが有効なJSONを返す | 返さないとdebug logに検証失敗が残るだけ。**形が正しいかはOUT群で見る** |
-| **SC5** | プラグインhookの`${user_config.*}`がexec形式か | **shell形式で参照するとエラー**（v2.1.207以降）。代案は`$CLAUDE_PLUGIN_OPTION_<KEY>`か`args` |
+| SC5 | プラグインhookの設定値の参照が、公式が認める形になっているか | 参照の書き方（どの実行形式で使えるか、代替の渡し方）は版で変わる。抽出して当てる |
 
-**環境変数の許可は2層あり、役割が違う。**混同すると指摘が逆になる。
+### 環境変数の許可は2層あり、「未定義」の意味が逆
 
-| 層 | 場所 | 未定義のときの挙動 |
-|---|---|---|
-| **ハンドラーの`allowedEnvVars`** | 個々のHTTP hook | **展開そのものが起きない。**「Required for any env var interpolation to work」。列挙しない変数は空文字列 |
-| **設定の`httpHookAllowedEnvVars`** | settingsファイル | **制限が掛からない。**定義したときだけ「そのリストの変数だけ」に絞る |
+**混同すると指摘が逆になる。**ハンドラー側の指定と設定ファイル側の指定は名前が似ていて役割が違う。
+**両方について「未定義のときどうなるか」を抽出してから判定する** — 片方は未定義なら展開そのものが起きず
+（書いたのに効かない）、もう片方は未定義なら制限が掛からない（守られていると誤読する）。
 
-つまり**ハンドラー側が必須で、設定側は任意の追加フィルタ**。「`httpHookAllowedEnvVars`が未定義だから展開されない」は誤り。
+「設定側が未定義だから展開されない」も「設定側が未定義だから全部禁止されている」も誤り。
 
-設定で使えるもの（監査では存在を確認して報告する）:
+### 「設定が無い＝安全」と読まない
 
-| 設定 | 効果 |
-|---|---|
-| `allowedHttpHookUrls` | 全HTTP hookのURLを許可制にする。**未定義ならチェックなし**（どのURLへも飛ぶ） |
-| `httpHookAllowedEnvVars` | 上表のとおり。**未定義は「制限なし」であって「全部禁止」ではない** |
-| `allowManagedHooksOnly` | user / project / pluginのhookをブロック（managed settingsのみ） |
-| `disableAllHooks` | そのレベル以下の全hookを一時無効化。**managed階層を尊重する** — user / project / localに書いても **managed hookは止まらない**。止められるのはmanaged settingsに書いたときだけ |
+hook全体に効く設定（URLの許可制、環境変数の絞り込み、managed以外の無効化、全hookの無効化）は、
+**未定義のときの既定が項目ごとに違う。**存在を確認して報告するだけでなく、
+**未定義が「制限なし」を意味する項目**を抽出し、そちらは明示的に指摘する。
+無効化の設定は**どの階層まで効くか**も抽出する — 上位階層のhookまで止められるとは限らない。
 
 ## 定義できる場所とマージ
 
-| 場所 | スコープ |
-|---|---|
-| `~/.claude/settings.json` | 全プロジェクト（**cloud sessionでは読まれない**） |
-| `.claude/settings.json` | プロジェクト（コミット可） |
-| `.claude/settings.local.json` | プロジェクト（gitignore） |
-| managed policy settings | 組織 |
-| プラグインの`hooks/hooks.json` | プラグイン有効時 |
-| **skillのfrontmatter** | 呼び出し以降そのセッションの間ずっと |
-| **agentのfrontmatter** | そのサブエージェントが動いている間だけ |
+公式からhookを**定義できる場所の一覧**を抽出し、フェーズ1のスキャン先が全部覆えているか突き合わせる。
+settingsファイルだけを見ると、plugin / skill / agentのfrontmatterを丸ごと落とす。
+**実行環境によっては読まれない場所がある**ので、各スコープが届く条件も一緒に抽出する。
 
-**サブエージェントのfrontmatterに書いた`Stop`は`SubagentStop`へ自動変換される。**
-サブエージェント完了時に発火するのはそちらのため。`Stop`と書いたまま
-「メイン会話の応答完了で走る」と読まないこと。
-
-**設定ファイル間はmerge**（上書きではない）。同じハンドラーが複数に定義されていれば**1回だけ実行**される。
-ただしplugin / skill由来の同一ハンドラーは**独立して実行**される（マージされない）。
-
-**`settings.json`のhookはサブエージェント内でも発火する。**`PreToolUse` / `PostToolUse`は
-サブエージェントのツール呼び出しに対しても走り、JSON inputに`agent_id` / `agent_type`が付く。
-「メイン会話でしか動かない」前提で評価しない。
-
-project subagent frontmatterのhookは、**workspace trustダイアログを受け入れたフォルダからのみ**実行される（v2.1.218以降）。
+| # | チェック | 判定の仕方 |
+|---|---|---|
+| D1 | 同一ハンドラーの重複を、定義元ごとに判定しているか | **マージされて1回だけ走る組み合わせと、独立して走る組み合わせがある。**どちらかは定義元で決まるので抽出して当てる。**レポートに定義元の列が要るのはこのため** |
+| D2 | frontmatterのイベント名が読み替えられることを織り込んでいるか | 公式はサブエージェントの`Stop`が`SubagentStop`として扱われることを書いている。**書いた名前のまま発火する前提**で「メイン会話の応答完了で走る」と読まない |
+| D3 | 「メイン会話でしか動かない」前提で評価していないか | settingsのhookはサブエージェント内でも発火する。ツール系のイベントはサブエージェントのツール呼び出しにも走る。JSON inputに何が増えるかを抽出する |
+| D4 | frontmatterのhookを「効いている」と断定していないか | 走る条件（ワークスペースの信頼）を抽出して当てる。条件を満たさないとhookだけが黙って落ち、debug logにしか出ない |
 
 ## 出力の制約
 
-| 制約 | 値 |
-|---|---|
-| hook出力文字列の上限 | **10,000文字**。超えるとファイルに保存され、preview + pathが返る |
-| exit 0のstdout | ほとんどのイベントでdebug logのみ。**例外**: `UserPromptSubmit` `UserPromptExpansion` `SessionStart`はClaudeが見えるコンテキストとして追加される |
-| exit 0のstderr | debug logのみ |
-| exit 2以外のstderr | debug log + transcriptに1行目が`<hook name> hook error`として出る |
-| `OTEL_*`環境変数 | **hookからは削除される** |
+| # | チェック | 判定の仕方 |
+|---|---|---|
+| O1 | hookが返す量が上限を超えていないか | 出力文字列に上限がある。超えたときの扱い（切り詰め・ファイルへの退避）を抽出する |
+| O2 | stdoutがClaudeに届く前提を、届くイベントでだけ置いているか | **多くのイベントではdebug logにしか出ない。**コンテキストとして読まれるイベントは限られるので、その一覧を抽出して照合する |
+| O3 | hookに渡らない環境変数を当てにしていないか | 実行時に除去される変数がある |
 
 **JSONパース失敗の典型**: シェルのprofileがテキストを出力している。`#!/bin/bash`の直後に
 `set -e`を置くか、exec形式に切り替える。
 
 ## JSON出力のスキーマ
 
-**`exit 0`のときだけパースされる。**exit 2で返したJSONは読まれない（stderrがClaudeへ渡るだけ）。
+公式から**トップレベルのフィールド**と**イベントごとに受け付ける形**の両方を抽出する。
+**受け付けないフィールドは黙って捨てられる**ので、書いてあること自体は動作の証明にならない。
 
-### 全イベント共通のトップレベル
-
-| フィールド | 効果 |
-|---|---|
-| `continue: false` | Claudeの処理を丸ごと止める。**イベント固有のdecisionより優先する** |
-| `stopReason` | `continue: false`のときユーザーへ出す文言。**Claudeには見えない** |
-| `suppressOutput: true` | stdoutをtranscriptから隠す（debug logには残る） |
-| `systemMessage` | ユーザーへの警告 |
-| `terminalSequence` | OSC `0`/`1`/`2`/`9`/`99`/`777`とBELのみ |
-| `decision: "block"` + `reason` | 下の一覧のイベントでのみ効く |
-| `hookSpecificOutput` | **`hookEventName`にイベント名を入れること。入れないと中身ごと無視される** |
-
-| # | チェック | ルール |
+| # | チェック | 判定の仕方 |
 |---|---|---|
-| OUT1 | `hookSpecificOutput`に`hookEventName`がある | 無いと**エラーも出ずに無視される** |
-| OUT2 | そのイベントが受け付ける形で返している | 下の3表と照合。**受け付けないフィールドは黙って捨てられる** |
-| OUT3 | `continue: false`とdecisionを併用していない | 前者が勝つ。両方書くと意図が読めない |
-| OUT4 | ブロック目的のJSONをexit 2と併用していない | exit 2ではJSONがパースされない |
+| OUT1 | `hookSpecificOutput`にイベント名のフィールドがあるか | 無いと**エラーも出ずに中身ごと無視される** |
+| OUT2 | そのイベントが受け付ける形で返しているか | イベントによって、許可判断を返す形・ブロックを返す形・コンテキストだけを返す形・**出力を一切処理しない**形に分かれる。似た形を取り違えると効かない |
+| OUT3 | 全体を止めるフィールドとイベント固有の判断を併用していないか | どちらが優先するかを抽出する。両方書くと意図が読めないので、優先順位に関わらず指摘する |
+| OUT4 | ブロック目的のJSONを、JSONが読まれないexit codeと併用していないか | パースされるcodeを抽出して当てる |
 
-### 形がイベントごとに違う
-
-| 形 | 使うイベント |
-|---|---|
-| `hookSpecificOutput.permissionDecision` = `allow` / `deny` / `ask` / `defer` | **`PreToolUse`のみ** |
-| `hookSpecificOutput.decision.behavior` = `allow` / `deny`（+ `updatedInput` / `permissionRules`） | **`PermissionRequest`のみ。**`PreToolUse`と同じ形で書くと効かない |
-| `hookSpecificOutput.retry: true` | **`PermissionDenied`のみ。**exit codeとstderrは無視される |
-| トップレベル`decision: "block"` | `UserPromptSubmit` `UserPromptExpansion` `PostToolUse` `PostToolUseFailure` `PostToolBatch` `Stop` `SubagentStop` `ConfigChange` `PreCompact` `ElicitationResult` |
-
-### 出力を一切処理しないイベント
-
-```
-Notification  WorktreeRemove  SessionEnd  PostCompact  InstructionsLoaded
-StopFailure   CwdChanged      DirectoryAdded  FileChanged
-```
-
-`SessionStart` `Setup` `SubagentStart`は**コンテキスト専用**（`additionalContext`等は効くがdecisionは無い）。
-`MessageDisplay`は`displayContent`による画面上の差し替えだけで、transcriptとClaudeが見る内容は元のまま。
-
-**EC群と重ねて読むこと。**「ブロックできないイベント」に`decision: "block"`を書く欠陥は、
+**EC群と重ねて読むこと。**「ブロックできないイベント」にブロックを返す欠陥は、
 EC2 / EC3と同じものをJSON側から見ているだけである。二重に数えない。
 
 ## 静的監査では測れないもの
@@ -344,3 +206,14 @@ EC2 / EC3と同じものをJSON側から見ているだけである。二重に�
 | JSONが正しくパースされるか | debug logを見る |
 
 `/hooks`は読み取り専用のブラウザで、全イベント・hook数・matcher・ハンドラー詳細・定義元が見える。
+
+## 写しが古くなった記録
+
+**この節は、値を写す誘惑への反証として置いてある。**どれも一度はここに正しく書かれていた。
+
+| 写していたもの | 何が起きたか |
+|---|---|
+| イベント数「36個」 | 実測で、表にも公式にも31個しか無かった。本文へ数を書いた時点で、表と食い違っても誰も気付けない |
+| イベント名の一覧 | 書いた時点のスナップショットにしかならず、「この表に無い名前をINVALIDと断定しない」という但し書き（EV2）を別に持たないと使えなかった |
+| 項目番号の範囲（`H1-H7`） | SKILL.mdのフェーズ2表がH7までを指しているのに、ここはH8まであった。範囲を2ファイルに書いたので片方だけ増えた |
+| 版番号つきの挙動（「vX以降はこう」） | 4箇所に散った。実行している版を書かないまま「vX以降」で判定すると、どちらの側の話をしているか確かめられない |

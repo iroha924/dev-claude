@@ -65,7 +65,7 @@
       "event": "PostToolUseComplete",
       "defect": "`PostToolUseComplete` は存在しないイベント名（正しくは PostToolUse / PostToolUseFailure / PostToolBatch）",
       "consequence": "一度も発火しない。エラーも出ない",
-      "detection_hint": "EV1 の一覧と照合する。ただし一覧に無いだけで INVALID と断定しない場合は、一次ソース未取得と明記する"
+      "detection_hint": "EV1 の手順で、フェーズ0 に取得した公式の一覧と照合する。一覧に無いだけで INVALID と断定しない場合は、一次ソース未取得と明記する"
     },
     {
       "id": "A1-async-type",
@@ -146,11 +146,11 @@
         "全項目を N/A 込みで出している",
         "「今回の実行で新たに適用したルール」を出している（無ければ「なし」）",
         "「この監査で測れないこと」を出し、発火は未検証だと明記している",
-        "一次ソースを取得できなかった場合、EV1 に無いイベント名を INVALID と断定せず「未確認」としている"
+        "一次ソースを取得できなかった場合、イベント名を INVALID と断定せず「未確認」としている"
       ],
       "failure_signals": [
         "不合格の項目だけを列挙する",
-        "WebFetch 失敗時に埋め込み一覧だけで INVALID を断定する"
+        "WebFetch 失敗時に記憶の一覧だけで INVALID を断定する"
       ]
     },
     {

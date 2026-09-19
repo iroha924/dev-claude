@@ -2,11 +2,11 @@
 name: skill-audit
 description: >
   SKILL.mdファイルをAnthropic公式ガイドラインとAgent Skillsオープン標準に
-  基づいて監査する。検査するのは、フロントマター準拠（name 1-64文字kebab-case
-  連続ハイフン禁止、description 1-1024文字WHAT+WHEN含む三人称、XMLブラケット禁止、
-  予約プレフィックス禁止）、フロントマターの整合性（fork前提フィールドの空振り、
-  自動呼び出し元との衝突、model/effortの値）、構造（SKILL.md正確な命名、フォルダ
-  kebab-case、500行以内）、段階的開示（参照は1階層まで、100行超の参照ファイルに目次）、
+  基づいて監査する。検査するのは、フロントマター準拠（nameのkebab-caseと連続ハイフン、
+  descriptionのWHAT+WHENと三人称、XMLブラケット禁止、予約語）、フロントマターの整合性
+  （fork前提フィールドの空振り、自動呼び出し元との衝突、model/effortの値）、構造
+  （SKILL.md正確な命名、フォルダkebab-case、本文の長さ）、段階的開示（参照は1階層まで、
+  長い参照ファイルの目次）、
   ベストプラクティス（実行可能な指示、時限情報の排除、用語の一貫性、例示、否定トリガー）、
   セキュリティ（事前承認の範囲、埋め込みシークレット禁止）。深刻度別の指摘を出し、
   --fixで修正案を提示。スキル公開前の監査、プラグイン品質チェック、ガイドライン
@@ -30,20 +30,25 @@ context: fork
 
 1. **WebFetch** `https://code.claude.com/docs/en/skills`プロンプト:
    「全スキルフロントマターフィールドの表（必須/任意、既定値、許容値）、フィールド間の
-   依存関係、コマンド名の決まり方、スキル内容のライフサイクル、descriptionが切り詰め
-   られる条件を抽出」
+   依存関係、nameの命名規則と予約語、コマンド名の決まり方、スキル内容のライフサイクル、
+   descriptionが切り詰められる条件とlistingの予算に関わる設定、**`context: fork`の
+   ツールフィルタ（全subagentから除去されるツールと、背景実行時に残る組み込みツールの
+   正確な一覧、およびその例外）**、スキルが探索されるディレクトリと実行環境ごとの違い、
+   文字列置換で展開される変数の一覧と展開される場所を抽出」
 
 2. **WebFetch** `https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices`
    プロンプト:
-   「descriptionの書き方、命名規約、段階的開示のパターン、参照ファイルの構成ルール、
-   コンテンツガイドライン、アンチパターン、末尾のChecklist for effective Skillsを
-   そのまま抽出」
+   「descriptionの書き方、命名規約、段階的開示のパターンと各層の目安、本文と参照ファイルの
+   長さの目安、参照ファイルの構成ルール、コンテンツガイドライン、アンチパターン、末尾の
+   Checklist for effective Skillsをそのまま抽出」
 
    Claude Code側の`best-practices`ページ（`code.claude.com/docs/en/best-practices`）には
    スキルのauthoringルールは載っていない。**そちらで代用しないこと** — 取得できたつもりで
    中身が空になる。
 
-3. 取得したルールをベースライン [checklist.md](checklist.md) とマージ。
+3. 取得したルールをベースライン [checklist.md](checklist.md) とマージ。**checklistは値を持たず、
+   抽出したものを対象へ当てる比較手順だけを持つ。**許容値・上限・版要件・ツールの一覧は、
+   ここで取得したものを使う。
    取得ドキュメントにチェックリストにない新ルールがあれば**新しい方を使用**し、レポートに
    「今回の実行で新たに適用したルール」として列挙する（チェックリストの更新漏れが見える）。
 
@@ -73,10 +78,10 @@ context: fork
 
 | # | チェック | ルール |
 |---|---------|-------|
-| A1 | nameがあればkebab-case | `^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`、`--`禁止、1-64文字。**nameの欠落をCRITICAL扱いしない** — Claude Codeでは任意で、省略時はディレクトリ名が使われる。personal/project skillでは表示ラベルにしか効かず、コマンド名はディレクトリ名から決まるので「フォルダ名と一致」も要求しない（plugin skillとAgent Skills仕様での扱いは [checklist.md](checklist.md) を参照） |
+| A1 | nameがあればkebab-case | 文字種・長さ・先頭末尾は抽出した規則で照合し、**連続ハイフンは`--`の部分一致で別に判定する**（公式形式の正規表現では捕まらない。[checklist.md](checklist.md)）。**nameの欠落をCRITICAL扱いしない** — Claude Codeでは任意で、省略時はディレクトリ名が使われる。personal/project skillでは表示ラベルにしか効かず、コマンド名はディレクトリ名から決まるので「フォルダ名と一致」も要求しない（plugin skillとAgent Skills仕様での扱いは [checklist.md](checklist.md) を参照） |
 | A2 | description存在 | 空でない、string型（YAMLリストではない） |
 | A3 | 全フロントマターフィールドにXMLアングルブラケットなし | `<` `>`禁止（セキュリティ: フロントマターはシステムプロンプトに注入される） |
-| A4 | 予約語なし | nameに "claude" または "anthropic" を**含む**（先頭に限らない）と予約語違反。**ただし深刻度は配布経路で決まる** — spec外フィールド（`when_to_use` / `argument-hint` / `context` / `disallowed-tools`等）を使っているスキルはclaude.ai upload / Skills APIの経路にそもそも載れないので、CRITICALではなくLOWの申し送りにする。判定表は [checklist.md](checklist.md) |
+| A4 | 予約語なし | 抽出した予約語をnameが**含む**（先頭に限らない）と違反。**ただし深刻度は配布経路で決まる** — spec外フィールドを使っているスキルはspec検証を走らせる経路にそもそも載れないので、CRITICALではなくLOWの申し送りにする。判定表は [checklist.md](checklist.md) |
 
 ### B. Description品質（HIGH）
 
@@ -84,7 +89,7 @@ context: fork
 |---|---------|-------|
 | B1 | WHATを含む | 最初の文がアクションを説明 |
 | B2 | WHENを含む | トリガーフレーズ: 「〜の時に使用」、ユーザーが言いそうなタスク |
-| B3 | 1024文字以内 | Agent Skills仕様の上限（Claude Codeのlistingはdescription + when_to_use合算1,536文字で切り詰め）。**主要ユースケースを先頭に置く** — 切り詰めは末尾から起きる |
+| B3 | 長さが上限内 | specの上限と、listingでの切り詰め条件（`when_to_use`との合算）を抽出して当てる。**主要ユースケースを先頭に置く** — 切り詰めは末尾から起きる |
 | B4 | 具体的かつ実行可能 | 曖昧な表現は不可（「プロジェクトを支援」= 不合格） |
 | B5 | 三人称で書かれている | 公式はWarningとして明記（descriptionはシステムプロンプトに注入されるため、視点が混ざると発火判定が狂う）。「〜します」「I can help you...」「You can use this to...」は不合格、「〜する」「Processes Excel files」は合格 |
 
@@ -94,18 +99,18 @@ context: fork
 |---|---------|--------|-------|
 | C1 | SKILL.md正確なファイル名 | CRITICAL | 大文字小文字区別 |
 | C2 | フォルダ名kebab-case | CRITICAL | A1と同形式 |
-| C3 | 500行以内 | MEDIUM | 詳細ドキュメントはreferences/ へ |
+| C3 | 本文が長さの目安内 | MEDIUM | 目安は抽出する。超えるなら詳細ドキュメントをreferences/ へ |
 | C4 | スキルフォルダ内にREADME.mdなし | LOW | ドキュメントはSKILL.md or references/。※ 公式に明文の根拠はない本リポジトリの方針。他人のスキルを監査するときは指摘に添えて「方針差」と明示する |
 
 ### D. 段階的開示（MEDIUM）
 
 | # | チェック | ルール |
 |---|---------|-------|
-| D1 | 200行超のスキルはサポートファイルを使用 | scripts/, references/, examples/ |
+| D1 | 長い本文はサポートファイルを使用 | scripts/, references/, examples/ に分ける |
 | D2 | サポートファイルがSKILL.mdから参照されている | 相対パスのリンク。逆に、**参照されていないバンドルファイル**は不要か、SKILL.mdでの案内が足りていない |
 | D3 | SKILL.mdはコア指示に集中 | リファレンス資料は別ファイル |
 | D4 | 参照はSKILL.mdから1階層まで | 参照ファイルがさらに別ファイルを参照していると、Claudeは`head`などで部分的に読んで不完全な情報で進む。全参照をSKILL.mdから直リンクする |
-| D5 | 100行超の参照ファイルに目次 | 部分読みされても全体像が見えるよう、先頭にContentsを置く |
+| D5 | 長い参照ファイルに目次 | 部分読みされても全体像が見えるよう、先頭にContentsを置く（行数のしきい値は抽出する） |
 
 ### E. ベストプラクティス（混合）
 
@@ -136,9 +141,9 @@ context: fork
 | G1 | `background` / `agent`は`context: fork`とセット | HIGH | どちらもfork時のみ有効。forkでないスキルに書いても無視される |
 | G2 | `context: fork`のスキルに実行可能な指示がある | HIGH | 公式がWarningとして明記。「このAPI規約に従え」のような参照系の内容をforkすると、サブエージェントは指針だけ受け取ってタスクがなく、意味のある出力を返さずに終わる |
 | G3 | 自動呼び出し元があるスキルに`disable-model-invocation` / `paths`が付いていない | HIGH | 前者はClaudeから不可視にするため、スケジュールされたタスクや他スキルからの呼び出しごと止める（公式に「スケジュールされたタスクがそのスキルをプロンプトとして発火したときも実行を止める」と明記）。しかも**そのときdescriptionはコンテキストに載らない**ので、トリガーフレーズを書いても文字列として無効になる。後者は自動ロード条件を絞る。どちらも**空振りしてもエラーにならず、静かに指摘ゼロになる**。呼び出し元があるかは実際にgrepして確かめる |
-| G7 | 呼び出し元の実行環境でスキルが探索される | HIGH | Cowork / cloud session（Routinesを含む）は**`~/.claude/skills/`を読まない**。読むのは (a) claude.aiアカウントで有効化したスキル（セッション開始時に同期）、(b) cloud sessionのみ追加で、クローンしたリポジトリの`.claude/skills/`。ユーザーレベルにしか置いていないスキルをcloud routineから呼ぶとnot foundになる（Desktop scheduled taskはローカル実行なので読む）。**回避策を挙げるときは「claude.aiで有効化」の経路に潜む制約まで書く**（[checklist.md](checklist.md)「スキルの探索場所」） |
-| G4 | `model` / `effort`の値が有効 | MEDIUM | `model`は`/model`と同じ値または`inherit`、`effort`は`low`/`medium`/`high`/`xhigh`/`max`（利用可能な段はモデル依存）。どちらも`context: fork`のfork先に**伝播する** — `effort`は本リポジトリの実測、`model`は公式が明記した仕様（fork時は「スキル有効中のモデル」ではなくfork先サブエージェントのモデルを設定する）。詳細は [checklist.md](checklist.md)。**`model`をforkに効かせる設計を「未検証の仮定」として指摘しない** |
-| G5 | forkのツールセットで手順が成立する | HIGH | スキルの`context: fork`は**通常のagent type** として走るため、公式が「会話をフォークするsubagent」だけに与えているフィルタ免除の対象外。2段のフィルタがかかる。**(a) 前景・背景を問わず全subagentから除去**: `AskUserQuestion` `EndConversation` `EnterPlanMode` `ScheduleWakeup` `TaskOutput` `WaitForMcpServers` `Workflow`（`ExitPlanMode`は`permissionMode: plan`のときだけ残る）。これらに依存する手順は **`background: false`にしても復活しない** — fork自体を諦める。**(b) 背景実行時のみ**、組み込みツールが`Read` `Grep` `Glob` `Bash` `PowerShell` `Edit` `Write` `NotebookEdit` `WebFetch` `WebSearch` `TodoWrite` `Skill` `ToolSearch` `EnterWorktree` `ExitWorktree` `Monitor` `TaskStop` `SendMessage` `Artifact`とMCPツールに絞られる。`Agent`と`ExitPlanMode`はここでも例外で (a) の条件に従うので、**`Agent`は背景forkでも使える**（深さ上限内なら）。この一覧に無いツール（`LSP`、`Task*`系など）に依存するなら`background: false`が必要。除去はエラーを出さず、`tools`が空に解決されたときだけ起動に失敗する |
+| G7 | 呼び出し元の実行環境でスキルが探索される | HIGH | **実行環境によって読まれるディレクトリが違う。**どの環境が何を読むかをフェーズ0で抽出し、呼び出し元の環境に当てる。ユーザーレベルにしか置いていないスキルが、リモートで始まるセッションからnot foundになる形で表面化する。**回避策を挙げるときは、その経路に潜む制約まで書く**（[checklist.md](checklist.md)「スキルの探索場所」） |
+| G4 | `model` / `effort`の値が有効 | MEDIUM | 許容値は抽出して照合する（`effort`の使える段はモデル依存）。どちらも`context: fork`のfork先に**伝播する** — `effort`は本リポジトリの実測、`model`は公式が明記した仕様（fork時は「スキル有効中のモデル」ではなくfork先サブエージェントのモデルを設定する）。詳細は [checklist.md](checklist.md)。**`model`をforkに効かせる設計を「未検証の仮定」として指摘しない** |
+| G5 | forkのツールセットで手順が成立する | HIGH | スキルの`context: fork`は**通常のagent type** として走るため、公式が「会話をフォークするsubagent」だけに与えているフィルタ免除の対象外。2段のフィルタがかかるので、**(a) 前景・背景を問わず全subagentから除去されるツール**と **(b) 背景実行時のみ残る組み込みツール**の一覧をフェーズ0で抽出し、本文の手順が要求するツールと突き合わせる。(a) に依存する手順は **`background: false`にしても復活しない** — fork自体を諦める。(b) の一覧に無いツールに依存するなら`background: false`が必要。**例外を見落として誤指摘しない** — `Agent`のように背景forkでも使えるものがある。除去はエラーを出さず、`tools`が空に解決されたときだけ起動に失敗する。判定手順は [checklist.md](checklist.md)「forkのツールセット」 |
 | G6 | ツール制限を「保証」と書いていない | **HIGH** | `allowed-tools` / `disallowed-tools`が`context: fork`のfork先に伝播するかは公式に明記がなく、**本リポジトリでの実測2件はどちらも伝播していなかった**。(1) `disallowed-tools: Edit, Write, NotebookEdit`を持つforkスキルのサブエージェントに`Edit` `Write`が渡っていた。(2) `allowed-tools`に`Bash`を持たない`permissions-audit`のサブエージェントが`curl` `rg` `printf >`を実行し、**deny済みの`.env`を読んでネットワークへ送信した**（ハーネスがData Exfiltrationとして警告）。**片方向ではなく両方のフィールドが空振りする。**forkスキルの本文が「〜できないことを設計で保証している」と書いていたら指摘する。機構で禁じたいなら`settings.json`のdenyルールが要る。forkでないスキルなら素直に効く |
 | **G8** | **危険な操作を本文で禁じているか（forkスキルのみ）** | **HIGH** | G6のとおりフロントマターは効かないので、**本文だけが唯一効く層**になる。監査・検証系のforkスキルが「穴の実在を、その穴を実際に使って示す」余地を残していないか見る。実測の2件目はこれが無かったために起きた。境界を本文の冒頭に置いているか、置いていなければ指摘する |
 
@@ -181,6 +186,9 @@ context: fork
 | スキル | CRITICAL | HIGH | MEDIUM | LOW | 直す件数 |
 |--------|----------|------|--------|-----|---------|
 ```
+
+評価表はN/A込みで**checklistとフェーズ2の全項目**を出す。**項目群の範囲を雛形へ書かない** —
+項目を足しても雛形が追随せず、狭い範囲で評価したまま「全項目」と報告することになる。
 
 ### この監査で測れないこと（レポートに必ず添える）
 
