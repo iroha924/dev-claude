@@ -104,6 +104,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/verify.py --base <変更前の ref>
 | frontmatter の YAML 妥当性 | `paths` が無効化され常時ロードに落ちた |
 
 そのうえで `measure.py --base` を再実行し、N が実際に下がったことを確認する。
+指示ファイル全体の固定費が下がったかは、`claude -p "ok" --output-format json` の `usage` を変更の前後で比べる。
 
 ## フェーズ6: 報告
 
@@ -134,6 +135,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/verify.py --base <変更前の ref>
 | 実際にロードされたか | `/context` の Memory files、`InstructionsLoaded` hook。**直接読まれた `AGENTS.md` はどちらにも出ない**ので、対話セッションの開始時に出る `no CLAUDE.md found; AGENTS.md loaded: <path>` の行を見る |
 | ロードされたうえで守られたか | 該当する作業を実際に回す |
 | 正確なトークン数 | `/context`（`measure.py` は CJK 1.0 / 他 3.7 char の概算） |
+| セッション開始時に実際に載っている総量 | `claude -p "ok" --output-format json` の `usage`（`input_tokens` + `cache_creation_input_tokens` + `cache_read_input_tokens`）を変更の前後で 2 回。**`measure.py` が数えるのは `rules/` だけ**で、CLAUDE.md と AGENTS.md は含まない |
 
 ## トラブルシューティング
 

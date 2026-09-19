@@ -40,7 +40,7 @@ description: このリポジトリ全体の構造監査。既存の監査スキ�
 - **呼び出し元を失ったファイル**: スクリプト・SKILL.md・設定が、参照元を失ったまま残っていないか。呼び出し元はそれぞれ、`claude/skills/` はスキル機構(`~/.claude/skills/` への symlink)、`.claude/skills/` はこのリポジトリでの `/name` 起動、`bin/*` と `*.sh` は `install.sh` か手順書。リポジトリ全体を `grep` して呼び出し元が見つからないものを指摘する
 - **ルール同士の矛盾と重複**: `AGENTS.md`・`claude/CLAUDE.md`・`claude/rules/` が同じ事項に別のことを書いていないか。**同じことを二重に書いているものも指摘する** — 片方だけ直されて食い違う経路になる
 - **実態との食い違い**: README の構成図と symlink 表が `install.sh` の実際の挙動と合っているか。`claude/` にあるのに `install.sh` が配っていないもの、逆に `install.sh` が張ろうとして実体が無いものはないか
-- **常駐コンテキストの量**: `AGENTS.md` と `claude/CLAUDE.md` の行数の**合計**(この 2 本が `~/.claude/CLAUDE.md` 1 本へ展開されて載る)と、`claude/rules/` のうち `paths` フロントマターを持たないファイルの語数合計を数える。目安は合計が 200 行未満。増えていたら `paths` でスコープするか skills へ移す候補を挙げる
+- **常駐コンテキストの量**: `AGENTS.md` と `claude/CLAUDE.md` の行数(この 2 本が `~/.claude/CLAUDE.md` 1 本へ展開されて載る)と、`claude/rules/` のうち `paths` フロントマターを持たないファイルの語数合計を数える。公式の目安は 1 ファイル 200 行未満で、`AGENTS.md` は既に超えているので**増えていないか**を見る。増えていたら `paths` でスコープするか skills へ移す候補を挙げる
 - **スキル一覧の可視性**: `~/.claude/skills/` には外部インストールのスキルが同居する。使っていないものが毎ターン description 分のコンテキストを食っていないか。畳みたいものがあれば、相手のファイルを編集せず `settings.json` の `skillOverrides` で制御する(取れる値は公式ドキュメントで確かめる)
 
 ### 3. 価値ゲート

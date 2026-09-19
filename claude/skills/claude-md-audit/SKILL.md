@@ -42,16 +42,16 @@ context: fork
 **まず`$ARGUMENTS`を解析する。**空でなければそれが対象パスであり、既定スキャンは行わない。
 
 - `$ARGUMENTS`がパス → そのファイルだけを監査
-- `--all` → 全CLAUDE.md配置場所をスキャン:
+- `--all` → 指示ファイルの置き場所をスキャン:
   - `./CLAUDE.md`, `./.claude/CLAUDE.md`, **`./CLAUDE.local.md`**, `./claude/CLAUDE.md`
-  - 親ディレクトリ（各階層で上の4種）。**実機はファイルシステムのルートまで遡る**ので、gitルートで止めない
+  - 親ディレクトリ（各階層で上の4種）。**ファイルシステムのルートまで遡る**
   - `~/.claude/CLAUDE.md`
-  - **`./AGENTS.md`と`./.claude/AGENTS.md`**、および**親ディレクトリの同じ2種**（既定の`instructionFiles`では、
-    作業ディレクトリと親階層にCLAUDE.md / `.claude/CLAUDE.md` / `CLAUDE.local.md`が1つも無いときだけ
-    プロジェクト指示として読まれる。v2.1.277以降）
-- 引数なし → `./CLAUDE.md`, `./.claude/CLAUDE.md`, `./CLAUDE.local.md`, `./claude/CLAUDE.md`と**親階層の同じ4種**の
-  うち存在するもの。**CLAUDE.md系（前3種）が親階層まで1つも無ければ`./AGENTS.md`と`./.claude/AGENTS.md`も見る**
-  （`./claude/CLAUDE.md`はドットなしでロード対象ではないため、この判定には数えない）
+  - **`./AGENTS.md`と`./.claude/AGENTS.md`**、および親ディレクトリの同じ2種
+- 引数なし → 上のうち作業ディレクトリと親階層に存在するものすべて
+
+**どれが実際にロードされるかは判定しない。候補を全部監査する。**ロードの条件は版と`instructionFiles`の値で
+変わるので、条件をここへ写すといずれ実機とずれる。何が載っているかを確かめる手段は
+[references/checklist.md](references/checklist.md)「ロードの確かめ方」にある。
 
 ※ `claude/`（ドットなし）も見るのは、設定の実体を`claude/`に置いて`~/.claude/`からsymlinkする
 構成があるため。片側だけだと、呼び出し元が明示パスを渡し損ねた実行が黙って0件で終わる。

@@ -27,9 +27,7 @@
 | 各ディレクトリ内では`CLAUDE.local.md`が`CLAUDE.md`の後に来る | — |
 | **ブロックレベルのHTMLコメントはcontextに載る前に除去される** | 人間向けのメモをトークンを使わずに書ける |
 
-読み込み順（広い→狭い）: managed policy → user(`~/.claude/CLAUDE.md`) → project(`./CLAUDE.md` or `./.claude/CLAUDE.md`) → local(`./CLAUDE.local.md`)
-
-projectの位置には、作業ディレクトリとその上位にCLAUDE.md系が1つも無いときだけ`./AGENTS.md`と`./.claude/AGENTS.md`が入る（v2.1.277以降）
+読み込み順（広い→狭い）: managed policy → user(`~/.claude/CLAUDE.md`) → project(`./CLAUDE.md` or `./.claude/CLAUDE.md` or `./AGENTS.md`) → local(`./CLAUDE.local.md`)
 
 ## サイズと構造
 
@@ -154,21 +152,16 @@ adding emphasis (e.g., 'IMPORTANT' or 'YOU MUST') to improve adherence." と推�
 | どのファイルがいつ・なぜロードされたか | **`InstructionsLoaded`フック**でログを取る。**直接読まれた`AGENTS.md`では発火しない**（`CLAUDE.md`がimport / symlinkした`AGENTS.md`なら発火する） |
 | 削れる行はどれか | `/doctor`のtrim提案（v2.1.206以降。コードベースから導ける内容を切り、落とし穴・理由・ツール既定と違う規約を残す） |
 
-**既定（`instructionFiles: claude-md-or-agents-md`）では、`AGENTS.md`は作業ディレクトリとその上位に
-`CLAUDE.md` / `.claude/CLAUDE.md` / `CLAUDE.local.md`が1つも無いときだけプロジェクト指示として読まれる**
-（v2.1.277以降）。`claude-md-and-agents-md`にすると両方が載り、`claude-md`では`AGENTS.md`を読まない。
-この設定は`~/.claude/settings.json`か`--settings`かmanagedの`pluginConfigs`の`agents-md@builtin`に置く
-（project / localのsettingsでは無視される）。`~/.claude/CLAUDE.md`とmanaged policy、
-`.claude/rules/`はこの判定に数えられず、`AGENTS.md`と並んでロードされる。空ファイルと空白だけのファイルは
-無いものとして扱われ、`AGENTS.md`側へ倒れる（実測 2026-09-19 / v2.1.278）。
+## ロードの確かめ方
 
-**直読みが効かないセッションがある。**Bedrock / Vertex / Foundry、telemetryを切った環境、インストールや
-アップグレード直後の初回セッション、`disableAllHooks` / `allowManagedHooksOnly`、`agents-md`プラグインを
-無効にした場合、リモートワークスペースでは`CLAUDE.md`しか読まない。**`CLAUDE.md`を持たず`@AGENTS.md`のimportもsymlinkも張っていない
-構成は、これらのセッションで規約が0枚になる。**そこを使う可能性があるなら指摘する。
+**どの指示ファイルが読まれるかは、版・`instructionFiles`の値・実行環境で決まる。条件をここへ写さない** —
+版が上がるたびにずれる。正本は公式の[AGENTS.md の節](https://code.claude.com/docs/en/memory#agents-md)と
+[直読みが効かないセッション](https://code.claude.com/docs/en/memory#when-agents-md-support-is-unavailable)。
+監査は**候補を全部見る**。
 
-**二重に載るかはパスで決まる。**重複排除が効くのは`CLAUDE.md`が同じパスをimportまたはsymlinkしている
-ときで、これは指摘しない。**内容をコピーしたり`@import`を展開したりして別ファイルにした構成は二重に載る**ので、
-`claudeMdExcludes`でどちらかを落とすまで指摘する。**除外が効いたかはセッション内から観測できない**
-（`/context`にも`InstructionsLoaded`にも出ない）ので、確かめるなら開始時の`AGENTS.md loaded:`行が
-消えたことを見る。
+実際に何が載ったかは、対話セッションの開始時に出る`no CLAUDE.md found; AGENTS.md loaded: <path>`の行か、
+Claudeにproject instructionsの内容を尋ねて確かめる（上の表のとおり`/context`と`InstructionsLoaded`には
+直読みの`AGENTS.md`が出ない）。
+
+**`CLAUDE.md`を持たず、`@AGENTS.md`のimportもsymlinkも張っていない構成は指摘する。**直読みが効かない
+セッション（公式の上記ページに一覧がある）では規約が0枚になり、しかも無音で失敗する。

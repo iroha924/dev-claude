@@ -142,7 +142,7 @@ def load_rules(rules_dir: str, ref: str | None) -> dict[str, dict]:
     if ref:
         # ref が解決できないまま空 dict を返すと、比較を頼まれたのに
         # before 列が黙って消えた表が出る
-        names = sh("git", "ls-tree", "--name-only", f"{ref}:{rules_dir}", required=True).split()
+        names = sh("git", "ls-tree", "--name-only", "--end-of-options", f"{ref}:{rules_dir}", required=True).split()
     else:
         names = sorted(os.listdir(rules_dir)) if os.path.isdir(rules_dir) else []
 
@@ -150,7 +150,7 @@ def load_rules(rules_dir: str, ref: str | None) -> dict[str, dict]:
         if not name.endswith(".md"):
             continue
         path = f"{rules_dir}/{name}"
-        text = sh("git", "show", f"{ref}:{path}") if ref else open(path, encoding="utf-8").read()
+        text = sh("git", "show", "--end-of-options", f"{ref}:{path}") if ref else open(path, encoding="utf-8").read()
         if not text:
             continue
         paths, note = parse_rule(text)
@@ -209,65 +209,6 @@ def loaded_for(rules: dict, file_path: str | None) -> tuple[list[str], int]:
     return names, tok
 
 
-def claude_md_excludes(read) -> list[str]:
-    """`claudeMdExcludes` は user / project / local のどの層にも書け、配列はマージされる。
-
-    user 層は git の履歴を持たないので、--base のときも作業ツリーのものを使う。
-    """
-    texts = [read(".claude/settings.json"), read(".claude/settings.local.json")]
-    user = os.path.expanduser("~/.claude/settings.json")
-    if os.path.exists(user):
-        texts.append(open(user, encoding="utf-8").read())
-
-    pats: list[str] = []
-    for text in texts:
-        if not text.strip():
-            continue
-        try:
-            value = json.loads(text).get("claudeMdExcludes")
-        except json.JSONDecodeError:
-            print("警告: settings を JSON として読めず claudeMdExcludes を一部無視した",
-                  file=sys.stderr)
-            continue
-        if isinstance(value, list):
-            pats += [p for p in value if isinstance(p, str)]
-    return pats
-
-
-def claude_md_files(ref: str | None) -> tuple[list[str], int]:
-    """プロジェクト指示として載るファイルと、その概算トークン数を返す。
-
-    数えないもの: user scope の ~/.claude/CLAUDE.md、作業ディレクトリより上の階層、
-    gitignore される CLAUDE.local.md。上の階層に CLAUDE.md があると実機は AGENTS.md を
-    読まないが、ここでは検出できない（リポジトリの根で実行する前提）。
-
-    `instructionFiles` が既定の `claude-md-or-agents-md` である前提。
-    `claude-md-and-agents-md` では両方が載るので、この数字は過小になる。
-
-    ref を渡したときは、どのファイルが載るかも ref 時点で判定する。作業ツリーで判定して
-    内容だけ ref から読むと、改名や除外の追加が実体の変化として出てしまう。
-    """
-    def read(path: str) -> str:
-        if ref:
-            return sh("git", "show", f"{ref}:{path}")
-        return open(path, encoding="utf-8").read() if os.path.exists(path) else ""
-
-    excludes = claude_md_excludes(read)
-
-    def loaded(path: str) -> bool:
-        if matches(excludes, os.path.abspath(path)):
-            return False
-        # 空ファイルと空白だけのファイルは無いものとして扱われ、AGENTS.md 側へ倒れる
-        # （実測 2026-09-19 / v2.1.278）
-        return bool(read(path).strip())
-
-    claude_md = [p for p in ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md") if loaded(p)]
-    # CLAUDE.md 系が 1 つも無いときだけ AGENTS.md がプロジェクト指示として載る（v2.1.277 以降）
-    counted = ([p for p in claude_md if p != "CLAUDE.local.md"] if claude_md
-               else [p for p in ("AGENTS.md", ".claude/AGENTS.md") if loaded(p)])
-    return counted, sum(tokens(read(p)) for p in counted)
-
-
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir")
@@ -295,25 +236,23 @@ def main() -> int:
               "      未マッチ判定）はスキップする。git repo 内で実行しているか確認する。\n",
               file=sys.stderr)
     scenarios = pick_scenarios(files, after, args.scenarios) if files else []
-    cmf_a, cma = claude_md_files(None)
-    cmf_b, cmb = claude_md_files(args.base) if args.base else ([], 0)
 
     rows = []
     n_a, t_a = loaded_for(after, None)
     row = {"scenario": "セッション開始時のみ", "file": None,
-           "after_n": len(n_a) + len(cmf_a), "after_tok": t_a + cma}
+           "after_n": len(n_a), "after_tok": t_a}
     if before:
         n_b, t_b = loaded_for(before, None)
-        row |= {"before_n": len(n_b) + len(cmf_b), "before_tok": t_b + cmb}
+        row |= {"before_n": len(n_b), "before_tok": t_b}
     rows.append(row)
 
     for label, f in scenarios:
         n_a, t_a = loaded_for(after, f)
         row = {"scenario": label, "file": f,
-               "after_n": len(n_a) + len(cmf_a), "after_tok": t_a + cma}
+               "after_n": len(n_a), "after_tok": t_a}
         if before:
             n_b, t_b = loaded_for(before, f)
-            row |= {"before_n": len(n_b) + len(cmf_b), "before_tok": t_b + cmb}
+            row |= {"before_n": len(n_b), "before_tok": t_b}
         rows.append(row)
 
     always = [n for n, r in after.items() if r["paths"] is None]
