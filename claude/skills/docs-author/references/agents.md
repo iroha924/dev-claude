@@ -150,7 +150,8 @@ expanded and loaded into context at launch」）。**`CLAUDE.md`が`@AGENTS.md`�
 | `skills`フィールドでプリロードしたskillの全文 | |
 
 **常に読み飛ばすのはExploreとPlanだけ。**この2つはCLAUDE.mdもgit statusも読まない。
-git statusを外す手段は無いが、CLAUDE.md階層は`omitClaudeMd: true`（v2.1.271以降）で外せる。
+サブエージェントごとにこれを変える手段は無いが、CLAUDE.md階層は`omitClaudeMd: true`（v2.1.271以降）で外せる。
+git statusはセッション全体の`includeGitInstructions: false`で消える。
 
 したがって:
 

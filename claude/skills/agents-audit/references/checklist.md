@@ -38,16 +38,16 @@
 | `skills` | | **Skillをプリロードする正しい手段。**`tools`に`Skill`を列挙するのとは別物。**プリロードできるのはClaudeが呼べるスキルだけ**で、`disable-model-invocation: true`のスキル（同梱の`/verify` `/code-review`を含む）は指定しても載らない。存在しない・無効なスキルは黙ってスキップされdebug logに警告が出るだけ |
 | `initialPrompt` | | **メインセッションエージェントとして走るときだけ有効**（`--agent`か`agent`設定）。Agentツールや @-mentionで**サブエージェントとして呼ばれたときは何も起きない**。コマンドとスキルは展開され、ユーザーのプロンプトの前に付く |
 | `memory` | | 値は`user` / `project` / `local`。親のauto memoryは継承されない。**有効にするとRead / Write / Editが自動で有効化される**（"Read, Write, and Edit tools are automatically enabled so the subagent can manage its memory files"）。`autoMemoryEnabled`を切るか`CLAUDE_CODE_DISABLE_AUTO_MEMORY`を立てると**このフィールドごと無効**になり、メモリ指示もツール追加も起きない |
-
-**`memory`の自動有効化が`tools`の明示リストを上書きするかは公式に記述が無い（未検証）。**
-`tools`からWrite / Editを外したエージェントに`memory`が付いているとき、
-「書き込めない」とも「書き込める」とも断定しない。指摘するなら両方の可能性を書く。
 | `omitClaudeMd` | | `true`でuser / project / localのCLAUDE.md（**プロジェクト指示として読まれる`AGENTS.md`も含む**）を載せずに起動する。managed policyのCLAUDE.mdは残り、managed設定由来のagentではそれも載らない。**`--agent`か`agent`設定でメインセッションのagentとして走るときは無視される**（v2.1.271以降）。**`Write` / `Edit` / `Bash`を持つagentに付いていたら指摘する** — 規範が載らないまま書き込む構成になる |
 | `background` | | `true`で常に背景実行。未設定ならClaudeが選ぶ。**`false`の効果は公式に記述がない**。`CLAUDE_CODE_FORK_SUBAGENT=1`では無効化される |
 | `isolation` | | `worktree`で独立したgit worktreeを与える |
 | `color` | | 表示色。MP8 |
 | `experimental` | | `cacheTtl`に`5m`か`1h`でプロンプトキャッシュの寿命を選ぶ。**サブエージェントのファイルからしか読まれず**、他のキーは無視される（v2.1.248以降） |
 | `prompt` | | プログラマティック定義でのシステムプロンプト。ファイル定義では本文がこれに当たる |
+
+**`memory`の自動有効化が`tools`の明示リストを上書きするかは公式に記述が無い（未検証）。**
+`tools`からWrite / Editを外したエージェントに`memory`が付いているとき、
+「書き込めない」とも「書き込める」とも断定しない。指摘するなら両方の可能性を書く。
 
 **`skills`と`tools: Skill`の混同は頻出。** 公式は "To preload Skills into context, use the `skills` field rather than listing `Skill` here" と明記している。
 
@@ -268,7 +268,8 @@ extended thinkingはメイン会話の設定を**継承する**（v2.1.198+）�
 そう書かれた本文は指摘する。
 
 **組み込みのExploreとPlanだけ**がCLAUDE.mdとgit statusを常にスキップする。
-git statusを外す手段は無いが、CLAUDE.md階層は`omitClaudeMd: true`で外せる（上の表）。
+サブエージェントごとにこれを変える手段は無いが、CLAUDE.md階層は`omitClaudeMd: true`で外せる（上の表）。
+git statusはセッション全体の`includeGitInstructions: false`で消える。
 
 したがって:
 

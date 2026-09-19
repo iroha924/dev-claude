@@ -154,16 +154,21 @@ adding emphasis (e.g., 'IMPORTANT' or 'YOU MUST') to improve adherence." と推�
 | どのファイルがいつ・なぜロードされたか | **`InstructionsLoaded`フック**でログを取る。**直接読まれた`AGENTS.md`では発火しない**（`CLAUDE.md`がimport / symlinkした`AGENTS.md`なら発火する） |
 | 削れる行はどれか | `/doctor`のtrim提案（v2.1.206以降。コードベースから導ける内容を切り、落とし穴・理由・ツール既定と違う規約を残す） |
 
-**`AGENTS.md`は、作業ディレクトリとその上位に`CLAUDE.md` / `.claude/CLAUDE.md` / `CLAUDE.local.md`が
-1つも無いときだけプロジェクト指示として読まれる**（v2.1.277以降）。`~/.claude/CLAUDE.md`とmanaged policy、
+**既定（`instructionFiles: claude-md-or-agents-md`）では、`AGENTS.md`は作業ディレクトリとその上位に
+`CLAUDE.md` / `.claude/CLAUDE.md` / `CLAUDE.local.md`が1つも無いときだけプロジェクト指示として読まれる**
+（v2.1.277以降）。`claude-md-and-agents-md`にすると両方が載り、`claude-md`では`AGENTS.md`を読まない。
+この設定は`~/.claude/settings.json`か`--settings`かmanagedの`pluginConfigs`の`agents-md@builtin`に置く
+（project / localのsettingsでは無視される）。`~/.claude/CLAUDE.md`とmanaged policy、
 `.claude/rules/`はこの判定に数えられず、`AGENTS.md`と並んでロードされる。空ファイルと空白だけのファイルは
 無いものとして扱われ、`AGENTS.md`側へ倒れる（実測 2026-09-19 / v2.1.278）。
 
 **直読みが効かないセッションがある。**Bedrock / Vertex / Foundry、telemetryを切った環境、インストールや
 アップグレード直後の初回セッション、`disableAllHooks` / `allowManagedHooksOnly`、`agents-md`プラグインを
-無効にした場合は`CLAUDE.md`しか読まない。**`CLAUDE.md`を持たず`@AGENTS.md`のimportもsymlinkも張っていない
+無効にした場合、リモートワークスペースでは`CLAUDE.md`しか読まない。**`CLAUDE.md`を持たず`@AGENTS.md`のimportもsymlinkも張っていない
 構成は、これらのセッションで規約が0枚になる。**そこを使う可能性があるなら指摘する。
 
 **二重に載るかはパスで決まる。**重複排除が効くのは`CLAUDE.md`が同じパスをimportまたはsymlinkしている
 ときで、これは指摘しない。**内容をコピーしたり`@import`を展開したりして別ファイルにした構成は二重に載る**ので、
-`claudeMdExcludes`でどちらかを落とすまで指摘する。
+`claudeMdExcludes`でどちらかを落とすまで指摘する。**除外が効いたかはセッション内から観測できない**
+（`/context`にも`InstructionsLoaded`にも出ない）ので、確かめるなら開始時の`AGENTS.md loaded:`行が
+消えたことを見る。

@@ -44,14 +44,14 @@ context: fork
 - `$ARGUMENTS`がパス → そのファイルだけを監査
 - `--all` → 全CLAUDE.md配置場所をスキャン:
   - `./CLAUDE.md`, `./.claude/CLAUDE.md`, **`./CLAUDE.local.md`**, `./claude/CLAUDE.md`
-  - gitルートまでの親ディレクトリ（各階層で上の4種）
+  - 親ディレクトリ（各階層で上の4種）。**実機はファイルシステムのルートまで遡る**ので、gitルートで止めない
   - `~/.claude/CLAUDE.md`
-  - **`./AGENTS.md`と`./.claude/AGENTS.md`**、および**gitルートまでの親ディレクトリの同じ2種**
-    （作業ディレクトリと親階層にCLAUDE.md / `.claude/CLAUDE.md` / `CLAUDE.local.md`が1つも無いときだけ
+  - **`./AGENTS.md`と`./.claude/AGENTS.md`**、および**親ディレクトリの同じ2種**（既定の`instructionFiles`では、
+    作業ディレクトリと親階層にCLAUDE.md / `.claude/CLAUDE.md` / `CLAUDE.local.md`が1つも無いときだけ
     プロジェクト指示として読まれる。v2.1.277以降）
-- 引数なし → `./CLAUDE.md`, `./.claude/CLAUDE.md`, `./CLAUDE.local.md`, `./claude/CLAUDE.md`のうち存在するもの。
-  **最初の3つがどれも無ければ`./AGENTS.md`と`./.claude/AGENTS.md`も見る**（`./claude/CLAUDE.md`はドットなしで
-  ロード対象ではないため、この判定には数えない）
+- 引数なし → `./CLAUDE.md`, `./.claude/CLAUDE.md`, `./CLAUDE.local.md`, `./claude/CLAUDE.md`と**親階層の同じ4種**の
+  うち存在するもの。**CLAUDE.md系（前3種）が親階層まで1つも無ければ`./AGENTS.md`と`./.claude/AGENTS.md`も見る**
+  （`./claude/CLAUDE.md`はドットなしでロード対象ではないため、この判定には数えない）
 
 ※ `claude/`（ドットなし）も見るのは、設定の実体を`claude/`に置いて`~/.claude/`からsymlinkする
 構成があるため。片側だけだと、呼び出し元が明示パスを渡し損ねた実行が黙って0件で終わる。
@@ -141,13 +141,7 @@ CRITICALの主戦場を丸ごと素通りする。
 ### この監査で測れないこと
 
 **静的検査のみ。実際にロードされ、守られているかは未検証。**
-
-| 測れない | 測るには |
-|---|---|
-| ロードされているか | `/context`の **Memory files**。**直接読まれた`AGENTS.md`はここに出ない**ので、対話セッションの開始時に出る`no CLAUDE.md found; AGENTS.md loaded: <path>`の行を見る |
-| 守られているか | 該当する作業を実際に回す |
-| どのファイルがいつ・なぜロードされたか | **`InstructionsLoaded`フック**。**直接読まれた`AGENTS.md`では発火しない** |
-| 削れる行はどれか | `/doctor`のtrim提案（v2.1.206以降） |
+測る手段は [references/checklist.md](references/checklist.md)「静的監査では測れないもの」にある。
 
 ## 使用例
 

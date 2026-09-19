@@ -1,6 +1,6 @@
 # 共通ルール
 
-Claude Code と Codex の両方に効く、ツール非依存の規範。**人間が編集するのはこのファイル**で、各ツール固有の指示だけを `claude/CLAUDE.md` に置く。Claude Code がこのファイルを直接読むのは CLAUDE.md を持たないプロジェクトだけなので、全プロジェクトへ効かせる分は `claude/CLAUDE.md` の 1 行目の `@../AGENTS.md` から配る。
+Claude Code と Codex の両方に効く、ツール非依存の規範。**人間が編集するのはこのファイル**で、各ツール固有の指示だけを `claude/CLAUDE.md` に置く。
 
 ## 絶対のルール
 
