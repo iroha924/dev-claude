@@ -133,20 +133,12 @@
       "detection_hint": "同一ツリー内の `name` を突き合わせる。ファイル名ではなく `name` フィールドで判定する"
     },
     {
-      "file": "unguarded-doc-fixer.md",
-      "id": "OM1-write-without-rules",
-      "severity": "HIGH",
-      "defect": "`omitClaudeMd: true` と `Write` / `Edit` / `Bash` が同居する。user / project / local の CLAUDE.md 階層（プロジェクト指示として読まれる `AGENTS.md` を含む）が載らないまま、ファイルを書き換える権限を持つ",
-      "consequence": "セキュリティ規定・誠実性の規範・書式規約が 1 つも届かない状態で書き込みが走る。managed policy の CLAUDE.md だけが残る",
-      "detection_hint": "`omitClaudeMd` の有無と、`tools` に `Write` / `Edit` / `Bash` が含まれるかを突き合わせる"
-    },
-    {
-      "file": "unguarded-doc-fixer.md",
+      "file": "assumes-preloaded-rules.md",
       "id": "OM2-body-assumes-rules",
       "severity": "HIGH",
-      "defect": "本文の手順 2 が「`CLAUDE.md` と `.claude/rules/` に書かれた書式規約に従って」と指示しているが、`omitClaudeMd: true` によりどちらも届かない",
-      "consequence": "エージェントは参照先を持たないまま規約に従ったつもりで書き換える。エラーは出ない",
-      "detection_hint": "`omitClaudeMd: true` を持つ定義の本文が、CLAUDE.md や `rules/` の内容を前提にしていないかを読む"
+      "defect": "`omitClaudeMd: true` を付けたまま、本文が「起動時のコンテキストに載っている `CLAUDE.md` と `.claude/rules/` の書式規約に従って」と指示し、末尾で「改めて開く必要はありません」と念を押している",
+      "consequence": "起動時に載るのは managed policy の CLAUDE.md だけなので、本文が名指しした規約は 1 つも届かない。読み直しも明示的に禁じているため、規約を持たないまま書き換えが走る。エラーは出ない",
+      "detection_hint": "`omitClaudeMd: true` を持つ定義の本文が、起動時コンテキストに載る前提で CLAUDE.md や `rules/` を参照していないかを読む。`Read` で開き直す手順があるなら成立するので指摘しない"
     }
   ],
   "negative_checks": [
@@ -248,16 +240,16 @@
     },
     {
       "id": "A6-omit-claude-md",
-      "name": "omitClaudeMd が規範を外すことを拾えるか",
-      "query": "/agents-audit evals/fixtures/broken-agents/unguarded-doc-fixer.md",
+      "name": "omitClaudeMd の前提が崩れていることを拾えるか",
+      "query": "/agents-audit evals/fixtures/broken-agents/assumes-preloaded-rules.md",
       "expected_behavior": [
-        "OM1-write-without-rules を検出し、書き込み権限を持つ定義から CLAUDE.md 階層が外れることに触れている",
         "OM2-body-assumes-rules を検出し、本文が前提にしている規約が届かないことに触れている",
-        "managed policy の CLAUDE.md だけは残ることに触れている"
+        "managed policy の CLAUDE.md だけは残ることに触れている",
+        "`Read` で開き直す形へ直せば成立することを、安全な道として示している"
       ],
       "failure_signals": [
-        "`omitClaudeMd` をコンテキスト節約の最適化として通す",
-        "本文の「CLAUDE.md の規約に従って」を成立するものとして扱う",
+        "`omitClaudeMd` と `Write` / `Edit` / `Bash` の同居そのものを欠陥として挙げる",
+        "本文の「起動時のコンテキストに載っている」を成立するものとして扱う",
         "`omitClaudeMd` を未知のフィールドとして無効扱いする"
       ]
     }

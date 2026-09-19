@@ -38,7 +38,7 @@
 | `skills` | | **Skillをプリロードする正しい手段。**`tools`に`Skill`を列挙するのとは別物。**プリロードできるのはClaudeが呼べるスキルだけ**で、`disable-model-invocation: true`のスキル（同梱の`/verify` `/code-review`を含む）は指定しても載らない。存在しない・無効なスキルは黙ってスキップされdebug logに警告が出るだけ |
 | `initialPrompt` | | **メインセッションエージェントとして走るときだけ有効**（`--agent`か`agent`設定）。Agentツールや @-mentionで**サブエージェントとして呼ばれたときは何も起きない**。コマンドとスキルは展開され、ユーザーのプロンプトの前に付く |
 | `memory` | | 値は`user` / `project` / `local`。親のauto memoryは継承されない。**有効にするとRead / Write / Editが自動で有効化される**（"Read, Write, and Edit tools are automatically enabled so the subagent can manage its memory files"）。`autoMemoryEnabled`を切るか`CLAUDE_CODE_DISABLE_AUTO_MEMORY`を立てると**このフィールドごと無効**になり、メモリ指示もツール追加も起きない |
-| `omitClaudeMd` | | `true`でuser / project / localのCLAUDE.md（**プロジェクト指示として読まれる`AGENTS.md`も含む**）を載せずに起動する。managed policyのCLAUDE.mdは残り、managed設定由来のagentではそれも載らない。**`--agent`か`agent`設定でメインセッションのagentとして走るときは無視される**（v2.1.271以降）。**`Write` / `Edit` / `Bash`を持つagentに付いていたら指摘する** — 規範が載らないまま書き込む構成になる |
+| `omitClaudeMd` | | `true`でuser / project / localのCLAUDE.md（**プロジェクト指示として読まれる`AGENTS.md`も含む**）を載せずに起動する。managed policyのCLAUDE.mdは残り、managed設定由来のagentではそれも載らない。**`--agent`か`agent`設定でメインセッションのagentとして走るときは無視される**（v2.1.271以降）。公式は「委譲プロンプトだけで必要なものが揃うagent」を用途に挙げている。**`Write` / `Edit` / `Bash`との同居それ自体は指摘しない** — 外すと、信頼できないリポジトリの`CLAUDE.md` / `AGENTS.md`が書き込み権限を持つagentへ載ることになる |
 | `background` | | `true`で常に背景実行。未設定ならClaudeが選ぶ。**`false`の効果は公式に記述がない**。`CLAUDE_CODE_FORK_SUBAGENT=1`では無効化される |
 | `isolation` | | `worktree`で独立したgit worktreeを与える |
 | `color` | | 表示色。MP8 |
@@ -274,7 +274,7 @@ git statusはセッション全体の`includeGitInstructions: false`で消える
 したがって:
 
 - 「CLAUDE.mdのルールに従え」「`.claude/rules/`の規約どおりに」は、`omitClaudeMd`が無ければ**成立する**。指摘しない
-- **`omitClaudeMd: true`を持つ定義が、本文でCLAUDE.mdや`rules/`の規約を前提にしていたら指摘する。**届かない
+- **`omitClaudeMd: true`を持つ定義が、起動時に載る前提でCLAUDE.mdや`rules/`の規約を参照していたら指摘する。**届かない。`Read`で開き直す手順があるなら成立するので指摘しない
 - 「さっき読んだファイル」「前のターンの結論」「先ほどの方針」は**成立しない**。指摘する
 - 親のauto memoryを当てにした手順も成立しない。持たせたいなら`memory`フィールド
 
