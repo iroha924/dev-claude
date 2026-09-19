@@ -68,6 +68,8 @@ skills/                両ツール共有のスキル（Claude と Codex の両�
 .claude/
 ├── settings.json      このリポジトリ専用の設定。claude/CLAUDE.md と AGENTS.md が ~/.claude/CLAUDE.md と二重に載るのを claudeMdExcludes で止める。配らない
 └── skills/            このリポジトリ専用のスキル（設定の監査 2 本）。配らない
+.codex/
+└── config.toml        このリポジトリ専用の設定。~/.codex/AGENTS.md と直下の AGENTS.md が二重に載るのを project_doc_max_bytes = 0 で止める。配らない
 claude/
 ├── CLAUDE.md          Claude 固有の指示。1 行目の @../AGENTS.md で共通ルールを取り込む
 ├── settings.json      権限・プラグイン・言語設定
