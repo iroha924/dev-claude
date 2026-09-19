@@ -29,6 +29,8 @@
 
 読み込み順（広い→狭い）: managed policy → user(`~/.claude/CLAUDE.md`) → project(`./CLAUDE.md` or `./.claude/CLAUDE.md`) → local(`./CLAUDE.local.md`)
 
+projectの位置には、作業ディレクトリとその上位にCLAUDE.md系が1つも無いときだけ`./AGENTS.md`と`./.claude/AGENTS.md`が入る（v2.1.277以降）
+
 ## サイズと構造
 
 | # | チェック | ルール | 深刻度 |
@@ -103,7 +105,7 @@ adding emphasis (e.g., 'IMPORTANT' or 'YOU MUST') to improve adherence." と推�
 | I3 | 循環importがない | A→B→A | MEDIUM |
 | **I4** | **相対パスの基準を取り違えていない** | 相対パスは**そのファイルからの相対**であって、作業ディレクトリからではない | MEDIUM |
 | **I5** | **リテラルの`@`をバッククォートで囲んでいる** | import解析は**コードスパンとコードブロックをスキップする**。`` `@README` ``はリテラル、`@README`はimport | LOW |
-| **I6** | **外部importの承認が要ることを認識している** | projectスコープのCLAUDE.mdから作業ディレクトリ外をimportすると、**初回に承認ダイアログ**が出る。断ると以降無効のまま。userスコープ（`~/.claude/`）は自分が書いたものとして無条件でロードされる | LOW |
+| **I6** | **外部importの承認が要ることを認識している** | projectスコープのCLAUDE.mdから作業ディレクトリ外をimportすると、**初回に承認ダイアログ**が出る。断ると以降無効のまま。userスコープ（`~/.claude/`）は自分が書いたものとして無条件でロードされる。**`AGENTS.md`からの外部importではダイアログが出ず、そのプロジェクトで既に承認済みのときだけロードされる**（未承認なら黙って落ちる） | LOW |
 
 **`@import`はコンテキストを減らさない。**起動時に全部展開される。減らしたいなら
 `paths`付きのruleかskillへ移す。
@@ -147,10 +149,13 @@ adding emphasis (e.g., 'IMPORTANT' or 'YOU MUST') to improve adherence." と推�
 
 | 測れない | 測るには |
 |---|---|
-| 実際にロードされているか | `/context`の **Memory files** を見る |
+| 実際にロードされているか | `/context`の **Memory files** を見る。**直接読まれた`AGENTS.md`はここに出ない**ので、セッション開始時の`AGENTS.md loaded:`行を見る |
 | 守られているか | 該当する作業を実際に回して観察する |
-| どのファイルがいつ・なぜロードされたか | **`InstructionsLoaded`フック**でログを取る |
+| どのファイルがいつ・なぜロードされたか | **`InstructionsLoaded`フック**でログを取る。**直接読まれた`AGENTS.md`では発火しない**（`CLAUDE.md`がimport / symlinkした`AGENTS.md`なら発火する） |
 | 削れる行はどれか | `/doctor`のtrim提案（v2.1.206以降。コードベースから導ける内容を切り、落とし穴・理由・ツール既定と違う規約を残す） |
 
-**`AGENTS.md`は読まれない。**他のエージェント向けに`AGENTS.md`を持つリポジトリでは、
-`CLAUDE.md`から`@AGENTS.md`でimportするかsymlinkを張る。監査でこれを見つけたら指摘する。
+**`AGENTS.md`は、作業ディレクトリとその上位に`CLAUDE.md` / `.claude/CLAUDE.md` / `CLAUDE.local.md`が
+1つも無いときだけプロジェクト指示として読まれる**（v2.1.277以降）。`~/.claude/CLAUDE.md`とmanaged policy、
+`.claude/rules/`はこの判定に数えられず、`AGENTS.md`と並んでロードされる。`CLAUDE.md`を持つリポジトリでは
+読まれないので、その構成でだけ`CLAUDE.md`から`@AGENTS.md`でimportするかsymlinkを張る。
+**既にimportしてある構成は二重には読まれないので指摘しない。**

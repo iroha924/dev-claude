@@ -129,7 +129,10 @@ Claude Codeが付け足す環境情報だけである。
 
 > A non-fork subagent's initial context contains: ... **CLAUDE.md files**: every level of the
 > CLAUDE.md hierarchy the main conversation loads, including `~/.claude/CLAUDE.md`, **project
-> rules**, `CLAUDE.local.md`, and managed policy files. The built-in Explore and Plan agents skip this.
+> rules**, `CLAUDE.local.md`, managed policy files, and **any `AGENTS.md` files loaded as project
+> instructions**. The built-in Explore and Plan agents skip this. A subagent whose definition sets
+> `omitClaudeMd` loads only the managed policy files, or none at all when the definition comes from
+> managed settings.
 
 `@path`の取り込みも展開済みで入る（<https://code.claude.com/docs/en/memory>「Imported files are
 expanded and loaded into context at launch」）。**`CLAUDE.md`が`@AGENTS.md`の1行だけでも、
@@ -142,11 +145,12 @@ expanded and loaded into context at launch」）。**`CLAUDE.md`が`@AGENTS.md`�
 | `~/.claude/CLAUDE.md`とその`@`取り込み | 親の会話履歴・親が読んだファイル |
 | プロジェクトのCLAUDE.md階層とrules | **auto memory**（`memory`フィールドで自前のものは持てる） |
 | `CLAUDE.local.md`、managed policy | output style |
+| プロジェクト指示として読まれた`AGENTS.md` | |
 | git status のスナップショット | 親のcontext window sizeの前提 |
 | `skills`フィールドでプリロードしたskillの全文 | |
 
-**例外はExploreとPlanだけ。**この2つはCLAUDE.mdもgit statusも読み飛ばす。
-**切り替えるフロントマターも設定も無い。**
+**常に読み飛ばすのはExploreとPlanだけ。**この2つはCLAUDE.mdもgit statusも読まない。
+git statusを外す手段は無いが、CLAUDE.md階層は`omitClaudeMd: true`（v2.1.271以降）で外せる。
 
 したがって:
 

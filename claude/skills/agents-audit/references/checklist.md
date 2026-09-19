@@ -264,8 +264,9 @@ extended thinkingはメイン会話の設定を**継承する**（v2.1.198+）�
 **per-subagentの設定項目は存在しない**。「このエージェントだけthinkingを固定したい」は実現できないので、
 そう書かれた本文は指摘する。
 
-**組み込みのExploreとPlanだけ**がCLAUDE.mdとgit statusをスキップする。
-これを変えるフロントマターフィールドも設定も無い。
+**組み込みのExploreとPlanだけ**がCLAUDE.mdとgit statusを常にスキップする。
+git statusを外す手段は無いが、CLAUDE.md階層は`omitClaudeMd: true`（v2.1.271以降）で外せる
+（managed policyのCLAUDE.mdだけは残る。managed設定由来のagentではそれも載らない）。
 
 したがって:
 

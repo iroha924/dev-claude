@@ -138,9 +138,9 @@ CRITICALの主戦場を丸ごと素通りする。
 
 | 測れない | 測るには |
 |---|---|
-| ロードされているか | `/context`の **Memory files** |
+| ロードされているか | `/context`の **Memory files**。**直接読まれた`AGENTS.md`はここに出ない**ので、開始時の`AGENTS.md loaded:`行を見る |
 | 守られているか | 該当する作業を実際に回す |
-| どのファイルがいつ・なぜロードされたか | **`InstructionsLoaded`フック** |
+| どのファイルがいつ・なぜロードされたか | **`InstructionsLoaded`フック**。**直接読まれた`AGENTS.md`では発火しない** |
 | 削れる行はどれか | `/doctor`のtrim提案（v2.1.206以降） |
 
 ## 使用例
@@ -178,6 +178,7 @@ CRITICALの主戦場を丸ごと素通りする。
 ### この監査で測れないこと
 静的検査のみ。ロードされているかは `/context` の Memory files、
 どのファイルがいつロードされたかは `InstructionsLoaded` フックで確かめる。
+**どちらも直接読まれた `AGENTS.md` には効かない**ので、そちらは開始時の `AGENTS.md loaded:` 行を見る。
 ```
 
 ## トラブルシューティング
