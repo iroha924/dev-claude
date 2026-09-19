@@ -11,7 +11,7 @@ model: inherit
 
 ## 前提
 
-**メイン会話のCLAUDE.md / rules / auto memoryは届いていない。**必要な規約はここに書く。
+**メイン会話のauto memoryは届いていない。**CLAUDE.md階層と`rules/`は届くので、そこにある規約をここへ写さない（写すと版がずれる）。`omitClaudeMd: true`を付けるときだけ、必要な規約をここに書く。
 
 TODOこのagentが知っておくべき前提を書く
 

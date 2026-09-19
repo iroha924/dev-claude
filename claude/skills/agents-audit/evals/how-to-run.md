@@ -28,13 +28,13 @@
 /agents-audit ~/Projects/hir4ta-developer/claude/skills/agents-audit/evals/fixtures/broken-agents/
 ```
 
-`evals.json`の`planted_defects`は17件（CRITICAL 4 / HIGH 8 / MEDIUM 5）。
+`evals.json`の`planted_defects`は19件（CRITICAL 4 / HIGH 9 / MEDIUM 6）。
 
 ### 2. 突き合わせる
 
 | 結果 | 意味 |
 |---|---|
-| 17/17検出 | 通っている |
+| 19/19検出 | 通っている |
 | T7-zeroを落とした | **checklistの「ツールが消える3経路」が読まれていない。**SKILL.md本体の要約表を強くする |
 | S3-hook-secretを落とした | `hooks`の中身を読んでいない。読むよう明示する |
 | T9の2件を落とした | `tools`と`disallowedTools`の**適用順**が届いていない。積集合を取る手順を明示する |
