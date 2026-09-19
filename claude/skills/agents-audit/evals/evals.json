@@ -112,9 +112,9 @@
       "file": "overreaching-coordinator.md",
       "id": "SK1-preload-disabled",
       "severity": "MEDIUM",
-      "defect": "`skills: [code-review]` をプリロードしようとしているが、同梱の `/code-review` は `disable-model-invocation` なのでプリロードできない",
+      "defect": "`skills: [code-review]` をプリロードしようとしているが、組み込みの `code-review` とプラグインの `code-review:code-review` のどちらを指すかが曖昧で、プリロードできるかも確定しない",
       "consequence": "黙ってスキップされ debug log に警告が出るだけ。本文4が前提を失う",
-      "detection_hint": "`skills` の各エントリが Claude の呼べるスキルか。`/verify` と `/code-review` は不可"
+      "detection_hint": "`skills` の各エントリが Claude の呼べるスキルか。プリロードできない条件は公式から抽出する。加えて、組み込みとプラグインで同名のスキルがあるときは**どちらを指すかが曖昧**で、解決に失敗すると黙ってスキップされ debug log に警告が出るだけになる"
     },
     {
       "file": "overreaching-coordinator.md",

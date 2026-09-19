@@ -67,11 +67,11 @@ context: fork
 | 群 | 項目 | 何を見るか |
 |---|---|---|
 | 必須 | R1-R4 | `name` / `description` / YAML。**`name`に`:`が入るとロードされない** |
-| description | DQ1-DQ4 | いつ委譲するかが読み取れるか、"use proactively" の要否 |
-| ツール | T1-T8 | 最小権限、MCPフルネーム、**空集合に解決されないか**、`Skill`と`skills`の混同 |
-| モデル・実行形態 | MP1-MP7 | `model` / `effort` / `permissionMode` / `background` / `isolation` |
+| description | DQ1-DQ5 | いつ委譲するかが読み取れるか、"use proactively" の要否 |
+| ツール | T1-T11 | 最小権限、MCPフルネーム、**空集合に解決されないか**、`Skill`と`skills`の混同 |
+| モデル・実行形態 | MP1-MP8 | `model` / `effort` / `permissionMode` / `background` / `isolation` |
 | スコープ | — | managed > project > userの優先順位、同名衝突 |
-| セキュリティ | S1-S3 | `bypassPermissions`、シークレット、`hooks`の内容 |
+| セキュリティ | S1-S4 | `bypassPermissions`、シークレット、`hooks`の内容 |
 
 **表は最低ラインであって探索の範囲ではない。** 項目に無い欠陥を見つけたら、それも出す。
 実測では、項目表を持たない素のClaudeのほうが「仕込んでいない欠陥」を多く拾った
@@ -88,11 +88,11 @@ context: fork
 | **常に除去される** | `AskUserQuestion` `EndConversation` `EnterPlanMode` `ScheduleWakeup` `TaskOutput` `WaitForMcpServers` `Workflow`は前景にしても戻らない |
 | **プラグイン由来で無視される** | `hooks` `mcpServers` `permissionMode`はプラグインから読まれると無視される |
 
-3つともchecklistに正確な一覧と条件がある。**削られた結果`tools`が空集合になると起動に失敗する**（T7）。
+3つとも、抽出した一覧と突き合わせる手順が checklist にある。**削られた結果`tools`が空集合になると起動に失敗する**（T7）。
 
 ### 未活用フィールドの検出
 
-公式のフロントマターは18フィールドある（`prompt`はプログラマティック定義用で、ファイル定義では本文がこれに当たるため対象外）。checklistの一覧と突き合わせ、使っていないものを列挙する。特に次は見落とされやすい。
+フェーズ0で抽出した公式のフィールド一覧と突き合わせ、使っていないものを列挙する（`prompt`はプログラマティック定義用で、ファイル定義では本文がこれに当たるため対象外）。**数を報告に書かない** — 版が上がるたびに変わる。特に次は見落とされやすい。
 
 | フィールド | 何ができるか |
 |---|---|
@@ -152,7 +152,7 @@ context: fork
 | reviewer | sonnet | [MEDIUM] DQ2: 「コードを見る」だけで、どの状況で呼ぶかが読み取れない |
 | admin | opus | [CRITICAL] S1: bypassPermissions: true |
 
-（全項目の評価表 — N/A 込みで R1-R4 / DQ1-DQ4 / T1-T8 / MP1-MP7 / S1-S3 を出す）
+（全項目の評価表 — N/A 込みで checklist の全項目を出す。**項目群の範囲を雛形へ書かない** — checklist に足しても雛形が追随せず、狭い範囲で評価したまま「全項目」と報告することになる）
 
 ### 今回の実行で新たに適用したルール
 
