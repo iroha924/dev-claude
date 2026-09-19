@@ -1,6 +1,6 @@
 ---
 name: deep-latest
-description: この設定リポジトリ(CLAUDE.md / AGENTS.md / rules / skills / agents / settings.json / README / install.sh)の記述が、Claude Code と Agent Skills の現行仕様・推奨に追従できているかを、公式ドキュメントを毎回取り直して突き合わせる。廃止・非推奨になった機構、使えるのに使っていない新フィールド、標準機能の自前再実装、リンク切れ、モデル依存の混入を検出し、耐えた指摘だけを作業ツリーへ反映して、一覧を Artifact のレポートとして公開する。前回の実行結果は持たず、毎回いまの状態だけを見る。「最新の書き方になっているか」「ベストプラクティスに則っているか」を確かめたいとき、Claude Code の版が上がった後、しばらく設定を触っていないときに使う。リポジトリ内部の構造監査には使わない(deep-audit を使う。あちらも個別の監査で公式を取りに行くが、見ているのは内部の整合)。個別ファイルの形式検査にも使わない(docs-audit を使う)。
+description: この設定リポジトリ(CLAUDE.md / AGENTS.md / rules / skills / agents / settings.json / README / install.py)の記述が、Claude Code と Agent Skills の現行仕様・推奨に追従できているかを、公式ドキュメントを毎回取り直して突き合わせる。廃止・非推奨になった機構、使えるのに使っていない新フィールド、標準機能の自前再実装、リンク切れ、モデル依存の混入を検出し、耐えた指摘だけを作業ツリーへ反映して、一覧を Artifact のレポートとして公開する。前回の実行結果は持たず、毎回いまの状態だけを見る。「最新の書き方になっているか」「ベストプラクティスに則っているか」を確かめたいとき、Claude Code の版が上がった後、しばらく設定を触っていないときに使う。リポジトリ内部の構造監査には使わない(deep-audit を使う。あちらも個別の監査で公式を取りに行くが、見ているのは内部の整合)。個別ファイルの形式検査にも使わない(docs-audit を使う)。
 ---
 
 # deep-latest — 公式の現行仕様との突き合わせ
@@ -21,7 +21,7 @@ description: この設定リポジトリ(CLAUDE.md / AGENTS.md / rules / skills 
 | --- | --- |
 | `AGENTS.md` `claude/**` | 共通ルール、Claude 固有の指示、rules / agents / skills / settings.json / statusline.sh |
 | `.claude/skills/**` | このリポジトリ専用のスキル。`deep-audit` と `deep-latest` 自身も対象に入れる |
-| `README.md` `install.sh` `bin/**` `zellij/**` | 配布方式と起動経路 |
+| `README.md` `install.py` `bin/**` `zellij/**` | 配布方式と起動経路 |
 
 除外するのは 2 つだけ。`claude/skills/*/evals/`(**意図的に壊したフィクスチャ**。監査すると毎回大量の指摘が出る。スキル名で固定しないこと — evals を持つスキルは増える)と `zenn/`(記事であって設定ではない)。
 
@@ -50,6 +50,8 @@ description: この設定リポジトリ(CLAUDE.md / AGENTS.md / rules / skills 
 2. **モデル非依存の維持**: モデル固有の知見は、モデルが変わっても成立する原則に翻訳できるときだけ反映する。翻訳できないならレポートへの記録に留める
 3. **フックを追加しない**: このリポジトリは `PreToolUse` フックを意図的に廃止している(README「フックを置く条件」)。公式に新しいフックイベントが増えても、それ自体は導入の根拠にならない。判断を覆すには「ルールのテキストと `permissions` では防げない実害が実際に起きた」という具体的な事実が要る
 4. **敵対的セルフレビュー**: 残った指摘を 1 ファイルへ番号付きで書き出し、`proposal-challenge <そのパス>` を実行する。反論に耐えたものだけ残し、棄却された分は理由ごと手順 6 のレポートへ載せる
+
+   **Cowork と cloud のセッションではこの手順が空振りする。** `proposal-challenge` は `install.py` が `~/.claude/skills/` へ張る personal skill で、公式の探索表は personal skill を "Not in Cowork, cloud, or synced sessions" としている。このスキル自身は `.claude/skills/` の project skill なのでそこでもロードされ、**呼び出し元だけが載って呼ばれる側が無い**状態になる。not found で静かに終わるので、**その回は「敵対的セルフレビュー未実施」とレポートへ明記し、耐えたかどうかを判定しないまま指摘を反映しない。**回すなら `proposal-challenge` を一時的に `.claude/skills/` へ置く
 
 ### 5. 作業ツリーへ反映する
 

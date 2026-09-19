@@ -86,8 +86,8 @@ argument-hint: "[作りたいもの（自然文で可）]"
 チームが困るものだけがプロジェクトスコープに入る。
 
 このマシンでは個人用の実体を`~/Projects/hir4ta-developer/claude/`に置き、
-`~/.claude/`からsymlinkする（`install.sh`が張る）。個人スキルを新規作成したら
-`install.sh`を再実行するか、手でsymlinkを張る。
+`~/.claude/`からsymlinkする（`install.py`が張る）。個人スキルを新規作成したら
+`install.py`を再実行するか、手でsymlinkを張る。
 
 ## Phase 3 — 検証する
 

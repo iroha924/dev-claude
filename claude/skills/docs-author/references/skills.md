@@ -156,5 +156,5 @@ Task Progress:
 ## 作った後
 
 1. `/docs-audit skills <path>`を回す
-2. 個人スキルなら`install.sh`を再実行してsymlinkを張る
+2. 個人スキルなら`install.py`を再実行してsymlinkを張る
 3. 客観的に検証できる出力なら`evals/`を作る（fixtureを先に、判定は3回のpass rateで）

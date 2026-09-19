@@ -53,7 +53,7 @@ effort、permissionMode値、bypassPermissionsの影響、前景と背景の違�
 | `--all` | `.claude/agents/`, `claude/agents/`, `~/.claude/agents/` |
 
 **0件だったら「問題なし」と結論しない。** 実行環境にそのパスが無いだけの可能性がある。
-実測（2026-08-06）: リポジトリ全体の監査が`--all`で呼び、`install.sh`を実行していない環境には
+実測（2026-08-06）: リポジトリ全体の監査が`--all`で呼び、`install.py`を実行していない環境には
 `~/.claude/agents/`も`.claude/agents/`も無いため、**0件ヒットで静かに空振りした**。
 
 ## 評価の範囲
