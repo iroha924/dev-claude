@@ -24,7 +24,7 @@
 一般則は `AGENTS.md`「委任（サブエージェント）」にある。Claude 固有の補足:
 
 - セッションの親は lead エージェントである（`settings.json` の `"agent": "lead"`）。構成と、採らなかった機構（エージェントチームなど）の理由は設定リポジトリの `README.md`「lead 構成」にある
-- レビュアーは mitos プラグインが `plugin/agents/` で配る（lead の許可リストの `mitos:review-*`）。**個人設定側の `claude/agents/` に同名で置かない** — user 定義がプラグイン定義を上書きする
+- レビュアーは gleanery プラグインが `plugin/agents/` で配る（lead の許可リストの `gleanery:review-*`）。**個人設定側の `claude/agents/` に同名で置かない** — user 定義がプラグイン定義を上書きする
 
 ## コードの調べ方（Serena）
 

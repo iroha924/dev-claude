@@ -1,7 +1,7 @@
 ---
 name: design-critic
 description: Codex が使えない（利用上限・障害）ときに、grill の相手と risk-analyst の代わりを務める。lead の方針に独立の立場から反論し、壊れ方を洗い出す。Codex が使えるときは起動しない。
-tools: Read, Grep, Glob, Bash, mcp__plugin_serena_serena__activate_project, mcp__plugin_serena_serena__initial_instructions, mcp__plugin_serena_serena__find_symbol, mcp__plugin_serena_serena__find_referencing_symbols, mcp__plugin_serena_serena__get_symbols_overview, mcp__plugin_serena_serena__find_declaration, mcp__plugin_serena_serena__find_implementations, mcp__plugin_mitos_mitos__recall, mcp__plugin_mitos_mitos__read
+tools: Read, Grep, Glob, Bash, mcp__plugin_serena_serena__activate_project, mcp__plugin_serena_serena__initial_instructions, mcp__plugin_serena_serena__find_symbol, mcp__plugin_serena_serena__find_referencing_symbols, mcp__plugin_serena_serena__get_symbols_overview, mcp__plugin_serena_serena__find_declaration, mcp__plugin_serena_serena__find_implementations, mcp__plugin_gleanery_gleanery__recall, mcp__plugin_gleanery_gleanery__read
 effort: xhigh
 ---
 
