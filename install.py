@@ -56,6 +56,8 @@ def digest(path: Path) -> str:
 def link(src: Path, dst: Path) -> None:
     """dst -> src の symlink を張る。既存の実体は退避する。"""
     if dst.is_symlink():
+        if dst.readlink() == src:
+            return
         dst.unlink()
     elif dst.exists():
         backup = dst.with_name(f"{dst.name}.bak-{datetime.now():%Y%m%d%H%M%S}")
