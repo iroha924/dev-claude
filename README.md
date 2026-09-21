@@ -221,6 +221,16 @@ Codex 側はどれも `sandbox_mode = "read-only"` で、ファイルを書き�
 Claude の `investigator` も Codex の `investigator` も、親が自分で調べるときも同じ本文を読む。
 役に埋めていたときは、親が自分で bisect や CI の切り分けをするときにその知識へ届かなかった。
 
+**レビューの役はここに置かない。**コードのレビューはプラグインが観点を配り、そのリポジトリ固有の
+レビュアーはそのリポジトリの `.claude/agents/` に置く。**例外は `prose-reviewer` 1 本だけ**で、
+`writing-quality` の Step 5 段 2（まっさらなコンテキストのレビュアーを立てる）が要求している。
+あのスキルは Slack・メール・issue も対象にする汎用のものなので、ここ以外に置き場所が無い。
+
+**`AGENTS.md` の作業の流れが `/gleanery:winnow` と `/gleanery:review` を名指ししているのは承知のうえ。**
+道具に依存しない形へ書き換えると「分岐がある依頼は実装前に詰める」という規範だけが残り、
+**何を呼べばいいかが消える。**対応表を `claude/CLAUDE.md` へ置く案は、Codex 側に `rules/` に
+相当する機構が無いぶん今より悪くなる。入っていない環境では、その行が当たらないだけで済む。
+
 **各 PC の `~/.codex/config.toml` に `web_search = "live"` を手で入れる**（`config.toml` は配っていない）。既定の `cached` は
 OpenAI の索引だけを引き、現行のドキュメントを外へ取りに行かない。入れていない PC では、外部の調査を Claude の `researcher` へ振る。
 **承知の上で採ったリスク（2026-09-15）:** Codex の read-only の sandbox は読み取りを制限せず（実測でリポジトリの外も読めた）、codex プラグインは承認なしで Codex を動かす。live にすると、Issue や Web の本文に仕込まれた指示で、読んだファイルの中身を検索クエリに乗せて外へ出す経路ができる。読めるものには `~/.codex/auth.json` や `~/.claude/.credentials.json`、リポジトリの `.env` も含まれる。Claude の `researcher`（Read と WebFetch を持つ）と同じ種類の経路である。
