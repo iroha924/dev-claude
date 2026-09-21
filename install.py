@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""設定を ~/.claude、~/.codex、~/.local/bin、~/.config/zellij へ配備する。
+"""設定を ~/.claude、~/.codex、~/.local/bin へ配備する。
 
 新しい PC では clone 後にこれを 1 回叩けばよい。何度実行しても安全。
 
@@ -202,7 +202,7 @@ def install_git_hooks() -> None:
     print("  hooks: core.hooksPath -> githooks（pull/checkout/commit 後に再配備）")
 
 
-def deploy_symlinks(build_dev: bool = True) -> None:
+def deploy_symlinks() -> None:
     for name in SYMLINKED:
         link(SRC / name, DST / name)
 
@@ -244,51 +244,11 @@ def deploy_symlinks(build_dev: bool = True) -> None:
     else:
         print("  skip : ~/.codex が無いので Codex 分は張らない")
 
-    # codex-talk。Claude が Codex と話す唯一の入口で、往復を dev の中ペインへ流す。
-    # zellij と無関係に使うので、zellij の有無に関わらず張る。
+    # codex-talk。Claude が Codex と話す唯一の入口。往復は codex-talk-watch で読む。
     local_bin = HOME / ".local" / "bin"
     local_bin.mkdir(parents=True, exist_ok=True)
     link(REPO / "bin" / "codex-talk", local_bin / "codex-talk")
     link(REPO / "bin" / "codex-talk-watch", local_bin / "codex-talk-watch")
-
-    # dev は Go + bubbletea。バイナリは git へ入れず、ここでビルドして直接置く
-    # （symlink 対象が無いので prune の対象にもならない）。
-    if build_dev and shutil.which("go"):
-        target = local_bin / "dev"
-        # 旧版の symlink や別実装が残っていると go build が「object file でない」と拒否する。
-        if target.exists() or target.is_symlink():
-            target.unlink()
-        r = subprocess.run(
-            ["go", "build", "-o", str(target), "./cmd/dev"],
-            cwd=str(REPO), capture_output=True, text=True,
-        )
-        if r.returncode == 0:
-            print(f"  build: {rel(target)}")
-        else:
-            print(f"  ERROR: dev のビルドに失敗した\n{r.stderr.strip()}", file=sys.stderr)
-    elif build_dev:
-        print("  skip : go が無いので dev をビルドできない（brew install go）", file=sys.stderr)
-
-    # Ghostty。左 Option を Alt として送る設定だけを配る（zellij の Alt キーが届かないため）。
-    if shutil.which("ghostty") or Path("/Applications/Ghostty.app").exists():
-        (HOME / ".config/ghostty").mkdir(parents=True, exist_ok=True)
-        link(REPO / "ghostty/config", HOME / ".config/ghostty/config")
-    else:
-        print("  skip : Ghostty が無いので設定は張らない")
-
-    # zellij の dev レイアウトと起動コマンド。
-    # zellij 本体は各 PC で `brew install zellij`（未導入ならスキップする）。
-    if shutil.which("zellij"):
-        (HOME / ".config/zellij/layouts").mkdir(parents=True, exist_ok=True)
-        (HOME / ".config/zellij/themes").mkdir(parents=True, exist_ok=True)
-        link(REPO / "zellij/config.kdl", HOME / ".config/zellij/config.kdl")
-        link(REPO / "zellij/dev.kdl", HOME / ".config/zellij/layouts/dev.kdl")
-        link(
-            REPO / "zellij/themes/gruvbox-dev.kdl",
-            HOME / ".config/zellij/themes/gruvbox-dev.kdl",
-        )
-    else:
-        print("  skip : zellij が無いので dev レイアウトは張らない")
 
     for script in (SRC / "statusline.py", REPO / "bin/codex-talk", REPO / "bin/codex-talk-watch"):
         if script.is_file():
@@ -309,7 +269,6 @@ def prune_broken_links() -> None:
         HOME / ".codex",
         HOME / ".codex" / "agents",
         HOME / ".local/bin",
-        HOME / ".config/zellij/layouts",
     ):
         if not parent.is_dir():
             continue
@@ -340,8 +299,7 @@ def main() -> None:
     if args.deploy_only:
         # symlink の作成と掃除もここでやる。実体配備だけだと、pull で入ってきた
         # 新規スキルのリンクが張られず、改名前の壊れたリンクも残る。
-        # go build だけは毎コミット走らせたくないので外す。
-        deploy_symlinks(build_dev=False)
+        deploy_symlinks()
         materialize(args.force)
         prune_broken_links()
         return
