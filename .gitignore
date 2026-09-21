@@ -1,14 +1,13 @@
+
+__pycache__/
 .DS_Store
-*.bak
-*.bak-*
-
-
-# secret は常にリポジトリの外 (rules/security.md)
 .env
 .env.*
-
-# 依存はコミットしない。progress-log は DB へ取り込むときだけ pg を使う
-node_modules/
-
-# Serena がプロジェクトを有効にしたときに作る。この設定リポジトリでは使わない
 .serena/
+*.bak
+*.bak-*
+*.pyc
+# 依存はコミットしない。progress-log は DB へ取り込むときだけ pg を使う
+# secret は常にリポジトリの外 (rules/security.md)
+# Serena がプロジェクトを有効にしたときに作る。この設定リポジトリでは使わない
+node_modules/
