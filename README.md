@@ -211,15 +211,15 @@ git log -S'excludedCommands' -- README.md
 
 | 側 | 役 | effort |
 | --- | --- | --- |
-| Claude | investigator / researcher / prose-reviewer / ui-verifier | high |
+| Claude | researcher / prose-reviewer / ui-verifier | high |
 | Codex | investigator / researcher / prose-reviewer / ui-verifier / test-designer | high |
 | Codex | risk-analyst | xhigh |
 
 Codex 側はどれも `sandbox_mode = "read-only"` で、ファイルを書き換えるのは Claude 側だけである。
 
-**手順は役ではなく `skills/` に置く**（`history-lookup` / `root-cause` / `ci-triage`）。両ホストへ同じ実体を張るので、
-Claude の `investigator` も Codex の `investigator` も、親が自分で調べるときも同じ本文を読む。
-役に埋めていたときは、親が自分で bisect や CI の切り分けをするときにその知識へ届かなかった。
+**手順は役ではなく `skills/` に置く**（`history-lookup` / `root-cause`）。両ホストへ同じ実体を張るので、
+Codex の `investigator` も、親が自分で調べるときも同じ本文を読む。
+役に埋めていたときは、親が自分で bisect をするときにその知識へ届かなかった。
 
 **レビューの役はここに置かない。**コードのレビューはプラグインが観点を配り、そのリポジトリ固有の
 レビュアーはそのリポジトリの `.claude/agents/` に置く。**例外は `prose-reviewer` 1 本だけ**で、
@@ -279,27 +279,32 @@ B は親から Edit / Write を外し、事実集め・テスト・実装・文�
 - **`tools` の `Agent(...)` が許可リストになり、そこに無い種類は起動できない**（実測: `Agent type 'general-purpose' not found`）。配布物が「汎用のエージェントに本文を渡す」形へ変わったとき、**その環境だけ動かなくなった**
 - 流れは `AGENTS.md`「作業の流れ」へ移した。道具が要る段は、その作業の Skill を呼ぶ
 
-### 役を 4 つに減らし、手順を `skills/` へ出した（2026-09-21）
+### 調査の役をやめ、手順だけ残した（2026-09-21）
 
-`historian` / `debugger` / `ci-triager` を `investigator` へ畳み、それぞれの手順を Skill にした。
+`historian` / `debugger` / `ci-triager` を `investigator` へ畳み、そのあと `investigator` も消した。
+残ったのは `skills/history-lookup` と `skills/root-cause` の 2 本である。
 
-- **手順が役の中に閉じていた。**親が自分で bisect や CI の切り分けをするとき、その知識へ届かない。
-  Skill にすると両方が読む
+- **1 セッション分の起動回数を数えたら `investigator` は 0 回だった。**PR を 4 本通して publish も
+  設定の作り直しもやった長いセッションで、一度も振っていない。同じセッションで `prose-reviewer` は
+  4 回、`researcher` は 2 回使っている
+- **値打ちは役ではなく手順のほうにあった。**bisect を共有ツリーでやらない理由も、経緯を
+  コミットメッセージで止めずに PR まで辿ることも、役の中に閉じていると**親が自分でやるときに届かない**。
+  Skill にした後は親が直接読む。構成 B と C の実測（上の表）も、親が自分でやるほうが速く安いと言っている
+- **`ci-triage` は作った当日に消した。**`claude/rules/ci-discipline.md` の書き写しだった（履歴と
+  突き合わせる、推測で直さない、失敗したジョブだけ再実行、`gh` の綴り —— 全部あちらにある）。
+  Codex には `rules/` が無いので向こうには要るかと考えたが、**Codex のコマンドはネットワークを
+  持たないので CI のログを読めない。**どちらのホストでも要らなかった
 - **`claude/agents/` は空にできない。**実測: `general-purpose` はこのセッションに無く、
   `Agent type 'general-purpose' not found` で返る。`settings.json` にも環境変数にも組み込みを
-  消す設定は入れていないので、こちらの設定が原因ではない。空にすると subagent を 1 体も立てられない。
-  `tools`（`researcher` に `Bash` を渡さない等）と `effort` の置き場所でもある —— `Agent` ツールに
-  `tools` の引数は無い
+  消す設定は入れていないので、こちらの設定が原因ではない。`tools`（`researcher` に `Bash` を
+  渡さない等）と `effort` の置き場所でもある —— `Agent` ツールに `tools` の引数は無い
 - **本文そのものを Skill へ出す案は採らなかった。**Claude には `skills:` フロントマターがあり
   「The full content of each listed skill is injected into the subagent's context at startup」だが、
-  **Codex に同じ仕組みが無い**（`[[skills.config]]` は有効/無効の切り替えだけで、Skill 本体は
-  名前と description を先に載せ、使うと決めた時点で本文をロードする）。出すと Codex 側が
+  **Codex に同じ仕組みが無い**（`[[skills.config]]` は有効/無効の切り替えだけ）。出すと Codex 側が
   「確実に入る」から「読んでくれたら入る」へ落ちる
-- **`debugger` の `xhigh` は失った。**畳んだ先の `investigator` は `high` である。深さが要る
-  原因の特定は、親が `root-cause` を読んで自分で進める（親の深さが当たる）
 
-`writing-quality` が両ホストで成立しているのは、あれが**親が明示的に呼ぶ手順**だからである。
-役の本文は呼ばれるのではなく**注入される**必要があり、そこがホストで非対称だった。
+**この 3 つは同じ日に足して同じ日に減らした。**構造を足したがるのは AI の側の癖で、
+足す前に「この 1 週間で何回使ったか」を数えるほうが速い。
 
 
 ## このリポジトリに入れていないもの
