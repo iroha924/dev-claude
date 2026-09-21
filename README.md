@@ -12,7 +12,7 @@ Claude Code と Codex の個人設定一式。`~/.claude` と `~/.codex` から 
 - フックを置かない方針
 - Bash のサンドボックスを使わない方針
 - 設定の監査（手で叩く）
-- lead 構成（素の claude）
+- 委任の構成（素の claude で始める）
 - このリポジトリに入れていないもの
 
 ## セットアップ
@@ -73,7 +73,7 @@ claude/
 ├── CLAUDE.md          Claude 固有の指示。1 行目の @../AGENTS.md で共通ルールを取り込む
 ├── settings.json      権限・プラグイン・言語設定
 ├── statusline.sh      ステータスライン（git の状態・コンテキスト使用量・レート制限を表示）
-├── agents/            lead と、lead が振るサブエージェントの定義
+├── agents/            調査・検証・レビューを振るサブエージェントの定義
 ├── rules/             常駐ルールと、`paths` で対象ファイルを絞ったルール
 └── skills/            Claude だけへ配るスキル（Claude 固有の機構が対象のもの）
 bin/codex-talk         Claude が Codex と話す唯一の入口
@@ -203,33 +203,25 @@ git log -S'excludedCommands' -- README.md
 
 人がその場にいるなら、どれも要らない。採否はその場で決まり、棄却の記憶は人が持つ。**戻したくなったら、この 4 つを全部作り直すことになる**ことを先に見積もる。
 
-## lead 構成（素の claude）
+## 委任の構成（素の claude で始める）
 
-`settings.json` の `"agent": "lead"` で、`claude` を起動すると親が `claude/agents/lead.md` になる。
-lead は方針・実装・テスト・コミット・PR までを自分で進め、大量の読み込み・独立したレビュー・並列にできる大きな作業だけを
-事前に定義したサブエージェントへ振る。設計に分岐がある依頼は、Go の前に Codex と詰める（`grill-with-codex` スキル）。
-書くのは Claude だけで、Codex の役は深い調査とレビューである。深い調査は Codex へ振り、実行や `gh` が要るものと
-Codex が使えないときだけ Claude 側の調査役へ振る。レビューは Claude と Codex の両方で回し、3 ラウンドで収束しなければオーナーに判断を求める。
-流れの正本は `lead.md` と `grill-with-codex`、人間が介入する 3 点（方針の Go・PR の最終レビュー・決着しない判断）の正本は
-`claude/rules/codex-collaboration.md` にある。
+**セッションの親を固定しない。**`settings.json` の `agent` は置かず、どのプロジェクトでも素の Claude で始める。
+判断・実装・テストは自分で進め、大量の読み込み・独立したレビュー・並列にできる大きな作業だけを
+`claude/agents/` の役へ振る。流れの正本は `AGENTS.md`「作業の流れ」にある。
 
 | 側 | 役 | effort |
 | --- | --- | --- |
-| Claude | lead（親） | セッションの既定（high） |
 | Claude | investigator / historian / researcher / ci-triager / prose-reviewer | high |
-| Claude | debugger / implementer | xhigh |
-| Claude | design-critic / ui-verifier（Codex が使えないときの代役） | xhigh / high |
-| Claude | mitos のレビュアー 6 体（`/mitos:review` から） | 定義で固定 |
-| Codex | 親スレッド（`codex-talk`） | `~/.codex/config.toml` |
+| Claude | debugger | xhigh |
+| Claude | ui-verifier | high |
 | Codex | investigator / researcher / test-designer / ui-verifier / prose-reviewer | high |
 | Codex | risk-analyst / root-cause-analyst | xhigh |
 
 Codex 側はどれも `sandbox_mode = "read-only"` で、ファイルを書き換えるのは Claude 側だけである。
 
 **各 PC の `~/.codex/config.toml` に `web_search = "live"` を手で入れる**（`config.toml` は配っていない）。既定の `cached` は
-OpenAI の索引だけを引き、現行のドキュメントを外へ取りに行かないので、外部の一次情報の調査を Codex に任せられない。
-入れていない PC では、lead は外部の調査を Claude の `researcher` へ振る。
-**承知の上で採ったリスク（2026-09-15）:** Codex の read-only の sandbox は読み取りを制限せず（実測でリポジトリの外も読めた）、codex プラグインは承認なしで Codex を動かす。live にすると、Issue や Web の本文に仕込まれた指示で、読んだファイルの中身を検索クエリに乗せて外へ出す経路ができる。読めるものには `~/.codex/auth.json` や `~/.claude/.credentials.json`、リポジトリの `.env` も含まれる。Claude の `researcher`（Read と WebFetch を持つ）と同じ種類の経路である。`codex/agents/researcher.toml` もエージェント単位で `live` を持つので、それが効くなら live でない PC でも同じ経路がある（効くかは未検証）。
+OpenAI の索引だけを引き、現行のドキュメントを外へ取りに行かない。入れていない PC では、外部の調査を Claude の `researcher` へ振る。
+**承知の上で採ったリスク（2026-09-15）:** Codex の read-only の sandbox は読み取りを制限せず（実測でリポジトリの外も読めた）、codex プラグインは承認なしで Codex を動かす。live にすると、Issue や Web の本文に仕込まれた指示で、読んだファイルの中身を検索クエリに乗せて外へ出す経路ができる。読めるものには `~/.codex/auth.json` や `~/.claude/.credentials.json`、リポジトリの `.env` も含まれる。Claude の `researcher`（Read と WebFetch を持つ）と同じ種類の経路である。
 最初の `[...]` の表より前（`model` の行の近く）に書く。ファイルの末尾に足すと、直前の表のキーとして読まれる。
 
 ```toml
@@ -238,24 +230,15 @@ web_search = "live"
 
 仕組みで縛っているもの:
 
-- lead の `tools` の `Agent(...)` は許可リストで、そこに無い種類（組み込みの Explore / general-purpose / Plan を含む）は起動できない（実測: `Agent type 'Explore' not found`）。ただし `context: fork` のスキル（監査系）はこの許可リストの外で、`general-purpose` として起動する（実測）。中身はスキル側に定義されているので、その場で役を作ることにはならない
 - サブエージェントの入れ子は `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1` で禁じる。孫エージェントの完了通知が親に届かず止まる報告（anthropics/claude-code #75043）と、再帰起動でのトークン暴走の報告（#68110）があるため
 - 同時に動くサブエージェントは `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=8` まで（既定は 20）
-- Serena はマーケットプレイス版を最新のまま使い、全ツールを許可する（信頼範囲 `trusted_project_path_patterns` も `**` のまま）。シェル実行やファイル系のツールは `Read(...)` / `Edit(...)` の deny の外を通り、`.serena/project.yml` の `activation_command` は `activate_project` のたびに走るが、ユーザーが承知のうえで採った（2026-09-14）。サブエージェントの定義の `tools` では、役ごとにシンボル単位のツールだけを列挙している（lead はサーバー単位で全部を持つ）
-
-`agent` キーは本文で Claude Code の既定のシステムプロンプトを丸ごと置き換える。CLAUDE.md と rules は通常どおり載る
-（<https://code.claude.com/docs/en/sub-agents>）。dev の左ペインの `claude` と、`claude -p` も lead として起動する。
-素の Claude で走らせたいとき（eval の対照群など）は `claude --settings '{"agent":""}'` で外す（実測: Edit と Agent を持つ素の構成になる）。
-
-Codex は利用上限に達することが多い。`codex-talk` は上限を終了コード 4 で返し、lead はそれを見て
-Claude だけの構成（`design-critic`、Claude 側の調査役ほか）へ切り替える。
+- Serena はマーケットプレイス版を最新のまま使い、全ツールを許可する（信頼範囲 `trusted_project_path_patterns` も `**` のまま）。シェル実行やファイル系のツールは `Read(...)` / `Edit(...)` の deny の外を通り、`.serena/project.yml` の `activation_command` は `activate_project` のたびに走るが、ユーザーが承知のうえで採った（2026-09-14）。サブエージェントの定義の `tools` では、役ごとにシンボル単位のツールだけを列挙している
 
 ### 設計の判断と実測
 
-lead が自分で進める形（C）を採り、全作業をサブエージェントへ振る形（B）は採らなかった。A は lead を入れる前の設定、
-B は lead から Edit / Write を外し、事実集め・テスト・実装・文章をすべて振る設定、C は今の設定である。
-同じ依頼を同じ手順で流して比べた（2026-09-15。mitos はどの構成でも無効、Codex は利用上限のため不在）。
-`/` で並べた値は同じ構成の 2 回分である。
+**自分で進める形（C）を採り、全作業をサブエージェントへ振る形（B）は採らなかった。**A は専用の親を入れる前の設定、
+B は親から Edit / Write を外し、事実集め・テスト・実装・文章をすべて振る設定、C は今の設定である。
+同じ依頼を同じ手順で流して比べた（2026-09-15）。`/` で並べた値は同じ構成の 2 回分である。
 
 小さな依頼（greet に `--version` を足す）。品質は 3 つとも同等だった。
 
@@ -271,27 +254,19 @@ B は lead から Edit / Write を外し、事実集め・テスト・実装・�
 | --- | --- | --- | --- | --- | --- |
 | A | $1.21 | 3 分 21 秒 | 0 体 | 67k | +8 |
 | B | $11.31 | 29 分 39 秒 | 6 体 | 86k | +24 |
-| C | $1.03 | 2 分 6 秒 | 0 体 | 60k | +15 |
+| C | $1.03 | 2 分 6 秒 | 0 体 | 60k |  +15 |
 
-B は費用（利用上限の消費）と時間がともに約 10 倍かかり、品質は変わらず、親の文脈もかえって大きくなった。
-全作業を振る規範の下では、lead を外した素の Claude も委任し、$6.13・24 分かかった（1 回の観測）。
+**B は費用（利用上限の消費）と時間がともに約 10 倍かかり、品質は変わらず、親の文脈もかえって大きくなった。**
 共通ルール（`AGENTS.md`「委任（サブエージェント）」）の既定も C と同じ形にしてある。
 
-公式の指針も同じ向きである。Opus 5 のプロンプトガイドは、数回のツール呼び出しで終わる作業を委任しないこと、
-自分の作業の検証をサブエージェントにさせないことを勧めている。sub-agents のページ（<https://code.claude.com/docs/en/sub-agents>）は、
-計画・実装・テストのように文脈を共有する作業を親で行うよう勧めている。Anthropic のブログ（2026-04）は、範囲の狭いエージェントを
-数体に絞る形を勧めている。
+### 専用の親を置くのをやめた理由（2026-09-21）
 
-実験の限界: 各構成 1〜2 回しか流していない。mitos のレビューも Codex との議論も含まない。大きな作業（並列に分けられる実装、
-大量の読み込みが要る調査）は測っていない。B に戻すかを考え直すのは、この範囲の外で B が上回る実測が出たときである。
+`settings.json` の `agent` で専用の親（lead）を固定していたが、やめた。
 
-### エージェントチームを有効にしない理由
+- **全プロジェクトの全セッションに効く。**道具固有の前提（Codex がある、gleanery が入っている）が、関係ないリポジトリにも載る
+- **`tools` の `Agent(...)` が許可リストになり、そこに無い種類は起動できない**（実測: `Agent type 'general-purpose' not found`）。配布物が「汎用のエージェントに本文を渡す」形へ変わったとき、**その環境だけ動かなくなった**
+- 流れは `AGENTS.md`「作業の流れ」へ移した。道具が要る段は、その作業の Skill を呼ぶ
 
-`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` が有効な間は、Claude が名前を付けたサブエージェントが
-チームメイトとして起動する。チームメイトはリードの effort を引き継ぎ、定義から反映されるのは
-`tools` / `model` / 本文 / `mcpServers` だけなので、`implementer` の `xhigh` が効かなくなる
-（<https://code.claude.com/docs/en/agent-teams>）。Claude は頼まなくても名前を付けるため、
-意図せずチームになる。
 
 ## このリポジトリに入れていないもの
 
