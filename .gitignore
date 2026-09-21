@@ -15,3 +15,4 @@ node_modules/
 # pytest / import が作る
 __pycache__/
 *.pyc
+.agents-md-draft.md
