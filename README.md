@@ -321,6 +321,28 @@ Skill にしていたが消した。**Skill はモデルが「関連する」と
 
 リポジトリ全体の件数を言うときは grep でも数える、とだけ覚えておく。
 
+### CLAUDE.md と AGENTS.md を分けた（2026-09-21）
+
+以前は `AGENTS.md` 1 本を正本にし、`claude/CLAUDE.md` から `@AGENTS.md` で import していた。やめた。
+
+- **Codex には `rules/` のような条件ロードの機構が無い。**Codex にとって `~/.codex/AGENTS.md` が
+  唯一の常時規範なので、必要なものは全部そこに置く必要がある
+- Claude は `rules/` を持つので、ファイルに紐付く規範は `paths` 付きで外へ出せる。
+  ただし**`paths` の無い rule は CLAUDE.md に書いたのと同じで、常時ロードされる**（公式ブログ）。
+  実際に `paths` を付けられたのは 134 行中 16 行だけだった
+- **`@import` は分量を減らさない。**「Splitting into `@path` imports helps organization but doesn't
+  reduce context, since imported files load at launch」（公式 memory ページ）
+- Claude が `AGENTS.md` を直接読む機能は v2.1.277 で入ったが、**ユーザースコープの `AGENTS.md` は
+  公式に定義が無い**（`~/.claude/` の一覧に無い）。さらに `disableAllHooks` や feature flag の
+  取得失敗で静かに無効化される。`install.py` が展開して配る今の形のほうが頑健である
+
+結果: `AGENTS.md` 154 行（Codex 用・単独で完結）、Claude の常時ロード 209 行
+（`CLAUDE.md` 85 + `paths` 無しの rule 124）。開始時は共通 237 行 + rules で 519 行だった。
+
+**強調は書いた直後に数える。**この書き直しの初版は 54% / 58% の行が太字で、
+「強調を飽和させない」と書いてあるファイル自身がそれを破っていた（以前の記録は 25%）。
+条件を満たす行だけに絞って 19% / 21% にした。
+
 ## このリポジトリに入れていないもの
 
 | 対象 | 理由 |
