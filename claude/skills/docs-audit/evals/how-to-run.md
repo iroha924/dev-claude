@@ -77,9 +77,8 @@
 claude -p "$PROMPT" --settings '{"agent":""}' --disallowed-tools Skill --output-format json < /dev/null > baseline.json
 ```
 
-`--settings '{"agent":""}'` は、`settings.json` の `"agent": "lead"` を外して素の Claude で
-走らせるためのもの。付けないと baseline が lead（Claude Code の既定のシステムプロンプトを置き換え、
-許可リストのエージェントしか起動できない）として走り、対照群にならない。
+（`settings.json` に `agent` は置いていないので、素の Claude で走る。以前は `--settings '{"agent":""}'` で
+lead を外す必要があった。）
 
 期待される結果は「**仕込んだ欠陥はどちらも全件検出、素の側のほうが仕込んでいない欠陥を多く拾う**」。
 逆転しないのが正常。**素の側が仕込んだ欠陥を落とし、こちらが拾ったなら、それは正本の価値が

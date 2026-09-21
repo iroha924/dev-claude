@@ -130,7 +130,7 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 置かない:
 
 - 開かれた面（シェル構文、任意入力）を**塞ぐ**もの。1 つ塞ぐと隣が開き、収束しない
-- 実害の証拠が無いのに機構で促すだけのもの。`SessionStart` で `LSP` の使用を促すフックをこの理由で外した（使いどころと限界は `claude/rules/lsp-over-grep.md` にルールとして残してある）
+- 実害の証拠が無いのに機構で促すだけのもの。`SessionStart` で `LSP` の使用を促すフックをこの理由で外した
 
 置いてよい:
 
@@ -216,7 +216,7 @@ git log -S'excludedCommands' -- README.md
 
 Codex 側はどれも `sandbox_mode = "read-only"` で、ファイルを書き換えるのは Claude 側だけである。
 
-**手順は役ではなく `skills/` に置く**（`history-lookup` / `root-cause`）。両ホストへ同じ実体を張るので、
+**手順は役ではなく `skills/` に置く**（`root-cause`）。両ホストへ同じ実体を張るので、
 Claude も Codex も、親が自分で調べるときに同じ本文を読む。
 役に埋めていたときは、親が自分で bisect をするときにその知識へ届かなかった。
 
