@@ -211,13 +211,15 @@ git log -S'excludedCommands' -- README.md
 
 | 側 | 役 | effort |
 | --- | --- | --- |
-| Claude | investigator / historian / researcher / ci-triager / prose-reviewer | high |
-| Claude | debugger | xhigh |
-| Claude | ui-verifier | high |
-| Codex | investigator / researcher / test-designer / ui-verifier / prose-reviewer | high |
-| Codex | risk-analyst / root-cause-analyst | xhigh |
+| Claude | investigator / researcher / prose-reviewer / ui-verifier | high |
+| Codex | investigator / researcher / prose-reviewer / ui-verifier / test-designer | high |
+| Codex | risk-analyst | xhigh |
 
 Codex 側はどれも `sandbox_mode = "read-only"` で、ファイルを書き換えるのは Claude 側だけである。
+
+**手順は役ではなく `skills/` に置く**（`history-lookup` / `root-cause` / `ci-triage`）。両ホストへ同じ実体を張るので、
+Claude の `investigator` も Codex の `investigator` も、親が自分で調べるときも同じ本文を読む。
+役に埋めていたときは、親が自分で bisect や CI の切り分けをするときにその知識へ届かなかった。
 
 **各 PC の `~/.codex/config.toml` に `web_search = "live"` を手で入れる**（`config.toml` は配っていない）。既定の `cached` は
 OpenAI の索引だけを引き、現行のドキュメントを外へ取りに行かない。入れていない PC では、外部の調査を Claude の `researcher` へ振る。
@@ -267,19 +269,27 @@ B は親から Edit / Write を外し、事実集め・テスト・実装・文�
 - **`tools` の `Agent(...)` が許可リストになり、そこに無い種類は起動できない**（実測: `Agent type 'general-purpose' not found`）。配布物が「汎用のエージェントに本文を渡す」形へ変わったとき、**その環境だけ動かなくなった**
 - 流れは `AGENTS.md`「作業の流れ」へ移した。道具が要る段は、その作業の Skill を呼ぶ
 
-### 両ホストに同名の役があるのを、共有の Skill へまとめない（2026-09-21）
+### 役を 4 つに減らし、手順を `skills/` へ出した（2026-09-21）
 
-`investigator` / `researcher` / `prose-reviewer` / `ui-verifier` は `claude/agents/*.md` と
-`codex/agents/*.toml` の両方にある。`skills/writing-quality` のように 1 本へまとめる案を検討して、やめた。
+`historian` / `debugger` / `ci-triager` を `investigator` へ畳み、それぞれの手順を Skill にした。
 
-- **共有できるのは散文 10〜15 行だけ。**残りはホスト固有である。Claude 側は Serena のツール名の列挙
-  （サブエージェントは組み込みの `LSP` を持てない）、Codex 側は `sandbox_mode` と `web_search`
-- **本文を別ファイルへ出すと、読み忘れても黙って動く。**サブエージェントに実行時に読ませる形は、
-  読まなかったときエラーにならず、役の指示だけが抜けた状態で普通に返る
-- `writing-quality` が共有できているのは、あれが**親が呼ぶ手順**だからである。ここの 4 つは
-  **別コンテキストで立てる役**で、形が違う
+- **手順が役の中に閉じていた。**親が自分で bisect や CI の切り分けをするとき、その知識へ届かない。
+  Skill にすると両方が読む
+- **`claude/agents/` は空にできない。**実測: `general-purpose` はこのセッションに無く、
+  `Agent type 'general-purpose' not found` で返る。`settings.json` にも環境変数にも組み込みを
+  消す設定は入れていないので、こちらの設定が原因ではない。空にすると subagent を 1 体も立てられない。
+  `tools`（`researcher` に `Bash` を渡さない等）と `effort` の置き場所でもある —— `Agent` ツールに
+  `tools` の引数は無い
+- **本文そのものを Skill へ出す案は採らなかった。**Claude には `skills:` フロントマターがあり
+  「The full content of each listed skill is injected into the subagent's context at startup」だが、
+  **Codex に同じ仕組みが無い**（`[[skills.config]]` は有効/無効の切り替えだけで、Skill 本体は
+  名前と description を先に載せ、使うと決めた時点で本文をロードする）。出すと Codex 側が
+  「確実に入る」から「読んでくれたら入る」へ落ちる
+- **`debugger` の `xhigh` は失った。**畳んだ先の `investigator` は `high` である。深さが要る
+  原因の特定は、親が `root-cause` を読んで自分で進める（親の深さが当たる）
 
-散文が実際にずれて困ったら、そのときに寄せる。
+`writing-quality` が両ホストで成立しているのは、あれが**親が明示的に呼ぶ手順**だからである。
+役の本文は呼ばれるのではなく**注入される**必要があり、そこがホストで非対称だった。
 
 
 ## このリポジトリに入れていないもの
