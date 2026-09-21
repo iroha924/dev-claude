@@ -35,6 +35,6 @@
 ## 関連
 
 - 実装前の思考・停止と質問: `rules/think-before-coding.md`（適用順序: **事実確認は本ルールを先に**適用し、調査で確定できない要件解釈・仕様の曖昧性のみthink-before-codingの質問プロセスに進む）
-- 指摘を実証で検証する規律: `rules/code-review-triage.md`
+- 指摘を実証で検証する規律: `AGENTS.md`「Code Review Rules」
 - 一次ソース確認・自己検証: `~/.claude/CLAUDE.md`「評価・分析の誠実性」
 - 検証可能性の担保: `rules/ci-discipline.md`

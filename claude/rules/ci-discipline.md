@@ -22,4 +22,4 @@ CIの結果を信用してよいかを判断する原則。CI設定そのもの�
 
 ## 関連
 
-- review triage側の規律は`rules/code-review-triage.md`
+- 受け取った指摘の裁定は`AGENTS.md`「Code Review Rules」

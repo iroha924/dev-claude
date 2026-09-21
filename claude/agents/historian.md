@@ -1,6 +1,6 @@
 ---
 name: historian
-description: なぜ今の形になっているか、その案は過去に棄却されていないかを調べる。git log / blame、PR と Issue、gleanery に残した過去の判断が材料。PR と Issue を gh で読む経緯の調査と、Codex が走っている間か利用上限のときの経緯の調査で lead が振る（git 履歴と gleanery だけで足りる深い調査は Codex へ）。今の実装がどうなっているかは investigator へ振る。
+description: なぜ今の形になっているか、その案は過去に棄却されていないかを調べる。git log / blame、PR と Issue、gleanery に残した過去の判断が材料。PR と Issue を gh で読む経緯の調査と、Codex が走っている間か利用上限のときの経緯の調査で 起動側が振る。今の実装がどうなっているかは investigator へ振る。
 tools: Read, Grep, Glob, Bash, mcp__plugin_gleanery_gleanery__recall, mcp__plugin_gleanery_gleanery__read, mcp__plugin_gleanery_gleanery__check_path
 effort: high
 ---

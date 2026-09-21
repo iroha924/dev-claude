@@ -14,7 +14,7 @@ Serenaは最初に`activate_project`へリポジトリのルートを渡して�
 | このファイルにどんなシンボルがあるか | `get_symbols_overview` | `documentSymbol` |
 | このinterfaceの実装は | `find_implementations` | `goToImplementation` |
 | 型エラー・警告は | `get_diagnostics_for_file` | 編集時に自動で返る |
-| シンボル名を変える | `rename_symbol`（lead と implementer） | — |
+| シンボル名を変える | `rename_symbol` | — |
 | 文字列そのものを探す（ログ文言、TODO、設定値、コメント） | grep | grep |
 
 grepが劣るのは**同名の別物を拾い、別名や再エクスポート経由の参照を落とす**から。grepの件数は
@@ -61,7 +61,7 @@ Serenaで引けない。grepへ切り替える。空でなくても、別の言�
 ## サブエージェントはLSPを持てない
 
 - サブエージェントとして起動する定義（`.claude/agents/` と `~/.claude/agents/`。このリポジトリでは`claude/agents/`。
-  メインスレッドで動く lead は除く。lead は`LSP`も Serena の全ツールも持つ）の
+  メインスレッドは除く。メインスレッドは`LSP`も Serena の全ツールも持つ）の
   `tools`へ`LSP`を足さない。**書いても取り除かれ、エラーも出ない**
   （公式sub-agentsドキュメントの背景実行の許可リストに`LSP`が無い。対話セッションではフォークモードが既定で
   オンなので、サブエージェントは既定で背景で動く）。代わりに**Serenaのツールを名前で列挙する**。

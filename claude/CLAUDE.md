@@ -14,8 +14,6 @@
 | セキュリティに関する規定（適用範囲の例外） | `rules/security.md`、`rules/ai-agent-security.md` |
 | 過剰実装の典型例 | `rules/code-quality.md`（自動ロード） |
 | 前提の明示・マルチステップ計画（出力の量の例外） | `rules/think-before-coding.md`、`rules/goal-driven-execution.md` |
-| Code Review Rules の判定規律 | `rules/code-review-triage.md` |
-| Codex が使えないときの反論役（絶対のルール 4） | `design-critic` エージェント |
 
 `rules/` は `paths` フロントマターで対象ファイルを絞れる。**Codex にこの機構は無い**ので、両方に効かせたい規範を `rules/` だけに書かない。
 
@@ -23,22 +21,16 @@
 
 一般則は `AGENTS.md`「委任（サブエージェント）」にある。Claude 固有の補足:
 
-- セッションの親は lead エージェントである（`settings.json` の `"agent": "lead"`）。構成と、採らなかった機構（エージェントチームなど）の理由は設定リポジトリの `README.md`「lead 構成」にある
-- レビュアーは gleanery プラグインが `plugin/agents/` で配る（lead の許可リストの `gleanery:review-*`）。**個人設定側の `claude/agents/` に同名で置かない** — user 定義がプラグイン定義を上書きする
+- セッションの親は既定のエージェントである。専用の親を `settings.json` の `agent` で強制しない —— **どのプロジェクトでも素の Claude で始められる状態を保つ**
+- レビューの観点は gleanery プラグインが本文として配り、起動側がその場でサブエージェントを立てる。**個人設定側で同じ役を定義しない** —— user 定義がプラグイン定義を上書きする
 
 ## コードの調べ方（Serena）
 
-**シンボルの定義・参照・実装・型エラーは、grep より先に Serena（`mcp__plugin_serena_serena__*`）で引く。**lead もサブエージェントも同じで、サブエージェントには組み込みの `LSP` が無いので Serena が唯一の手段になる。使い方と落とし穴の正本は `rules/lsp-over-grep.md`。
-
-## Codex への委任とレビュー
-
-`codex@openai-codex` プラグインは **MCP サーバーではない**。`node scripts/codex-companion.mjs` 経由で Codex CLI を Bash で叩く wrapper であり、`claude mcp list` に codex は出ない。MCP を使っているのは Codex 側（`~/.codex/config.toml` の `mcp_servers`）で、向きが逆である。**「プラグインが繋がっている」を「MCP で呼べる」と読み替えない。**
-
-誰が何を決めるか、Codex の呼び方と落とし穴の正本は `rules/codex-collaboration.md`（`paths` なしで常時ロードされる）、流れの正本は `agents/lead.md` と `grill-with-codex` スキルである。ここには重複して書かない。
+**シンボルの定義・参照・実装・型エラーは、grep より先に Serena（`mcp__plugin_serena_serena__*`）で引く。**メインスレッドもサブエージェントも同じで、サブエージェントには組み込みの `LSP` が無いので Serena が唯一の手段になる。使い方と落とし穴の正本は `rules/lsp-over-grep.md`。
 
 ## Claude Code のドキュメント参照
 
-- 数回で引けるなら自分で公式ドキュメントを引き、読む量が多ければ Codex か `researcher` に振る（`rules/codex-collaboration.md`「深い調査は Codex へ」）。サブエージェントは手元のツールで引き、引けなければ未検証と書く（全ページ索引: <https://code.claude.com/docs/llms.txt>）
+- 数回で引けるなら自分で公式ドキュメントを引き、読む量が多ければ `researcher` に振る。サブエージェントは手元のツールで引き、引けなければ未検証と書く（全ページ索引: <https://code.claude.com/docs/llms.txt>）
 
 ## 知見をどこに書くか
 
