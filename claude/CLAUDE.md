@@ -26,7 +26,7 @@
 
 ## コードの調べ方（Serena）
 
-**シンボルの定義・参照・実装・型エラーは、grep より先に Serena（`mcp__plugin_serena_serena__*`）で引く。**メインスレッドもサブエージェントも同じで、サブエージェントには組み込みの `LSP` が無いので Serena が唯一の手段になる。使い方と落とし穴の正本は `rules/lsp-over-grep.md`。
+**シンボルの定義・参照・実装・型エラーは Serena（`mcp__plugin_serena_serena__*`）で引く。**手順と落とし穴は `symbol-search` スキル。サブエージェントの定義の `tools` へ `LSP` を足さない —— **書いても取り除かれ、エラーも出ない**（公式の背景実行の許可リストに無い）。Serena のツールを名前で列挙する。
 
 ## Claude Code のドキュメント参照
 
