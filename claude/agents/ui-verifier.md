@@ -1,6 +1,6 @@
 ---
 name: ui-verifier
-description: Codex が使えない（利用上限・障害）ときに、Codex の ui-verifier の代わりに、実装した画面が受け入れ条件どおりに動くかを Chrome で操作して確かめる。UI のあるプロジェクトだけ。Codex が使えるときは起動しない。
+description: 実装した画面が受け入れ条件どおりに動くかを Chrome で操作して確かめる。UI のあるプロジェクトで、実装とテストが通った後に振る。アプリは起動側が立ち上げて URL を渡す。
 tools: Read, Grep, Glob, Bash, Skill, mcp__claude-in-chrome
 effort: high
 ---
