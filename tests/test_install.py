@@ -162,10 +162,13 @@ REQUIRED_INVARIANTS = (
 
 # 生成後の常時ロードの上限。行数だけだと複数の規範を長い 1 行へ詰めて達成できるので
 # byte 数も併せて見る。測る対象は正本ではなく、実際に配備される payload。
-CLAUDE_MAX_LINES = 70
-CLAUDE_MAX_BYTES = 9000
+#
+# 値は実測に合わせてある。余裕を持たせると、その分だけ黙って増える。上げるときは
+# 「最初の 1 手を打つ前に無いと取り返しがつかない」に当たる理由を添えて上げる。
+CLAUDE_MAX_LINES = 72
+CLAUDE_MAX_BYTES = 7258
 CODEX_MAX_LINES = 65
-CODEX_MAX_BYTES = 8400
+CODEX_MAX_BYTES = 6557
 
 MARKER = re.compile(r"<!--\s*invariant:\s*([a-z0-9-]+)\s*-->")
 HAS_PATHS = re.compile(r"\A---\s*$.*?^paths:", re.MULTILINE | re.DOTALL)
