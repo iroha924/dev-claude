@@ -47,7 +47,16 @@ IMPORT_RE = re.compile(r"^@(\S+)\s*$")
 # 生成物に残った import。`@path` を展開するのは配備先を読む Claude Code なので、
 # install.py が展開しそこねた行はそのまま向こうで解決される。入口を塞ぐより、
 # 出口に 1 つも残っていないことを見るほうが確実である。
-LEFTOVER_IMPORT = re.compile(r"(?:^|\s)@(?=[~./]|\w+/)\S+", re.MULTILINE)
+#
+# 公式の import はスラッシュを含まない名前（`@README`）も、行の途中も受け付ける一方、
+# コードスパンとフェンスの中は飛ばす。同じ範囲を見ないと、見逃すか誤検知するかのどちらかになる。
+CODE_FENCE = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
+CODE_SPAN = re.compile(r"`[^`\n]*`")
+LEFTOVER_IMPORT = re.compile(r"(?:^|\s)@\S+", re.MULTILINE)
+
+
+def leftover_imports(text: str) -> list[str]:
+    return LEFTOVER_IMPORT.findall(CODE_SPAN.sub("", CODE_FENCE.sub("", text)))
 
 
 def rel(path: Path) -> str:
@@ -88,8 +97,15 @@ def expand_imports(path: Path, seen: set[Path] | None = None) -> str:
     seen.add(resolved)
 
     out: list[str] = []
+    in_fence = False
     for line in path.read_text().splitlines():
-        m = IMPORT_RE.match(line)
+        # 公式の import 解析はコードフェンスの中を飛ばす。ここで合わせないと、
+        # 文中に置いた `@scoped/package` の例で install が落ちる。
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+            out.append(line)
+            continue
+        m = None if in_fence else IMPORT_RE.match(line)
         if not m:
             out.append(line)
             continue
@@ -121,7 +137,7 @@ def render_claude_md() -> str:
         "ここを編集しても git に入らず、次の install.py で消える。 -->\n\n"
     )
     body = header + expand_imports(SRC / "CLAUDE.md") + "\n"
-    leftover = LEFTOVER_IMPORT.findall(body)
+    leftover = leftover_imports(body)
     if leftover:
         raise SystemExit(f"展開しきれていない import が生成物に残っている: {leftover}")
     return body

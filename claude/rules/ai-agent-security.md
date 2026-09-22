@@ -17,6 +17,8 @@ paths:
   - "claude/settings.local.json"
   - "claude/agents/**"
   - "claude/skills/**"
+  - "githooks/**"
+  - "install.py"
 ---
 
 # AIエージェントのセキュリティ

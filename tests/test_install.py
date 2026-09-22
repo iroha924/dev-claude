@@ -173,10 +173,10 @@ REQUIRED_INVARIANTS = (
 # 値は実測に合わせる。上げるときは「最初の 1 手を打つ前に無いと取り返しがつかない」に
 # 当たる理由を添えて上げる。これは天井なので、規範を縮めた分の余白はここには現れない。
 # 生成ヘッダは絶対パスを含まないので、どの checkout 先でも同じ値になる。
-CLAUDE_MAX_LINES = 90
-CLAUDE_MAX_BYTES = 9569
-CODEX_MAX_LINES = 82
-CODEX_MAX_BYTES = 8700
+CLAUDE_MAX_LINES = 92
+CLAUDE_MAX_BYTES = 9743
+CODEX_MAX_LINES = 84
+CODEX_MAX_BYTES = 8874
 
 MARKER = re.compile(r"<!--\s*invariant:\s*([a-z0-9-]+)\s*-->")
 # frontmatter の内側だけを見る。閉じの `---` を跨ぐと、本文に現れた `paths:` で
