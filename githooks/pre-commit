@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# install.py が生成。規範の不変条件・常時ロード量・参照の実在を commit の前に見る。
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+exec python3 "$root/tests/test_install.py"

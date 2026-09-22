@@ -1,9 +1,14 @@
+from __future__ import annotations
+
 import json
 import re
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import install
 
@@ -156,27 +161,40 @@ REQUIRED_INVARIANTS = (
     "uncommitted-changes",
     "secrets-outside-repo",
     "untrusted-is-data",
+    "no-dynamic-exec",
     "approval-before-send",
     "scope-change-needs-go",
+    "edit-the-real-path",
 )
 
 # 生成後の常時ロードの上限。行数だけだと複数の規範を長い 1 行へ詰めて達成できるので
-# byte 数も併せて見る。測る対象は正本ではなく、実際に配備される payload。
+# byte 数も併せて見る。測る対象は install.py が実際に書き出す文字列そのもの。
 #
-# 値は実測に合わせてある。余裕を持たせると、その分だけ黙って増える。上げるときは
+# 値は実測ちょうどに置く。余裕を持たせると、その分だけ黙って増える。上げるときは
 # 「最初の 1 手を打つ前に無いと取り返しがつかない」に当たる理由を添えて上げる。
-CLAUDE_MAX_LINES = 72
-CLAUDE_MAX_BYTES = 7258
-CODEX_MAX_LINES = 65
-CODEX_MAX_BYTES = 6557
+# ヘッダが絶対パスを埋めるぶん、Claude 側の byte 数は環境で変わる。
+CLAUDE_MAX_LINES = 83
+CLAUDE_MAX_BYTES = 8673
+CODEX_MAX_LINES = 75
+CODEX_MAX_BYTES = 7744
 
 MARKER = re.compile(r"<!--\s*invariant:\s*([a-z0-9-]+)\s*-->")
-HAS_PATHS = re.compile(r"\A---\s*$.*?^paths:", re.MULTILINE | re.DOTALL)
-RELATIVE_LINK = re.compile(r"\[[^\]]*\]\((?!https?:|mailto:|#)([^)#]+)")
+# frontmatter の内側だけを見る。閉じの `---` を跨ぐと、本文に現れた `paths:` で
+# 常時ロードの rule を path-scoped と誤判定し、予算からも payload からも黙って外れる。
+FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*$", re.DOTALL | re.MULTILINE)
+# 相対リンク。`[x](path "title")` のタイトルと、囲みの <> を取り除く。
+RELATIVE_LINK = re.compile(r"\[[^\]]*\]\(\s*<?(?!https?:|mailto:|#)([^)>\s]+)")
+# 規範どうしの参照。`rules/<name>.md` と、`<file>「<節名>」`。
+RULE_REF = re.compile(r"`(?:claude/)?rules/([a-z0-9-]+\.md)`")
+SECTION_REF = re.compile(
+    r"`?(AGENTS\.md|README\.md|claude/CLAUDE\.md)`?\s*「([^」]{2,40})」"
+)
+HEADING = re.compile(r"^#{1,4}\s+(.+?)\s*$", re.MULTILINE)
 
-# 正本から消えた後も残っていた参照。同じ形の再発を止める。相対リンク検査では
-# 拾えない（リンクではなく地の文の識別子として書かれていた）ので文字列で見る。
-DEAD_REFERENCES = ("codex-collaboration", "grill-with-codex")
+
+def has_paths_frontmatter(text: str) -> bool:
+    m = FRONTMATTER.match(text)
+    return bool(m) and bool(re.search(r"^paths:", m.group(1), re.MULTILINE))
 
 
 def always_loaded_rules() -> list[Path]:
@@ -184,7 +202,7 @@ def always_loaded_rules() -> list[Path]:
     return [
         rule
         for rule in sorted((install.SRC / "rules").glob("*.md"))
-        if not HAS_PATHS.match(rule.read_text())
+        if not has_paths_frontmatter(rule.read_text())
     ]
 
 
@@ -194,8 +212,8 @@ def codex_payload() -> str:
 
 
 def claude_payload() -> str:
-    """Claude が読むもの。@import 展開後の CLAUDE.md と、`paths` 無しの rule。"""
-    parts = [install.expand_imports(install.SRC / "CLAUDE.md")]
+    """Claude が読むもの。install.py が書き出す CLAUDE.md と、`paths` 無しの rule。"""
+    parts = [install.render_claude_md()]
     parts.extend(rule.read_text() for rule in always_loaded_rules())
     return "\n".join(parts)
 
@@ -205,7 +223,7 @@ def nonempty_lines(text: str) -> list[str]:
 
 
 def norm_files() -> list[Path]:
-    """規範の正本。相対リンクと死んだ参照を検査する対象。"""
+    """規範の正本。"""
     return [
         install.REPO / "AGENTS.md",
         install.SRC / "CLAUDE.md",
@@ -213,16 +231,50 @@ def norm_files() -> list[Path]:
     ]
 
 
-class InvariantTest(unittest.TestCase):
-    """規範から不変条件が黙って消えないことを見る。
+def referring_files() -> list[Path]:
+    """規範や設定を指しうるファイル。壊れた参照はここまで含めて探す。
 
-    826710d で「外部から足すものは配布元と来歴を確かめる」が書き直しに紛れて消え、
-    気付かれないまま残った。同じ経路を塞ぐための検査。
+    規範の正本だけを見ていたとき、同じコミットで作った参照崩れを 1 件も拾えなかった。
     """
+    out: list[Path] = []
+    for path in sorted(install.REPO.rglob("*.md")):
+        parts = set(path.parts)
+        if parts & {".git", "node_modules", "zenn", ".pytest_cache", "__pycache__"}:
+            continue
+        out.append(path)
+    out.append(install.REPO / ".gitignore")
+    out.extend(sorted(p for p in (install.REPO / "bin").iterdir() if p.is_file()))
+    return out
+
+
+def headings_of(path: Path) -> set[str]:
+    return set(HEADING.findall(path.read_text())) if path.is_file() else set()
+
+
+def marked_item(lines: list[str], index: int) -> str | None:
+    """marker が乗っている箇条書き項目の全文。項目に属していなければ None。
+
+    marker 行だけを見ると、前の行を消して残骸だけにしても検査が通る。
+    """
+    start = index
+    while start >= 0 and not lines[start].lstrip().startswith(("- ", "* ")):
+        if not lines[start].strip():
+            return None
+        start -= 1
+    if start < 0:
+        return None
+    end = index + 1
+    while end < len(lines) and lines[end].strip() and not lines[end].lstrip().startswith(("- ", "* ")):
+        end += 1
+    body = " ".join(line.strip() for line in lines[start:end])
+    return MARKER.sub("", body).strip().lstrip("-* ").strip()
+
+
+class InvariantTest(unittest.TestCase):
+    """規範から不変条件が黙って消えないことを見る。"""
 
     def test_each_invariant_appears_once_in_shared_core(self) -> None:
-        core = codex_payload()
-        found = MARKER.findall(core)
+        found = MARKER.findall(codex_payload())
         for invariant in REQUIRED_INVARIANTS:
             self.assertEqual(
                 found.count(invariant),
@@ -230,16 +282,21 @@ class InvariantTest(unittest.TestCase):
                 f"不変条件 {invariant} が共有コアにちょうど 1 回ない（{found.count(invariant)} 回）",
             )
 
-    def test_marked_items_have_body(self) -> None:
-        """marker だけ残して本文が消える形の劣化を止める。"""
+    def test_marked_items_keep_their_body(self) -> None:
+        """marker の乗った項目が、書き換えで骨だけになっていないことを見る。"""
         for path in norm_files():
-            for line in path.read_text().splitlines():
+            lines = path.read_text().splitlines()
+            for i, line in enumerate(lines):
                 if not MARKER.search(line):
                     continue
-                body = MARKER.sub("", line).strip().lstrip("-*# ").strip()
-                self.assertTrue(
-                    body,
-                    f"{path.name}: marker はあるが本文が無い: {line!r}",
+                body = marked_item(lines, i)
+                self.assertIsNotNone(
+                    body, f"{path.name}:{i + 1} marker が箇条書き項目に属していない"
+                )
+                self.assertGreaterEqual(
+                    len(body),
+                    40,
+                    f"{path.name}:{i + 1} marker の項目が短すぎる（{len(body)} 字）: {body!r}",
                 )
 
     def test_invariants_reach_both_hosts(self) -> None:
@@ -266,19 +323,17 @@ class InvariantTest(unittest.TestCase):
 
 
 class PayloadBudgetTest(unittest.TestCase):
-    """常時ロードの量。正本ではなく、実際に配備される payload を測る。"""
+    """常時ロードの量。install.py が書き出す文字列そのものを測る。"""
 
     def test_claude_payload_within_budget(self) -> None:
         payload = claude_payload()
-        lines = len(nonempty_lines(payload))
-        size = len(payload.encode())
+        lines, size = len(nonempty_lines(payload)), len(payload.encode())
         self.assertLessEqual(lines, CLAUDE_MAX_LINES, f"Claude 常時ロード {lines} 非空行")
         self.assertLessEqual(size, CLAUDE_MAX_BYTES, f"Claude 常時ロード {size} bytes")
 
     def test_codex_payload_within_budget(self) -> None:
         payload = codex_payload()
-        lines = len(nonempty_lines(payload))
-        size = len(payload.encode())
+        lines, size = len(nonempty_lines(payload)), len(payload.encode())
         self.assertLessEqual(lines, CODEX_MAX_LINES, f"Codex 常時ロード {lines} 非空行")
         self.assertLessEqual(size, CODEX_MAX_BYTES, f"Codex 常時ロード {size} bytes")
 
@@ -286,34 +341,41 @@ class PayloadBudgetTest(unittest.TestCase):
 class ReferenceTest(unittest.TestCase):
     """規範が指す先が実在すること。
 
-    バッククォート内の文字列は分類しない（配備先パス・glob・コマンド名・単なる例が
-    混在しており、判別しようとすると Markdown パーサになる）。相対リンクだけを見る。
+    バッククォート内の文字列を総当たりで分類はしない（配備先パス・glob・コマンド名・
+    単なる例が混ざる）。形が決まっている 3 種類だけを見る。
     """
 
     def test_relative_links_resolve(self) -> None:
         for path in norm_files():
             for target in RELATIVE_LINK.findall(path.read_text()):
-                resolved = (path.parent / target).resolve()
                 self.assertTrue(
-                    resolved.exists(),
+                    (path.parent / target).resolve().exists(),
                     f"{path.name}: 相対リンクの先が無い: {target}",
                 )
 
-    def test_dead_references_absent(self) -> None:
-        scanned = [*norm_files(), install.REPO / "README.md"]
-        scanned.extend(p for p in sorted((install.REPO / "bin").iterdir()) if p.is_file())
-        for path in scanned:
-            text = path.read_text()
-            for dead in DEAD_REFERENCES:
-                # assertNotIn は失敗時に対象の全文を出す。規範やスクリプト 1 本ぶんが
-                # 流れて読めなくなるので、真偽だけ渡して行番号を自分で示す。
-                hits = [
-                    i for i, line in enumerate(text.splitlines(), 1) if dead in line
-                ]
-                self.assertFalse(
-                    hits,
-                    f"{path.name}: 消えた正本への参照が残っている: {dead}（{hits} 行目）",
-                )
+    def test_rule_references_resolve(self) -> None:
+        for path in referring_files():
+            for i, line in enumerate(path.read_text().splitlines(), 1):
+                for name in RULE_REF.findall(line):
+                    self.assertTrue(
+                        (install.SRC / "rules" / name).is_file(),
+                        f"{path.name}:{i} 消えた rule への参照: rules/{name}",
+                    )
+
+    def test_section_references_resolve(self) -> None:
+        known = {
+            "AGENTS.md": headings_of(install.REPO / "AGENTS.md"),
+            "README.md": headings_of(install.REPO / "README.md"),
+            "claude/CLAUDE.md": headings_of(install.SRC / "CLAUDE.md"),
+        }
+        for path in referring_files():
+            for i, line in enumerate(path.read_text().splitlines(), 1):
+                for target, section in SECTION_REF.findall(line):
+                    self.assertIn(
+                        section,
+                        known[target],
+                        f"{path.name}:{i} {target} に無い節を指している: 「{section}」",
+                    )
 
 
 if __name__ == "__main__":

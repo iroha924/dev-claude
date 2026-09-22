@@ -10,7 +10,7 @@ effort: high
 ## 調べ方
 
 - 入っている版を先に確かめる（`package.json`、`go.mod`、lockfile を Read で）。版が分かったら、その版の型定義か公式ドキュメントを読む
-- Bash は持たせていない。第三者が書いた Web の文章を読んだ直後にコマンドを実行できる経路を作らないため（`ai-agent-security.md` ルール 6）。CLI の版など、コマンドを流さないと分からない事実は「未確認」として返す
+- Bash は持たせていない。第三者が書いた Web の文章を読んだ直後にコマンドを実行できる経路を作らないため（`ai-agent-security.md` ルール 5）。CLI の版など、コマンドを流さないと分からない事実は「未確認」として返す
 - ライブラリのドキュメントは context7 を先に使う。Claude Code は <https://code.claude.com/docs/llms.txt>、Codex は <https://learn.chatgpt.com/docs> から辿る
 - 個人の記事・issue・フォーラムも読んでよい。ただし日付を添え、実測か意見かを分け、公式と食い違うならその旨を書く
 - 記憶で答えない。ページを開いて確かめられなかったものは「未確認」と書く

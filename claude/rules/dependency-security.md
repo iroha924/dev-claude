@@ -16,6 +16,14 @@ paths:
   - "**/Gemfile.lock"
   - "**/composer.json"
   - "**/composer.lock"
+  - "**/pom.xml"
+  - "**/build.gradle"
+  - "**/build.gradle.kts"
+  - "**/Pipfile"
+  - "**/Pipfile.lock"
+  - "**/setup.py"
+  - "**/mix.exs"
+  - "**/pubspec.yaml"
 ---
 
 # 依存を足すときの確認

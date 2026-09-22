@@ -89,10 +89,32 @@ def expand_imports(path: Path, seen: set[Path] | None = None) -> str:
             out.append(line)
             continue
         target = (path.parent / m.group(1)).resolve()
+        # 展開先を REPO 配下へ閉じる。ここを開けたままにすると `@../.env` の 1 行で、
+        # git が守っている 0600 のファイルが 0644 の生成物へ複製され、以後すべての
+        # セッションの常時ロードに載る。git hook が配備を自動で回すので人の確認は挟まらない。
+        try:
+            target.relative_to(REPO)
+        except ValueError:
+            raise SystemExit(f"import 先がリポジトリの外: {target}（{path} が参照）")
         if not target.is_file():
             raise SystemExit(f"import 先が無い: {target}（{path} が参照）")
+        print(f"  import: {rel(target)}")
         out.append(expand_imports(target, seen))
     return "\n".join(out)
+
+
+def render_claude_md() -> str:
+    """配備する ~/.claude/CLAUDE.md の中身をそのまま返す。
+
+    常時ロード量を測る検査が同じ文字列を数えられるように、生成をここ 1 箇所に置く。
+    ヘッダは絶対パスを 2 本埋めるので、環境によって長さが変わる。
+    """
+    header = (
+        "<!-- 生成物。正本は "
+        f"{SRC / 'CLAUDE.md'} と {REPO / 'AGENTS.md'}。"
+        "ここを編集しても git に入らず、次の install.py で消える。 -->\n\n"
+    )
+    return header + expand_imports(SRC / "CLAUDE.md") + "\n"
 
 
 def load_manifest() -> dict[str, str]:
@@ -138,13 +160,7 @@ def materialize(force: bool) -> dict[str, str]:
     claude_md = DST / "CLAUDE.md"
     if claude_md.is_symlink():
         claude_md.unlink()
-    body = expand_imports(SRC / "CLAUDE.md")
-    header = (
-        "<!-- 生成物。正本は "
-        f"{SRC / 'CLAUDE.md'} と {REPO / 'AGENTS.md'}。"
-        "ここを編集しても git に入らず、次の install.py で消える。 -->\n\n"
-    )
-    claude_md.write_text(header + body + "\n")
+    claude_md.write_text(render_claude_md())
     new_manifest["CLAUDE.md"] = digest(claude_md)
     print(f"  配備 : {rel(claude_md)}（@import 展開済み）")
 
@@ -246,6 +262,9 @@ def install_git_hooks() -> None:
 
     .git/hooks は git 管理外なので clone 直後には存在しない。core.hooksPath を
     install.py 自身が設定することで、この 1 回を bootstrap にする。
+
+    pre-commit だけは配備ではなく検査を走らせる。post-* は commit の後なので、
+    不変条件が消えた規範をそのまま配備してしまう。止められる位置はここだけである。
     """
     hooks_dir = REPO / "githooks"
     hooks_dir.mkdir(exist_ok=True)
@@ -268,6 +287,16 @@ def install_git_hooks() -> None:
             'exec python3 "$(git rev-parse --show-toplevel)/install.py" --deploy-only\n'
         )
         hook.chmod(0o755)
+
+    pre_commit = hooks_dir / "pre-commit"
+    pre_commit.write_text(
+        "#!/usr/bin/env bash\n"
+        "# install.py が生成。規範の不変条件・常時ロード量・参照の実在を commit の前に見る。\n"
+        "set -euo pipefail\n"
+        'root="$(git rev-parse --show-toplevel)"\n'
+        'exec python3 "$root/tests/test_install.py"\n'
+    )
+    pre_commit.chmod(0o755)
 
     subprocess.run(
         ["git", "-C", str(REPO), "config", "core.hooksPath", "githooks"],
