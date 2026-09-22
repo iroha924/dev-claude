@@ -9,7 +9,7 @@ Claude Code と Codex で共有する規範・スキル・agent 定義の正本�
 - セットアップ
 - 更新の流れ
 - 構成
-- フックを置かない方針
+- フックを置く条件
 - Bash のサンドボックスを使わない方針
 - 設定の監査（手で叩く）
 - 委任の構成（素の claude で始める）
@@ -321,9 +321,68 @@ Skill にしていたが消した。**Skill はモデルが「関連する」と
 
 リポジトリ全体の件数を言うときは grep でも数える、とだけ覚えておく。
 
-### CLAUDE.md と AGENTS.md を分けた（2026-09-21）
+### 常時ロードを絞ってから共有コア 1 本へ戻した（2026-09-22）
 
-以前は `AGENTS.md` 1 本を正本にし、`claude/CLAUDE.md` から `@AGENTS.md` で import していた。やめた。
+2026-09-21 に、いったん `AGENTS.md`（Codex 用）と `claude/CLAUDE.md`（Claude 用）へ分離した。
+理由は下に残してある。**やめて、コアを絞ったうえで単一の正本へ戻した。**
+
+分離が誤りだったのではなく、**分離したまま不変条件を手で 2 箇所へ同期する守りが無かった**のが問題だった。
+実際に「外部から足すものは配布元と来歴を確かめる」の 1 句が 826710d の書き直しで消え、
+気付かれないまま残った（issue #34）。単に戻すと 237 行が Claude 側へ再投入されるので、
+**先にコアを「最初の 1 手を打つ前に無いと取り返しがつかないもの」だけへ絞ってから**戻した。
+
+実測:
+
+| | 2026-09-20 | 2026-09-21（分離） | 2026-09-22（本設計） |
+| --- | --- | --- | --- |
+| Codex 常時ロード | 237 + rules | 113 非空行 | **65 非空行 / 6,557 bytes** |
+| Claude 常時ロード | 519 | 143 非空行 | **72 非空行 / 7,258 bytes** |
+| コアの写し | 1 | 2（手で同期） | **1** |
+
+配送機構は 4 つしかなく、それぞれ発火の仕方が違う。
+
+| 機構 | Claude | Codex | トリガ |
+| --- | --- | --- | --- |
+| 常時ロード | `CLAUDE.md` + `paths` 無し rule | `AGENTS.md` | セッション開始 |
+| `paths` 付き rule | あり | **無い** | **一致するファイルを読んだとき。ツール実行では載らない** |
+| skill | あり | あり（`~/.agents/skills`） | モデルの判断（description 一致） |
+| hook | `PreToolUse`（`ask` 可） | `PreToolUse`（**`ask` 不可**） | 決定的。イベントと matcher |
+
+> Rules without a `paths` field are loaded unconditionally and apply to all files.
+> Path-scoped rules trigger when Claude reads files matching the pattern, **not on every tool use**.
+> — [memory](https://code.claude.com/docs/en/memory)
+
+**帰結: 「コマンドを打つ瞬間」に紐づく規範は hook 以外で条件ロードできない。**
+`git push` も `npm install` も CI の確認も、ファイルを読む行為ではないので `paths` が発火しない。
+だから常時ロードには下限があり、そこに要るものはコアへ置く。
+
+不変条件が黙って消える経路は、`tests/test_install.py` が塞ぐ。文言ではなく HTML コメントの ID
+（`<!-- invariant: ... -->`）を数えるので、言い換えでは腐らない。生成後の payload の行数と
+byte 数にも上限を置いてある（行数だけだと長い 1 行へ詰めて達成できる）。
+**意味を別物へ書き換えたことまでは機械検査できない。**
+
+### install を捕まえる hook を作らなかった（2026-09-22）
+
+依存追加の規定を「コマンドを打つ瞬間」に確実へ届ける唯一の手段は hook だが、今回は作らなかった。
+**次に思いついたとき再提案の往復をしないための記録である。**
+
+- 非ブロッキングでは間に合わない。`PreToolUse` の `additionalContext` はツール結果と一緒に
+  次のモデル呼び出しへ入るので、モデルが規定を読む時点で install は終わっている
+- 止めるには判定が要る。`npm install` / `npm i` / `pnpm add` / `uv add` / `go get` / ラッパー /
+  複合 shell のどこまで解釈するかに終端が無い。広く当てれば test や audit まで人へ出て確認疲れ、
+  狭くすれば抜ける。**「フックを置く条件」で廃止した 669 行のシェルパーサと同じ面である**
+- 両ホストで同じ強度にできない。Claude は `permissionDecision: "ask"` で人へ出せるが、
+  **Codex は `ask` 非対応**で、返すと hook 失敗扱いのままツール実行が続く
+- Codex 公式は hook を "Treat tool hooks as a useful guardrail, **not a complete enforcement
+  boundary**" と明記しており、一部の専用 tool 経路は hook を迂回する
+
+作るとしたら、**常時規範を破って install した実例が観測されてから**。そのとき対象コマンドと
+許容する誤検知を先に有限化する。
+
+### 分離していたときの判断（2026-09-21・記録）
+
+以前は `AGENTS.md` 1 本を正本にし、`claude/CLAUDE.md` から `@AGENTS.md` で import していた。
+いったん分離した理由は次のとおり。**コアを絞れば重複を持たずに両立できると分かったので、上の形へ戻した。**
 
 - **Codex には `rules/` のような条件ロードの機構が無い。**Codex にとって `~/.codex/AGENTS.md` が
   唯一の常時規範なので、必要なものは全部そこに置く必要がある
@@ -336,8 +395,8 @@ Skill にしていたが消した。**Skill はモデルが「関連する」と
   公式に定義が無い**（`~/.claude/` の一覧に無い）。さらに `disableAllHooks` や feature flag の
   取得失敗で静かに無効化される。`install.py` が展開して配る今の形のほうが頑健である
 
-結果: `AGENTS.md` 154 行（Codex 用・単独で完結）、Claude の常時ロード 209 行
-（`CLAUDE.md` 85 + `paths` 無しの rule 124）。開始時は共通 237 行 + rules で 519 行だった。
+そのときの結果: `AGENTS.md` 154 行、Claude の常時ロード 209 行。開始時は 519 行だった
+（現在の値は上の表）。
 
 **強調は書いた直後に数える。**この書き直しの初版は 54% / 58% の行が太字で、
 「強調を飽和させない」と書いてあるファイル自身がそれを破っていた（以前の記録は 25%）。
