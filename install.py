@@ -42,12 +42,12 @@ CODEX_AGENT_MANIFEST = CODEX_DST / ".hir4ta-agents-manifest.json"
 MATERIALIZED = ("CLAUDE.md", "rules")
 SYMLINKED = ("settings.json", "statusline.py")
 
-IMPORT_RE = re.compile(r"^@(\S+\.md)\s*$")
+IMPORT_RE = re.compile(r"^@(\S+)\s*$")
 
-# import を許すファイル。拒否リストではなく許可リストにする。
-# `relative_to(REPO)` だけでは REPO の外しか止まらず、リポジトリ直下の `.env`（0600）や
-# `.git/config` が通った。展開結果は 0644 の生成物へ書かれ、全セッションの常時ロードに載る。
-IMPORTABLE = ("AGENTS.md", "claude/*.md", "claude/rules/*.md")
+# 生成物に残った import。`@path` を展開するのは配備先を読む Claude Code なので、
+# install.py が展開しそこねた行はそのまま向こうで解決される。入口を塞ぐより、
+# 出口に 1 つも残っていないことを見るほうが確実である。
+LEFTOVER_IMPORT = re.compile(r"(?:^|\s)@(?=[~./]|\w+/)\S+", re.MULTILINE)
 
 
 def rel(path: Path) -> str:
@@ -95,14 +95,11 @@ def expand_imports(path: Path, seen: set[Path] | None = None) -> str:
             continue
         target = (path.parent / m.group(1)).resolve()
         try:
-            inside = target.relative_to(REPO)
+            target.relative_to(REPO)
         except ValueError:
             raise SystemExit(f"import 先がリポジトリの外: {target}（{path} が参照）")
-        if not any(inside.match(pattern) for pattern in IMPORTABLE):
-            raise SystemExit(
-                f"import を許していない場所: {inside}（{path} が参照）。"
-                f"許すのは {', '.join(IMPORTABLE)} だけ"
-            )
+        if target.suffix != ".md":
+            raise SystemExit(f"import してよいのは .md だけ: {target}（{path} が参照）")
         if not target.is_file():
             raise SystemExit(f"import 先が無い: {target}（{path} が参照）")
         print(f"  import: {rel(target)}")
@@ -116,15 +113,18 @@ def render_claude_md() -> str:
     """配備する ~/.claude/CLAUDE.md の中身をそのまま返す。
 
     常時ロード量を測る検査が同じ文字列を数えられるように、生成をここ 1 箇所に置く。
-    ヘッダは絶対パスを 2 本埋めるので、環境によって長さが変わる。
+    ヘッダへ絶対パスを埋めないのは、埋めると byte 数が checkout 先のパス長で変わり、
+    実測ちょうどに置いた上限がパスの長い PC でだけ全 commit を落とすからである。
     """
-    # ヘッダへ絶対パスを埋めない。埋めると payload の byte 数が checkout 先のパス長で変わり、
-    # 実測ちょうどに置いた上限が、パスの長い PC でだけ全 commit を落とす。
     header = (
         "<!-- 生成物。正本は設定リポジトリの claude/CLAUDE.md と AGENTS.md。"
         "ここを編集しても git に入らず、次の install.py で消える。 -->\n\n"
     )
-    return header + expand_imports(SRC / "CLAUDE.md") + "\n"
+    body = header + expand_imports(SRC / "CLAUDE.md") + "\n"
+    leftover = LEFTOVER_IMPORT.findall(body)
+    if leftover:
+        raise SystemExit(f"展開しきれていない import が生成物に残っている: {leftover}")
+    return body
 
 
 def load_manifest() -> dict[str, str]:

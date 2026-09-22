@@ -98,7 +98,7 @@ CI workflow・action・MCP設定を変更するPRでは：
 
 - [ ] third-party actionはSHA pinされているか（タグ/ブランチ参照が無いか）
 - [ ] エージェントjobの`permissions:`は最小か。untrustedトリガーにwrite/secretが渡っていないか
-- [ ] 新規依存があるか。あればレジストリ実在性・lockfile pinを確認したか
+- [ ] 新規依存があるか。あれば実在性と来歴・lockfile pin を確認したか（手順は [dependency-security.md](dependency-security.md)）
 - [ ] `.mcp.json`にsecret直書きが無いか
 - [ ] untrusted入力（PR/issue/comment/web）をエージェントが「指示」として扱う経路が無いか
 
