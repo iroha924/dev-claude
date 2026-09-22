@@ -1,8 +1,14 @@
+from __future__ import annotations
+
 import json
+import re
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import install
 
@@ -146,6 +152,245 @@ class CodexAgentDeploymentTest(unittest.TestCase):
                 install.materialize_codex_agents(force=False)
 
             self.assertFalse(destination.exists())
+
+
+# 名前を付けた不変条件。文言ではなく ID で検査する。本文を書き換えても腐らないが、
+# 意味を別物へ差し替えたことまでは検出できない。失うと取り返しがつかないものだけを挙げる。
+REQUIRED_INVARIANTS = (
+    "dependency-provenance",
+    "uncommitted-changes",
+    "secrets-outside-repo",
+    "untrusted-is-data",
+    "no-dynamic-exec",
+    "approval-before-send",
+    "scope-change-needs-go",
+    "edit-the-real-path",
+)
+
+# 生成後の常時ロードの上限。行数だけだと複数の規範を長い 1 行へ詰めて達成できるので
+# byte 数も併せて見る。測る対象は install.py が実際に書き出す文字列そのもの。
+#
+# 値は実測に合わせる。上げるときは「最初の 1 手を打つ前に無いと取り返しがつかない」に
+# 当たる理由を添えて上げる。これは天井なので、規範を縮めた分の余白はここには現れない。
+# 生成ヘッダは絶対パスを含まないので、どの checkout 先でも同じ値になる。
+CLAUDE_MAX_LINES = 92
+CLAUDE_MAX_BYTES = 9743
+CODEX_MAX_LINES = 84
+CODEX_MAX_BYTES = 8874
+
+MARKER = re.compile(r"<!--\s*invariant:\s*([a-z0-9-]+)\s*-->")
+# frontmatter の内側だけを見る。閉じの `---` を跨ぐと、本文に現れた `paths:` で
+# 常時ロードの rule を path-scoped と誤判定し、予算からも payload からも黙って外れる。
+FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*$", re.DOTALL | re.MULTILINE)
+# 相対リンク。`[x](path "title")` のタイトルと、囲みの <> を取り除く。
+RELATIVE_LINK = re.compile(r"\[[^\]]*\]\(\s*<?(?!https?:|mailto:|#)([^)>\s]+)")
+# 規範どうしの参照。`rules/<name>.md` と、`<file>「<節名>」`。
+RULE_REF = re.compile(r"(?:claude/)?rules/([a-z0-9-]+\.md)")
+SECTION_REF = re.compile(
+    r"`?(AGENTS\.md|README\.md|claude/CLAUDE\.md)`?[ \t]{0,4}(?:の[ \t]{0,4})?「([^」]{2,40})」"
+)
+HEADING = re.compile(r"^#{1,4}\s+(.+?)\s*$", re.MULTILINE)
+
+
+def has_paths_frontmatter(text: str) -> bool:
+    m = FRONTMATTER.match(text)
+    return bool(m) and bool(re.search(r"^paths:", m.group(1), re.MULTILINE))
+
+
+def always_loaded_rules() -> list[Path]:
+    """`paths` を持たない rule。Claude がセッション開始時に丸ごと読む。"""
+    return [
+        rule
+        for rule in sorted((install.SRC / "rules").glob("*.md"))
+        if not has_paths_frontmatter(rule.read_text())
+    ]
+
+
+def codex_payload() -> str:
+    """Codex が読むもの。install.py が ~/.codex/AGENTS.md へ張る実体。"""
+    return (install.REPO / "AGENTS.md").read_text()
+
+
+def claude_payload() -> str:
+    """Claude が読むもの。install.py が書き出す CLAUDE.md と、`paths` 無しの rule。"""
+    parts = [install.render_claude_md()]
+    parts.extend(rule.read_text() for rule in always_loaded_rules())
+    return "\n".join(parts)
+
+
+def nonempty_lines(text: str) -> list[str]:
+    return [line for line in text.splitlines() if line.strip()]
+
+
+def norm_files() -> list[Path]:
+    """規範の正本。"""
+    return [
+        install.REPO / "AGENTS.md",
+        install.SRC / "CLAUDE.md",
+        *sorted((install.SRC / "rules").glob("*.md")),
+    ]
+
+
+def referring_files() -> list[Path]:
+    """規範や設定を指しうるファイル。壊れた参照はここまで含めて探す。
+
+    規範の正本だけを見ていたとき、同じコミットで作った参照崩れを 1 件も拾えなかった。
+    """
+    # symlink と大きいファイルは読まない。追跡下の symlink を /dev/zero へ向けるだけで
+    # commit が止まる。
+    def usable(path: Path) -> bool:
+        return path.is_file() and not path.is_symlink() and path.stat().st_size <= 512_000
+
+    out: list[Path] = []
+    for path in sorted(install.REPO.rglob("*.md")):
+        parts = set(path.relative_to(install.REPO).parts)
+        if parts & {".git", "node_modules", "zenn", ".pytest_cache", "__pycache__", "fixtures"}:
+            continue
+        if usable(path):
+            out.append(path)
+    gitignore = install.REPO / ".gitignore"
+    if usable(gitignore):
+        out.append(gitignore)
+    out.extend(sorted(p for p in (install.REPO / "bin").iterdir() if usable(p)))
+    return out
+
+
+def headings_of(path: Path) -> set[str]:
+    return set(HEADING.findall(path.read_text())) if path.is_file() else set()
+
+
+class InvariantTest(unittest.TestCase):
+    """規範から不変条件が黙って消えないことを見る。"""
+
+    def test_each_invariant_appears_once_in_shared_core(self) -> None:
+        found = MARKER.findall(codex_payload())
+        for invariant in REQUIRED_INVARIANTS:
+            self.assertEqual(
+                found.count(invariant),
+                1,
+                f"不変条件 {invariant} が共有コアにちょうど 1 回ない（{found.count(invariant)} 回）",
+            )
+
+    def test_invariants_reach_both_hosts(self) -> None:
+        for name, payload in (("Codex", codex_payload()), ("Claude", claude_payload())):
+            found = set(MARKER.findall(payload))
+            missing = [i for i in REQUIRED_INVARIANTS if i not in found]
+            self.assertFalse(missing, f"{name} の payload に届いていない不変条件: {missing}")
+
+    def test_no_unregistered_or_duplicate_markers(self) -> None:
+        seen: dict[str, Path] = {}
+        for path in norm_files():
+            for invariant in MARKER.findall(path.read_text()):
+                self.assertIn(
+                    invariant,
+                    REQUIRED_INVARIANTS,
+                    f"{path.name}: REQUIRED_INVARIANTS に無い marker: {invariant}",
+                )
+                self.assertNotIn(
+                    invariant,
+                    seen,
+                    f"marker {invariant} が {seen.get(invariant)} と {path} に重複している",
+                )
+                seen[invariant] = path
+
+
+class ImportContainmentTest(unittest.TestCase):
+    """展開しきれていない import が生成物に残らないこと。
+
+    `@path` を実際に展開するのは配備先を読む Claude Code なので、install.py が
+    取りこぼした行はそのまま向こうで解決される。
+    """
+
+    def _render(self, root: Path, body: str) -> str:
+        (root / "claude").mkdir(parents=True, exist_ok=True)
+        (root / "claude" / "CLAUDE.md").write_text(body + "\n")
+        with patch.object(install, "REPO", root), patch.object(install, "SRC", root / "claude"):
+            return install.render_claude_md()
+
+    def test_expands_the_shared_core(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / "AGENTS.md").write_text("# core\n")
+            self.assertIn("# core", self._render(root, "@../AGENTS.md"))
+
+    def test_rejects_imports_that_are_not_markdown(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / ".env").write_text("SECRET=xxxx\n")
+            with self.assertRaises(SystemExit):
+                self._render(root, "@../.env")
+
+    def test_rejects_imports_outside_the_repository(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = (Path(directory) / "repo").resolve()
+            root.mkdir()
+            (Path(directory) / "outside.md").write_text("x\n")
+            with self.assertRaises(SystemExit):
+                self._render(root, "@../../outside.md")
+
+    def test_rejects_an_import_left_in_the_output(self) -> None:
+        for body in ("- 詳細は @~/.ssh/id_rsa を見よ", "See @/etc/passwd for details."):
+            with self.subTest(body=body), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory).resolve()
+                with self.assertRaises(SystemExit):
+                    self._render(root, body)
+
+
+class PayloadBudgetTest(unittest.TestCase):
+    """常時ロードの量。install.py が書き出す文字列そのものを測る。"""
+
+    def test_claude_payload_within_budget(self) -> None:
+        payload = claude_payload()
+        lines, size = len(nonempty_lines(payload)), len(payload.encode())
+        self.assertLessEqual(lines, CLAUDE_MAX_LINES, f"Claude 常時ロード {lines} 非空行")
+        self.assertLessEqual(size, CLAUDE_MAX_BYTES, f"Claude 常時ロード {size} bytes")
+
+    def test_codex_payload_within_budget(self) -> None:
+        payload = codex_payload()
+        lines, size = len(nonempty_lines(payload)), len(payload.encode())
+        self.assertLessEqual(lines, CODEX_MAX_LINES, f"Codex 常時ロード {lines} 非空行")
+        self.assertLessEqual(size, CODEX_MAX_BYTES, f"Codex 常時ロード {size} bytes")
+
+
+class ReferenceTest(unittest.TestCase):
+    """規範が指す先が実在すること。
+
+    バッククォート内の文字列を総当たりで分類はしない（配備先パス・glob・コマンド名・
+    単なる例が混ざる）。形が決まっている 3 種類だけを見る。
+    """
+
+    def test_relative_links_resolve(self) -> None:
+        for path in norm_files():
+            for target in RELATIVE_LINK.findall(path.read_text()):
+                self.assertTrue(
+                    (path.parent / target).resolve().exists(),
+                    f"{path.name}: 相対リンクの先が無い: {target}",
+                )
+
+    def test_rule_references_resolve(self) -> None:
+        for path in referring_files():
+            for i, line in enumerate(path.read_text().splitlines(), 1):
+                for name in RULE_REF.findall(line):
+                    self.assertTrue(
+                        (install.SRC / "rules" / name).is_file(),
+                        f"{path.name}:{i} 消えた rule への参照: rules/{name}",
+                    )
+
+    def test_section_references_resolve(self) -> None:
+        known = {
+            "AGENTS.md": headings_of(install.REPO / "AGENTS.md"),
+            "README.md": headings_of(install.REPO / "README.md"),
+            "claude/CLAUDE.md": headings_of(install.SRC / "CLAUDE.md"),
+        }
+        for path in referring_files():
+            for i, line in enumerate(path.read_text().splitlines(), 1):
+                for target, section in SECTION_REF.findall(line):
+                    self.assertIn(
+                        section,
+                        known[target],
+                        f"{path.name}:{i} {target} に無い節を指している: 「{section}」",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()

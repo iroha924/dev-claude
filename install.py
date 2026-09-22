@@ -44,6 +44,20 @@ SYMLINKED = ("settings.json", "statusline.py")
 
 IMPORT_RE = re.compile(r"^@(\S+)\s*$")
 
+# 生成物に残った import。`@path` を展開するのは配備先を読む Claude Code なので、
+# install.py が展開しそこねた行はそのまま向こうで解決される。入口を塞ぐより、
+# 出口に 1 つも残っていないことを見るほうが確実である。
+#
+# 公式の import はスラッシュを含まない名前（`@README`）も、行の途中も受け付ける一方、
+# コードスパンとフェンスの中は飛ばす。同じ範囲を見ないと、見逃すか誤検知するかのどちらかになる。
+CODE_FENCE = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
+CODE_SPAN = re.compile(r"`[^`\n]*`")
+LEFTOVER_IMPORT = re.compile(r"(?:^|\s)@\S+", re.MULTILINE)
+
+
+def leftover_imports(text: str) -> list[str]:
+    return LEFTOVER_IMPORT.findall(CODE_SPAN.sub("", CODE_FENCE.sub("", text)))
+
 
 def rel(path: Path) -> str:
     try:
@@ -83,16 +97,50 @@ def expand_imports(path: Path, seen: set[Path] | None = None) -> str:
     seen.add(resolved)
 
     out: list[str] = []
+    in_fence = False
     for line in path.read_text().splitlines():
-        m = IMPORT_RE.match(line)
+        # 公式の import 解析はコードフェンスの中を飛ばす。ここで合わせないと、
+        # 文中に置いた `@scoped/package` の例で install が落ちる。
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+            out.append(line)
+            continue
+        m = None if in_fence else IMPORT_RE.match(line)
         if not m:
             out.append(line)
             continue
         target = (path.parent / m.group(1)).resolve()
+        try:
+            target.relative_to(REPO)
+        except ValueError:
+            raise SystemExit(f"import 先がリポジトリの外: {target}（{path} が参照）")
+        if target.suffix != ".md":
+            raise SystemExit(f"import してよいのは .md だけ: {target}（{path} が参照）")
         if not target.is_file():
             raise SystemExit(f"import 先が無い: {target}（{path} が参照）")
-        out.append(expand_imports(target, seen))
+        print(f"  import: {rel(target)}")
+        # seen は「いま辿っている経路」。兄弟へ共有すると、同じファイルを 2 回 import した
+        # だけで循環と誤判定する。
+        out.append(expand_imports(target, set(seen)))
     return "\n".join(out)
+
+
+def render_claude_md() -> str:
+    """配備する ~/.claude/CLAUDE.md の中身をそのまま返す。
+
+    常時ロード量を測る検査が同じ文字列を数えられるように、生成をここ 1 箇所に置く。
+    ヘッダへ絶対パスを埋めないのは、埋めると byte 数が checkout 先のパス長で変わり、
+    実測ちょうどに置いた上限がパスの長い PC でだけ全 commit を落とすからである。
+    """
+    header = (
+        "<!-- 生成物。正本は設定リポジトリの claude/CLAUDE.md と AGENTS.md。"
+        "ここを編集しても git に入らず、次の install.py で消える。 -->\n\n"
+    )
+    body = header + expand_imports(SRC / "CLAUDE.md") + "\n"
+    leftover = leftover_imports(body)
+    if leftover:
+        raise SystemExit(f"展開しきれていない import が生成物に残っている: {leftover}")
+    return body
 
 
 def load_manifest() -> dict[str, str]:
@@ -138,13 +186,7 @@ def materialize(force: bool) -> dict[str, str]:
     claude_md = DST / "CLAUDE.md"
     if claude_md.is_symlink():
         claude_md.unlink()
-    body = expand_imports(SRC / "CLAUDE.md")
-    header = (
-        "<!-- 生成物。正本は "
-        f"{SRC / 'CLAUDE.md'} と {REPO / 'AGENTS.md'}。"
-        "ここを編集しても git に入らず、次の install.py で消える。 -->\n\n"
-    )
-    claude_md.write_text(header + body + "\n")
+    claude_md.write_text(render_claude_md())
     new_manifest["CLAUDE.md"] = digest(claude_md)
     print(f"  配備 : {rel(claude_md)}（@import 展開済み）")
 
@@ -246,6 +288,9 @@ def install_git_hooks() -> None:
 
     .git/hooks は git 管理外なので clone 直後には存在しない。core.hooksPath を
     install.py 自身が設定することで、この 1 回を bootstrap にする。
+
+    pre-commit だけは配備ではなく検査を走らせる。post-* は commit の後なので、
+    不変条件が消えた規範をそのまま配備してしまう。止められる位置はここだけである。
     """
     hooks_dir = REPO / "githooks"
     hooks_dir.mkdir(exist_ok=True)
@@ -268,6 +313,20 @@ def install_git_hooks() -> None:
             'exec python3 "$(git rev-parse --show-toplevel)/install.py" --deploy-only\n'
         )
         hook.chmod(0o755)
+
+    pre_commit = hooks_dir / "pre-commit"
+    pre_commit.write_text(
+        "#!/usr/bin/env bash\n"
+        "# install.py が生成。規範の不変条件・常時ロード量・参照の実在を commit の前に見る。\n"
+        "# 作業ツリーではなく index を書き出して検査する。作業ツリーを見ると、stage だけ壊して\n"
+        "# 作業ツリーを戻した commit が通る。\n"
+        "set -euo pipefail\n"
+        'tmp="$(mktemp -d)"\n'
+        'trap \'rm -rf "$tmp"\' EXIT\n'
+        'git checkout-index -a --prefix="$tmp/"\n'
+        'python3 "$tmp/tests/test_install.py"\n'
+    )
+    pre_commit.chmod(0o755)
 
     subprocess.run(
         ["git", "-C", str(REPO), "config", "core.hooksPath", "githooks"],

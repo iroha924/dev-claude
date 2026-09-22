@@ -17,16 +17,16 @@ paths:
 
 # CI workflowを書くときの規律
 
-CI設定そのものを書き換えるときの原則。CIの結果をどう信用するかは`rules/ci-discipline.md`。
+CI設定そのものを書き換えるときの原則。CIの結果をどう信用するかは`AGENTS.md`「外へ出すもの」。
 
-**プロジェクトが独自のworkflow規約を持つなら、そちらが優先する**（`AGENTS.md`「ルールの適用範囲」）。
+**プロジェクトが独自のworkflow規約を持つなら、そちらが優先する**（`AGENTS.md`「止まるとき」）。
 
 ## CI上で実走できない変更はmergeしない
 
 - workflowが`pull_request.base.sha`をcheckoutする設計の場合、PR headのコード変更 (新API endpoint、新request shape等) は **merge後の次PRで初めて実走** する
 - 「CI上でstatus=ok / 緑」はbase ref (= mainのoldコード) のsuccessを意味するだけで、新コード (PR head) の動作証明にならない
-- 「mergeして次PRでfail-closed CIで気づける」は **監視できているのと同義ではない**: revert PRを出すしかなく、ダメージは生じている、CI履歴も汚れる
-- 検証手段が無い変更は **入れない** か、**別経路で検証してから入れる** (公式SDKのローカル実行 / curl手動叩き / staging環境)
+- 「mergeして次PRでfail-closed CIで気づける」は監視できているのと同義ではない: revert PRを出すしかなく、ダメージは生じている、CI履歴も汚れる
+- 検証手段が無い変更は入れないか、別経路で検証してから入れる (公式SDKのローカル実行 / curl手動叩き / staging環境)
 - 「公式docにこう書いてある」は実走確認の代替にならない (doc同士で矛盾、preview APIの挙動差異、SDK経由とraw curlの差異 などがある)
 
 ## Retry budgetはjob timeoutより十分小さく
@@ -47,5 +47,5 @@ CI設定そのものを書き換えるときの原則。CIの結果をどう信�
 
 - 「ローカルでは緑だったのにCIで落ちる」の典型パターンは、ローカルのpre-commit/pre-pushフックがCIと**別の(弱い)検知ロジック**を使っていること
 - 実例 (iroha, 2026-07-19): pre-commitのsecret scanが独自の正規表現grep (AWS/GitHub/Slack/PEMの固定パターンのみ) だった一方、CIは`gitleaks`(entropyベースの`generic-api-key`ルールを含む) を使っていた → ローカルは通るがCIが落ちる、が複数PRで再発していた
-- 新しいCI check (secret scan、lint rule、脆弱性スキャン等) を追加/変更する時は、pre-commit/pre-pushフックが **同じツール・同じ設定** を(軽量モードでよいので)実行するように揃える。「近い検知ロジックを自作する」で妥協しない
+- 新しいCI check (secret scan、lint rule、脆弱性スキャン等) を追加/変更する時は、pre-commit/pre-pushフックが同じツール・同じ設定を(軽量モードでよいので)実行するように揃える。「近い検知ロジックを自作する」で妥協しない
 - 揃えられない場合 (ツールが重い、ライセンスの都合等) は、その乖離をhookのコメントに明記し、「CI側でしか検知できない」ことを認識した上で運用する

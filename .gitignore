@@ -2,7 +2,7 @@
 *.bak
 *.bak-*
 
-# secret は常にリポジトリの外 (rules/security.md)
+# secret は常にリポジトリの外（AGENTS.md「セキュリティ」）
 .env
 .env.*
 

@@ -2,7 +2,7 @@
 """Claude が Codex と話すための唯一の入口。
 
 往復をそのまま ~/.claude/codex-talk.log へ追記するので、codex-talk-watch で人間が会話を読める。
-companion を直接叩くとログに残らない。規範は rules/codex-collaboration.md が持つ。
+companion を直接叩くとログに残らない。突き合わせの規範は AGENTS.md「止まるとき」が持つ。
 
 使い方:
   codex-talk [--resume] <prompt-file>
@@ -272,7 +272,7 @@ def main() -> int:
     if USAGE_LIMIT.search(out):
         print(
             "\ncodex-talk: Codex は利用上限（終了コード 4）。"
-            "grill-with-codex の「Codex が使えないとき」に従い Claude だけで進める。",
+            "Codex の沈黙を合意に読み替えず、Claude だけで進める。",
             file=sys.stderr,
         )
         return 4
@@ -292,7 +292,7 @@ def main() -> int:
             f'       node "{COMPANION}" cancel <job-id>\n'
             "  3. backend 障害。login status と setup が正常でも実行だけ落ちる\n"
             "     短い prompt で投げ直して切り分ける。setup は疎通を見ていない\n"
-            "\nCodex の沈黙を合意に読み替えない。復旧しないなら grill-with-codex の「Codex が使えないとき」に従い Claude だけで進める。",
+            "\nCodex の沈黙を合意に読み替えない。復旧しないなら Claude だけで進める。",
             file=sys.stderr,
         )
 
