@@ -30,15 +30,15 @@ git clone git@github.com:iroha924/hir4ta-developer.git ~/Projects/hir4ta-develop
 
 配備した `CLAUDE.md`、`rules/`、Codex の agent 定義は生成物であって正本ではない。配備先に編集がある場合、次回の配備時に `~/.claude/.hir4ta-manifest.json` と `~/.codex/.hir4ta-agents-manifest.json` の hash で検出して停止する（捨ててよいなら `--force`）。
 
-`git pull` のたびに手で叩かなくてよいように、`install.py` は `core.hooksPath` を `githooks/` へ向ける。`post-merge` / `post-rewrite` / `post-checkout` / `post-commit` が実体配備だけを再実行する。**この 1 回の実行が bootstrap を兼ねている** — `.git/hooks` は git 管理外なので clone 直後には存在しない。
+`git pull` のたびに手で叩かなくてよいように、`install.py` は `core.hooksPath` を `githooks/` へ向ける。`post-merge` / `post-rewrite` / `post-checkout` / `post-commit` が実体配備だけを再実行し、`pre-commit` が規範の検査を走らせる（**落ちると commit できない**）。**この 1 回の実行が bootstrap を兼ねている** — `.git/hooks` は git 管理外なので clone 直後には存在しない。
 
 ## 更新の流れ
 
-**編集はリポジトリ側のパスで行う。**`~/.claude/rules/foo.md`（symlink）を編集しても symlink 経由で同じ実体が変わるので結果は同じだが、**`/rewind` が効かなくなる**（理由は下記）。
+**編集はリポジトリ側のパスで行う。**`~/.claude/rules/ai-agent-security.md`（symlink）を編集しても symlink 経由で同じ実体が変わるので結果は同じだが、**`/rewind` が効かなくなる**（理由は下記）。
 
 ```bash
 cd ~/Projects/hir4ta-developer
-$EDITOR claude/rules/foo.md
+$EDITOR claude/rules/ai-agent-security.md
 git add -A && git commit -m "docs: ルールを更新" && git push
 ```
 
@@ -335,14 +335,19 @@ Skill にしていたが消した。**Skill はモデルが「関連する」と
 
 | | 2026-09-20 | 2026-09-21（分離） | 2026-09-22（本設計） |
 | --- | --- | --- | --- |
-| Codex 常時ロード | 237 + rules | 113 非空行 | **75 非空行 / 7,744 bytes** |
-| Claude 常時ロード | 519 | 143 非空行 | **83 非空行 / 8,673 bytes** |
+| Codex 常時ロード | 237 + rules | 113 非空行 | **79 非空行 / 8,244 bytes** |
+| Claude 常時ロード | 519 | 143 非空行 | **87 非空行 / 9,113 bytes** |
 | コアの写し | 1 | 2（手で同期） | **1** |
 
-初版は 65 / 72 行まで落としたが、独立したレビューが「置き換え先なしに消えた規定」を 6 件挙げた
-（動的コード実行の禁止、force push の `master`、停止兆候 2 つ、棄却案を成果物へ残す、設計段階での
-`ai-agent-security.md`、配備先ではなく実体側を編集する）。**行数目標より規範を優先して戻し、
-上限のほうを実測へ合わせた。**
+初版は 65 / 72 行まで落としたが、独立したレビューを 2 ラウンド回して「置き換え先なしに消えた規定」が
+計 10 件出た（動的コード実行の禁止、force push の `master`、停止兆候 2 つ、棄却案を成果物へ残す、
+設計段階での `ai-agent-security.md`、配備先ではなく実体側を編集する、red 確認の肯定形、
+着手前の計画提示が「宣言を置かない」の例外であること、互換 shim を残さない、どの README を指すか）。
+**行数目標より規範を優先して戻し、上限のほうを実測へ合わせた。**
+
+生成ヘッダに絶対パスを埋めないのは、埋めると payload の byte 数が checkout 先のパス長で変わり、
+実測ちょうどに置いた上限がパスの長い PC でだけ全 commit を落とすからである（レビューで実際に
+別パスの clone を作って再現された）。
 
 配送機構は 4 つしかなく、それぞれ発火の仕方が違う。
 
@@ -445,6 +450,6 @@ python3 tests/test_install.py    # どのディレクトリからでも動く
 
 Claude は会話中に気づいたこと（ビルドコマンド、デバッグの勘所、好み）を auto memory に自動保存する（デフォルト有効）。これは `~/.claude/projects/<repo>/memory/` に置かれ、**公式に machine-local と明記されている** — 同じリポジトリで作業していても PC ごとに別の内容が貯まる。
 
-このリポジトリの目的は「複数 PC で同じ設定」なので、ここは意識的に境界を引いてある。**恒久的に共有したい知見は auto memory ではなく git 管理下**（`claude/rules/`・`claude/CLAUDE.md`）**に書く**。この振り分けは `claude/CLAUDE.md` の「知見をどこに書くか」に表で書いてあり、Claude 自身がそれを読んで判断する。
+このリポジトリの目的は「複数 PC で同じ設定」なので、ここは意識的に境界を引いてある。**恒久的に共有したい知見は auto memory ではなく git 管理下**（`claude/rules/`・`claude/CLAUDE.md`）**に書く**。この振り分けは `claude/CLAUDE.md` に 1 行で書いてあり、Claude 自身がそれを読んで判断する。
 
 auto memory 自体は無効化していない。リポジトリ固有・マシン固有の事実はむしろそこに置くのが正しく、切ると毎回学び直すことになる。

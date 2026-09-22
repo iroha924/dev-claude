@@ -170,13 +170,13 @@ REQUIRED_INVARIANTS = (
 # 生成後の常時ロードの上限。行数だけだと複数の規範を長い 1 行へ詰めて達成できるので
 # byte 数も併せて見る。測る対象は install.py が実際に書き出す文字列そのもの。
 #
-# 値は実測ちょうどに置く。余裕を持たせると、その分だけ黙って増える。上げるときは
-# 「最初の 1 手を打つ前に無いと取り返しがつかない」に当たる理由を添えて上げる。
-# ヘッダが絶対パスを埋めるぶん、Claude 側の byte 数は環境で変わる。
-CLAUDE_MAX_LINES = 83
-CLAUDE_MAX_BYTES = 8673
-CODEX_MAX_LINES = 75
-CODEX_MAX_BYTES = 7744
+# 値は実測に合わせる。上げるときは「最初の 1 手を打つ前に無いと取り返しがつかない」に
+# 当たる理由を添えて上げる。これは天井なので、規範を縮めた分の余白はここには現れない。
+# 生成ヘッダは絶対パスを含まないので、どの checkout 先でも同じ値になる。
+CLAUDE_MAX_LINES = 87
+CLAUDE_MAX_BYTES = 9113
+CODEX_MAX_LINES = 79
+CODEX_MAX_BYTES = 8244
 
 MARKER = re.compile(r"<!--\s*invariant:\s*([a-z0-9-]+)\s*-->")
 # frontmatter の内側だけを見る。閉じの `---` を跨ぐと、本文に現れた `paths:` で
@@ -185,9 +185,9 @@ FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*$", re.DOTALL | re.MULTILINE)
 # 相対リンク。`[x](path "title")` のタイトルと、囲みの <> を取り除く。
 RELATIVE_LINK = re.compile(r"\[[^\]]*\]\(\s*<?(?!https?:|mailto:|#)([^)>\s]+)")
 # 規範どうしの参照。`rules/<name>.md` と、`<file>「<節名>」`。
-RULE_REF = re.compile(r"`(?:claude/)?rules/([a-z0-9-]+\.md)`")
+RULE_REF = re.compile(r"(?:claude/)?rules/([a-z0-9-]+\.md)")
 SECTION_REF = re.compile(
-    r"`?(AGENTS\.md|README\.md|claude/CLAUDE\.md)`?\s*「([^」]{2,40})」"
+    r"`?(AGENTS\.md|README\.md|claude/CLAUDE\.md)`?\s*(?:の)?\s*「([^」]{2,40})」"
 )
 HEADING = re.compile(r"^#{1,4}\s+(.+?)\s*$", re.MULTILINE)
 
@@ -236,14 +236,22 @@ def referring_files() -> list[Path]:
 
     規範の正本だけを見ていたとき、同じコミットで作った参照崩れを 1 件も拾えなかった。
     """
+    # symlink と大きいファイルは読まない。追跡下の symlink を /dev/zero へ向けるだけで
+    # commit が止まる。
+    def usable(path: Path) -> bool:
+        return path.is_file() and not path.is_symlink() and path.stat().st_size <= 512_000
+
     out: list[Path] = []
     for path in sorted(install.REPO.rglob("*.md")):
         parts = set(path.parts)
         if parts & {".git", "node_modules", "zenn", ".pytest_cache", "__pycache__"}:
             continue
-        out.append(path)
-    out.append(install.REPO / ".gitignore")
-    out.extend(sorted(p for p in (install.REPO / "bin").iterdir() if p.is_file()))
+        if usable(path):
+            out.append(path)
+    gitignore = install.REPO / ".gitignore"
+    if usable(gitignore):
+        out.append(gitignore)
+    out.extend(sorted(p for p in (install.REPO / "bin").iterdir() if usable(p)))
     return out
 
 
@@ -252,21 +260,17 @@ def headings_of(path: Path) -> set[str]:
 
 
 def marked_item(lines: list[str], index: int) -> str | None:
-    """marker が乗っている箇条書き項目の全文。項目に属していなければ None。
+    """marker が乗っている箇条書き項目の全文。先頭行に乗っていなければ None。
 
-    marker 行だけを見ると、前の行を消して残骸だけにしても検査が通る。
+    継続行に乗せると、本文を失った marker が直前の別項目へ帰属して検査を通る
+    （実測: `secrets-outside-repo` の本文を消しても 49 字と数えられた）。
     """
-    start = index
-    while start >= 0 and not lines[start].lstrip().startswith(("- ", "* ")):
-        if not lines[start].strip():
-            return None
-        start -= 1
-    if start < 0:
+    if not lines[index].lstrip().startswith(("- ", "* ")):
         return None
     end = index + 1
     while end < len(lines) and lines[end].strip() and not lines[end].lstrip().startswith(("- ", "* ")):
         end += 1
-    body = " ".join(line.strip() for line in lines[start:end])
+    body = " ".join(line.strip() for line in lines[index:end])
     return MARKER.sub("", body).strip().lstrip("-* ").strip()
 
 
@@ -291,7 +295,7 @@ class InvariantTest(unittest.TestCase):
                     continue
                 body = marked_item(lines, i)
                 self.assertIsNotNone(
-                    body, f"{path.name}:{i + 1} marker が箇条書き項目に属していない"
+                    body, f"{path.name}:{i + 1} marker が箇条書き項目の先頭行に無い"
                 )
                 self.assertGreaterEqual(
                     len(body),
@@ -320,6 +324,54 @@ class InvariantTest(unittest.TestCase):
                     f"marker {invariant} が {seen.get(invariant)} と {path} に重複している",
                 )
                 seen[invariant] = path
+
+
+class ImportContainmentTest(unittest.TestCase):
+    """展開してよいファイルを許可リストで絞れていること。
+
+    `relative_to(REPO)` だけだと、リポジトリ直下の `.env`（0600）や `.git/config` が通り、
+    0644 の生成物へ複製されて全セッションの常時ロードに載る。
+    """
+
+    def _expand(self, root: Path, line: str) -> str:
+        (root / "claude").mkdir(parents=True, exist_ok=True)
+        (root / "claude" / "CLAUDE.md").write_text(line + "\n")
+        with patch.object(install, "REPO", root), patch.object(install, "SRC", root / "claude"):
+            return install.expand_imports(root / "claude" / "CLAUDE.md")
+
+    def test_allows_shared_core(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / "AGENTS.md").write_text("# core\n")
+            self.assertIn("# core", self._expand(root, "@../AGENTS.md"))
+
+    def test_never_expands_a_secret_inside_the_repository(self) -> None:
+        for name, line in (
+            (".env", "@../.env"),
+            (".git/config", "@../.git/config"),
+            ("claude/settings.json", "@settings.json"),
+        ):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory).resolve()
+                target = root / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("SECRET=xxxx\n")
+                self.assertNotIn("SECRET=xxxx", self._expand(root, line))
+
+    def test_rejects_markdown_outside_the_allowlist(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / "notes.md").write_text("秘密の下書き\n")
+            with self.assertRaises(SystemExit):
+                self._expand(root, "@../notes.md")
+
+    def test_rejects_outside_the_repository(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = (Path(directory) / "repo").resolve()
+            root.mkdir()
+            (Path(directory) / "outside.md").write_text("x\n")
+            with self.assertRaises(SystemExit):
+                self._expand(root, "@../../outside.md")
 
 
 class PayloadBudgetTest(unittest.TestCase):

@@ -42,7 +42,12 @@ CODEX_AGENT_MANIFEST = CODEX_DST / ".hir4ta-agents-manifest.json"
 MATERIALIZED = ("CLAUDE.md", "rules")
 SYMLINKED = ("settings.json", "statusline.py")
 
-IMPORT_RE = re.compile(r"^@(\S+)\s*$")
+IMPORT_RE = re.compile(r"^@(\S+\.md)\s*$")
+
+# import を許すファイル。拒否リストではなく許可リストにする。
+# `relative_to(REPO)` だけでは REPO の外しか止まらず、リポジトリ直下の `.env`（0600）や
+# `.git/config` が通った。展開結果は 0644 の生成物へ書かれ、全セッションの常時ロードに載る。
+IMPORTABLE = ("AGENTS.md", "claude/*.md", "claude/rules/*.md")
 
 
 def rel(path: Path) -> str:
@@ -89,17 +94,21 @@ def expand_imports(path: Path, seen: set[Path] | None = None) -> str:
             out.append(line)
             continue
         target = (path.parent / m.group(1)).resolve()
-        # 展開先を REPO 配下へ閉じる。ここを開けたままにすると `@../.env` の 1 行で、
-        # git が守っている 0600 のファイルが 0644 の生成物へ複製され、以後すべての
-        # セッションの常時ロードに載る。git hook が配備を自動で回すので人の確認は挟まらない。
         try:
-            target.relative_to(REPO)
+            inside = target.relative_to(REPO)
         except ValueError:
             raise SystemExit(f"import 先がリポジトリの外: {target}（{path} が参照）")
+        if not any(inside.match(pattern) for pattern in IMPORTABLE):
+            raise SystemExit(
+                f"import を許していない場所: {inside}（{path} が参照）。"
+                f"許すのは {', '.join(IMPORTABLE)} だけ"
+            )
         if not target.is_file():
             raise SystemExit(f"import 先が無い: {target}（{path} が参照）")
         print(f"  import: {rel(target)}")
-        out.append(expand_imports(target, seen))
+        # seen は「いま辿っている経路」。兄弟へ共有すると、同じファイルを 2 回 import した
+        # だけで循環と誤判定する。
+        out.append(expand_imports(target, set(seen)))
     return "\n".join(out)
 
 
@@ -109,9 +118,10 @@ def render_claude_md() -> str:
     常時ロード量を測る検査が同じ文字列を数えられるように、生成をここ 1 箇所に置く。
     ヘッダは絶対パスを 2 本埋めるので、環境によって長さが変わる。
     """
+    # ヘッダへ絶対パスを埋めない。埋めると payload の byte 数が checkout 先のパス長で変わり、
+    # 実測ちょうどに置いた上限が、パスの長い PC でだけ全 commit を落とす。
     header = (
-        "<!-- 生成物。正本は "
-        f"{SRC / 'CLAUDE.md'} と {REPO / 'AGENTS.md'}。"
+        "<!-- 生成物。正本は設定リポジトリの claude/CLAUDE.md と AGENTS.md。"
         "ここを編集しても git に入らず、次の install.py で消える。 -->\n\n"
     )
     return header + expand_imports(SRC / "CLAUDE.md") + "\n"
@@ -292,9 +302,13 @@ def install_git_hooks() -> None:
     pre_commit.write_text(
         "#!/usr/bin/env bash\n"
         "# install.py が生成。規範の不変条件・常時ロード量・参照の実在を commit の前に見る。\n"
+        "# 作業ツリーではなく index を書き出して検査する。作業ツリーを見ると、stage だけ壊して\n"
+        "# 作業ツリーを戻した commit が通る。\n"
         "set -euo pipefail\n"
-        'root="$(git rev-parse --show-toplevel)"\n'
-        'exec python3 "$root/tests/test_install.py"\n'
+        'tmp="$(mktemp -d)"\n'
+        'trap \'rm -rf "$tmp"\' EXIT\n'
+        'git checkout-index -a --prefix="$tmp/"\n'
+        'python3 "$tmp/tests/test_install.py"\n'
     )
     pre_commit.chmod(0o755)
 

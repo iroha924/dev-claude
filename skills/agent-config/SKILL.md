@@ -36,6 +36,6 @@ README にはその実装が 27 行から 669 行のシェルパーサに膨れ�
 
 ## 配備先を編集しない
 
-`~/.claude/CLAUDE.md` と `~/.claude/rules/` は `install.py` が作る生成物である。
+`~/.claude/CLAUDE.md`・`~/.claude/rules/`・`~/.codex/agents/*.toml` は `install.py` が作る生成物である。
 そちらを編集しても git に入らず、次の配備で消える（manifest の hash で検出して停止する）。
 正本は設定リポジトリ側にある。
