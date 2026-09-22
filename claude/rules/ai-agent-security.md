@@ -81,11 +81,11 @@ CVSS高スコアのinjectionが刺さった事例など。エージェントにw
 
 ### 4. 権限設定の限界を理解する
 
-- `permissions.deny`の`Read(...)` / `Edit(...)`は組み込みのfileツールに加えて、Bash内でClaude Codeが認識する`cat` / `head` / `tail` / `sed`にも適用される(公式ドキュメント確認)。ただしpython/nodeなど**任意のサブプロセスが自前でファイルを開く経路には及ばない**。OSレベルで全プロセスの到達範囲を止めたいならsandboxが要る
-- denyパターンは**アンカーをfilesystem rootにする**(`//**/id_rsa*`等)。裸の`**/id_rsa*`はカレントディレクトリ配下しか保護せず、親ディレクトリや無関係な別プロジェクトの同名ファイルは素通りする(公式ドキュメントが明記)
+- `permissions.deny`の`Read(...)` / `Edit(...)`は組み込みのfileツールに加えて、Bash内でClaude Codeが認識する`cat` / `head` / `tail` / `sed`にも適用される(公式ドキュメント確認)。ただしpython/nodeなど任意のサブプロセスが自前でファイルを開く経路には及ばない。OSレベルで全プロセスの到達範囲を止めたいならsandboxが要る
+- denyパターンはアンカーをfilesystem rootにする(`//**/id_rsa*`等)。裸の`**/id_rsa*`はカレントディレクトリ配下しか保護せず、親ディレクトリや無関係な別プロジェクトの同名ファイルは素通りする(公式ドキュメントが明記)
 - Bashパターンは**前方一致**なので引数順で迂回される(`git push origin main --force`は`Bash(git push --force *)`に一致しない)。引数の順序に依存しない防御が要るならhook側の正規表現で書く
 - したがってBashのallow/denyは「うっかり」を減らす仕組みであって、敵対的な回避に対する境界ではない。本当に守りたいものは権限設定だけに委ねない
-- **文字列一致に頼らない層が要るならsandboxを使う**。`sandbox.enabled`はBashとその子プロセスの到達範囲を **OSが強制**する（macOSはSeatbelt、Linux / WSL2はbubblewrap）。コマンド文字列を解析しないので、`cat`を`less`や`xxd`や`python -c`に置き換える類の迂回が原理的に効かない。秘密ファイルは`sandbox.credentials.files`に`mode: "deny"`で列挙する。ただし既定ではTLSを検査しないためドメインフロンティングは防げず、完全な隔離境界ではない
+- 文字列一致に頼らない層が要るならsandboxを使う。`sandbox.enabled`はBashとその子プロセスの到達範囲をOSが強制する（macOSはSeatbelt、Linux / WSL2はbubblewrap）。コマンド文字列を解析しないので、`cat`を`less`や`xxd`や`python -c`に置き換える類の迂回が原理的に効かない。秘密ファイルは`sandbox.credentials.files`に`mode: "deny"`で列挙する。ただし既定ではTLSを検査しないためドメインフロンティングは防げず、完全な隔離境界ではない
 
 ### 5. エージェントの権限境界
 
