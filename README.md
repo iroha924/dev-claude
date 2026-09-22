@@ -1,6 +1,6 @@
 # hir4ta-developer
 
-Claude Code と Codex の個人設定一式。`~/.claude` と `~/.codex` から symlink で参照させ、複数の PC で同じ設定を使う。
+Claude Code と Codex で共有する規範・スキル・agent 定義の正本。原則は `~/.claude` と `~/.codex` から symlink で参照し、symlink を拒否する読込口だけ実体ファイルで配備して、複数の PC で同じ設定を使う。
 
 **共通ルールは `AGENTS.md` 1 本**で、両ツールがこれを読む。ツール固有の指示だけを `claude/` に置く。
 
@@ -22,13 +22,13 @@ git clone git@github.com:iroha924/hir4ta-developer.git ~/Projects/hir4ta-develop
 ~/Projects/hir4ta-developer/install.py
 ```
 
-`install.py` は `~/.claude` 配下へ配備する。既に実体のファイル・ディレクトリがある場合は `*.bak-<timestamp>` に退避してから張るので、既存環境で実行しても壊れない。
+`install.py` は `~/.claude`、`~/.codex`、`~/.agents` へ必要な設定を配備する。Codex の `config.toml` は配備しない。配備先に既存の実体ファイル・ディレクトリがある場合は `*.bak-<timestamp>` に退避する。
 
-**`CLAUDE.md` と `rules/` だけは symlink ではなく実体ファイルで配備する。** Cowork セッションは working directory の外を指す symlink の `~/.claude/CLAUDE.md` と `~/.claude/rules/` を**エラーを出さずにスキップする**（公式 memory ページの Warning）。symlink のままだとデスクトップ側で共通規範が一枚も載らない。`CLAUDE.md` は `@../AGENTS.md` を展開した生成物にしてある — Cowork は user scope から作業ディレクトリ外へ解決する import も同様にスキップするため、リンクを外すだけでは `AGENTS.md` が落ちる。
+`CLAUDE.md`、`rules/`、Codex の agent 定義は symlink ではなく実体ファイルで配備する。Cowork セッションは working directory の外を指す symlink の `~/.claude/CLAUDE.md` と `~/.claude/rules/` をエラーを出さずにスキップする（公式 memory ページの Warning）。`CLAUDE.md` は `@../AGENTS.md` を展開した生成物にしてある — Cowork は user scope から作業ディレクトリ外へ解決する import も同様にスキップするため、リンクを外すだけでは `AGENTS.md` が落ちる。Codex 0.149.0 以降は symlink の agent 定義を拒否し、symlink の場合も起動時のエラーは `agent type is currently not available` となるため、`codex/agents/` を `~/.codex/agents/` へコピーする。
 
 二重ロードを止めるのに `claudeMdExcludes`（project scope）を使い、公式の `instructionFiles` は使わない。**`instructionFiles` は user scope の settings でしか効かないので、全プロジェクトで AGENTS.md の直読みを止めてしまう** — このリポジトリ固有の事情を、`AGENTS.md` 1 本で書かれた他のリポジトリへ持ち込まないため。代償として、clone してから `install.py` を走らせるまでの間にこのリポジトリで Claude Code を開くと、共通ルールが 1 枚も載らない（エラーは出ない）。
 
-配備した `CLAUDE.md` と `rules/` は**生成物であって正本ではない**。`~/.claude` 側を編集しても git に入らず、次の配備で消える。`~/.claude/.hir4ta-manifest.json` の hash で検出して停止するので、黙って失われることはない（捨ててよいなら `--force`）。
+配備した `CLAUDE.md`、`rules/`、Codex の agent 定義は生成物であって正本ではない。配備先に編集がある場合、次回の配備時に `~/.claude/.hir4ta-manifest.json` と `~/.codex/.hir4ta-agents-manifest.json` の hash で検出して停止する（捨ててよいなら `--force`）。
 
 `git pull` のたびに手で叩かなくてよいように、`install.py` は `core.hooksPath` を `githooks/` へ向ける。`post-merge` / `post-rewrite` / `post-checkout` / `post-commit` が実体配備だけを再実行する。**この 1 回の実行が bootstrap を兼ねている** — `.git/hooks` は git 管理外なので clone 直後には存在しない。
 
@@ -42,7 +42,7 @@ $EDITOR claude/rules/foo.md
 git add -A && git commit -m "docs: ルールを更新" && git push
 ```
 
-他の PC では `git pull` だけで反映される（symlink なので再コピーは不要）。
+`install.py` で git hook を導入済みの PC では、`git pull` により反映される。symlink は正本を直接参照し、実体配備するファイルは hook が再生成する。hook 未導入の PC では `install.py` を実行する。
 
 `~/.claude/CLAUDE.md` は `AGENTS.md` と `claude/CLAUDE.md` の**作業ツリー**から生成する。生成が走るのは上の 4 フックが動いたとき（commit / merge / rebase / branch 切り替え）なので、**編集しただけでは配備物は変わらない**。このリポジトリで Claude を開いているあいだ、共通ルールとして載っているのは最後にフックが走った時点の版である。
 
@@ -53,7 +53,7 @@ Claude Code のチェックポイント機能は、**symlink とハードリン�
 > Checkpointing doesn't rewind symlinked or hard-linked files. … Claude Code skips any tracked path that is a symlink or hard link and shows a `Restored the code, but skipped N files` warning.
 > — [Checkpointing](https://code.claude.com/docs/en/checkpointing)
 
-このリポジトリは配布方式が丸ごと symlink なので、`~/.claude/` 側のパスで編集すると **`/rewind` の「コードを復元」がそのファイルだけ黙って素通りする**。警告は出るがスキップ件数だけで、どのファイルかは表示されない（`/debug` を有効にすれば `~/.claude/debug/<session-id>.txt` に記録される）。
+symlink で配る対象を `~/.claude/` 側のパスで編集すると、`/rewind` の「コードを復元」がそのファイルだけ黙って素通りする。警告は出るがスキップ件数だけで、どのファイルかは表示されない（`/debug` を有効にすれば `~/.claude/debug/<session-id>.txt` に記録される）。
 
 リポジトリ側の実体ファイルを編集していれば通常どおり復元される。
 
@@ -98,7 +98,7 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 | リポジトリ側 | `~/.codex` 側 |
 | --- | --- |
 | `AGENTS.md`（リポジトリ直下） | `~/.codex/AGENTS.md` として symlink |
-| `codex/agents/<name>.toml` | `~/.codex/agents/<name>.toml` として symlink |
+| `codex/agents/<name>.toml` | `~/.codex/agents/<name>.toml` へ実体でコピー。Codex が symlink の agent 定義を拒否するため |
 | `config.toml` | **配らない**。Codex 自身が marketplaces の `last_updated` などを書き換えるので、symlink にすると git が常に汚れる |
 | `skills/<name>/` | **`~/.codex` ではなく `~/.agents/skills/<name>`**。Codex がユーザースコープで走査するのはそちらで、[公式に symlink を追うと明記されている](https://learn.chatgpt.com/docs/build-skills) |
 

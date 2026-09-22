@@ -3,10 +3,9 @@
 
 新しい PC では clone 後にこれを 1 回叩けばよい。何度実行しても安全。
 
-CLAUDE.md と rules/ だけを実体ファイルとして配備し、残りは symlink にする。
+CLAUDE.md、rules/、Codex の agent 定義を実体ファイルとして配備し、残りは symlink にする。
 Cowork セッションは working directory の外を指す symlink の ~/.claude/CLAUDE.md と
-~/.claude/rules/ をスキップするため、全部 symlink にするとデスクトップ側で
-共通規範が一枚も載らない。エラーは出ないので気付けない。
+~/.claude/rules/ をスキップし、Codex は symlink の agent 定義を拒否する。
 
 CLAUDE.md は @import を展開した生成物にする。Cowork は user scope から作業ディレクトリ外へ
 解決する import もスキップするため、リンクを外すだけでは AGENTS.md が落ちる。
@@ -33,6 +32,10 @@ SRC = REPO / "claude"
 HOME = Path.home()
 DST = HOME / ".claude"
 MANIFEST = DST / ".hir4ta-manifest.json"
+CODEX_DST = HOME / ".codex"
+CODEX_AGENT_SRC = REPO / "codex" / "agents"
+CODEX_AGENT_DST = CODEX_DST / "agents"
+CODEX_AGENT_MANIFEST = CODEX_DST / ".hir4ta-agents-manifest.json"
 
 # 実体で配備するもの。Cowork が symlink を拒否する 2 つだけに絞る。
 # skills は公式に live reload を持つので symlink のままにする価値がある。
@@ -167,6 +170,77 @@ def materialize(force: bool) -> dict[str, str]:
     return new_manifest
 
 
+def load_codex_agent_manifest() -> dict[str, str]:
+    if not CODEX_AGENT_MANIFEST.is_file():
+        return {}
+    try:
+        deployed = json.loads(CODEX_AGENT_MANIFEST.read_text()).get("deployed", {})
+    except (json.JSONDecodeError, OSError):
+        return {}
+    if not isinstance(deployed, dict):
+        raise SystemExit(f"Codex agent manifest の形式が不正: {CODEX_AGENT_MANIFEST}")
+    for name, recorded in deployed.items():
+        valid_name = (
+            isinstance(name, str)
+            and Path(name).name == name
+            and "/" not in name
+            and "\\" not in name
+            and name.endswith(".toml")
+        )
+        valid_digest = isinstance(recorded, str) and re.fullmatch(r"[0-9a-f]{64}", recorded)
+        if not valid_name or not valid_digest:
+            raise SystemExit(f"Codex agent manifest の項目が不正: {name!r}")
+    return deployed
+
+
+def materialize_codex_agents(force: bool) -> None:
+    """Codex の agent 定義を実体ファイルで配備する。"""
+    CODEX_AGENT_DST.mkdir(parents=True, exist_ok=True)
+    previous = load_codex_agent_manifest()
+    sources = {path.name: path for path in CODEX_AGENT_SRC.glob("*.toml")}
+
+    edited = []
+    for name, recorded in previous.items():
+        destination = CODEX_AGENT_DST / name
+        if destination.is_file() and not destination.is_symlink():
+            if digest(destination) != recorded:
+                edited.append(name)
+    if edited and not force:
+        print("Codex agent の配備先が編集されている。上書きすると失われるので中止した:", file=sys.stderr)
+        for name in edited:
+            print(f"  {rel(CODEX_AGENT_DST / name)}", file=sys.stderr)
+        print(
+            "\n正本は "
+            f"{rel(CODEX_AGENT_SRC)} 側にある。編集をそちらへ移してから再実行するか、"
+            "捨ててよいなら --force を付ける。",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+
+    for name in sorted(previous.keys() - sources.keys()):
+        destination = CODEX_AGENT_DST / name
+        if destination.is_symlink() or destination.exists():
+            destination.unlink()
+            print(f"  削除 : {rel(destination)}（正本から消えている）")
+
+    deployed: dict[str, str] = {}
+    for name, source in sorted(sources.items()):
+        destination = CODEX_AGENT_DST / name
+        if destination.is_symlink():
+            destination.unlink()
+        elif destination.exists() and name not in previous and digest(destination) != digest(source):
+            backup = destination.with_name(f"{destination.name}.bak-{datetime.now():%Y%m%d%H%M%S}")
+            shutil.move(str(destination), str(backup))
+            print(f"  退避 : {rel(destination)} -> {backup.name}")
+        shutil.copyfile(source, destination)
+        deployed[name] = digest(destination)
+
+    CODEX_AGENT_MANIFEST.write_text(
+        json.dumps({"deployed": deployed}, ensure_ascii=False, indent=2) + "\n"
+    )
+    print(f"  配備 : {rel(CODEX_AGENT_DST)}/ （{len(deployed)} 件）")
+
+
 def install_git_hooks() -> None:
     """core.hooksPath をリポジトリ内へ向け、pull/checkout 後に再配備させる。
 
@@ -202,7 +276,7 @@ def install_git_hooks() -> None:
     print("  hooks: core.hooksPath -> githooks（pull/checkout/commit 後に再配備）")
 
 
-def deploy_symlinks() -> None:
+def deploy_symlinks(force: bool) -> None:
     for name in SYMLINKED:
         link(SRC / name, DST / name)
 
@@ -234,13 +308,10 @@ def deploy_symlinks() -> None:
     # Codex 側。共通ルールの AGENTS.md と、サブエージェントの定義を配る。
     # config.toml は配らない — Codex 自身が marketplaces の last_updated などを
     # 書き換えるので、symlink にすると git が常に汚れる。
-    codex_dst = HOME / ".codex"
-    if codex_dst.is_dir():
+    if CODEX_DST.is_dir():
         print(f"リンク先: {REPO / 'AGENTS.md'}")
-        link(REPO / "AGENTS.md", codex_dst / "AGENTS.md")
-        (codex_dst / "agents").mkdir(exist_ok=True)
-        for agent in sorted((REPO / "codex" / "agents").glob("*.toml")):
-            link(agent, codex_dst / "agents" / agent.name)
+        link(REPO / "AGENTS.md", CODEX_DST / "AGENTS.md")
+        materialize_codex_agents(force)
     else:
         print("  skip : ~/.codex が無いので Codex 分は張らない")
 
@@ -299,13 +370,13 @@ def main() -> None:
     if args.deploy_only:
         # symlink の作成と掃除もここでやる。実体配備だけだと、pull で入ってきた
         # 新規スキルのリンクが張られず、改名前の壊れたリンクも残る。
-        deploy_symlinks()
+        deploy_symlinks(args.force)
         materialize(args.force)
         prune_broken_links()
         return
 
     print(f"リンク先: {SRC}")
-    deploy_symlinks()
+    deploy_symlinks(args.force)
     materialize(args.force)
     install_git_hooks()
     prune_broken_links()
