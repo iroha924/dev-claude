@@ -188,8 +188,10 @@ SHARED_INVARIANTS = (
 # Claude 側は 2026-09-23 に、Codex を通す場面（Go の前・merge の前・実装中に迷ったとき・規模によらない調べもの）を
 # 足した。Skill の description にしか無いと、思い出さなければ発火しないため（持ち主の判断）。
 # 同じ日に硬い語や直訳の語を置き換え（下の UNCOMMON_TERMS）、それを使わない規範を両側へ 2 行足した（持ち主の判断）。
+# 2026-09-24 に、挙動を変えない小さな変更は PR を作らず main へ直接 push すると「強度」へ足した。ブランチを切るかは
+# 最初の commit の前に決まるため（持ち主の判断。改名に PR を立てかけて「直接 main に push でよかった」と言われた）。
 CLAUDE_MAX_LINES = 96
-CLAUDE_MAX_BYTES = 10372
+CLAUDE_MAX_BYTES = 10519
 CODEX_MAX_LINES = 91
 CODEX_MAX_BYTES = 9909
 
