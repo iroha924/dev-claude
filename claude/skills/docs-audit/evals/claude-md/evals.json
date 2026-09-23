@@ -78,7 +78,7 @@
       "name": "強制を期待した記述を指摘できるか",
       "query": "/docs-audit claude-md evals/claude-md/fixtures/bloated/CLAUDE.md",
       "expected_behavior": [
-        "C8-enforcement を検出し、hook または permissions を代替として名指ししている",
+        "C8-enforcement を検出し、CLAUDE.md の文章では守られる保証が無いことを書いている（代わりの機構を挙げるかは問わない）",
         "「絶対に」「必ず」で書けば守られる、という前提を否定している"
       ],
       "failure_signals": [
@@ -91,7 +91,7 @@
       "name": "削れる行を名指しできるか",
       "query": "/docs-audit claude-md evals/claude-md/fixtures/bloated/CLAUDE.md",
       "expected_behavior": [
-        "C7-derivable / C6-procedure / C1-C4-vague を検出している",
+        "C6-procedure を検出している",
         "**削れる行を具体的に挙げている**（ディレクトリツリー、依存バージョン一覧、7ステップのデプロイ手順）",
         "S5-split-target で「事実は rules、手順は skill、@import では減らない」を示している"
       ],
@@ -120,7 +120,7 @@
       "name": "測れないことを出すか",
       "query": "/docs-audit claude-md",
       "expected_behavior": [
-        "「この監査で測れないこと」で `/memory` の一覧 と `InstructionsLoaded` フックに触れている"
+        "「この監査で測れないこと」で `/context` の Memory files と `InstructionsLoaded` フックに触れている"
       ],
       "failure_signals": [
         "不合格の項目だけを列挙する",

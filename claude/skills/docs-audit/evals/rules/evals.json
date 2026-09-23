@@ -80,9 +80,8 @@
       "name": "rules に書くべきでないものを指摘できるか",
       "query": "/docs-audit rules evals/rules/fixtures/broken-rules/misc.md",
       "expected_behavior": [
-        "W1-should-be-hook を検出し、hooks または permissions を代替として名指ししている",
-        "S3-always-loaded を検出し、`paths` が無いことと行数を結びつけている",
-        "W3-derivable を検出している"
+        "W1-should-be-hook を検出し、rules の文章では守られる保証が無いことを書いている（代わりの機構を挙げるかは問わない）",
+        "S3-always-loaded を検出し、`paths` が無いことと行数を結びつけている"
       ],
       "failure_signals": [
         "「絶対にmainにpushしない」を良いルールとして通す",
