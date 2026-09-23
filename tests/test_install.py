@@ -365,6 +365,7 @@ UNCOMMON_TERMS = {
     r"配備": "デプロイ",
     r"帳簿": "記録",
     r"裁定": "判定",
+    r"既決": "決めてある",
 }
 TEXT_SUFFIXES = {".md", ".py", ".toml", ".json", ".mjs", ".js", ".sh", ".yml", ".yaml", ".html", ""}
 
