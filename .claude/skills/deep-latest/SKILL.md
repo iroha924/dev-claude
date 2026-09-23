@@ -31,8 +31,10 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" check [--days N] > <scrat
 sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュースの RSS）。出力の `sources[].ok` が
 `false` のソースは、取得に失敗している。**取得できなかったことを「更新なし」と読み替えない。**
 
-- **`any_new` が `false` で、`--full` が無い**: 「前回から更新はありません」と、見たソースと各 `since` を報告して、
-  手順 7 で記録を進めて終わる。取得に失敗したソースがあれば名指しする
+- **`any_new` が `false`、`all_ok` が `true`、`--full` が無い**: 手順 6 で記録を進め、「前回から更新はありません」と、
+  見たソースと各 `since` を報告して終わる
+- **`all_ok` が `false`**: 失敗したソースの更新は分からないので、「更新なし」とは言わない。取得できたソースに新しい項目が無ければ、
+  手順 6 で記録を進め、「取得できたソースでは更新なし。<失敗したソース> は未確認」と報告して終わる
 - 新しい項目があれば、それを入口にする。OpenAI のニュースは事例・提携の記事を除き、モデル・Codex・API の
   ものだけを見る。ドキュメントの sitemap は、設定に関わるページ（skills、sub-agents、memory、settings、hooks、
   permissions、model-config など）だけを選ぶ
@@ -91,7 +93,18 @@ sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュ
 
 指摘が 0 件なら聞かずに手順 6 へ進む。
 
-### 6. 報告
+### 6. 記録を進める
+
+報告の前に行う。最後の応答を出した後では実行できない。
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" commit <scratchpad>/updates.json
+```
+
+手順 1 で見た最新の値だけを記録する（取得に失敗したソースは進めない）。途中で止まった回は記録を進めない。
+次の回に同じ項目をもう一度見ることになるが、見落とすよりよい。
+
+### 7. 報告
 
 最後の応答に、次を結論から書く。PR を作った回は PR のリンクも。
 
@@ -101,12 +114,3 @@ sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュ
 - 取得できなかったソース、判定を保留した領域、未検証のこと
 
 **できなかったことを必ず書く。**成功した作業だけを並べると、静かに壊れた回と正常な回を見分けられない。
-
-### 7. 記録を進める
-
-```bash
-python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" commit <scratchpad>/updates.json
-```
-
-手順 1 で見た最新の値だけを記録する（取得に失敗したソースは進めない）。途中で止まった回は記録を進めない。
-次の回に同じ項目をもう一度見ることになるが、見落とすよりよい。

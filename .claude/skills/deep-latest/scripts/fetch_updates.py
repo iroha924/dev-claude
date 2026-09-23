@@ -29,8 +29,6 @@ SOURCES = [
 ]
 ATOM = "{http://www.w3.org/2005/Atom}"
 SITEMAP = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
-# sitemap は更新されたページが多い回がある。入口として見るだけなので件数を絞る。
-MAX_PAGES = 50
 
 
 def parse_time(text: str) -> datetime:
@@ -78,16 +76,30 @@ def items(kind: str, root: ET.Element) -> list[dict]:
     return [i for i in out if i["date"]]
 
 
-def check(days: int, state_path: Path) -> dict:
+def load_state(state_path: Path) -> dict:
     try:
         state = json.loads(state_path.read_text())
     except (OSError, json.JSONDecodeError):
-        state = {}
+        return {}
+    return state if isinstance(state, dict) and isinstance(state.get("sources"), dict) else {}
+
+
+def load_seen(state: dict, name: str) -> tuple[datetime, set[str]] | None:
+    """記録の形が崩れていれば None を返し、呼び出し側は直近 N 日に戻る。"""
+    record = state.get("sources", {}).get(name)
+    try:
+        return parse_time(record["newest"]), set(record.get("links_at_newest", []))
+    except (TypeError, KeyError, ValueError, AttributeError):
+        return None
+
+
+def check(days: int, state_path: Path) -> dict:
+    state = load_state(state_path)
     fallback = datetime.now(timezone.utc) - timedelta(days=days)
     result = {"checked_at": datetime.now(timezone.utc).isoformat(), "sources": []}
     for name, kind, url in SOURCES:
-        seen = state.get("sources", {}).get(name)
-        since = parse_time(seen) if seen else fallback
+        seen = load_seen(state, name)
+        since, seen_links = seen if seen else (fallback, set())
         entry = {"name": name, "url": url, "since": since.isoformat(), "since_from": "record" if seen else f"{days} days"}
         try:
             found = items(kind, fetch(url))
@@ -96,12 +108,15 @@ def check(days: int, state_path: Path) -> dict:
             result["sources"].append(entry)
             continue
         dated = sorted(((parse_time(i["date"]), i) for i in found), key=lambda pair: pair[0], reverse=True)
-        new = [dict(i, date=d.isoformat()) for d, i in dated if d > since]
+        # 同じ日時で後から増えた項目を落とさないよう、記録と同じ日時の項目はリンクで見分ける。
+        new = [dict(i, date=d.isoformat()) for d, i in dated if d > since or (d == since and i["link"] not in seen_links)]
+        newest = dated[0][0] if dated else (since if seen else None)
         entry.update(
             ok=True,
-            newest=dated[0][0].isoformat() if dated else (seen or None),
+            newest=newest.isoformat() if newest else None,
+            links_at_newest=sorted(i["link"] for d, i in dated if d == newest) if dated else sorted(seen_links),
             new_count=len(new),
-            new_items=new[:MAX_PAGES],
+            new_items=new,
         )
         result["sources"].append(entry)
     result["any_new"] = any(s.get("new_count") for s in result["sources"])
@@ -111,14 +126,11 @@ def check(days: int, state_path: Path) -> dict:
 
 def commit(result_path: Path, state_path: Path) -> None:
     result = json.loads(result_path.read_text())
-    try:
-        state = json.loads(state_path.read_text())
-    except (OSError, json.JSONDecodeError):
-        state = {}
-    sources = state.setdefault("sources", {})
+    state = load_state(state_path) or {"sources": {}}
+    sources = state["sources"]
     for source in result["sources"]:
         if source["ok"] and source.get("newest"):
-            sources[source["name"]] = source["newest"]
+            sources[source["name"]] = {"newest": source["newest"], "links_at_newest": source["links_at_newest"]}
     state["checked_at"] = result["checked_at"]
     state_path.parent.mkdir(parents=True, exist_ok=True)
     state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n")

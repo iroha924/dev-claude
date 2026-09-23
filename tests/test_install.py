@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as install_et
 from pathlib import Path
 from unittest.mock import patch
 
@@ -471,6 +472,82 @@ class ReferenceTest(unittest.TestCase):
                         known[target],
                         f"{path.name}:{i} {target} に無い節を指している: 「{section}」",
                     )
+
+
+
+def load_fetch_updates():
+    import importlib.util
+    path = install.REPO / ".claude" / "skills" / "deep-latest" / "scripts" / "fetch_updates.py"
+    spec = importlib.util.spec_from_file_location("fetch_updates", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class FetchUpdatesTest(unittest.TestCase):
+    """deep-latest の記録が、項目を見たことにして落とさないこと。ネットワークには出ない。"""
+
+    def setUp(self) -> None:
+        self.fu = load_fetch_updates()
+        self.dir = tempfile.TemporaryDirectory()
+        self.state = Path(self.dir.name) / "seen.json"
+        self.result = Path(self.dir.name) / "result.json"
+        self.pages: list[tuple[str, str]] = []
+        self.fail = False
+
+        def fake_fetch(url: str):
+            if self.fail:
+                raise OSError("down")
+            body = "".join(f"<item><title>{l}</title><link>{l}</link><pubDate>{d}</pubDate></item>" for l, d in self.pages)
+            return install_et.fromstring(f"<rss><channel>{body}</channel></rss>")
+
+        self.patches = [
+            patch.object(self.fu, "SOURCES", [("s", "rss", "https://example.invalid/rss")]),
+            patch.object(self.fu, "fetch", fake_fetch),
+        ]
+        for p_ in self.patches:
+            p_.start()
+
+    def tearDown(self) -> None:
+        for p_ in self.patches:
+            p_.stop()
+        self.dir.cleanup()
+
+    def run_once(self) -> dict:
+        result = self.fu.check(7, self.state)
+        self.result.write_text(json.dumps(result))
+        self.fu.commit(self.result, self.state)
+        return result
+
+    def test_item_added_later_with_the_same_date_is_new(self) -> None:
+        date = "Tue, 22 Sep 2026 00:00:00 GMT"
+        self.pages = [("a", date)]
+        self.run_once()
+        self.pages = [("a", date), ("b", date)]
+        result = self.fu.check(7, self.state)
+        self.assertEqual([i["link"] for i in result["sources"][0]["new_items"]], ["b"])
+
+    def test_every_new_item_is_reported(self) -> None:
+        self.pages = [(f"p{i}", f"Tue, 22 Sep 2026 00:{i:02d}:00 GMT") for i in range(60)]
+        first = self.run_once()
+        self.assertEqual(len(first["sources"][0]["new_items"]), 60)
+        self.assertFalse(self.fu.check(7, self.state)["any_new"])
+
+    def test_broken_record_falls_back_to_recent_days(self) -> None:
+        for broken in ('{"sources": []}', '{"sources": {"s": "not-a-date"}}', '{"sources": {"s": {"newest": "x"}}}'):
+            with self.subTest(broken=broken):
+                self.state.write_text(broken)
+                self.assertTrue(self.fu.check(7, self.state)["sources"][0]["since_from"].endswith("days"))
+
+    def test_failed_source_does_not_advance(self) -> None:
+        self.pages = [("a", "Tue, 22 Sep 2026 00:00:00 GMT")]
+        self.run_once()
+        before = self.state.read_text()
+        self.fail = True
+        result = self.run_once()
+        self.assertFalse(result["all_ok"])
+        self.assertEqual(self.state.read_text().count("newest"), before.count("newest"))
+        self.assertIn("2026-09-22", self.state.read_text())
 
 
 if __name__ == "__main__":
