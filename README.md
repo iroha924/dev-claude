@@ -1,6 +1,6 @@
 # hir4ta-developer
 
-Claude Code と Codex で共有する規範・スキル・agent 定義の正本。原則は `~/.claude` と `~/.codex` から symlink で参照し、symlink を拒否する読込口だけ実体ファイルで配備して、複数の PC で同じ設定を使う。
+Claude Code と Codex で共有する規範・スキル・agent 定義の編集元。原則は `~/.claude` と `~/.codex` から symlink で参照し、symlink を拒否する読込口だけ実ファイルでデプロイして、複数の PC で同じ設定を使う。
 
 **規範はホスト別に 2 本持ち、互いを import しない。**Claude は `claude/CLAUDE.md` と `paths` 付きの `claude/rules/` を、Codex は `AGENTS.md` を読む。両方に写した規範は invariant の名前で結び、検査が突き合わせる（「ホスト別の規範へ分けた（2026-09-23）」）。
 
@@ -22,19 +22,19 @@ git clone git@github.com:iroha924/hir4ta-developer.git ~/Projects/hir4ta-develop
 ~/Projects/hir4ta-developer/install.py
 ```
 
-`install.py` は `~/.claude`、`~/.codex`、`~/.agents` へ必要な設定を配備する。Codex の `config.toml` は配備しない。配備先に既存の実体ファイル・ディレクトリがある場合は `*.bak-<timestamp>` に退避する。
+`install.py` は `~/.claude`、`~/.codex`、`~/.agents` へ必要な設定をデプロイする。Codex の `config.toml` はデプロイしない。デプロイ先に既存の実ファイル・ディレクトリがある場合は `*.bak-<timestamp>` に退避する。
 
-`CLAUDE.md`、`rules/`、Codex の agent 定義は symlink ではなく実体ファイルで配備する。Cowork セッションは working directory の外を指す symlink の `~/.claude/CLAUDE.md` と `~/.claude/rules/` をエラーを出さずにスキップする（公式 memory ページの Warning）。`CLAUDE.md` には `@` の import を置かない — Cowork は user scope から作業ディレクトリ外へ解決する import も同様にスキップする。Codex 0.149.0 以降は symlink の agent 定義を拒否し、symlink の場合も起動時のエラーは `agent type is currently not available` となるため、`codex/agents/` を `~/.codex/agents/` へコピーする。
+`CLAUDE.md`、`rules/`、Codex の agent 定義は symlink ではなく実ファイルでデプロイする。Cowork セッションは working directory の外を指す symlink の `~/.claude/CLAUDE.md` と `~/.claude/rules/` をエラーを出さずにスキップする（公式 memory ページの Warning）。`CLAUDE.md` には `@` の import を置かない — Cowork は user scope から作業ディレクトリ外へ解決する import も同様にスキップする。Codex 0.149.0 以降は symlink の agent 定義を拒否し、symlink の場合も起動時のエラーは `agent type is currently not available` となるため、`codex/agents/` を `~/.codex/agents/` へコピーする。
 
 二重ロードを止めるのに `claudeMdExcludes`（project scope）を使い、公式の `instructionFiles` は使わない。**`instructionFiles` は user scope の settings でしか効かないので、全プロジェクトで AGENTS.md の直読みを止めてしまう** — このリポジトリ固有の事情を、`AGENTS.md` 1 本で書かれた他のリポジトリへ持ち込まないため。代償として、clone してから `install.py` を走らせるまでの間にこのリポジトリで Claude Code を開くと、規範が 1 枚も載らない（エラーは出ない）。
 
-配備した `CLAUDE.md`、`rules/`、Codex の agent 定義は生成物であって正本ではない。配備先に編集がある場合、次回の配備時に `~/.claude/.hir4ta-manifest.json` と `~/.codex/.hir4ta-agents-manifest.json` の hash で検出して停止する（捨ててよいなら `--force`）。
+デプロイした `CLAUDE.md`、`rules/`、Codex の agent 定義は生成物であって編集元ではない。デプロイ先に編集がある場合、次回のデプロイ時に `~/.claude/.hir4ta-manifest.json` と `~/.codex/.hir4ta-agents-manifest.json` の hash で検出して停止する（捨ててよいなら `--force`）。
 
-`git pull` のたびに手で叩かなくてよいように、`install.py` は `core.hooksPath` を `githooks/` へ向ける。`post-merge` / `post-rewrite` / `post-checkout` / `post-commit` が実体配備だけを再実行し、`pre-commit` が規範の検査を走らせる（**落ちると commit できない**）。**この 1 回の実行が bootstrap を兼ねている** — `.git/hooks` は git 管理外なので clone 直後には存在しない。
+`git pull` のたびに手で叩かなくてよいように、`install.py` は `core.hooksPath` を `githooks/` へ向ける。`post-merge` / `post-rewrite` / `post-checkout` / `post-commit` が実ファイルのデプロイだけを再実行し、`pre-commit` が規範の検査を走らせる（**落ちると commit できない**）。**この 1 回の実行が bootstrap を兼ねている** — `.git/hooks` は git 管理外なので clone 直後には存在しない。
 
 ## 更新の流れ
 
-**編集はリポジトリ側のパスで行う。**`~/.claude/` 側は symlink か生成物で、そちらを編集しても正本は変わらず、次の配備で消えるか manifest の差分として止まる。symlink のものは**`/rewind` も効かなくなる**（理由は下記）。
+**編集はリポジトリ側のパスで行う。**`~/.claude/` 側は symlink か生成物で、そちらを編集しても編集元は変わらず、次のデプロイで消えるか manifest の差分として止まる。symlink のものは**`/rewind` も効かなくなる**（理由は下記）。
 
 ```bash
 cd ~/Projects/hir4ta-developer
@@ -42,9 +42,9 @@ $EDITOR claude/rules/ai-agent-security.md
 git add -A && git commit -m "docs: ルールを更新" && git push
 ```
 
-`install.py` で git hook を導入済みの PC では、`git pull` により反映される。symlink は正本を直接参照し、実体配備するファイルは hook が再生成する。hook 未導入の PC では `install.py` を実行する。
+`install.py` で git hook を導入済みの PC では、`git pull` により反映される。symlink は編集元を直接参照し、実ファイルのデプロイするファイルは hook が再生成する。hook 未導入の PC では `install.py` を実行する。
 
-`~/.claude/CLAUDE.md` は `claude/CLAUDE.md` の**作業ツリー**から生成する。生成が走るのは上の 4 フックが動いたとき（commit / merge / rebase / branch 切り替え）なので、**編集しただけでは配備物は変わらない**。このリポジトリで Claude を開いているあいだ、規範として載っているのは最後にフックが走った時点の版である。
+`~/.claude/CLAUDE.md` は `claude/CLAUDE.md` の**作業ツリー**から生成する。生成が走るのは上の 4 フックが動いたとき（commit / merge / rebase / branch 切り替え）なので、**編集しただけではデプロイしたものは変わらない**。このリポジトリで Claude を開いているあいだ、規範として載っているのは最後にフックが走った時点のバージョンである。
 
 ### なぜ symlink 側で編集しないのか
 
@@ -55,7 +55,7 @@ Claude Code のチェックポイント機能は、**symlink とハードリン�
 
 symlink で配る対象を `~/.claude/` 側のパスで編集すると、`/rewind` の「コードを復元」がそのファイルだけ黙って素通りする。警告は出るがスキップ件数だけで、どのファイルかは表示されない（`/debug` を有効にすれば `~/.claude/debug/<session-id>.txt` に記録される）。
 
-リポジトリ側の実体ファイルを編集していれば通常どおり復元される。
+リポジトリ側の実ファイルを編集していれば通常どおり復元される。
 
 なお subagent が行った編集も復元されない。ただし `context: fork` を**フォアグラウンド**で走らせた場合（`background: false`）は呼び出したターン内の編集なので復元対象になる。
 
@@ -87,17 +87,17 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 | --- | --- |
 | `claude/CLAUDE.md` 他のファイル | 同名の symlink |
 | `claude/agents/<name>.md` | `~/.claude/agents/<name>.md` として**定義個別に** symlink。mitos プラグインのレビュアーと同じ名前を置かない（user 定義がプラグイン定義を上書きする） |
-| `claude/rules/` | 実体でコピー（`install.py` の冒頭を参照） |
+| `claude/rules/` | 実ファイルでコピー（`install.py` の冒頭を参照） |
 | `.claude/skills/` | 張らない。プロジェクトスキルなので、このリポジトリで `claude` を起動したときだけ見える |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>` として**スキル個別に** symlink |
-| `skills/<name>/` | `~/.claude/skills/<name>` として symlink（Codex へも同じ実体を張る） |
+| `skills/<name>/` | `~/.claude/skills/<name>` として symlink（Codex へも同じ実ファイルへ張る） |
 
 `~/.codex` 側での対応:
 
 | リポジトリ側 | `~/.codex` 側 |
 | --- | --- |
 | `AGENTS.md`（リポジトリ直下） | `~/.codex/AGENTS.md` として symlink |
-| `codex/agents/<name>.toml` | `~/.codex/agents/<name>.toml` へ実体でコピー。Codex が symlink の agent 定義を拒否するため |
+| `codex/agents/<name>.toml` | `~/.codex/agents/<name>.toml` へ実ファイルでコピー。Codex が symlink の agent 定義を拒否するため |
 | `config.toml` | **配らない**。Codex 自身が marketplaces の `last_updated` などを書き換えるので、symlink にすると git が常に汚れる |
 | `skills/<name>/` | **`~/.codex` ではなく `~/.agents/skills/<name>`**。Codex がユーザースコープで走査するのはそちらで、[公式に symlink を追うと明記されている](https://learn.chatgpt.com/docs/build-skills) |
 
@@ -182,9 +182,9 @@ git log -S'excludedCommands' -- README.md
 | `/deep-latest` | **外**。公式ドキュメントを毎回取り直し、廃止された機構・使えるのに使っていない新フィールド・標準機能の自前再実装・リンク切れ・モデル依存の混入を突き合わせる |
 | `/deep-audit` | **内**。`claude/skills/docs-audit`（rules / claude-md / agents / skills / hooks / permissions の 6 対象）を回し、それが個別には見ない層（呼び出し元を失ったファイル、ルール同士の矛盾、README と実態の食い違い、常駐コンテキストの量）を上乗せする |
 
-実体は `.claude/skills/<name>/SKILL.md`。**`claude/skills/` ではなくリポジトリ直下の `.claude/skills/` に置いてある** — 監査対象がこのリポジトリ自身なので、他のプロジェクトへ配る意味がない。`install.py` は触らず、ここで `claude` を起動したときだけ `/name` で見える。
+実ファイルは `.claude/skills/<name>/SKILL.md`。**`claude/skills/` ではなくリポジトリ直下の `.claude/skills/` に置いてある** — 監査対象がこのリポジトリ自身なので、他のプロジェクトへ配る意味がない。`install.py` は触らず、ここで `claude` を起動したときだけ `/name` で見える。
 
-どちらも**帳簿を持たない**。前回何を見たかは記録せず、毎回いまの状態だけを見る。成果物は 2 つ:
+どちらも**記録を持たない**。前回何を見たかは記録せず、毎回いまの状態だけを見る。成果物は 2 つ:
 
 - 耐えた指摘を反映した**作業ツリーの変更**。commit も push もしないので、`git diff` を見て採否を決めるのは人
 - 指摘・棄却理由・できなかったことを載せた **Artifact のレポート**。棄却の理由が残るのはここだけ
@@ -195,9 +195,9 @@ git log -S'excludedCommands' -- README.md
 
 元は `.github/workflows/weekly-docs.yml` が日曜 8:00 JST に同じ 2 本を無人で回し、提案を PR にしていた。廃止したのは、**無人であることのために払っていたコストが、監査そのものより大きかった**から。
 
-- 既読状態（`state.json`）・全履歴（`history.json`）・検証日（`freshness.json`）の 3 帳簿
+- 既読状態（`state.json`）・全履歴（`history.json`）・検証日（`freshness.json`）の 3 つの記録ファイル
 - 提案の `planned` → `open` → `merged` / `rejected` 昇格と、PR が実在するのに棄却される事故を塞ぐための再試行カウンタ
-- Claude は PR ができた後の branch と URL を知り得ないので、ワークフロー側から帳簿へ書き戻す `record-pr.py`
+- Claude は PR ができた後の branch と URL を知り得ないので、ワークフロー側から記録へ書き戻す `record-pr.py`
 - Claude に資格情報を渡さないための、推論する層と commit / push する層の分離
 
 人がその場にいるなら、どれも要らない。採否はその場で決まり、棄却の記憶は人が持つ。**戻したくなったら、この 4 つを全部作り直すことになる**ことを先に見積もる。
@@ -206,7 +206,7 @@ git log -S'excludedCommands' -- README.md
 
 **セッションの親を固定しない。**`settings.json` の `agent` は置かず、どのプロジェクトでも素の Claude で始める。
 判断・実装・テストは自分で進め、大量の読み込み・独立したレビュー・並列にできる大きな作業だけを
-`claude/agents/` の役へ振る。流れの正本は `claude/CLAUDE.md`「委任」にある。
+`claude/agents/` の役へ振る。流れの定義は `claude/CLAUDE.md`「委任」にある。
 
 | 側 | 役 | effort |
 | --- | --- | --- |
@@ -221,7 +221,7 @@ Codex 側はどれも `sandbox_mode = "read-only"` で、ファイルを書き�
 **Claude の役を振るときは、同じ依頼を Codex にも並行で出す**（`claude/skills/codex`）。Codex を起動するのは
 親で、サブエージェントには `Bash` を渡さない。渡すと下の `researcher` の権限の境界が消える。
 
-**手順は役ではなく `skills/` に置く**（`root-cause`）。両ホストへ同じ実体を張るので、
+**手順は役ではなく `skills/` に置く**（`root-cause`）。両ホストへ同じ実ファイルへ張るので、
 Claude も Codex も、親が自分で調べるときに同じ本文を読む。
 役に埋めていたときは、親が自分で bisect をするときにその知識へ届かなかった。
 
@@ -249,7 +249,7 @@ web_search = "live"
 
 - サブエージェントの入れ子は `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1` で禁じる。孫エージェントの完了通知が親に届かず止まる報告（anthropics/claude-code #75043）と、再帰起動でのトークン暴走の報告（#68110）があるため
 - 同時に動くサブエージェントは `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=8` まで（既定は 20）
-- Serena はマーケットプレイス版を最新のまま使い、全ツールを許可する（信頼範囲 `trusted_project_path_patterns` も `**` のまま）。シェル実行やファイル系のツールは `Read(...)` / `Edit(...)` の deny の外を通り、`.serena/project.yml` の `activation_command` は `activate_project` のたびに走るが、ユーザーが承知のうえで採った（2026-09-14）
+- Serena はマーケットプレイスのものを最新のまま使い、全ツールを許可する（信頼範囲 `trusted_project_path_patterns` も `**` のまま）。シェル実行やファイル系のツールは `Read(...)` / `Edit(...)` の deny の外を通り、`.serena/project.yml` の `activation_command` は `activate_project` のたびに走るが、ユーザーが承知のうえで採った（2026-09-14）
 
 ### 設計の判断と実測
 
@@ -341,7 +341,7 @@ Skill にしていたが消した。**Skill はモデルが「関連する」と
 2026-09-22 に戻した理由は「分離したまま不変条件を手で 2 箇所へ同期する守りが無かった」ことだった。
 今回はその守りを先に置いた。`tests/test_install.py` が次を見る。
 
-- 必須の不変条件が、`AGENTS.md` と配備後の `CLAUDE.md` のそれぞれにちょうど 1 回ある。
+- 必須の不変条件が、`AGENTS.md` とデプロイ後の `CLAUDE.md` のそれぞれにちょうど 1 回ある。
   `paths` 付きの rule へ逃がすと、コマンドだけの経路で載らないので落とす
 - それ以外の共有の不変条件（rule に置いてよいもの）は、「`claude/CLAUDE.md` + `claude/rules/`」と
   `AGENTS.md` の名前の集合が一致する
@@ -361,7 +361,7 @@ companion を包む自前のスクリプトを置き、往復のログ、thread 
 ### 常時ロードを絞ってから共有コア 1 本へ戻した（2026-09-22。2026-09-23 に上書き）
 
 2026-09-21 に、いったん `AGENTS.md`（Codex 用）と `claude/CLAUDE.md`（Claude 用）へ分離した。
-理由は下に残してある。**やめて、コアを絞ったうえで単一の正本へ戻した。**
+理由は下に残してある。**やめて、コアを絞ったうえで1 本の編集元へ戻した。**
 
 分離が誤りだったのではなく、**分離したまま不変条件を手で 2 箇所へ同期する守りが無かった**のが問題だった。
 実際に「外部から足すものは配布元と来歴を確かめる」の 1 句が 826710d の書き直しで消え、
@@ -376,9 +376,9 @@ companion を包む自前のスクリプトを置き、往復のログ、thread 
 | Claude 常時ロード | 519 | 143 非空行 | **92 非空行 / 9,743 bytes** |
 | コアの写し | 1 | 2（手で同期） | **1** |
 
-初版は 65 / 72 行まで落としたが、独立したレビューを 2 ラウンド回して「置き換え先なしに消えた規定」が
+最初のバージョンは 65 / 72 行まで落としたが、独立したレビューを 2 ラウンド回して「置き換え先なしに消えた規定」が
 計 10 件出た（動的コード実行の禁止、force push の `master`、停止兆候 2 つ、棄却案を成果物へ残す、
-設計段階での `ai-agent-security.md`、配備先ではなく実体側を編集する、red 確認の肯定形、
+設計段階での `ai-agent-security.md`、デプロイ先ではなく実ファイル側を編集する、red 確認の肯定形、
 着手前の計画提示が「宣言を置かない」の例外であること、互換 shim を残さない、どの README を指すか）。
 **行数目標より規範を優先して戻し、上限のほうを実測へ合わせた。**
 
@@ -408,7 +408,7 @@ companion を包む自前のスクリプトを置き、往復のログ、thread 
 byte 数にも上限があり、測るのは `install.py` が実際に書き出す文字列そのものである。
 `rules/<name>.md` 形式のファイル参照と、規範の節を鉤括弧で名指しする形の参照も、実在を確かめる。
 `install.py` は `@` の import が生成物に残っていれば止まる —— それを解決するのは
-配備先を読む Claude Code のほうなので、入口を塞ぐより出口を見るほうが確実である。
+デプロイ先を読む Claude Code のほうなので、入口を塞ぐより出口を見るほうが確実である。
 
 **守る対象は、書き直しのときの取りこぼしである。**リポジトリへ書き込める相手は `install.py` 自体を
 書き換えられるので、そこは守らない。レビューが挙げた「部分 stage による回避」「512KB の 1 行による
@@ -420,7 +420,7 @@ python3 tests/test_install.py    # どのディレクトリからでも動く
 ```
 
 **`githooks/pre-commit` がこれを commit の前に走らせる。**post-* は commit の後なので、
-不変条件が消えた規範をそのまま配備してしまう。止められる位置はここだけである。
+不変条件が消えた規範をそのままデプロイしてしまう。止められる位置はここだけである。
 
 これは fail-closed なので、上の「置いてよい」3 条件には当たらない。**あの条件は個人用グローバル設定の
 `PreToolUse` フックについてのもので、同じ節が「プロジェクトリポジトリは自分の基準で判断してよい」と
@@ -459,11 +459,11 @@ python3 tests/test_install.py    # どのディレクトリからでも動く
 覆さなかった部分: **最初の Write より前に届かないと取り返しがつかないものは、skill に置かない。**
 `agent-config` の元ファイルは「`paths` を付けていないのは Write が先行 Read を要さないため」と
 自分で書き残していた。独立したレビュー 6 レーンのうち 5 レーンがこの再採用を指摘したので、
-**判断の核（配備先ではなく実体側を編集する）はコアの 1 項目へ戻し、手順だけを skill に置いた。**
+**判断の核（デプロイ先ではなく実ファイル側を編集する）はコアの 1 項目へ戻し、手順だけを skill に置いた。**
 
 ### 分離していたときの判断（2026-09-21・記録）
 
-以前は `AGENTS.md` 1 本を正本にし、`claude/CLAUDE.md` から `@AGENTS.md` で import していた。
+以前は `AGENTS.md` 1 本を編集元にし、`claude/CLAUDE.md` から `@AGENTS.md` で import していた。
 いったん分離した理由は次のとおり。**コアを絞れば重複を持たずに両立できると分かったので、上の形へ戻した。**
 
 - **Codex には `rules/` のような条件ロードの機構が無い。**Codex にとって `~/.codex/AGENTS.md` が
@@ -480,7 +480,7 @@ python3 tests/test_install.py    # どのディレクトリからでも動く
 そのときの結果: `AGENTS.md` 154 行、Claude の常時ロード 209 行。開始時は 519 行だった
 （現在の値は上の表）。
 
-**強調は書いた直後に数える。**この書き直しの初版は 54% / 58% の行が太字で、
+**強調は書いた直後に数える。**この書き直しの最初のバージョンは 54% / 58% の行が太字で、
 「強調を飽和させない」と書いてあるファイル自身がそれを破っていた（以前の記録は 25%）。
 条件を満たす行だけに絞って 19% / 21% にした。
 

@@ -9,7 +9,7 @@
 - 段階的開示
 - 作った後
 
-**検査項目の網羅版は`/docs-audit`の`references/skills.md`にある。**ここは作る側の判断だけを書く。
+**検査項目を網羅したものは`/docs-audit`の`references/skills.md`にある。**ここは作る側の判断だけを書く。
 
 一次ソース: <https://code.claude.com/docs/en/skills>、<https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices>
 
@@ -75,7 +75,7 @@ Claude Code固有の任意フィールド。
 **forkしたスキルは通常のagent typeとして走る。**したがってサブエージェントと同じ
 ツールフィルタを受ける。
 
-常に除去されるツールがある（`AskUserQuestion`、`Workflow` など。一覧は版で変わるので公式の
+常に除去されるツールがある（`AskUserQuestion`、`Workflow` など。一覧はバージョンで変わるので公式の
 [sub-agents](https://code.claude.com/docs/en/sub-agents) で確かめる）。
 
 **`AskUserQuestion`でユーザーに聞く手順を持つスキルはforkにできない。**書いても除去され、

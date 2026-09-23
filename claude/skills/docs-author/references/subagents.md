@@ -9,7 +9,7 @@
 - 本文の書き方
 - 作った後
 
-**検査項目の網羅版は`/docs-audit`の`references/subagents.md`にある。**ここは作る側の判断だけを書く。
+**検査項目を網羅したものは`/docs-audit`の`references/subagents.md`にある。**ここは作る側の判断だけを書く。
 
 一次ソース: <https://code.claude.com/docs/en/sub-agents>、<https://code.claude.com/docs/en/claude-directory>
 
@@ -35,7 +35,7 @@
 ### 背景実行で削られる
 
 サブエージェントは**既定で背景実行**される。背景で残る組み込みツールは限られていて、
-**一覧は版で変わる**（2.1.280 で `LSP` が加わった）。写さずに、作るたびに公式の
+**一覧はバージョンで変わる**（2.1.280 で `LSP` が加わった）。写さずに、作るたびに公式の
 [sub-agents](https://code.claude.com/docs/en/sub-agents) で確かめる。
 一覧に無いツールは、`tools`に書いても黙って取り上げられる。
 
@@ -144,7 +144,7 @@ git statusはセッション全体の`includeGitInstructions: false`で消える
 
 したがって:
 
-- **CLAUDE.mdに書いた規約は前提にしてよい。**同じ内容をagent本文へ写さない — 写すと版がずれる
+- **CLAUDE.mdに書いた規約は前提にしてよい。**同じ内容をagent本文へ写さない — 写すと内容がずれる
 - **`paths:`付きのrulesは、agent自身が該当ファイルをReadした時点でそのagentに載る。**
   起動時には載っていないので、最初の一手からそこに依存する判断をさせるなら、対象ファイルのパスを
   渡して先に読ませるか本文に書く（実測: 2026-09-14、Claude Code 2.1.270。Read以外の触れ方は未検証）

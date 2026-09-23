@@ -11,7 +11,7 @@ model: inherit
 
 ## 前提
 
-**メイン会話のauto memoryは届いていない。**CLAUDE.md階層と`rules/`は届くので、そこにある規約をここへ写さない（写すと版がずれる）。`omitClaudeMd: true`を付けるときだけ、必要な規約をここに書く。
+**メイン会話のauto memoryは届いていない。**CLAUDE.md階層と`rules/`は届くので、そこにある規約をここへ写さない（写すと内容がずれる）。`omitClaudeMd: true`を付けるときだけ、必要な規約をここに書く。
 
 TODOこのagentが知っておくべき前提を書く
 
@@ -41,7 +41,7 @@ TODO agentは結果だけを返す。形が曖昧だと呼び出し側が困る�
 <!--
 この節ごと公開前に消す。
 
-- toolsに書いたツールが背景実行で残るか（一覧は版で変わる。公式の sub-agents で確かめる）
+- toolsに書いたツールが背景実行で残るか（一覧はバージョンで変わる。公式の sub-agents で確かめる）
 
 - 常に除去されるツールに依存していないか（AskUserQuestion、Workflow など）
 

@@ -3,7 +3,7 @@
 
   python3 evals/run.py
 
-fixture の無い検査は、次の版で黙って落ちても気付けない。検査を足したら
+fixture の無い検査は、次のバージョンで黙って落ちても気付けない。検査を足したら
 cases.json に planted_defect 付きの fixture を先に置くこと。
 """
 
