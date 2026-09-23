@@ -349,6 +349,22 @@ class PayloadBudgetTest(unittest.TestCase):
 class SettingsTest(unittest.TestCase):
     """全プロジェクトに効く設定へ、特定のプロジェクトの前提が入らないこと。"""
 
+    def test_excludes_do_not_depend_on_the_checkout_name(self) -> None:
+        # 絶対パスに対して照合されるので、リポジトリの外のディレクトリ名を入れると worktree や別名の clone で外れる。
+        # `**/` の後ろが、リポジトリの中の相対パスとして当たるかで見る。
+        def to_regex(glob: str) -> re.Pattern[str]:
+            out = re.escape(glob).replace(r"\*\*/", "(?:.*/)?").replace(r"\*\*", ".*").replace(r"\*", "[^/]*")
+            return re.compile(f"(?:^|.*/){out}")
+        files = [str(p.relative_to(install.REPO)) for p in install.REPO.rglob("*") if p.is_file()]
+        settings = json.loads((install.REPO / ".claude" / "settings.json").read_text())
+        for pattern in settings.get("claudeMdExcludes", []):
+            self.assertTrue(pattern.startswith("**/"), f"除外のパターンは **/ で始める: {pattern}")
+            regex = to_regex(pattern[3:])
+            self.assertTrue(
+                any(regex.fullmatch(f) for f in files),
+                f"除外のパターンがリポジトリの中のファイルに当たらない（外のディレクトリ名に依存していないか）: {pattern}",
+            )
+
     def test_auto_mode_uses_builtin_defaults(self) -> None:
         # `/auto-mode-setup` は ~/.claude/settings.json へ書き、そこは claude/settings.json への symlink。
         # "$defaults" なしで書かれると既定の信頼先を丸ごと置き換える（README「Bash のサンドボックスを使わない方針」）。
