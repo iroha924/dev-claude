@@ -188,7 +188,7 @@ SHARED_INVARIANTS = (
 # 足した。Skill の description にしか無いと、思い出さなければ発火しないため（持ち主の判断）。
 # 同じ日に硬い語や直訳の語を置き換え（下の UNCOMMON_TERMS）、それを使わない規範を両側へ 2 行足した（持ち主の判断）。
 CLAUDE_MAX_LINES = 96
-CLAUDE_MAX_BYTES = 10382
+CLAUDE_MAX_BYTES = 10372
 CODEX_MAX_LINES = 91
 CODEX_MAX_BYTES = 9909
 
