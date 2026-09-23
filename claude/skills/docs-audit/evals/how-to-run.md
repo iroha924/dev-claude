@@ -21,13 +21,18 @@
 
 毎回新しいセッションで、同じ fixture を **3 回**回す。1 回の結果で優劣を決めない（ばらつきが大きく、effort やモデルの差も 3 回では判定できなかった）。
 
+**fixture をリポジトリの外の一時ディレクトリへコピーし、そこを cwd にして回す。**リポジトリの中で回すと、監査が隣の
+`evals.json`（正解表）を読んでしまう（2026-09-24 に rules の 3 本中 2 本で起きた）。このリポジトリの CLAUDE.md や設定も載らなくなる。
+`/docs-audit` はユーザーレベルのスキルなので、どこからでも呼べる。
+
 ```bash
-cd ~/Projects/hir4ta-developer
-claude -p "/docs-audit agents $PWD/claude/skills/docs-audit/evals/agents/fixtures/broken-agents" \
-  --output-format json < /dev/null > run.json
+work="$(mktemp -d)"
+cp -R ~/Projects/hir4ta-developer/claude/skills/docs-audit/evals/agents/fixtures/broken-agents "$work/"
+(cd "$work" && claude -p "/docs-audit agents $work/broken-agents" --output-format json < /dev/null) > run.json
 ```
 
 - `< /dev/null` を付ける。付けないと stdin を待って空振りする
+- fixture の中の `.claude/` や `settings.json`（rules の除外の確認用など）も一緒にコピーする。`cp -R` はそのまま写す
 - 直す前と直した後を比べるときは、Claude Code のバージョン・モデル・effort・cwd を揃え、直す前の結果を先に取ってから書き換える
 - 取得した一次ソースと取得の失敗も記録する。条件の差を結果の差と取り違えない
 - fixture の `SKILL.md` はスキルとして読まれない（`evals/` の深さでは探索されない）
