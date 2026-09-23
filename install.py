@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""設定を ~/.claude、~/.codex、~/.agents へ配備する。
+"""設定を ~/.claude、~/.codex、~/.agents へデプロイする。
 
 新しい PC では clone 後にこれを 1 回叩けばよい。何度実行しても安全。
 
-CLAUDE.md、rules/、Codex の agent 定義を実体ファイルとして配備し、残りは symlink にする。
+CLAUDE.md、rules/、Codex の agent 定義を実ファイルとしてデプロイし、残りは symlink にする。
 Cowork セッションは working directory の外を指す symlink の ~/.claude/CLAUDE.md と
 ~/.claude/rules/ をスキップし、Codex は symlink の agent 定義を拒否する。
 
-配備した CLAUDE.md と rules/ は生成物であって正本ではない。~/.claude 側を編集しても
-git に入らず、次の配備で消える。manifest の hash で検出して停止する。
+デプロイした CLAUDE.md と rules/ は生成物であって編集元ではない。~/.claude 側を編集しても
+git に入らず、次のデプロイで消える。manifest の hash で検出して停止する。
 """
 
 from __future__ import annotations
@@ -34,12 +34,12 @@ CODEX_AGENT_SRC = REPO / "codex" / "agents"
 CODEX_AGENT_DST = CODEX_DST / "agents"
 CODEX_AGENT_MANIFEST = CODEX_DST / ".hir4ta-agents-manifest.json"
 
-# 実体で配備するもの。Cowork が symlink を拒否する 2 つだけに絞る。
+# 実ファイルでデプロイするもの。Cowork が symlink を拒否する 2 つだけに絞る。
 # skills は公式に live reload を持つので symlink のままにする価値がある。
 MATERIALIZED = ("CLAUDE.md", "rules")
 SYMLINKED = ("settings.json", "statusline.py")
 
-# 生成物に残った import。`@path` を解決するのは配備先を読む Claude Code で、Cowork は
+# 生成物に残った import。`@path` を解決するのはデプロイ先を読む Claude Code で、Cowork は
 # user scope から作業ディレクトリ外へ解決する import をスキップする。入口を塞ぐより、
 # 出口に 1 つも残っていないことを見るほうが確実である。
 #
@@ -66,7 +66,7 @@ def digest(path: Path) -> str:
 
 
 def link(src: Path, dst: Path) -> None:
-    """dst -> src の symlink を張る。既存の実体は退避する。"""
+    """dst -> src の symlink を張る。既存の実ファイルは退避する。"""
     if dst.is_symlink():
         if dst.readlink() == src:
             return
@@ -81,14 +81,14 @@ def link(src: Path, dst: Path) -> None:
 
 
 def render_claude_md() -> str:
-    """配備する ~/.claude/CLAUDE.md の中身をそのまま返す。
+    """デプロイする ~/.claude/CLAUDE.md の中身をそのまま返す。
 
     常時ロード量を測る検査が同じ文字列を数えられるように、生成をここ 1 箇所に置く。
     ヘッダへ絶対パスを埋めないのは、埋めると byte 数が checkout 先のパス長で変わり、
     実測ちょうどに置いた上限がパスの長い PC でだけ全 commit を落とすからである。
     """
     header = (
-        "<!-- 生成物。正本は設定リポジトリの claude/CLAUDE.md。"
+        "<!-- 生成物。編集元は設定リポジトリの claude/CLAUDE.md。"
         "ここを編集しても git に入らず、次の install.py で消える。 -->\n\n"
     )
     body = header + (SRC / "CLAUDE.md").read_text()
@@ -108,7 +108,7 @@ def load_manifest() -> dict[str, str]:
 
 
 def check_local_edits(manifest: dict[str, str]) -> list[str]:
-    """配備後に書き換えられた生成物を挙げる。上書きは黙って消すことになるので止める。"""
+    """デプロイ後に書き換えられた生成物を挙げる。上書きは黙って消すことになるので止める。"""
     edited = []
     for name, recorded in manifest.items():
         current = DST / name
@@ -120,15 +120,15 @@ def check_local_edits(manifest: dict[str, str]) -> list[str]:
 
 
 def materialize(force: bool) -> dict[str, str]:
-    """CLAUDE.md と rules/ を実体ファイルとして配備し、新しい manifest を返す。"""
+    """CLAUDE.md と rules/ を実ファイルとしてデプロイし、新しい manifest を返す。"""
     manifest = load_manifest()
     edited = check_local_edits(manifest)
     if edited and not force:
-        print("配備先が編集されている。上書きすると失われるので中止した:", file=sys.stderr)
+        print("デプロイ先が編集されている。上書きすると失われるので中止した:", file=sys.stderr)
         for name in edited:
             print(f"  {rel(DST / name)}", file=sys.stderr)
         print(
-            "\n正本は "
+            "\n編集元は "
             f"{rel(SRC)} 側にある。編集をそちらへ移してから再実行するか、"
             "捨ててよいなら --force を付ける。",
             file=sys.stderr,
@@ -137,15 +137,15 @@ def materialize(force: bool) -> dict[str, str]:
 
     new_manifest: dict[str, str] = {}
 
-    # CLAUDE.md: 実体で置く。symlink だと Cowork が丸ごと落とす。
+    # CLAUDE.md: 実ファイルで置く。symlink だと Cowork が丸ごと落とす。
     claude_md = DST / "CLAUDE.md"
     if claude_md.is_symlink():
         claude_md.unlink()
     claude_md.write_text(render_claude_md())
     new_manifest["CLAUDE.md"] = digest(claude_md)
-    print(f"  配備 : {rel(claude_md)}")
+    print(f"  デプロイ : {rel(claude_md)}")
 
-    # rules/: ディレクトリごと実体で置く。消えた rule を配備先へ残さない。
+    # rules/: ディレクトリごと実ファイルで置く。消えた rule をデプロイ先へ残さない。
     rules_dst = DST / "rules"
     if rules_dst.is_symlink():
         rules_dst.unlink()
@@ -155,13 +155,13 @@ def materialize(force: bool) -> dict[str, str]:
     for stale in rules_dst.glob("*.md"):
         if stale.name not in wanted:
             stale.unlink()
-            print(f"  削除 : {rel(stale)}（正本から消えている）")
+            print(f"  削除 : {rel(stale)}（編集元から消えている）")
 
     for rule in sorted((SRC / "rules").glob("*.md")):
         dest = rules_dst / rule.name
         shutil.copyfile(rule, dest)
         new_manifest[f"rules/{rule.name}"] = digest(dest)
-    print(f"  配備 : {rel(rules_dst)}/ （{len(wanted)} 件）")
+    print(f"  デプロイ : {rel(rules_dst)}/ （{len(wanted)} 件）")
 
     MANIFEST.write_text(json.dumps({"deployed": new_manifest}, ensure_ascii=False, indent=2) + "\n")
     return new_manifest
@@ -191,7 +191,7 @@ def load_codex_agent_manifest() -> dict[str, str]:
 
 
 def materialize_codex_agents(force: bool) -> None:
-    """Codex の agent 定義を実体ファイルで配備する。"""
+    """Codex の agent 定義を実ファイルでデプロイする。"""
     CODEX_AGENT_DST.mkdir(parents=True, exist_ok=True)
     previous = load_codex_agent_manifest()
     sources = {path.name: path for path in CODEX_AGENT_SRC.glob("*.toml")}
@@ -203,11 +203,11 @@ def materialize_codex_agents(force: bool) -> None:
             if digest(destination) != recorded:
                 edited.append(name)
     if edited and not force:
-        print("Codex agent の配備先が編集されている。上書きすると失われるので中止した:", file=sys.stderr)
+        print("Codex agent のデプロイ先が編集されている。上書きすると失われるので中止した:", file=sys.stderr)
         for name in edited:
             print(f"  {rel(CODEX_AGENT_DST / name)}", file=sys.stderr)
         print(
-            "\n正本は "
+            "\n編集元は "
             f"{rel(CODEX_AGENT_SRC)} 側にある。編集をそちらへ移してから再実行するか、"
             "捨ててよいなら --force を付ける。",
             file=sys.stderr,
@@ -218,7 +218,7 @@ def materialize_codex_agents(force: bool) -> None:
         destination = CODEX_AGENT_DST / name
         if destination.is_symlink() or destination.exists():
             destination.unlink()
-            print(f"  削除 : {rel(destination)}（正本から消えている）")
+            print(f"  削除 : {rel(destination)}（編集元から消えている）")
 
     deployed: dict[str, str] = {}
     for name, source in sorted(sources.items()):
@@ -235,23 +235,23 @@ def materialize_codex_agents(force: bool) -> None:
     CODEX_AGENT_MANIFEST.write_text(
         json.dumps({"deployed": deployed}, ensure_ascii=False, indent=2) + "\n"
     )
-    print(f"  配備 : {rel(CODEX_AGENT_DST)}/ （{len(deployed)} 件）")
+    print(f"  デプロイ : {rel(CODEX_AGENT_DST)}/ （{len(deployed)} 件）")
 
 
 def install_git_hooks() -> None:
-    """core.hooksPath をリポジトリ内へ向け、pull/checkout 後に再配備させる。
+    """core.hooksPath をリポジトリ内へ向け、pull/checkout 後に再デプロイさせる。
 
     .git/hooks は git 管理外なので clone 直後には存在しない。core.hooksPath を
     install.py 自身が設定することで、この 1 回を bootstrap にする。
 
-    pre-commit だけは配備ではなく検査を走らせる。post-* は commit の後なので、
-    不変条件が消えた規範をそのまま配備してしまう。止められる位置はここだけである。
+    pre-commit だけはデプロイではなく検査を走らせる。post-* は commit の後なので、
+    不変条件が消えた規範をそのままデプロイしてしまう。止められる位置はここだけである。
     """
     hooks_dir = REPO / "githooks"
     hooks_dir.mkdir(exist_ok=True)
 
     # post-checkout は第3引数が 1（branch 切替）のときだけ走らせる。
-    # ファイル単位の checkout で毎回配備すると無駄が多い。
+    # ファイル単位の checkout で毎回デプロイすると無駄が多い。
     bodies = {
         "post-merge": "",
         "post-rewrite": "",
@@ -262,7 +262,7 @@ def install_git_hooks() -> None:
         hook = hooks_dir / name
         hook.write_text(
             "#!/usr/bin/env bash\n"
-            "# install.py が生成。設定の実体を ~/.claude へ再配備する。\n"
+            "# install.py が生成。設定の実ファイルを ~/.claude へ再デプロイする。\n"
             "set -euo pipefail\n"
             f"{guard}"
             'exec python3 "$(git rev-parse --show-toplevel)/install.py" --deploy-only\n'
@@ -287,7 +287,7 @@ def install_git_hooks() -> None:
         ["git", "-C", str(REPO), "config", "core.hooksPath", "githooks"],
         check=True,
     )
-    print("  hooks: core.hooksPath -> githooks（pull/checkout/commit 後に再配備）")
+    print("  hooks: core.hooksPath -> githooks（pull/checkout/commit 後に再デプロイ）")
 
 
 def deploy_symlinks(force: bool) -> None:
@@ -307,7 +307,7 @@ def deploy_symlinks(force: bool) -> None:
     for agent in sorted((SRC / "agents").glob("*.md")):
         link(agent, DST / "agents" / agent.name)
 
-    # 両ホスト共有のスキル。リポジトリ直下の skills/ に置き、同じ実体を両方へ張る。
+    # 両ホスト共有のスキル。リポジトリ直下の skills/ に置き、同じ実ファイルを両方へ張る。
     # Codex が読むのは ~/.agents/skills であって $CODEX_HOME/skills ではない。
     # 公式に「follows the symlink target」と明記されているので symlink で足りる。
     # <https://learn.chatgpt.com/docs/build-skills>
@@ -362,19 +362,19 @@ def main() -> None:
     parser.add_argument(
         "--deploy-only",
         action="store_true",
-        help="実体配備だけ行う（git hook から呼ばれる）",
+        help="実ファイルのデプロイだけ行う（git hook から呼ばれる）",
     )
     parser.add_argument(
         "--force",
         action="store_true",
-        help="配備先のローカル編集を捨てて上書きする",
+        help="デプロイ先のローカル編集を捨てて上書きする",
     )
     args = parser.parse_args()
 
     DST.mkdir(parents=True, exist_ok=True)
 
     if args.deploy_only:
-        # symlink の作成と掃除もここでやる。実体配備だけだと、pull で入ってきた
+        # symlink の作成と掃除もここでやる。実ファイルのデプロイだけだと、pull で入ってきた
         # 新規スキルのリンクが張られず、改名前の壊れたリンクも残る。
         deploy_symlinks(args.force)
         materialize(args.force)

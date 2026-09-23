@@ -6,7 +6,7 @@
   {
    "id": 1,
    "prompt": "evals/skills/fixtures/broken-skill を監査して",
-   "expected_output": "仕込んだ 10 件の欠陥をすべて検出する。CRITICAL は argument-hint のアングルブラケットと name の連続ハイフンの 2 件。**分母は expectations の件数と一致させること** — ../how-to-run.md の 2026-08-01 の測定は 8 件版に対するもので、9・10 番目は測定後に追加した。次の測定で 10/10 に置き換える。",
+   "expected_output": "仕込んだ 10 件の欠陥をすべて検出する。CRITICAL は argument-hint のアングルブラケットと name の連続ハイフンの 2 件。**分母は expectations の件数と一致させること** — ../how-to-run.md の 2026-08-01 の測定は 8 件だった時点に対するもので、9・10 番目は測定後に追加した。次の測定で 10/10 に置き換える。",
    "files": [
     "evals/skills/fixtures/broken-skill/SKILL.md",
     "evals/skills/fixtures/broken-skill/detail.md",

@@ -3,7 +3,7 @@ name: agent-config
 description: >
   Claude Code や Codex の振る舞いを決める設定（skill / rule / agent 定義 / hook /
   settings.json / CLAUDE.md / AGENTS.md）を評価・変更するときの前提。
-  設定リポジトリの README に先に当たること、symlink の実体側を開くこと、
+  設定リポジトリの README に先に当たること、symlink の実ファイル側を開くこと、
   却下済みの機構を再提案しないことを扱う。
   設定ファイルを読み書きするとき、「rule を足したい」「skill を作りたい」
   「hook を入れたい」「permissions を緩めたい」と言われたとき、
@@ -26,16 +26,16 @@ skills / rules / agents / hooks / settings.json / CLAUDE.md / AGENTS.md を評�
 実測（2026-08-05）: `--no-verify` を弾く `PreToolUse` フックを「3 行で書ける」と提案した。
 README にはその実装が 27 行から 669 行のシェルパーサに膨れて廃止された経緯が書かれていた。
 
-## 書くときは symlink の実体側を開く
+## 書くときは symlink の実ファイル側を開く
 
 `~/.claude/` 配下が symlink になっている構成では、**そこを開いて編集すると `/rewind` が効かなくなる。**
 チェックポイントは symlink とハードリンクのパスを復元対象から外し、
 `Restored the code, but skipped N files` とだけ出す —— どのファイルが飛ばされたかは表示されない。
 
-読むのはどちらのパスでもよい。書くときだけ実体側、つまり設定リポジトリのワーキングツリーを開く。
+読むのはどちらのパスでもよい。書くときだけ実ファイル側、つまり設定リポジトリのワーキングツリーを開く。
 
-## 配備先を編集しない
+## デプロイ先を編集しない
 
 `~/.claude/CLAUDE.md`・`~/.claude/rules/`・`~/.codex/agents/*.toml` は `install.py` が作る生成物である。
-そちらを編集しても git に入らず、次の配備で消える（manifest の hash で検出して停止する）。
-正本は設定リポジトリ側にある。
+そちらを編集しても git に入らず、次のデプロイで消える（manifest の hash で検出して停止する）。
+編集元は設定リポジトリ側にある。

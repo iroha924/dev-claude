@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -170,6 +171,7 @@ REQUIRED_INVARIANTS = (
 # 両ホストに写すが、Claude 側では `paths` 付きの rule に置いてよいもの。Codex には条件ロードが
 # 無いので AGENTS.md に置く。名前の集合だけを突き合わせる。
 SHARED_INVARIANTS = (
+    "plain-terms",
     "action-sha-pin",
     "untrusted-trigger-no-secrets",
     "ci-run-before-merge",
@@ -184,10 +186,11 @@ SHARED_INVARIANTS = (
 # Codex 側は `paths` 付きの rule に当たる機構が無いので、CI とエージェント基盤の規範を AGENTS.md に持つ。
 # Claude 側は 2026-09-23 に、Codex を通す場面（Go の前・merge の前・実装中に迷ったとき・規模によらない調べもの）を
 # 足した。Skill の description にしか無いと、思い出さなければ発火しないため（持ち主の判断）。
-CLAUDE_MAX_LINES = 94
-CLAUDE_MAX_BYTES = 10128
-CODEX_MAX_LINES = 89
-CODEX_MAX_BYTES = 9658
+# 同じ日に硬い語や直訳の語を置き換え（下の UNCOMMON_TERMS）、それを使わない規範を両側へ 2 行足した（持ち主の判断）。
+CLAUDE_MAX_LINES = 96
+CLAUDE_MAX_BYTES = 10382
+CODEX_MAX_LINES = 91
+CODEX_MAX_BYTES = 9909
 
 MARKER = re.compile(r"<!--\s*invariant:\s*([a-z0-9-]+)\s*-->")
 # frontmatter の内側だけを見る。閉じの `---` を跨ぐと、本文に現れた `paths:` で
@@ -218,7 +221,7 @@ def always_loaded_rules() -> list[Path]:
 
 
 def codex_payload() -> str:
-    """Codex が読むもの。install.py が ~/.codex/AGENTS.md へ張る実体。"""
+    """Codex が読むもの。install.py が ~/.codex/AGENTS.md へ張る実ファイル。"""
     return (install.REPO / "AGENTS.md").read_text()
 
 
@@ -234,19 +237,19 @@ def nonempty_lines(text: str) -> list[str]:
 
 
 def claude_norm_files() -> list[Path]:
-    """Claude の規範の正本。"""
+    """Claude の規範の編集元。"""
     return [install.SRC / "CLAUDE.md", *sorted((install.SRC / "rules").glob("*.md"))]
 
 
 def norm_files() -> list[Path]:
-    """規範の正本。"""
+    """規範の編集元。"""
     return [install.REPO / "AGENTS.md", *claude_norm_files()]
 
 
 def referring_files() -> list[Path]:
     """規範や設定を指しうるファイル。壊れた参照はここまで含めて探す。
 
-    規範の正本だけを見ていたとき、同じコミットで作った参照崩れを 1 件も拾えなかった。
+    規範の編集元だけを見ていたとき、同じコミットで作った参照崩れを 1 件も拾えなかった。
     """
     # symlink と大きいファイルは読まない。追跡下の symlink を /dev/zero へ向けるだけで
     # commit が止まる。
@@ -305,7 +308,7 @@ class InvariantTest(unittest.TestCase):
 class ImportLeftoverTest(unittest.TestCase):
     """import が生成物に残らないこと。
 
-    `@path` を解決するのは配備先を読む Claude Code で、Cowork はリポジトリ外への import をスキップする。
+    `@path` を解決するのはデプロイ先を読む Claude Code で、Cowork はリポジトリ外への import をスキップする。
     """
 
     def _render(self, root: Path, body: str) -> str:
@@ -353,10 +356,70 @@ class SettingsTest(unittest.TestCase):
         self.assertFalse("autoMode" in settings, "autoMode は置かず、組み込みの既定を使う")
 
 
+# 開発者がふだん使わない硬い語や直訳の語。読み手が普段使う語へ置き換えた（2026-09-23、持ち主の指示）。戻さないために見る。
+# 語の中身で判定するので、別の意味で使う語（atlas の XML の「実体宣言」など）は入れない。
+# 正規表現で持つのは、同じ字を含む別の語（出版、図版、版画、版元）を止めないため。
+UNCOMMON_TERMS = {
+    r"(?<![出図])版(?![画元])": "バージョン",
+    r"正本": "編集元 / 参照ファイル / 判定基準",
+    r"配備": "デプロイ",
+    r"帳簿": "記録",
+    r"裁定": "判定",
+}
+TEXT_SUFFIXES = {".md", ".py", ".toml", ".json", ".mjs", ".js", ".sh", ".yml", ".yaml", ".html", ""}
+
+
+def text_files() -> list[Path]:
+    """人が読む文字列を持つ追跡中のファイル。記事・フィクスチャ・外部の依存と、図の素材は見ない。
+
+    git が使えれば追跡中のファイルだけを見る。.env のような無視対象を読まないため。
+    pre-commit は index を書き出した先で走り、そこには追跡中のファイルしか無い。
+    """
+    skip = {".git", "node_modules", "zenn", "fixtures", "icons", "__pycache__", ".pytest_cache"}
+    listed = subprocess.run(
+        ["git", "-C", str(install.REPO), "ls-files", "-z"], capture_output=True, text=True,
+    )
+    if listed.returncode == 0:
+        candidates = [install.REPO / name for name in listed.stdout.split("\0") if name]
+    else:
+        candidates = list(install.REPO.rglob("*"))
+    out = []
+    for path in sorted(candidates):
+        if set(path.relative_to(install.REPO).parts) & skip:
+            continue
+        if path.name == "package-lock.json" or path.suffix not in TEXT_SUFFIXES:
+            continue
+        if path.is_file() and not path.is_symlink() and path.stat().st_size <= 512_000:
+            out.append(path)
+    return out
+
+
+class TermTest(unittest.TestCase):
+    def test_no_uncommon_terms(self) -> None:
+        this = Path(__file__).resolve()
+        for path in text_files():
+            try:
+                text = path.read_text()
+            except UnicodeDecodeError:
+                continue
+            if path.resolve() == this:
+                text = text.split("UNCOMMON_TERMS = {", 1)[0]
+            for i, line in enumerate(text.splitlines(), 1):
+                for pattern, instead in UNCOMMON_TERMS.items():
+                    self.assertIsNone(
+                        re.search(pattern, line),
+                        f"{path.relative_to(install.REPO)}:{i} 「{pattern}」に当たる。「{instead}」を使う",
+                    )
+
+    def test_patterns_allow_other_words(self) -> None:
+        for word in ("出版", "図版", "版画", "版元"):
+            self.assertFalse(any(re.search(p, word) for p in UNCOMMON_TERMS), word)
+
+
 class ReferenceTest(unittest.TestCase):
     """規範が指す先が実在すること。
 
-    バッククォート内の文字列を総当たりで分類はしない（配備先パス・glob・コマンド名・
+    バッククォート内の文字列を総当たりで分類はしない（デプロイ先パス・glob・コマンド名・
     単なる例が混ざる）。形が決まっている 3 種類だけを見る。
     """
 
