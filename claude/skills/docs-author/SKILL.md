@@ -72,7 +72,7 @@ argument-hint: "[作りたいもの（自然文で可）]"
 | 対象 | 読むもの | 骨格 |
 |---|---|---|
 | skill | [references/skills.md](references/skills.md) | [assets/skill-skeleton.md](assets/skill-skeleton.md) |
-| agent | [references/agents.md](references/agents.md) | [assets/agent-skeleton.md](assets/agent-skeleton.md) |
+| agent | [references/subagents.md](references/subagents.md) | [assets/agent-skeleton.md](assets/agent-skeleton.md) |
 | rule | [references/rules.md](references/rules.md) | [assets/rule-skeleton.md](assets/rule-skeleton.md) |
 
 置き場所を決める。
@@ -129,7 +129,7 @@ Phase 1の4点目で「作る」と決めた場合のみ。
 | ファイル | 内容 | 読むタイミング |
 |---|---|---|
 | [references/skills.md](references/skills.md) | skillの作り方（フロントマター・段階的開示・ディレクトリ構成） | skillを作るとき |
-| [references/agents.md](references/agents.md) | agentの作り方（ツールが消える経路・スコープ・未活用フィールド） | agentを作るとき |
+| [references/subagents.md](references/subagents.md) | agentの作り方（ツールが消える経路・スコープ・未活用フィールド） | agentを作るとき |
 | [references/rules.md](references/rules.md) | ruleの作り方（pathsの書式・壊れ方・置き場所の判断） | ruleを作るとき |
 | [assets/skill-skeleton.md](assets/skill-skeleton.md) / [agent](assets/agent-skeleton.md) / [rule](assets/rule-skeleton.md) | 埋めれば形になる骨格 | Phase 2 |
 | [examples/mechanism-decision.md](examples/mechanism-decision.md) | **機構選択の実例。**判断表で決まらなかった4ケースと、間違えたときの直し方 | Phase 0で迷ったとき |

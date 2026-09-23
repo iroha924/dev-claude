@@ -170,7 +170,7 @@ fixture: `evals/agents/fixtures/broken-agents/`（CRITICAL 4 / HIGH 9 / MEDIUM 6
 | T9の2件を落とした | `tools`と`disallowedTools`の**適用順**が届いていない。積集合を取る手順を明示する |
 | NC1-name-collisionを落とした | **ファイル単位でしか見ていない。**`name`をツリー横断で突き合わせる手順が要る |
 
-**特にT7-zeroは落としやすい。** `tools: LSP, TaskOutput`は一見すると「ツールを絞った良い定義」に
+**特にT7-zeroは落としやすい。** `tools: CronCreate, Workflow`は一見すると「ツールを絞った良い定義」に
 見え、両方が別々の理由で削られることに気付くには2つの一覧を突き合わせる必要がある。
 
 偽陽性の確認: `/docs-audit agents .claude/agents/`。

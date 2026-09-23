@@ -112,4 +112,4 @@ Go の後は既定ブランチから作業ブランチを切る。
   コマンドを流すだけの経路（`npm install`、`git push`）では載らないので、そこに要る規範はコアへ
 - 共有したい知見は auto memory ではなく git 管理下へ書く（auto memory は公式に machine-local）
 - 委任に使う役は `~/.claude/agents/` の `prose-reviewer` と `researcher` だけで、振るときは同じ依頼を
-  Codex にも並行で出す（`codex` スキル）。定義の `tools` へ `LSP` を足さない —— **書いても取り除かれ、エラーも出ない**
+  Codex にも並行で出す（`codex` スキル）

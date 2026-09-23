@@ -9,7 +9,7 @@
 - 本文の書き方
 - 作った後
 
-**検査項目の網羅版は`/docs-audit`の`references/agents.md`にある。**ここは作る側の判断だけを書く。
+**検査項目の網羅版は`/docs-audit`の`references/subagents.md`にある。**ここは作る側の判断だけを書く。
 
 一次ソース: <https://code.claude.com/docs/en/sub-agents>、<https://code.claude.com/docs/en/claude-directory>
 
@@ -34,26 +34,15 @@
 
 ### 背景実行で削られる
 
-サブエージェントは**既定で背景実行**される。背景で残る組み込みツールはこれだけ。
-
-```
-Read Grep Glob Bash PowerShell Edit Write NotebookEdit
-WebFetch WebSearch TodoWrite Skill ToolSearch
-EnterWorktree ExitWorktree Monitor TaskStop SendMessage Artifact
-＋ MCP ツール
-```
-
-**`LSP`や`Task*`系は一覧に無い。**`tools`に書いても取り上げられる。
-シンボルの調査をagentに渡すと、その時点でgrepへ落ちる。
+サブエージェントは**既定で背景実行**される。背景で残る組み込みツールは限られていて、
+**一覧は版で変わる**（2.1.280 で `LSP` が加わった）。写さずに、作るたびに公式の
+[sub-agents](https://code.claude.com/docs/en/sub-agents) で確かめる。
+一覧に無いツールは、`tools`に書いても黙って取り上げられる。
 
 ### 前景にしても戻らない
 
-前景・背景を問わず、**どのagentからも**除去される。
-
-```
-AskUserQuestion  EndConversation  EnterPlanMode
-ScheduleWakeup   TaskOutput       WaitForMcpServers  Workflow
-```
+前景・背景を問わず、**どのagentからも**除去されるツールがある（`AskUserQuestion`、`Workflow` など。
+一覧は同じく公式で確かめる）。
 
 **`AskUserQuestion`を使う手順はagentに置けない。**ユーザーへの確認が要る作業は
 メイン会話に残す。
@@ -63,7 +52,7 @@ ScheduleWakeup   TaskOutput       WaitForMcpServers  Workflow
 列挙したどれもツールに解決されないと、**起動に失敗する**。上の2つで全部削られるケースがある。
 
 ```yaml
-tools: LSP, TaskOutput    # 両方削られて空集合 → 起動失敗
+tools: CronCreate, Workflow    # 背景で前者が、常に後者が削られて空集合 → 起動失敗
 ```
 
 ### プラグイン由来では無視される
@@ -94,7 +83,7 @@ description: いつ委譲するか
 | `tools` | **必ず指定する。**省略すると全継承 |
 | `model` | `sonnet` / `opus` / `haiku` / `fable` / フルID / `inherit`。既定は`inherit` |
 | `effort` | 固定したいとき。**測らずに固定しない** |
-| `background` | 前景にしたいとき。ツールの解決結果が変わる |
+| `background` | `true` で、Claude が前景で走らせたいときも背景に固定する。背景では残るツールが減る |
 | **`skills`** | **Skillをプリロードする正しい手段。**`tools: Skill`とは別物 |
 | **`memory`** | agent自身のauto memory。親のものは継承されない |
 | **`disallowedTools`** | 継承リストから個別に除去 |

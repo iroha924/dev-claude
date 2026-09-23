@@ -18,7 +18,7 @@ argument-hint: [TODO引数の説明]
 
 context: forkを足す場合:
   forkしたスキルは通常のagent typeとして走るため、
-  AskUserQuestion / Workflow / TaskOutputなどが除去される。
+  AskUserQuestion / Workflow などが除去される。
   下のPhase 0がAskUserQuestionを使うなら、forkにしない。
 
 このコメントは公開前に消す。
