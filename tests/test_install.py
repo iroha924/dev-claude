@@ -533,10 +533,18 @@ class FetchUpdatesTest(unittest.TestCase):
         self.assertEqual(len(first["sources"][0]["new_items"]), 60)
         self.assertFalse(self.fu.check(7, self.state)["any_new"])
 
+    def test_item_that_disappears_and_returns_is_not_reported_again(self) -> None:
+        date = "Tue, 22 Sep 2026 00:00:00 GMT"
+        for pages in ([("a", date), ("b", date)], [("b", date)]):
+            self.pages = pages
+            self.run_once()
+        self.pages = [("a", date), ("b", date)]
+        self.assertFalse(self.fu.check(7, self.state)["any_new"])
+
     def test_broken_record_falls_back_to_recent_days(self) -> None:
-        for broken in ('{"sources": []}', '{"sources": {"s": "not-a-date"}}', '{"sources": {"s": {"newest": "x"}}}'):
+        for broken in (b'{"sources": []}', b'{"sources": {"s": "not-a-date"}}', b'{"sources": {"s": {"newest": "x"}}}', b"\xff\xfe"):
             with self.subTest(broken=broken):
-                self.state.write_text(broken)
+                self.state.write_bytes(broken)
                 self.assertTrue(self.fu.check(7, self.state)["sources"][0]["since_from"].endswith("days"))
 
     def test_failed_source_does_not_advance(self) -> None:

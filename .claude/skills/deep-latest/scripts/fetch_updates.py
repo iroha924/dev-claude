@@ -79,7 +79,7 @@ def items(kind: str, root: ET.Element) -> list[dict]:
 def load_state(state_path: Path) -> dict:
     try:
         state = json.loads(state_path.read_text())
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError):  # ValueError は壊れた JSON と UTF-8 の両方
         return {}
     return state if isinstance(state, dict) and isinstance(state.get("sources"), dict) else {}
 
@@ -114,7 +114,8 @@ def check(days: int, state_path: Path) -> dict:
         entry.update(
             ok=True,
             newest=newest.isoformat() if newest else None,
-            links_at_newest=sorted(i["link"] for d, i in dated if d == newest) if dated else sorted(seen_links),
+            # 最新の日時が記録と同じなら、一度消えて戻った項目を再報告しないよう既知のリンクを残す。
+            links_at_newest=sorted({i["link"] for d, i in dated if d == newest} | (seen_links if newest == since else set())),
             new_count=len(new),
             new_items=new,
         )
