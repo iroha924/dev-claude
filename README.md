@@ -42,7 +42,7 @@ $EDITOR claude/rules/ai-agent-security.md
 git add -A && git commit -m "docs: ルールを更新" && git push
 ```
 
-`install.py` で git hook を導入済みの PC では、`git pull` により反映される。symlink は編集元を直接参照し、実ファイルのデプロイするファイルは hook が再生成する。hook 未導入の PC では `install.py` を実行する。
+`install.py` で git hook を導入済みの PC では、`git pull` により反映される。symlink は編集元を直接参照し、実ファイルでデプロイするファイルは hook が再生成する。hook 未導入の PC では `install.py` を実行する。
 
 `~/.claude/CLAUDE.md` は `claude/CLAUDE.md` の**作業ツリー**から生成する。生成が走るのは上の 4 フックが動いたとき（commit / merge / rebase / branch 切り替え）なので、**編集しただけではデプロイしたものは変わらない**。このリポジトリで Claude を開いているあいだ、規範として載っているのは最後にフックが走った時点のバージョンである。
 
@@ -90,7 +90,7 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 | `claude/rules/` | 実ファイルでコピー（`install.py` の冒頭を参照） |
 | `.claude/skills/` | 張らない。プロジェクトスキルなので、このリポジトリで `claude` を起動したときだけ見える |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>` として**スキル個別に** symlink |
-| `skills/<name>/` | `~/.claude/skills/<name>` として symlink（Codex へも同じ実ファイルへ張る） |
+| `skills/<name>/` | `~/.claude/skills/<name>` として symlink（Codex へも同じ実ファイルを張る） |
 
 `~/.codex` 側での対応:
 
@@ -221,7 +221,7 @@ Codex 側はどれも `sandbox_mode = "read-only"` で、ファイルを書き�
 **Claude の役を振るときは、同じ依頼を Codex にも並行で出す**（`claude/skills/codex`）。Codex を起動するのは
 親で、サブエージェントには `Bash` を渡さない。渡すと下の `researcher` の権限の境界が消える。
 
-**手順は役ではなく `skills/` に置く**（`root-cause`）。両ホストへ同じ実ファイルへ張るので、
+**手順は役ではなく `skills/` に置く**（`root-cause`）。両ホストへ同じ実ファイルを張るので、
 Claude も Codex も、親が自分で調べるときに同じ本文を読む。
 役に埋めていたときは、親が自分で bisect をするときにその知識へ届かなかった。
 

@@ -216,7 +216,7 @@ emphasis such as "IMPORTANT" to that line alone. If you emphasize many lines, no
 ## ロードの確かめ方
 
 **どの指示ファイルが読まれるかは、バージョン・`instructionFiles`の値・実行環境で決まる。条件をここへ写さない** —
-バージョンが上がるたびにずれる。参照ファイルは公式の[AGENTS.md の節](https://code.claude.com/docs/en/memory#agents-md)と
+バージョンが上がるたびにずれる。拠り所は公式の[AGENTS.md の節](https://code.claude.com/docs/en/memory#agents-md)と
 [直読みが効かないセッション](https://code.claude.com/docs/en/memory#when-agents-md-support-is-unavailable)。
 監査は**候補を全部見る**。
 
