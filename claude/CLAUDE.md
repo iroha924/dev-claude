@@ -114,5 +114,6 @@ Go の後は既定ブランチから作業ブランチを切る。「強度」�
   **`paths` の無い rule は常時ロードされ、`paths` 付きは一致するファイルを読んだときだけ載る。**
   コマンドを流すだけの経路（`npm install`、`git push`）では載らないので、そこに要る規範はコアへ
 - 共有したい知見は auto memory ではなく git 管理下へ書く（auto memory は公式に machine-local）
-- 委任に使う役は `~/.claude/agents/` の `prose-reviewer` と `researcher` だけで、振るときは同じ依頼を
-  Codex にも並行で出す（`codex` スキル）
+- 委任に使う役は `~/.claude/agents/` の `prose-reviewer` と `researcher` だけ
+- 調べものは規模によらず（自分で引くときも `researcher` に振るときも）、`prose-reviewer` を振るときも、
+  同じ依頼を Codex にも並行で出し、食い違いは Codex と決着させてから受け取る（`codex` スキル）

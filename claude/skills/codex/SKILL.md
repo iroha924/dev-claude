@@ -1,6 +1,6 @@
 ---
 name: codex
-description: 調査・文章のレビュー・差分のレビュー・判断の突き合わせを Codex（codex exec）に頼み、結果を受け取る。researcher や prose-reviewer を振るとき（同じ依頼を Codex にも並行で出す）、一次情報で決まらない判断や規範どうしの衝突を別のモデルと突き合わせるとき、PR を merge する前に使う。Codex に実装や修正を任せるときには使わない（codex プラグインの `codex:rescue` を使う）。
+description: 調査・文章のレビュー・差分のレビュー・判断の突き合わせを Codex（codex exec）に頼み、結果を受け取る。調べものをするとき（規模によらず、自分で引くときも researcher に振るときも、同じ問いを Codex にも並行で出す）、prose-reviewer を振るとき、一次情報で決まらない判断や規範どうしの衝突を別のモデルと突き合わせるとき、PR を merge する前に使う。Codex に実装や修正を任せるときには使わない（codex プラグインの `codex:rescue` を使う）。
 ---
 
 # Codex に頼む
@@ -35,7 +35,15 @@ codex exec -s read-only --ephemeral -o <dir>/out.md - < <dir>/prompt.md > <dir>/
 
 ## 並行で出すとき
 
-`researcher` や `prose-reviewer` を振るときは、同じ依頼を Codex にも同時に出し、両方が返ってから突き合わせる。
+調べものは規模によらず、同じ問いを Codex にも同時に出す。自分で WebFetch や context7 を引くときも、`researcher` に振るときも同じ。
+`prose-reviewer` を振るときも同じで、両方が返ってから突き合わせる。
+
+1. 両方の結論と根拠を並べ、食い違う点（結論が違う、片方にしか無い、同じ事実に別の出典や日付を挙げている）を洗い出す
+2. 食い違いがあれば、その点だけを Codex に投げ直す。この 2 回目は独立した判断ではなく決着が目的なので、
+   両方の主張と出典（URL と引用）を渡し、一次情報を取り直して決めさせる
+3. 2 回目でも一次情報で決まらない点は、どちらかに寄せずに「未確認」として、両方の主張と出典を添えて報告する
+
+片方が返らなかったときは、返った側だけで進めず、返らなかったことを報告に書く。
 Claude 側の役（`researcher` と `prose-reviewer`）は `Bash` を持たないので、Codex を起動するのは親である。
 **Codex の `read-only` は書き込みを止めるが、読み取りは隔離しない**（README「委任の構成（素の claude で始める）」の実測）ので、隔離の根拠にしない。
 

@@ -182,10 +182,10 @@ SHARED_INVARIANTS = (
 # 当たる理由を添えて上げる。これは天井なので、規範を縮めた分の余白はここには現れない。
 # 生成ヘッダは絶対パスを含まないので、どの checkout 先でも同じ値になる。
 # Codex 側は `paths` 付きの rule に当たる機構が無いので、CI とエージェント基盤の規範を AGENTS.md に持つ。
-# Claude 側は 2026-09-23 に、Codex を通す場面（Go の前・merge の前・実装中に迷ったとき）を足した。
-# Skill の description にしか無いと、思い出さなければ発火しないため（持ち主の判断）。
-CLAUDE_MAX_LINES = 93
-CLAUDE_MAX_BYTES = 9948
+# Claude 側は 2026-09-23 に、Codex を通す場面（Go の前・merge の前・実装中に迷ったとき・規模によらない調べもの）を
+# 足した。Skill の description にしか無いと、思い出さなければ発火しないため（持ち主の判断）。
+CLAUDE_MAX_LINES = 94
+CLAUDE_MAX_BYTES = 10128
 CODEX_MAX_LINES = 89
 CODEX_MAX_BYTES = 9658
 
