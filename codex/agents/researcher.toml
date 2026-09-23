@@ -1,6 +1,5 @@
 name = "researcher"
 description = "リポジトリの外の一次情報を Web 検索で調べる。公式ドキュメント、入っている版の仕様、実際に試した人の記事や issue。外部の一次情報を大量に読む必要があるときに使う。"
-model_reasoning_effort = "high"
 sandbox_mode = "read-only"
 web_search = "live"
 developer_instructions = """

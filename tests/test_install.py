@@ -167,16 +167,25 @@ REQUIRED_INVARIANTS = (
     "edit-the-real-path",
 )
 
+# 両ホストに写すが、Claude 側では `paths` 付きの rule に置いてよいもの。Codex には条件ロードが
+# 無いので AGENTS.md に置く。名前の集合だけを突き合わせる。
+SHARED_INVARIANTS = (
+    "action-sha-pin",
+    "untrusted-trigger-no-secrets",
+    "ci-run-before-merge",
+)
+
 # 生成後の常時ロードの上限。行数だけだと複数の規範を長い 1 行へ詰めて達成できるので
 # byte 数も併せて見る。測る対象は install.py が実際に書き出す文字列そのもの。
 #
 # 値は実測に合わせる。上げるときは「最初の 1 手を打つ前に無いと取り返しがつかない」に
 # 当たる理由を添えて上げる。これは天井なので、規範を縮めた分の余白はここには現れない。
 # 生成ヘッダは絶対パスを含まないので、どの checkout 先でも同じ値になる。
-CLAUDE_MAX_LINES = 92
-CLAUDE_MAX_BYTES = 9743
-CODEX_MAX_LINES = 84
-CODEX_MAX_BYTES = 8874
+# Codex 側は `paths` 付きの rule に当たる機構が無いので、CI とエージェント基盤の規範を AGENTS.md に持つ。
+CLAUDE_MAX_LINES = 91
+CLAUDE_MAX_BYTES = 9681
+CODEX_MAX_LINES = 89
+CODEX_MAX_BYTES = 9658
 
 MARKER = re.compile(r"<!--\s*invariant:\s*([a-z0-9-]+)\s*-->")
 # frontmatter の内側だけを見る。閉じの `---` を跨ぐと、本文に現れた `paths:` で
@@ -222,13 +231,14 @@ def nonempty_lines(text: str) -> list[str]:
     return [line for line in text.splitlines() if line.strip()]
 
 
+def claude_norm_files() -> list[Path]:
+    """Claude の規範の正本。"""
+    return [install.SRC / "CLAUDE.md", *sorted((install.SRC / "rules").glob("*.md"))]
+
+
 def norm_files() -> list[Path]:
     """規範の正本。"""
-    return [
-        install.REPO / "AGENTS.md",
-        install.SRC / "CLAUDE.md",
-        *sorted((install.SRC / "rules").glob("*.md")),
-    ]
+    return [install.REPO / "AGENTS.md", *claude_norm_files()]
 
 
 def referring_files() -> list[Path]:
@@ -251,7 +261,6 @@ def referring_files() -> list[Path]:
     gitignore = install.REPO / ".gitignore"
     if usable(gitignore):
         out.append(gitignore)
-    out.extend(sorted(p for p in (install.REPO / "bin").iterdir() if usable(p)))
     return out
 
 
@@ -260,45 +269,41 @@ def headings_of(path: Path) -> set[str]:
 
 
 class InvariantTest(unittest.TestCase):
-    """規範から不変条件が黙って消えないことを見る。"""
+    """規範から不変条件が黙って消えないことを見る。
 
-    def test_each_invariant_appears_once_in_shared_core(self) -> None:
-        found = MARKER.findall(codex_payload())
-        for invariant in REQUIRED_INVARIANTS:
-            self.assertEqual(
-                found.count(invariant),
-                1,
-                f"不変条件 {invariant} が共有コアにちょうど 1 回ない（{found.count(invariant)} 回）",
-            )
+    CLAUDE.md と AGENTS.md は別々に書くので、片方だけ書き直したときの取りこぼしをここで拾う。
+    """
 
-    def test_invariants_reach_both_hosts(self) -> None:
-        for name, payload in (("Codex", codex_payload()), ("Claude", claude_payload())):
-            found = set(MARKER.findall(payload))
-            missing = [i for i in REQUIRED_INVARIANTS if i not in found]
-            self.assertFalse(missing, f"{name} の payload に届いていない不変条件: {missing}")
-
-    def test_no_unregistered_or_duplicate_markers(self) -> None:
-        seen: dict[str, Path] = {}
-        for path in norm_files():
-            for invariant in MARKER.findall(path.read_text()):
-                self.assertIn(
-                    invariant,
-                    REQUIRED_INVARIANTS,
-                    f"{path.name}: REQUIRED_INVARIANTS に無い marker: {invariant}",
+    def test_required_invariants_appear_once_per_host(self) -> None:
+        # rule は一致するファイルを読んだときにしか載らないので、Claude 側は CLAUDE.md だけを数える。
+        for name, payload in (("AGENTS.md", codex_payload()), ("CLAUDE.md", install.render_claude_md())):
+            found = MARKER.findall(payload)
+            for invariant in REQUIRED_INVARIANTS:
+                self.assertEqual(
+                    found.count(invariant),
+                    1,
+                    f"不変条件 {invariant} が {name} にちょうど 1 回ない（{found.count(invariant)} 回）",
                 )
-                self.assertNotIn(
-                    invariant,
-                    seen,
-                    f"marker {invariant} が {seen.get(invariant)} と {path} に重複している",
-                )
-                seen[invariant] = path
+
+    def test_both_hosts_carry_the_same_invariants(self) -> None:
+        claude = [i for path in claude_norm_files() for i in MARKER.findall(path.read_text())]
+        codex = MARKER.findall(codex_payload())
+        for name, found in (("Claude", claude), ("Codex", codex)):
+            duplicated = sorted({i for i in found if found.count(i) > 1})
+            self.assertFalse(duplicated, f"{name} 側で marker が重複している: {duplicated}")
+            unknown = sorted(set(found) - set(REQUIRED_INVARIANTS) - set(SHARED_INVARIANTS))
+            self.assertFalse(unknown, f"{name} 側に登録されていない marker: {unknown}")
+        self.assertEqual(
+            set(claude) ^ set(codex),
+            set(),
+            "片方のホストにしかない不変条件がある",
+        )
 
 
-class ImportContainmentTest(unittest.TestCase):
-    """展開しきれていない import が生成物に残らないこと。
+class ImportLeftoverTest(unittest.TestCase):
+    """import が生成物に残らないこと。
 
-    `@path` を実際に展開するのは配備先を読む Claude Code なので、install.py が
-    取りこぼした行はそのまま向こうで解決される。
+    `@path` を解決するのは配備先を読む Claude Code で、Cowork はリポジトリ外への import をスキップする。
     """
 
     def _render(self, root: Path, body: str) -> str:
@@ -307,33 +312,17 @@ class ImportContainmentTest(unittest.TestCase):
         with patch.object(install, "REPO", root), patch.object(install, "SRC", root / "claude"):
             return install.render_claude_md()
 
-    def test_expands_the_shared_core(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory).resolve()
-            (root / "AGENTS.md").write_text("# core\n")
-            self.assertIn("# core", self._render(root, "@../AGENTS.md"))
-
-    def test_rejects_imports_that_are_not_markdown(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory).resolve()
-            (root / ".env").write_text("SECRET=xxxx\n")
-            with self.assertRaises(SystemExit):
-                self._render(root, "@../.env")
-
-    def test_rejects_imports_outside_the_repository(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = (Path(directory) / "repo").resolve()
-            root.mkdir()
-            (Path(directory) / "outside.md").write_text("x\n")
-            with self.assertRaises(SystemExit):
-                self._render(root, "@../../outside.md")
-
     def test_rejects_an_import_left_in_the_output(self) -> None:
-        for body in ("- 詳細は @~/.ssh/id_rsa を見よ", "See @/etc/passwd for details."):
+        for body in ("@../AGENTS.md", "- 詳細は @~/.ssh/id_rsa を見よ", "See @/etc/passwd for details."):
             with self.subTest(body=body), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory).resolve()
                 with self.assertRaises(SystemExit):
                     self._render(root, body)
+
+    def test_ignores_code_spans(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            self.assertIn("`@<sha>`", self._render(root, "pin は `@<sha>` で書く"))
 
 
 class PayloadBudgetTest(unittest.TestCase):
