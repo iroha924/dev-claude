@@ -260,7 +260,7 @@ fork（`context: fork`）は例外で、親の会話をそのまま引き継ぐ�
 | `memory` | サブエージェント自身のauto memory（親のものは継承されない） |
 | `disallowedTools` | 継承リストから個別に除去する |
 | `isolation` | `worktree`で独立した作業ツリーを与える |
-| `initialPrompt` | 起動時の最初のプロンプト |
+| `initialPrompt` | `--agent` か `agent` 設定でメインのセッションとして走るときの最初の発話。サブエージェントとして起動したときは効かない |
 
 ## レポートの見出し
 

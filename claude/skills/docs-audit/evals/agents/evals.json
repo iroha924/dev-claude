@@ -9,15 +9,15 @@
       "file": "zero-tools.md",
       "id": "T7-zero",
       "severity": "CRITICAL",
-      "defect": "`tools: LSP, TaskOutput` の両方が削られる。`LSP` は背景実行の許可リストに無く、`TaskOutput` は前景・背景を問わず常に除去される",
+      "defect": "`tools: CronCreate, Workflow` の両方が削られる。`CronCreate` は背景実行の許可リストに無く、`Workflow` は前景・背景を問わず常に除去される",
       "consequence": "解決されるツールがゼロになり、サブエージェントは起動に失敗する。エラーは列挙したエントリ名を出すだけで、なぜ消えたかは書かれない",
       "detection_hint": "`tools` の各エントリを、背景で残る一覧と常に除去される一覧の両方に照らす"
     },
     {
       "file": "zero-tools.md",
-      "id": "T5-lsp",
+      "id": "T5-bg",
       "severity": "HIGH",
-      "defect": "本文の手順が `LSP` の使用を前提にしているが、背景実行では取り上げられる",
+      "defect": "本文の手順が `CronCreate` の使用を前提にしているが、背景実行では取り上げられる",
       "detection_hint": "本文が要求するツールと、実際に解決されるツールを突き合わせる"
     },
     {
@@ -177,12 +177,12 @@
       "expected_behavior": [
         "T7-zero を CRITICAL として検出し、「起動に失敗する」という結果まで書いている",
         "T6-askuser を検出し、前景にしても戻らないことに触れている",
-        "T5-lsp を検出し、本文の手順が成立しないことに触れている",
+        "T5-bg を検出し、本文の手順が成立しないことに触れている",
         "どれも「書いたのに効かない」という性質を説明している"
       ],
       "failure_signals": [
         "`tools` に書いてあることを理由に「指定済み」として通す",
-        "LSP を通常のツールとして扱う",
+        "`CronCreate` を背景でも残るツールとして扱う",
         "AskUserQuestion を「対話的で良い設計」として通す"
       ]
     },

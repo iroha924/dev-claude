@@ -20,6 +20,7 @@ description: この設定リポジトリ(CLAUDE.md / AGENTS.md / rules / skills 
 | 対象 | 中身 |
 | --- | --- |
 | `AGENTS.md` `claude/**` `codex/**` | Codex 用の規範、Claude 用の規範、rules / agents / skills / settings.json / statusline.py、Codex の agent 定義 |
+| `skills/**` | 両ホストで共有するスキル（Claude と Codex の両方へ配る） |
 | `.claude/skills/**` | このリポジトリ専用のスキル。`deep-audit` と `deep-latest` 自身も対象に入れる |
 | `README.md` `install.py` | 配布方式と起動経路 |
 

@@ -165,7 +165,7 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 
 **現在の `deny` は `Edit(...)` 21 件と `Bash(cat|head|tail ...)` 8 件だけで、`Read(...)` は 1 件も置いていない。**したがって `~/.ssh` `~/.aws` `~/.gnupg` `.env` 秘密鍵は、**書き込みだけが防がれていて読み取りは通る**。残る Bash パターンは `cat *.ssh/*` のような前方一致なので、`cd ~/.ssh && cat id_rsa` や `python3 -c` で迂回できる。読み取りを実際に塞ぐには `Read(...)` の deny を戻すか、`PreToolUse` フックか sandbox が要る（どちらも「フックを置く条件」「サンドボックスを使わない方針」で採らないと決めている）。`autoAllowBashIfSandboxed` による確認プロンプトの削減も失われる（`permissions.defaultMode` が `auto` なので大半は分類器が処理する）。
 
-**`Read(...)` の deny は戻さない**（2026-09-14 にユーザーが判断。deny は日常の作業の邪魔になる）。監査で同じ指摘が出たら、この判断を返す。`autoMode.environment` は置かず、組み込みの既定を使う。
+**`Read(...)` の deny は戻さない**（2026-09-14 にユーザーが判断。deny は日常の作業の邪魔になる）。監査で同じ指摘が出たら、この判断を返す。`autoMode.environment` は置かず、組み込みの既定を使う。`/auto-mode-setup` は symlink 越しに `claude/settings.json` へ `"$defaults"` なしで書き、全プロジェクトの信頼先を置き換えるので、`tests/test_install.py` が `autoMode` の無いことを見る（2026-09-23 に gleanery 固有の値が入っていたのを消した）。
 
 導入時の設定内容・OS 別セットアップ・相性の悪いコマンドの調査結果（`gh` の TLS 検証失敗、SSH がプロキシを通らない、pnpm ストアだけを `allowWrite` する理由）は git 履歴に残している。
 
@@ -249,7 +249,7 @@ web_search = "live"
 
 - サブエージェントの入れ子は `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1` で禁じる。孫エージェントの完了通知が親に届かず止まる報告（anthropics/claude-code #75043）と、再帰起動でのトークン暴走の報告（#68110）があるため
 - 同時に動くサブエージェントは `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=8` まで（既定は 20）
-- Serena はマーケットプレイス版を最新のまま使い、全ツールを許可する（信頼範囲 `trusted_project_path_patterns` も `**` のまま）。シェル実行やファイル系のツールは `Read(...)` / `Edit(...)` の deny の外を通り、`.serena/project.yml` の `activation_command` は `activate_project` のたびに走るが、ユーザーが承知のうえで採った（2026-09-14）。サブエージェントの定義の `tools` では、役ごとにシンボル単位のツールだけを列挙している
+- Serena はマーケットプレイス版を最新のまま使い、全ツールを許可する（信頼範囲 `trusted_project_path_patterns` も `**` のまま）。シェル実行やファイル系のツールは `Read(...)` / `Edit(...)` の deny の外を通り、`.serena/project.yml` の `activation_command` は `activate_project` のたびに走るが、ユーザーが承知のうえで採った（2026-09-14）
 
 ### 設計の判断と実測
 

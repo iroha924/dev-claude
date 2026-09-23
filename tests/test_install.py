@@ -182,8 +182,10 @@ SHARED_INVARIANTS = (
 # 当たる理由を添えて上げる。これは天井なので、規範を縮めた分の余白はここには現れない。
 # 生成ヘッダは絶対パスを含まないので、どの checkout 先でも同じ値になる。
 # Codex 側は `paths` 付きの rule に当たる機構が無いので、CI とエージェント基盤の規範を AGENTS.md に持つ。
-CLAUDE_MAX_LINES = 91
-CLAUDE_MAX_BYTES = 9681
+# Claude 側は 2026-09-23 に、Codex を通す場面（Go の前・merge の前・実装中に迷ったとき・規模によらない調べもの）を
+# 足した。Skill の description にしか無いと、思い出さなければ発火しないため（持ち主の判断）。
+CLAUDE_MAX_LINES = 94
+CLAUDE_MAX_BYTES = 10128
 CODEX_MAX_LINES = 89
 CODEX_MAX_BYTES = 9658
 
@@ -339,6 +341,16 @@ class PayloadBudgetTest(unittest.TestCase):
         lines, size = len(nonempty_lines(payload)), len(payload.encode())
         self.assertLessEqual(lines, CODEX_MAX_LINES, f"Codex 常時ロード {lines} 非空行")
         self.assertLessEqual(size, CODEX_MAX_BYTES, f"Codex 常時ロード {size} bytes")
+
+
+class SettingsTest(unittest.TestCase):
+    """全プロジェクトに効く設定へ、特定のプロジェクトの前提が入らないこと。"""
+
+    def test_auto_mode_uses_builtin_defaults(self) -> None:
+        # `/auto-mode-setup` は ~/.claude/settings.json へ書き、そこは claude/settings.json への symlink。
+        # "$defaults" なしで書かれると既定の信頼先を丸ごと置き換える（README「Bash のサンドボックスを使わない方針」）。
+        settings = json.loads((install.SRC / "settings.json").read_text())
+        self.assertFalse("autoMode" in settings, "autoMode は置かず、組み込みの既定を使う")
 
 
 class ReferenceTest(unittest.TestCase):

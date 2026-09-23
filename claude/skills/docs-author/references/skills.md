@@ -75,10 +75,8 @@ Claude Code固有の任意フィールド。
 **forkしたスキルは通常のagent typeとして走る。**したがってサブエージェントと同じ
 ツールフィルタを受ける。
 
-```
-常に除去される: AskUserQuestion  EndConversation  EnterPlanMode
-                ScheduleWakeup   TaskOutput       WaitForMcpServers  Workflow
-```
+常に除去されるツールがある（`AskUserQuestion`、`Workflow` など。一覧は版で変わるので公式の
+[sub-agents](https://code.claude.com/docs/en/sub-agents) で確かめる）。
 
 **`AskUserQuestion`でユーザーに聞く手順を持つスキルはforkにできない。**書いても除去され、
 エラーも出ずに手順が空振りする。判断が要る箇所でユーザーに確認したいなら、forkにしない。

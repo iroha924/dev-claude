@@ -32,7 +32,7 @@ Claude Codeの設定ファイルを、毎回取り直した公式ドキュメン
 |---|---|---|
 | `rules` | `.claude/rules/*.md` | [references/rules.md](references/rules.md) |
 | `claude-md` | `CLAUDE.md`と`AGENTS.md`（全階層） | [references/claude-md.md](references/claude-md.md) |
-| `agents` | `.claude/agents/*.md` | [references/agents.md](references/agents.md) |
+| `agents` | `.claude/agents/*.md` | [references/subagents.md](references/subagents.md) |
 | `skills` | `*/SKILL.md`と同梱の参照ファイル | [references/skills.md](references/skills.md) |
 | `hooks` | settingsの`hooks`と、スキル／エージェントのフロントマター`hooks` | [references/hooks.md](references/hooks.md) |
 | `permissions` | settingsの`permissions`と機能フラグ | [references/permissions.md](references/permissions.md) |

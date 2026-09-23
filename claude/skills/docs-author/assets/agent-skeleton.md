@@ -41,15 +41,9 @@ TODO agentは結果だけを返す。形が曖昧だと呼び出し側が困る�
 <!--
 この節ごと公開前に消す。
 
-- toolsに書いたツールが背景実行で残るか
-  残る: Read Grep Glob Bash PowerShell Edit Write NotebookEdit WebFetch WebSearch
-        TodoWrite Skill ToolSearch EnterWorktree ExitWorktree Monitor TaskStop
-        SendMessage Artifact ＋ MCP
-  消える: LSP, Task* 系
+- toolsに書いたツールが背景実行で残るか（一覧は版で変わる。公式の sub-agents で確かめる）
 
-- 常に除去されるツールに依存していないか
-  AskUserQuestion EndConversation EnterPlanMode ScheduleWakeup
-  TaskOutput WaitForMcpServers Workflow
+- 常に除去されるツールに依存していないか（AskUserQuestion、Workflow など）
 
 - 削られた結果toolsが空集合にならないか（起動失敗する）
 

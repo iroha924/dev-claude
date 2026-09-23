@@ -129,15 +129,15 @@ CRITICALの主戦場を丸ごと素通りする。
 | C7 | 公式が除外を求めている内容が入っていない | 除外リストをフェーズ0で抽出して当てる。**リストをここへ写さない** — 何を除外すべきかは公式側で更新される | HIGH |
 | **C8** | **強制を期待していない** | 「絶対に〜するな」「必ず〜前に〜する」で**機構化できる操作を止めようとしていないか**。CLAUDE.mdに書いても保証されず、hook / permissionsの仕事 | HIGH |
 
-**C8は強調表現そのものを禁じる項目ではない。**公式は逆に "You can tune instructions by
-adding emphasis (e.g., 'IMPORTANT' or 'YOU MUST') to improve adherence." と推奨している。
-問うのは**その指示が保証を必要としているか**の1点。
+**C8は強調表現そのものを禁じる項目ではない。**公式は "If Claude keeps skipping one instruction, add
+emphasis such as "IMPORTANT" to that line alone. If you emphasize many lines, none of them stands out."
+としている（best-practices）。問うのは**その指示が保証を必要としているか**の1点。
 
 | 記述 | 判定 |
 |---|---|
 | 「絶対にmainへ直接pushしない」 | **NG。**`PreToolUse`フックか`Bash(git push *)`のdenyで機構化できる操作を、守られる保証のない場所に書いている |
 | 「必ずcommit前にlintを実行」 | **NG。**同上（`PreToolUse`で強制できる） |
-| 「IMPORTANT: 回答は日本語で書く」 | **OK。**機構で強制する手段がなく、ガイダンスとして書くのが正しい形。強調は遵守率を上げる |
+| 「IMPORTANT: 回答は日本語で書く」 | **OK。**機構で強制する手段がなく、ガイダンスとして書くのが正しい形。強調は繰り返し破られる 1 行にだけ付ける |
 
 判定の手順は「強い語を抽出する」ではなく、抽出したうえで**それを止める機構が存在するか**を
 問うこと。存在するならNG、存在しないなら強調は正しい。
