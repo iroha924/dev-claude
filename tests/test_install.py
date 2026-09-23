@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -357,22 +358,33 @@ class SettingsTest(unittest.TestCase):
 
 # 開発者がふだん使わない硬い語や直訳の語。読み手が普段使う語へ置き換えた（2026-09-23、持ち主の指示）。戻さないために見る。
 # 語の中身で判定するので、別の意味で使う語（atlas の XML の「実体宣言」など）は入れない。
-# 正規表現で持つのは、同じ字を含む別の語（出版、版画）を止めないため。
+# 正規表現で持つのは、同じ字を含む別の語（出版、図版、版画、版元）を止めないため。
 UNCOMMON_TERMS = {
-    r"(?<!出)版(?!画)": "バージョン",
+    r"(?<![出図])版(?![画元])": "バージョン",
     r"正本": "編集元 / 参照ファイル / 判定基準",
     r"配備": "デプロイ",
     r"帳簿": "記録",
     r"裁定": "判定",
 }
-TEXT_SUFFIXES = {".md", ".py", ".toml", ".json", ".mjs", ".js", ".sh", ".yml", ".yaml", ""}
+TEXT_SUFFIXES = {".md", ".py", ".toml", ".json", ".mjs", ".js", ".sh", ".yml", ".yaml", ".html", ""}
 
 
 def text_files() -> list[Path]:
-    """人が読む文字列を持つファイル。記事・フィクスチャ・外部の依存と、図の素材は見ない。"""
+    """人が読む文字列を持つ追跡中のファイル。記事・フィクスチャ・外部の依存と、図の素材は見ない。
+
+    git が使えれば追跡中のファイルだけを見る。.env のような無視対象を読まないため。
+    pre-commit は index を書き出した先で走り、そこには追跡中のファイルしか無い。
+    """
     skip = {".git", "node_modules", "zenn", "fixtures", "icons", "__pycache__", ".pytest_cache"}
+    listed = subprocess.run(
+        ["git", "-C", str(install.REPO), "ls-files", "-z"], capture_output=True, text=True,
+    )
+    if listed.returncode == 0:
+        candidates = [install.REPO / name for name in listed.stdout.split("\0") if name]
+    else:
+        candidates = list(install.REPO.rglob("*"))
     out = []
-    for path in sorted(install.REPO.rglob("*")):
+    for path in sorted(candidates):
         if set(path.relative_to(install.REPO).parts) & skip:
             continue
         if path.name == "package-lock.json" or path.suffix not in TEXT_SUFFIXES:
@@ -400,7 +412,7 @@ class TermTest(unittest.TestCase):
                     )
 
     def test_patterns_allow_other_words(self) -> None:
-        for word in ("出版", "版画"):
+        for word in ("出版", "図版", "版画", "版元"):
             self.assertFalse(any(re.search(p, word) for p in UNCOMMON_TERMS), word)
 
 
