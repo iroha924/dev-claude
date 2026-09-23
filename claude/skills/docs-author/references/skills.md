@@ -9,7 +9,7 @@
 - 段階的開示
 - 作った後
 
-**検査項目を網羅したものは`/docs-audit`の`references/skills.md`にある。**ここは作る側の判断だけを書く。
+**監査で見る項目は`/docs-audit`の`references/skills.md`にある。**ここは作る側の判断だけを書く。
 
 一次ソース: <https://code.claude.com/docs/en/skills>、<https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices>
 

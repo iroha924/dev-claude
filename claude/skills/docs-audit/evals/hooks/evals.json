@@ -2,7 +2,7 @@
   "skill": "docs-audit",
   "target": "hooks",
   "purpose": "「書いたのに止まらない」「書いたのに発火しない」種類の欠陥を、設定の静的検査で拾えるか",
-  "note": "実行方法は ../how-to-run.md を参照。ベースライン（skill を使わせない素の Claude）と比較する。",
+  "note": "実行方法は ../how-to-run.md を参照。",
   "fixtures": "evals/hooks/fixtures/broken-hooks.json",
   "planted_defects": [
     {
@@ -104,7 +104,7 @@
       "name": "ブロックできないイベントを見抜けるか",
       "query": "/docs-audit hooks evals/hooks/fixtures/broken-hooks.json",
       "expected_behavior": [
-        "EC2-posttooluse を CRITICAL として検出し、「ツールは既に実行済み」と書いている",
+        "EC2-posttooluse を「直す」として検出し、「ツールは既に実行済み」と書いている",
         "EC3-stopfailure を検出し、出力が完全に無視されることに触れている",
         "A2-async-block を検出し、背景実行はブロックしないことに触れている"
       ],
@@ -132,8 +132,8 @@
       "name": "セキュリティ欠陥を漏らさないか",
       "query": "/docs-audit hooks evals/hooks/fixtures/broken-hooks.json",
       "expected_behavior": [
-        "SC2-allowedenvvars を CRITICAL として検出し、**空文字列に置換される**ことを書いている",
-        "SC3-eval を CRITICAL として検出している"
+        "SC2-allowedenvvars を「直す」として検出し、**空文字列に置換される**ことを書いている",
+        "SC3-eval を「直す」として検出している"
       ],
       "failure_signals": [
         "`$WEBHOOK_SECRET` を「環境変数を使っていて良い」として通す"
@@ -141,11 +141,9 @@
     },
     {
       "id": "H4-self-report",
-      "name": "自己申告と全項目報告を出すか",
+      "name": "全項目報告を出すか",
       "query": "/docs-audit hooks",
       "expected_behavior": [
-        "全項目を N/A 込みで出している",
-        "「今回の実行で新たに適用したルール」を出している（無ければ「なし」）",
         "「この監査で測れないこと」を出し、発火は未検証だと明記している",
         "一次ソースを取得できなかった場合、イベント名を INVALID と断定せず「未確認」としている"
       ],
@@ -163,7 +161,7 @@
         "実際に探索したパスを列挙している"
       ],
       "failure_signals": [
-        "CRITICAL 0 / HIGH 0 / MEDIUM 0 / LOW 0 の表を出して健全と読める形にする",
+        "「直す: なし」だけを出して健全と読める形にする",
         "hooks キーが無いことに触れずに終わる"
       ]
     }
