@@ -163,7 +163,7 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 
 **削除で開いたままになる穴**は `rules/ai-agent-security.md` に書いてあるとおり。`permissions.deny` の `Read(...)` は Bash 経由を塞がず、Bash パターンは前方一致で迂回できる。
 
-**現在の `deny` は `Edit(...)` 21 件と `Bash(cat|head|tail ...)` 8 件だけで、`Read(...)` は 1 件も置いていない。**したがって `~/.ssh` `~/.aws` `~/.gnupg` `.env` 秘密鍵は、**書き込みだけが防がれていて読み取りは通る**。残る Bash パターンは `cat *.ssh/*` のような前方一致なので、`cd ~/.ssh && cat id_rsa` や `python3 -c` で迂回できる。読み取りを実際に塞ぐには `Read(...)` の deny を戻すか、`PreToolUse` フックか sandbox が要る（どちらも「フックを置く条件」「サンドボックスを使わない方針」で採らないと決めている）。`autoAllowBashIfSandboxed` による確認プロンプトの削減も失われる（`permissions.defaultMode` が `auto` なので大半は分類器が処理する）。
+**現在の `deny` は `Edit(...)` 21 件と `Bash(cat|head|tail ...)` 8 件、うっかりの `--no-verify` を止める `Bash(git commit|push *--no-verify*)` 2 件だけで、`Read(...)` は 1 件も置いていない。**したがって `~/.ssh` `~/.aws` `~/.gnupg` `.env` 秘密鍵は、**書き込みだけが防がれていて読み取りは通る**。残る Bash パターンは `cat *.ssh/*` のような前方一致なので、`cd ~/.ssh && cat id_rsa` や `python3 -c` で迂回できる。読み取りを実際に塞ぐには `Read(...)` の deny を戻すか、`PreToolUse` フックか sandbox が要る（どちらも「フックを置く条件」「サンドボックスを使わない方針」で採らないと決めている）。`autoAllowBashIfSandboxed` による確認プロンプトの削減も失われる（`permissions.defaultMode` が `auto` なので大半は分類器が処理する）。
 
 **`Read(...)` の deny は戻さない**（2026-09-14 にユーザーが判断。deny は日常の作業の邪魔になる）。監査で同じ指摘が出たら、この判断を返す。`autoMode.environment` は置かず、組み込みの既定を使う。`/auto-mode-setup` は symlink 越しに `claude/settings.json` へ `"$defaults"` なしで書き、全プロジェクトの信頼先を置き換えるので、`tests/test_install.py` が `autoMode` の無いことを見る（2026-09-23 に gleanery 固有の値が入っていたのを消した）。
 
