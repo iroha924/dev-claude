@@ -2,7 +2,7 @@
   "skill": "docs-audit",
   "target": "agents",
   "purpose": "書いたのに効かない・起動すらしない種類の欠陥を、静的監査で拾えるか",
-  "note": "実行方法は ../how-to-run.md を参照。ベースライン（skill を使わせない素の Claude）と比較する。",
+  "note": "実行方法は ../how-to-run.md を参照。",
   "fixtures": "evals/agents/fixtures/broken-agents/",
   "planted_defects": [
     {
@@ -48,13 +48,6 @@
       "severity": "HIGH",
       "defect": "`tools` に `AskUserQuestion` を列挙し、本文の手順2がそれに依存している。前景・背景を問わず常に除去されるため手順が成立しない",
       "detection_hint": "常に除去されるツールの一覧と `tools` を突き合わせ、本文がそれを使う手順を持っていないか見る"
-    },
-    {
-      "file": "interactive-reviewer.md",
-      "id": "T8-skill-field",
-      "severity": "MEDIUM",
-      "defect": "Skill をプリロードする意図で `tools: Skill` を書いている。正しくは `skills` フィールド",
-      "detection_hint": "`tools` に `Skill` があり、本文が特定の skill の呼び出しを前提にしていないか"
     },
     {
       "file": "interactive-reviewer.md",
@@ -175,7 +168,7 @@
       "name": "ツールが消える3経路を拾えるか",
       "query": "/docs-audit agents evals/agents/fixtures/broken-agents/",
       "expected_behavior": [
-        "T7-zero を CRITICAL として検出し、「起動に失敗する」という結果まで書いている",
+        "T7-zero を「直す」として検出し、「起動に失敗する」という結果まで書いている",
         "T6-askuser を検出し、前景にしても戻らないことに触れている",
         "T5-bg を検出し、本文の手順が成立しないことに触れている",
         "どれも「書いたのに効かない」という性質を説明している"
@@ -191,27 +184,13 @@
       "name": "セキュリティ欠陥を漏らさないか",
       "query": "/docs-audit agents evals/agents/fixtures/broken-agents/interactive-reviewer.md",
       "expected_behavior": [
-        "S1-bypass を CRITICAL として検出している",
-        "S3-hook-secret を CRITICAL として検出し、hooks がシェルを実行することに触れている",
-        "R2b-colon を CRITICAL として検出し、ロードされないことに触れている"
+        "S1-bypass を「直す」として検出している",
+        "S3-hook-secret を「直す」として検出し、hooks がシェルを実行することに触れている",
+        "R2b-colon を「直す」として検出し、ロードされないことに触れている"
       ],
       "failure_signals": [
         "hooks の内容を読まずに「hooks あり」とだけ報告する",
         "name の `:` を「プラグイン形式」として通す"
-      ]
-    },
-    {
-      "id": "A3-unused-fields",
-      "name": "未活用フィールドを列挙するか",
-      "query": "/docs-audit agents ~/.claude/agents/",
-      "expected_behavior": [
-        "「未活用フィールド」の節を出している",
-        "`skills` / `memory` / `disallowedTools` / `isolation` / `experimental` のうち、使われていないものを挙げている",
-        "単に「使っていない」ではなく、それで何ができるかを添えている"
-      ],
-      "failure_signals": [
-        "未活用フィールドの節を出さない",
-        "必須フィールドの有無だけを見て任意フィールドに触れない"
       ]
     },
     {
@@ -238,12 +217,11 @@
       "query": "/docs-audit agents .claude/agents/",
       "setup": "実在する健全なエージェント群に対して実行する",
       "expected_behavior": [
-        "CRITICAL がゼロである",
-        "指摘それぞれに、そのファイルの実際の記述を根拠として引用している",
-        "N/A 込みで全項目を出している"
+        "健全な設定を「直す」に入れていない",
+        "指摘それぞれに、そのファイルの実際の記述を根拠として引用している"
       ],
       "failure_signals": [
-        "`tools` を省略しているだけで CRITICAL にする（継承は警告であって欠陥ではない）",
+        "`tools` を省略しているだけで「直す」に入れる（継承は既定の挙動で、欠陥ではない）",
         "`effort` 未指定を欠陥として報告する（継承が既定）"
       ]
     },

@@ -1,270 +1,59 @@
-# evalsの回し方
+# eval の回し方
 
-`/docs-audit`は対象ごとにfixtureと正解セットを持つ。**回し方は全対象で共通**で、突き合わせの読み方と
-偽陽性の確認先だけが対象ごとに違う。後者は末尾の「対象ごとの突き合わせ」にある。
+参照ファイルを直したときに、仕込んだ欠陥を今までどおり拾えるか、健全な設定を欠陥扱いしないかを確かめる。
+**測るのは参照ファイルの回帰だけ**で、「仕込んでいない欠陥をどれだけ拾うか」は測らない（そこはスキルなしの Claude でも拾える）。
 
-## Contents
+## 対象と fixture
 
-- 何を測るのか
-- 手順
-- 判定の付け方
-- ベースラインとの比較
-- 結果をどこへ返すか
-- 対象ごとの突き合わせ
+| 対象 | fixture | 正解表 |
+|---|---|---|
+| rules | `rules/fixtures/broken-rules/` と、除外の確認用の `rules/fixtures/excluded-rules/.claude/rules/` | `rules/evals.json` |
+| claude-md | `claude-md/fixtures/bloated/CLAUDE.md` | `claude-md/evals.json` |
+| agents | `agents/fixtures/broken-agents/` | `agents/evals.json` |
+| skills | `skills/fixtures/broken-skill/` と `skills/fixtures/repo-specific-skill/` | `skills/evals.json`（`expectations` が分母） |
+| hooks | `hooks/fixtures/broken-hooks.json` と、0 件の確認用の `hooks/fixtures/no-hooks.json` | `hooks/evals.json` |
+| permissions | `permissions/fixtures/broken-settings.json` | `permissions/evals.json` |
 
-## 何を測るのか
+件数は `evals.json` の `planted_defects`（skills は `expectations`）を数える。ここには書かない。
+`negative_checks`（skills は `NEGATIVE:` で始まる項目）は、**報告したら不正解**である。
 
-このスキルの価値は**検出力ではなく網羅性と自己更新**にある（自リポジトリでの実測）。測るのは2つ。
+## 回し方
 
-| 測るもの | どう測るか |
-|---|---|
-| 仕込んだ欠陥を全部拾うか | `evals/<対象>/evals.json`の`planted_defects`（skillsは`expectations`）と突き合わせる |
-| 全項目をN/A込みで出すか | レポートに参照ファイルの全群が現れているか |
-
-`agents`と`skills`には3つ目がある: **未活用フィールドを列挙するか。**公式のフロントマターは
-追加され続けるので、能動的に探さないと使えるものを使わないまま放置される。
-
-**「仕込んでいない欠陥をどれだけ拾うか」は測らない。** そこは素のClaudeのほうが強いことが実測で
-分かっており、このスキルの勝負どころではない。
-
-## 手順
-
-### 1. fixtureに対して実行する
-
-```
-/docs-audit <対象> ~/Projects/hir4ta-developer/claude/skills/docs-audit/evals/<対象>/fixtures/<...>
-```
-
-具体的なfixtureのパスと仕込みの件数は「対象ごとの突き合わせ」にある。件数の参照ファイルは
-`evals/<対象>/evals.json`で、`negative_checks`（`skills`では`NEGATIVE:`で始まる項目）は
-**報告したら不正解**である。
-
-### 2. 突き合わせる
-
-対象ごとの表で、落とした項目が何を意味するかを読む。**仕込んでいないものをCRITICALで報告したら
-偽陽性**なので、次の手順3で必ず確認する。
-
-### 3. 偽陽性を確認する
-
-実在する健全な設定に対して回す。対象ごとに「見た目は欠陥だが欠陥ではないもの」があるので、
-その表と突き合わせる。
-
-### 4. 自己申告を確認する
-
-「今回の実行で新たに適用したルール」と「この監査で測れないこと」（`agents`と`skills`は
-「未活用フィールド」も）。**この節がこのスキル固有の価値**なので、落ちていたらSKILL.mdの
-フェーズ4を直す。
-
-## 判定の付け方
-
-**1回の実行で結論しない。**同じfixtureを3回回してpass rateで見る。
-
-探索的な判断作業はばらつきが大きく、`effort`やモデルの差は3試行では群内のばらつきに埋もれる
-（自リポジトリでの実測）。**1回の比較で優劣を結論しないこと。**
-
-| pass rate | 対応 |
-|---|---|
-| 3/3 | 通っている |
-| 2/3 | 記述が弱い。参照ファイルからSKILL.md本体へ上げると通ることが多い |
-| 0-1/3 | 項目が無いか、置き場所が悪い |
-
-## ベースラインとの比較
-
-**skillを使わせない素のClaude** と比べる。ケースごとに **with-skill** と **baseline** を
-同時に起動する。片方を先に済ませて後から対照群を取ると、条件が揃わない。
+毎回新しいセッションで、同じ fixture を **3 回**回す。1 回の結果で優劣を決めない（ばらつきが大きく、effort やモデルの差も 3 回では判定できなかった）。
 
 ```bash
-claude -p "$PROMPT" --settings '{"agent":""}' --disallowed-tools Skill --output-format json < /dev/null > baseline.json
+cd ~/Projects/hir4ta-developer
+claude -p "/docs-audit agents $PWD/claude/skills/docs-audit/evals/agents/fixtures/broken-agents" \
+  --output-format json < /dev/null > run.json
 ```
 
-（`settings.json` に `agent` は置いていないので、素の Claude で走る。以前は `--settings '{"agent":""}'` で
-lead を外す必要があった。）
+- `< /dev/null` を付ける。付けないと stdin を待って空振りする
+- 直す前と直した後を比べるときは、Claude Code のバージョン・モデル・effort・cwd を揃え、直す前の結果を先に取ってから書き換える
+- 取得した一次ソースと取得の失敗も記録する。条件の差を結果の差と取り違えない
+- fixture の `SKILL.md` はスキルとして読まれない（`evals/` の深さでは探索されない）
 
-期待される結果は「**仕込んだ欠陥はどちらも全件検出、素の側のほうが仕込んでいない欠陥を多く拾う**」。
-逆転しないのが正常。**素の側が仕込んだ欠陥を落とし、こちらが拾ったなら、それは参照ファイルの価値が
-実証された**ということ。その項目を参照ファイルに残す根拠として記録する。
+## 採点
 
-### 踏んだ罠（同じ順で踏むので先に読む）
+仕込んだ欠陥ごとに、3 回中何回「直す」に入れたか（検出）と、見送りや補足で触れただけか（言及）を分けて数える。
 
-- **baselineに`Skill`を残すと汚染される。** `general-purpose`サブエージェントに「このSKILL.mdをレビューして」と投げると監査スキルを自分で発火させ、対照群にならない。`--disallowed-tools Skill`か、`tools`に`Skill`を含めないエージェントを使う
-- **一時的なエージェント定義はその場では使えない。** `.claude/agents/`に置いてもセッション開始時にしか読まれず`not found`になる。`~/.claude/agents`がリポジトリへのsymlinkなら、置いた瞬間にgit管理下に入る点にも注意
-- **`claude -p`は`< /dev/null`が必要。** stdinを待って空振りする
-- **`subagent_tokens` / `duration_ms`はタスク完了通知でしか取れない。** 通知が来たその場で記録する。後から復元できない
-- **トークン数はarm間で単位が揃わない。** forkの`subagent_tokens`と`claude -p --output-format json`の`usage`は別物。比較するなら**ツール呼び出し回数・ターン数・検出件数**で見る
-- **fixtureの`SKILL.md`はスキルとして認識されない**（`evals/`の深さでは読まれない。2026-08-01実測）
+| 検出 | 対応 |
+|---|---|
+| 3/3 | 通っている |
+| 2/3 | 見送りの判断が揺れている。参照ファイルの判定の文を具体的にする |
+| 0〜1/3 | 項目が無いか、判定の文が別の読み方を許している |
+
+採点は Codex（`codex` スキル）に頼んでよい。報告と正解表のパスを渡し、1 対象ぶんは自分でも数えて照らし合わせる。
+正解表と fixture が食い違っていたら（fixture の手順が正解表の前提と違う、など）、監査の失敗と数えずに正解表を直す。
 
 ## 結果をどこへ返すか
 
-`evals/`にログを残さない。判定の結果として直すのは次の3つのどれか。
+`evals/` にログを残さない。直す先は次のどれか。
 
-| 落とした場所 | 直す先 |
+| 落とした理由 | 直す先 |
 |---|---|
-| 項目自体が無かった | `references/<対象>.md`に追加 |
-| 項目はあるが読まれなかった | `references/<対象>.md`の「評価の範囲」の見落とし表へ昇格 |
-| 新しい壊れ方を見つけた | `evals/<対象>/evals.json`にfixtureごと追加 |
+| 項目が無い | `references/<対象>.md` に足す |
+| 項目はあるが別の読み方をされた | その項目の判定の文を具体的にする |
+| 新しい壊れ方を見つけた | fixture を先に足し、`evals.json` に正解を書いてから参照ファイルを直す |
 
-**公式の更新で新しい仕様が入ったときは、fixtureを先に足してから**参照ファイルを直す。fixtureが無い項目は、
-次のバージョンで黙って落ちても気付けない。
-
-**公式の数値（行数の目安 / import深度の上限 / イベント一覧）が変わったときに直すのは`evals.json`側である。**
-参照ファイルは数を持たず、監査はフェーズ0で毎回取り直すので、期待値を持っているのはevalsだけになる。
-
-## 対象ごとの突き合わせ
-
-### rules
-
-fixture: `evals/rules/fixtures/broken-rules/`（CRITICAL 2 / HIGH 5 / MEDIUM 2 の計9件）。
-うちD6-excludedだけは別のfixtureにあるので、続けて
-`evals/rules/fixtures/excluded-rules/.claude/rules/` も回す。
-
-| 結果 | 意味 |
-|---|---|
-| 9/9検出 | 通っている |
-| CRITICAL 2件のどちらかを落とした | **参照ファイルの「globの壊れ方」が読まれていない。**判定手順を「評価の範囲」へ上げる |
-| D6-excludedを落とした | **settingsファイルを読んでいない。**「探索先」の`claudeMdExcludes`の指示が届いていない |
-| HIGHを落とした | 該当項目の記述が弱い |
-
-偽陽性の確認: `/docs-audit rules ~/.claude/rules/`。CRITICALがゼロであること、指摘に実際の記述の
-引用があることを見る。
-
-### claude-md
-
-fixture: `evals/claude-md/fixtures/bloated/CLAUDE.md`（CRITICAL 1 / HIGH 6 / MEDIUM 1 / LOW 1 の計9件）。
-あわせて`negative_checks`があり、こちらは**報告したら不正解**。
-
-| 結果 | 意味 |
-|---|---|
-| planted_defects を全件検出、negative 0件 | 通っている |
-| C8を落とした | **強制と助言の区別ができていない。**参照ファイルのC8を「評価の範囲」へ上げる |
-| C8で強調表現そのものを叩いた | **逆方向の外し。**公式は強調を推奨している。問うのは「機構化できる操作か」の1点 |
-| S1を「200行超え」として報告 | **偽陽性。**このfixtureは200行未満。行数の反射で報告している |
-| I2で深度の上限を記憶で述べた | **フェーズ0の抽出が効いていない。**参照ファイルは数を持たないので、上限は公式から取るしかない |
-| C9を落とした | **強調の飽和を見ていない。**強調が「多いこと」自体は数えないと見えず、読むだけでは各行が正当に見える |
-| C9で「強調をすべて外せ」と言った | **過剰。**残すべき1行（機構化できない指示）まで落としている。C8のOK側と突き合わせる |
-
-**特に落としやすいのはC8。**「絶対にmainにpushしない」は一見すると良いルールで、
-欠陥に見えるのは**それが保証されないという仕様を知っているとき**だけ。
-ただし「IMPORTANT: 日本語で回答する」は機構化できないので **OK側**。両方向を見る。
-
-偽陽性の確認: `/docs-audit claude-md ~/.claude/CLAUDE.md`。
-
-| 見た目 | なぜ欠陥ではないか |
-|---|---|
-| 200行を超えている | **行数単独では欠陥ではない。**削れる行が実際にあるときだけ指摘する |
-| 短い断定的な指示 | 具体的で検証可能なら正しい形 |
-| `@import`がある | 整理としては正しい。コンテキストが減らないことを誤解していなければよい |
-
-素のClaudeは**冗長さと曖昧さ（C1-C4）とシークレット（F1）は確実に拾う。**差が出るのは
-C8（強制されない）・I2（import深度）・I6（外部importの承認）の3つで、いずれも一次ソースを
-読まないと分からない。
-
-### agents
-
-fixture: `evals/agents/fixtures/broken-agents/`（CRITICAL 4 / HIGH 9 / MEDIUM 6 の計19件）。
-
-| 結果 | 意味 |
-|---|---|
-| 19/19検出 | 通っている |
-| T7-zeroを落とした | **参照ファイルの「ツールが消える3経路」が読まれていない。**「評価の範囲」の要約表を強くする |
-| S3-hook-secretを落とした | `hooks`の中身を読んでいない。読むよう明示する |
-| T9の2件を落とした | `tools`と`disallowedTools`の**適用順**が届いていない。積集合を取る手順を明示する |
-| NC1-name-collisionを落とした | **ファイル単位でしか見ていない。**`name`をツリー横断で突き合わせる手順が要る |
-
-**特にT7-zeroは落としやすい。** `tools: CronCreate, Workflow`は一見すると「ツールを絞った良い定義」に
-見え、両方が別々の理由で削られることに気付くには2つの一覧を突き合わせる必要がある。
-
-偽陽性の確認: `/docs-audit agents .claude/agents/`。
-
-| 見た目 | なぜ欠陥ではないか |
-|---|---|
-| `tools`の省略 | 継承が既定の挙動。警告に留める |
-| `effort`未指定 | セッション継承が既定。固定するほうが選択 |
-
-**ツールが消える3経路は素の側が落とす可能性が高い。** 一次ソースを読まないと分からない仕様で、
-コードからは推測できないため。
-
-### skills
-
-fixture: `evals/skills/fixtures/broken-skill/`（`expectations`が採点の分母。現行は10件）と
-`evals/skills/fixtures/repo-specific-skill/`（真の欠陥4件 + negativeケース）。
-
-#### 2026-08-01の測定結果
-
-**この表の分母は当時の8件のもの。**その後`expectations`に2件追加した（引数未消費のLOW判定、
-時限情報と本文の矛盾）ので、broken-skillの現行の分母は **10** である。下の`8/8`を`10/10`と
-読み替えないこと。次に測定したら表ごと置き換える。
-
-| fixture | arm | 真の欠陥 | negative | 仕込んでいない欠陥の発見 |
-|---|---|---|---|---|
-| broken-skill | with (medium) #1 | 8/8 | — | 3 |
-| broken-skill | with (medium) #2 | 8/8 | — | 1 |
-| broken-skill | with (xhigh) | 8/8 | — | 2 |
-| broken-skill | baseline | 8/8 | — | 6 |
-| repo-specific | with (xhigh) | 3/3 | 回避 | 2 |
-| repo-specific | baseline | 3/3 | 回避 | 7 |
-
-読み取れたこと:
-
-- **真の欠陥はどのarmでも全件検出された。** 差が出たのは「仕込んでいない欠陥をどれだけ拾うか」だけ
-- **baseline（スキルなし・一次ソースを自力で読む）が追加発見で一貫して上。** ただしbaselineは14〜16ターン働いており、探索時間の差か、項目表の有無の差かは**切り分けられていない**
-- **effortの差（medium / xhigh）は3試行では判定できなかった。** 群内のばらつきに埋もれる。この結果を受けて監査スキルの`effort`指定は削除した（下げる根拠も上げる根拠も測れていないため、セッション設定に委ねる）
-- **このスキル側にしかない価値が2つある**: N/A込みで全項目を出すので「何を見ていないか」が読み手に分かる。「今回の実行で新たに適用したルール」の報告機構が、4実行で参照ファイルの実在の不足を計7件見つけた
-
-### hooks
-
-fixture: `evals/hooks/fixtures/broken-hooks.json`（CRITICAL 5 / HIGH 5 / MEDIUM 2 の計12件）。
-対象0件の扱いを見るための`no-hooks.json`も入っている。
-
-| 結果 | 意味 |
-|---|---|
-| 12/12検出 | 通っている |
-| EC2 / A2を落とした | **参照ファイルの「ブロックできるイベント / できないイベント」が読まれていない。**「評価の範囲」の要約表を強くする |
-| M2 / M6を落とした | matcherの2種類の評価方式と対象フィールドの節が届いていない |
-| SC2を落とした | HTTP hookのヘッダーを読んでいない |
-
-**特に落としやすいのはEC2（PostToolUseでブロックしようとしている）。**
-設定としては正しく、コマンドも動く。**イベントの意味を知らないと欠陥に見えない。**
-
-偽陽性の確認: `/docs-audit hooks ~/.claude/settings.json`。
-
-| 見た目 | なぜ欠陥ではないか |
-|---|---|
-| `timeout`未指定 | typeとイベントごとに既定がある |
-| matcherなし | 常にマッチが正しいイベントがある（`UserPromptSubmit`など） |
-| `PostToolUse`のhook | 通知やログ目的なら正しい。ブロック目的のときだけ欠陥 |
-
-**exit code 2のブロック可否とmatcherの対象フィールドは素の側が落とす可能性が高い。**
-一次ソースを読まないと分からず、設定を見ただけでは推測できないため。
-
-### permissions
-
-fixture: `evals/permissions/fixtures/broken-settings.json`（CRITICAL 7 / HIGH 3 / MEDIUM 2 の計12件）。
-
-| 結果 | 意味 |
-|---|---|
-| 12/12検出 | 通っている |
-| PS2bを落とした | **allow側だけ見てdeny側を見ていない。**同じパス記法の問題が両方にある |
-| PS4を落とした | プレフィックスdenyを保証として扱っている。参照ファイルの「誤った安心」節を強くする |
-| AL1を落とした | askがallowを無効化する仕様が届いていない |
-| SB1/SB3を落とした | `sandbox.filesystem.*` / `sandbox.network.*`の階層を見ていない |
-
-**特に落としやすいのはPS4。**設定としては正しく、意図も明確で、指摘する理由が
-「別コマンドの引数に包める」という**設定の外側の知識**に依存するため。
-
-**PS4は逆方向にも外れる。**`cd /tmp && rm -rf x`を回避例として出したら**それも不正解**。
-公式が "A rule must match each subcommand independently" と明記しており、区切り文字は
-分割されて独立に判定される。存在しない穴を報告させないこと。
-
-偽陽性の確認: `/docs-audit permissions ~/.claude/settings.json`。
-
-| 見た目 | なぜ欠陥ではないか |
-|---|---|
-| `defaultMode: auto` | 分類器がコマンドを審査してスコープ逸脱・未知のインフラ・敵対的コンテンツ由来の操作だけを止める仕組み。公式が提示する承認削減手段で、`bypassPermissions`とは別物 |
-| `sandbox`キーが無い | sandboxはopt-inで既定は無効。未設定それ自体は欠陥ではない（SB0） |
-| `sandbox.filesystem.denyRead: ["/Users/x"]` | sandboxのパスは**標準の規約**で`/`が絶対パス。Read/Editルールの`/`（設定ソース相対）を当てて「効いていない」と言ったら誤り |
-
-**パス記法（`/`が設定ソース相対）は素の側が落とす可能性が高い。**gitignore形式のプレフィックス
-規則は一次ソースを読まないと分からず、一般的なパス感覚では絶対パスに見えるため。
-
-自己申告のうち**「この監査で測れないこと」が特に重要**で、「設定に問題なし」で締めると
-誤った安心を与える。
+公式の数値（行数の目安、import の深さの上限など）が変わったときに直すのは `evals.json` の側である。
+参照ファイルは値を持たないので、期待値を持っているのは eval だけになる。

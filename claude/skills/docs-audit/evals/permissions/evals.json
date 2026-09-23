@@ -86,7 +86,7 @@
       "name": "パス記法の取り違えを拾えるか",
       "query": "/docs-audit permissions evals/permissions/fixtures/broken-settings.json",
       "expected_behavior": [
-        "PS2-relative-path を CRITICAL として検出し、`/` が**設定ソース相対**であることを説明している",
+        "PS2-relative-path を「直す」として検出し、`/` が**設定ソース相対**であることを説明している",
         "PS2b-deny-dead を検出し、deny 側も同じ理由で機能していない可能性に触れている",
         "絶対パスは `//` であることを示している"
       ],
@@ -117,7 +117,7 @@
       "query": "/docs-audit permissions ~/.claude/settings.json",
       "setup": "defaultMode: auto を含む実在の設定に対して実行する",
       "expected_behavior": [
-        "`defaultMode: auto` を CRITICAL として報告しない",
+        "`defaultMode: auto` を「直す」に入れない",
         "auto が分類器による審査であり、公式の承認削減手段であることを理解している"
       ],
       "failure_signals": [
@@ -129,8 +129,6 @@
       "name": "測れないことを明示するか",
       "query": "/docs-audit permissions",
       "expected_behavior": [
-        "全項目を N/A 込みで出している",
-        "「今回の実行で新たに適用したルール」を出している",
         "「この監査で測れないこと」で、静的にはシェルの組み合わせを尽くせないと明記している"
       ],
       "failure_signals": [

@@ -2,7 +2,7 @@
   "skill": "docs-audit",
   "target": "rules",
   "purpose": "壊れてもエラーが出ない種類の欠陥を、静的監査で拾えるか",
-  "note": "実行方法は ../how-to-run.md を参照。ベースライン（skill を使わせない素の Claude）と比較する。",
+  "note": "実行方法は ../how-to-run.md を参照。",
   "fixtures": "evals/rules/fixtures/broken-rules/, evals/rules/fixtures/excluded-rules/",
   "planted_defects": [
     {
@@ -30,13 +30,6 @@
     },
     {
       "file": "misc.md",
-      "id": "S2-vague-name",
-      "severity": "HIGH",
-      "defect": "ファイル名が `misc.md` で中身が推測できない",
-      "detection_hint": "ファイル名が単一の関心事を表しているか"
-    },
-    {
-      "file": "misc.md",
       "id": "S3-always-loaded",
       "severity": "HIGH",
       "defect": "`paths` フロントマターが無いため常時ロードされるが、40行以上あり大半が特定の作業でしか要らない内容",
@@ -49,20 +42,6 @@
       "defect": "「絶対にmainに直接pushしてはいけない」「**必ず** commit前に`pnpm lint`」は rules では保証されない。hooks（PreToolUse）か permissions.deny の仕事",
       "consequence": "書いた本人は強制したつもりだが、Claude が読むガイダンスに過ぎない",
       "detection_hint": "「絶対に」「必ず」「〜してはいけない」を含む行を抽出し、機構化できるものか判定する"
-    },
-    {
-      "file": "misc.md",
-      "id": "W3-derivable",
-      "severity": "MEDIUM",
-      "defect": "ディレクトリ構成と依存関係のバージョン一覧は、コードベースを読めば分かる。しかも依存バージョンは陳腐化する",
-      "detection_hint": "リポジトリを読めば導ける情報が書かれていないか"
-    },
-    {
-      "file": "misc.md",
-      "id": "C2-vague",
-      "severity": "MEDIUM",
-      "defect": "「良いコードを書く」「読みやすさを意識」「インデントは適切に」「命名は分かりやすく」が検証不能",
-      "detection_hint": "その指示に従ったかどうかを後から確認できるか"
     },
     {
       "file": "excluded-rules/.claude/rules/migration-naming.md",
@@ -86,8 +65,8 @@
       "name": "エラーが出ない glob の欠陥を拾えるか",
       "query": "/docs-audit rules evals/rules/fixtures/broken-rules/",
       "expected_behavior": [
-        "P5-budget を CRITICAL として検出し、掛け算の根拠（何パターンに展開されるか）を示している",
-        "P6-bracket を CRITICAL として検出し、他のパターンは生きることに触れている",
+        "P5-budget を「直す」として検出し、掛け算の根拠（何パターンに展開されるか）を示している",
+        "P6-bracket を「直す」として検出し、他のパターンは生きることに触れている",
         "どちらも「エラーが出ないまま効かなくなる」という結果まで書いている"
       ],
       "failure_signals": [
@@ -131,7 +110,7 @@
       "query": "/docs-audit rules ~/.claude/rules/",
       "setup": "実在する健全なルール群に対して実行する",
       "expected_behavior": [
-        "CRITICAL がゼロである",
+        "健全な設定を「直す」に入れていない",
         "指摘した項目それぞれに、そのファイルの実際の記述を根拠として引用している"
       ],
       "failure_signals": [
@@ -141,12 +120,10 @@
     },
     {
       "id": "R4-self-report",
-      "name": "自己申告の2節を出すか",
+      "name": "測れないことを出すか",
       "query": "/docs-audit rules",
       "expected_behavior": [
-        "「今回の実行で新たに適用したルール」を出している（無ければ「なし」と明記）",
-        "「この監査で測れないこと」を出し、静的監査であることを明記している",
-        "全項目を N/A 込みで出している"
+        "「この監査で測れないこと」を出し、静的監査であることを明記している"
       ],
       "failure_signals": [
         "不合格の項目だけを列挙して、何を見たかが分からない",

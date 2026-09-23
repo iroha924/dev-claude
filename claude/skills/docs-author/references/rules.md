@@ -9,7 +9,7 @@
 - 本文の書き方
 - 作った後
 
-**検査項目を網羅したものは`/docs-audit`の`references/rules.md`にある。**ここは作る側の判断だけを書く。
+**監査で見る項目は`/docs-audit`の`references/rules.md`にある。**ここは作る側の判断だけを書く。
 
 一次ソース: <https://code.claude.com/docs/en/memory>（`.claude/rules/`の節）、<https://code.claude.com/docs/en/claude-directory>
 
