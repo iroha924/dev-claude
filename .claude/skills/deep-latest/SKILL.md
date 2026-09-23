@@ -19,9 +19,9 @@ description: この設定リポジトリ(CLAUDE.md / AGENTS.md / rules / skills 
 
 | 対象 | 中身 |
 | --- | --- |
-| `AGENTS.md` `claude/**` | 共通ルール、Claude 固有の指示、rules / agents / skills / settings.json / statusline.sh |
+| `AGENTS.md` `claude/**` `codex/**` | Codex 用の規範、Claude 用の規範、rules / agents / skills / settings.json / statusline.py、Codex の agent 定義 |
 | `.claude/skills/**` | このリポジトリ専用のスキル。`deep-audit` と `deep-latest` 自身も対象に入れる |
-| `README.md` `install.py` `bin/**` `zellij/**` | 配布方式と起動経路 |
+| `README.md` `install.py` | 配布方式と起動経路 |
 
 除外するのは 2 つだけ。`claude/skills/*/evals/`(**意図的に壊したフィクスチャ**。監査すると毎回大量の指摘が出る。スキル名で固定しないこと — evals を持つスキルは増える)と `zenn/`(記事であって設定ではない)。
 

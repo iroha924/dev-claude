@@ -17,11 +17,11 @@ paths:
 
 # CI workflowを書くときの規律
 
-CI設定そのものを書き換えるときの原則。CIの結果をどう信用するかは`AGENTS.md`「外へ出すもの」。
+CI設定そのものを書き換えるときの原則。CIの結果をどう信用するかは`claude/CLAUDE.md`「外へ出すもの」。
 
-**プロジェクトが独自のworkflow規約を持つなら、そちらが優先する**（`AGENTS.md`「止まるとき」）。
+**プロジェクトが独自のworkflow規約を持つなら、そちらが優先する**（`claude/CLAUDE.md`「止まるとき」）。
 
-## CI上で実走できない変更はmergeしない
+## CI上で実走できない変更はmergeしない <!-- invariant: ci-run-before-merge -->
 
 - workflowが`pull_request.base.sha`をcheckoutする設計の場合、PR headのコード変更 (新API endpoint、新request shape等) は **merge後の次PRで初めて実走** する
 - 「CI上でstatus=ok / 緑」はbase ref (= mainのoldコード) のsuccessを意味するだけで、新コード (PR head) の動作証明にならない

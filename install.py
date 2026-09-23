@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
-"""設定を ~/.claude、~/.codex、~/.local/bin へ配備する。
+"""設定を ~/.claude、~/.codex、~/.agents へ配備する。
 
 新しい PC では clone 後にこれを 1 回叩けばよい。何度実行しても安全。
 
 CLAUDE.md、rules/、Codex の agent 定義を実体ファイルとして配備し、残りは symlink にする。
 Cowork セッションは working directory の外を指す symlink の ~/.claude/CLAUDE.md と
 ~/.claude/rules/ をスキップし、Codex は symlink の agent 定義を拒否する。
-
-CLAUDE.md は @import を展開した生成物にする。Cowork は user scope から作業ディレクトリ外へ
-解決する import もスキップするため、リンクを外すだけでは AGENTS.md が落ちる。
 
 配備した CLAUDE.md と rules/ は生成物であって正本ではない。~/.claude 側を編集しても
 git に入らず、次の配備で消える。manifest の hash で検出して停止する。
@@ -42,10 +39,8 @@ CODEX_AGENT_MANIFEST = CODEX_DST / ".hir4ta-agents-manifest.json"
 MATERIALIZED = ("CLAUDE.md", "rules")
 SYMLINKED = ("settings.json", "statusline.py")
 
-IMPORT_RE = re.compile(r"^@(\S+)\s*$")
-
-# 生成物に残った import。`@path` を展開するのは配備先を読む Claude Code なので、
-# install.py が展開しそこねた行はそのまま向こうで解決される。入口を塞ぐより、
+# 生成物に残った import。`@path` を解決するのは配備先を読む Claude Code で、Cowork は
+# user scope から作業ディレクトリ外へ解決する import をスキップする。入口を塞ぐより、
 # 出口に 1 つも残っていないことを見るほうが確実である。
 #
 # 公式の import はスラッシュを含まない名前（`@README`）も、行の途中も受け付ける一方、
@@ -85,46 +80,6 @@ def link(src: Path, dst: Path) -> None:
     print(f"  link : {rel(dst)}")
 
 
-def expand_imports(path: Path, seen: set[Path] | None = None) -> str:
-    """`@relative/path` 行を対象ファイルの中身へ置き換える。
-
-    Cowork が user scope の外部 import をスキップするため、配備時に解決しておく。
-    """
-    seen = seen or set()
-    resolved = path.resolve()
-    if resolved in seen:
-        raise SystemExit(f"import が循環している: {path}")
-    seen.add(resolved)
-
-    out: list[str] = []
-    in_fence = False
-    for line in path.read_text().splitlines():
-        # 公式の import 解析はコードフェンスの中を飛ばす。ここで合わせないと、
-        # 文中に置いた `@scoped/package` の例で install が落ちる。
-        if line.lstrip().startswith("```"):
-            in_fence = not in_fence
-            out.append(line)
-            continue
-        m = None if in_fence else IMPORT_RE.match(line)
-        if not m:
-            out.append(line)
-            continue
-        target = (path.parent / m.group(1)).resolve()
-        try:
-            target.relative_to(REPO)
-        except ValueError:
-            raise SystemExit(f"import 先がリポジトリの外: {target}（{path} が参照）")
-        if target.suffix != ".md":
-            raise SystemExit(f"import してよいのは .md だけ: {target}（{path} が参照）")
-        if not target.is_file():
-            raise SystemExit(f"import 先が無い: {target}（{path} が参照）")
-        print(f"  import: {rel(target)}")
-        # seen は「いま辿っている経路」。兄弟へ共有すると、同じファイルを 2 回 import した
-        # だけで循環と誤判定する。
-        out.append(expand_imports(target, set(seen)))
-    return "\n".join(out)
-
-
 def render_claude_md() -> str:
     """配備する ~/.claude/CLAUDE.md の中身をそのまま返す。
 
@@ -133,13 +88,13 @@ def render_claude_md() -> str:
     実測ちょうどに置いた上限がパスの長い PC でだけ全 commit を落とすからである。
     """
     header = (
-        "<!-- 生成物。正本は設定リポジトリの claude/CLAUDE.md と AGENTS.md。"
+        "<!-- 生成物。正本は設定リポジトリの claude/CLAUDE.md。"
         "ここを編集しても git に入らず、次の install.py で消える。 -->\n\n"
     )
-    body = header + expand_imports(SRC / "CLAUDE.md") + "\n"
+    body = header + (SRC / "CLAUDE.md").read_text()
     leftover = leftover_imports(body)
     if leftover:
-        raise SystemExit(f"展開しきれていない import が生成物に残っている: {leftover}")
+        raise SystemExit(f"import が生成物に残っている（Cowork は解決しない）: {leftover}")
     return body
 
 
@@ -182,13 +137,13 @@ def materialize(force: bool) -> dict[str, str]:
 
     new_manifest: dict[str, str] = {}
 
-    # CLAUDE.md: import を展開した生成物。symlink だと Cowork が丸ごと落とす。
+    # CLAUDE.md: 実体で置く。symlink だと Cowork が丸ごと落とす。
     claude_md = DST / "CLAUDE.md"
     if claude_md.is_symlink():
         claude_md.unlink()
     claude_md.write_text(render_claude_md())
     new_manifest["CLAUDE.md"] = digest(claude_md)
-    print(f"  配備 : {rel(claude_md)}（@import 展開済み）")
+    print(f"  配備 : {rel(claude_md)}")
 
     # rules/: ディレクトリごと実体で置く。消えた rule を配備先へ残さない。
     rules_dst = DST / "rules"
@@ -364,7 +319,7 @@ def deploy_symlinks(force: bool) -> None:
             link(skill, DST / "skills" / skill.name)
             link(skill, agents_skills / skill.name)
 
-    # Codex 側。共通ルールの AGENTS.md と、サブエージェントの定義を配る。
+    # Codex 側。Codex 用の規範の AGENTS.md と、サブエージェントの定義を配る。
     # config.toml は配らない — Codex 自身が marketplaces の last_updated などを
     # 書き換えるので、symlink にすると git が常に汚れる。
     if CODEX_DST.is_dir():
@@ -374,15 +329,7 @@ def deploy_symlinks(force: bool) -> None:
     else:
         print("  skip : ~/.codex が無いので Codex 分は張らない")
 
-    # codex-talk。Claude が Codex と話す唯一の入口。往復は codex-talk-watch で読む。
-    local_bin = HOME / ".local" / "bin"
-    local_bin.mkdir(parents=True, exist_ok=True)
-    link(REPO / "bin" / "codex-talk", local_bin / "codex-talk")
-    link(REPO / "bin" / "codex-talk-watch", local_bin / "codex-talk-watch")
-
-    for script in (SRC / "statusline.py", REPO / "bin/codex-talk", REPO / "bin/codex-talk-watch"):
-        if script.is_file():
-            script.chmod(0o755)
+    (SRC / "statusline.py").chmod(0o755)
 
 
 def prune_broken_links() -> None:

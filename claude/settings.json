@@ -59,19 +59,6 @@
     ],
     "defaultMode": "auto"
   },
-  "hooks": {
-    "SessionEnd": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "codex-talk --end-session",
-            "timeout": 15
-          }
-        ]
-      }
-    ]
-  },
   "statusLine": {
     "type": "command",
     "command": "python3 ~/.claude/statusline.py"

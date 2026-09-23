@@ -59,7 +59,7 @@ CVSS高スコアのinjectionが刺さった事例など。エージェントにw
 
 ## ルール
 
-### 1. Third-party Actionはfull commit SHAでpin
+### 1. Third-party Actionはfull commit SHAでpin <!-- invariant: action-sha-pin -->
 
 | | 例 |
 |---|---|
@@ -70,7 +70,8 @@ CVSS高スコアのinjectionが刺さった事例など。エージェントにw
 
 ### 2. エージェント実行CIにwrite資格情報を持たせない
 
-- untrusted入力（PR/issue）をトリガーに走るエージェントjobには、書き込み権限・secretを渡さない。`permissions:`は最小（原則`contents: read`）。
+- untrusted入力（PR/issue）をトリガーに走るエージェントjobには、書き込み権限・secretを渡さない。 <!-- invariant: untrusted-trigger-no-secrets -->
+  `permissions:`は最小（原則`contents: read`）。
 - 「推論する層（エージェント）」と「資格情報を持つ層（デプロイ・書き込み）」を分離する。推論結果はhuman review / 明示gateを挟んでから権限ある層に渡す。
 - `pull_request_target`や「誰でもトリガー可能（`allowed_non_write_users: '*'`等）」のbroad triggerを避ける。fork PRにsecretを晒さない。
 - `bypassPermissions` / auto承認モードは、本番に触る・untrusted入力を処理するworkflowでは使わない。

@@ -2,7 +2,7 @@
 
 Claude Code と Codex で共有する規範・スキル・agent 定義の正本。原則は `~/.claude` と `~/.codex` から symlink で参照し、symlink を拒否する読込口だけ実体ファイルで配備して、複数の PC で同じ設定を使う。
 
-**共通ルールは `AGENTS.md` 1 本**で、両ツールがこれを読む。ツール固有の指示だけを `claude/` に置く。
+**規範はホスト別に 2 本持ち、互いを import しない。**Claude は `claude/CLAUDE.md` と `paths` 付きの `claude/rules/` を、Codex は `AGENTS.md` を読む。両方に写した規範は invariant の名前で結び、検査が突き合わせる（「ホスト別の規範へ分けた（2026-09-23）」）。
 
 ## Contents
 
@@ -24,9 +24,9 @@ git clone git@github.com:iroha924/hir4ta-developer.git ~/Projects/hir4ta-develop
 
 `install.py` は `~/.claude`、`~/.codex`、`~/.agents` へ必要な設定を配備する。Codex の `config.toml` は配備しない。配備先に既存の実体ファイル・ディレクトリがある場合は `*.bak-<timestamp>` に退避する。
 
-`CLAUDE.md`、`rules/`、Codex の agent 定義は symlink ではなく実体ファイルで配備する。Cowork セッションは working directory の外を指す symlink の `~/.claude/CLAUDE.md` と `~/.claude/rules/` をエラーを出さずにスキップする（公式 memory ページの Warning）。`CLAUDE.md` は `@../AGENTS.md` を展開した生成物にしてある — Cowork は user scope から作業ディレクトリ外へ解決する import も同様にスキップするため、リンクを外すだけでは `AGENTS.md` が落ちる。Codex 0.149.0 以降は symlink の agent 定義を拒否し、symlink の場合も起動時のエラーは `agent type is currently not available` となるため、`codex/agents/` を `~/.codex/agents/` へコピーする。
+`CLAUDE.md`、`rules/`、Codex の agent 定義は symlink ではなく実体ファイルで配備する。Cowork セッションは working directory の外を指す symlink の `~/.claude/CLAUDE.md` と `~/.claude/rules/` をエラーを出さずにスキップする（公式 memory ページの Warning）。`CLAUDE.md` には `@` の import を置かない — Cowork は user scope から作業ディレクトリ外へ解決する import も同様にスキップする。Codex 0.149.0 以降は symlink の agent 定義を拒否し、symlink の場合も起動時のエラーは `agent type is currently not available` となるため、`codex/agents/` を `~/.codex/agents/` へコピーする。
 
-二重ロードを止めるのに `claudeMdExcludes`（project scope）を使い、公式の `instructionFiles` は使わない。**`instructionFiles` は user scope の settings でしか効かないので、全プロジェクトで AGENTS.md の直読みを止めてしまう** — このリポジトリ固有の事情を、`AGENTS.md` 1 本で書かれた他のリポジトリへ持ち込まないため。代償として、clone してから `install.py` を走らせるまでの間にこのリポジトリで Claude Code を開くと、共通ルールが 1 枚も載らない（エラーは出ない）。
+二重ロードを止めるのに `claudeMdExcludes`（project scope）を使い、公式の `instructionFiles` は使わない。**`instructionFiles` は user scope の settings でしか効かないので、全プロジェクトで AGENTS.md の直読みを止めてしまう** — このリポジトリ固有の事情を、`AGENTS.md` 1 本で書かれた他のリポジトリへ持ち込まないため。代償として、clone してから `install.py` を走らせるまでの間にこのリポジトリで Claude Code を開くと、規範が 1 枚も載らない（エラーは出ない）。
 
 配備した `CLAUDE.md`、`rules/`、Codex の agent 定義は生成物であって正本ではない。配備先に編集がある場合、次回の配備時に `~/.claude/.hir4ta-manifest.json` と `~/.codex/.hir4ta-agents-manifest.json` の hash で検出して停止する（捨ててよいなら `--force`）。
 
@@ -44,7 +44,7 @@ git add -A && git commit -m "docs: ルールを更新" && git push
 
 `install.py` で git hook を導入済みの PC では、`git pull` により反映される。symlink は正本を直接参照し、実体配備するファイルは hook が再生成する。hook 未導入の PC では `install.py` を実行する。
 
-`~/.claude/CLAUDE.md` は `AGENTS.md` と `claude/CLAUDE.md` の**作業ツリー**から生成する。生成が走るのは上の 4 フックが動いたとき（commit / merge / rebase / branch 切り替え）なので、**編集しただけでは配備物は変わらない**。このリポジトリで Claude を開いているあいだ、共通ルールとして載っているのは最後にフックが走った時点の版である。
+`~/.claude/CLAUDE.md` は `claude/CLAUDE.md` の**作業ツリー**から生成する。生成が走るのは上の 4 フックが動いたとき（commit / merge / rebase / branch 切り替え）なので、**編集しただけでは配備物は変わらない**。このリポジトリで Claude を開いているあいだ、規範として載っているのは最後にフックが走った時点の版である。
 
 ### なぜ symlink 側で編集しないのか
 
@@ -62,21 +62,20 @@ symlink で配る対象を `~/.claude/` 側のパスで編集すると、`/rewin
 ## 構成
 
 ```
-AGENTS.md              両ツール共通のルール（人間が編集するのはここ）
+AGENTS.md              Codex 用の規範（~/.codex/AGENTS.md の元）
 skills/                両ツール共有のスキル（Claude と Codex の両方へ配る）
 .claude/
-├── settings.json      このリポジトリ専用の設定。claude/CLAUDE.md と AGENTS.md が ~/.claude/CLAUDE.md と二重に載るのを claudeMdExcludes で止める。配らない
+├── settings.json      このリポジトリ専用の設定。~/.claude/CLAUDE.md と二重になる claude/CLAUDE.md と、Codex 用の AGENTS.md が載るのを claudeMdExcludes で止める。配らない
 └── skills/            このリポジトリ専用のスキル（設定の監査 2 本）。配らない
 .codex/
 └── config.toml        このリポジトリ専用の設定。~/.codex/AGENTS.md と直下の AGENTS.md が二重に載るのを project_doc_max_bytes = 0 で止める。配らない
 claude/
-├── CLAUDE.md          Claude 固有の指示。1 行目の @../AGENTS.md で共通ルールを取り込む
+├── CLAUDE.md          Claude 用の規範（~/.claude/CLAUDE.md の元）。AGENTS.md を import しない
 ├── settings.json      権限・プラグイン・言語設定
 ├── statusline.py      ステータスライン（git の状態・コンテキスト使用量・レート制限を表示）
 ├── agents/            調査・検証・レビューを振るサブエージェントの定義
-├── rules/             `paths` で対象ファイルを絞ったルール（常駐分は AGENTS.md へ統合済み）
+├── rules/             `paths` で対象ファイルを絞ったルール
 └── skills/            Claude だけへ配るスキル（Claude 固有の機構が対象のもの）
-bin/codex-talk         Claude が Codex と話す唯一の入口
 codex/
 └── agents/            Codex 側のサブエージェント定義（TOML）
 zenn/                  記事投稿のルールと実例（symlink しない）
@@ -123,7 +122,7 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 - 元は 27 行だった。「`bash -c` 経由なら抜ける」「`eval` なら抜ける」を塞ぐうちに 669 行のシェルパーサになり、回帰テストが 232 件まで膨らんだ
 - **シェル構文は実質無限なので、この方向に終端がない**。1 つ塞ぐと隣の面が開く
 - そして実際に危険だったバグは全部、その複雑さ自体が原因だった。終了ステータスの取りこぼしで全チェックが無効化、文字ループが二次オーダーでタイムアウト → fail-open、`bash` 3.2 非対応で macOS では無検査。素朴な実装なら起きない
-- 脅威モデルが違う。ここでコマンドを書くのは Claude であって、フックを騙そうとする攻撃者ではない。現実の失敗は「うっかり `--no-verify`」であり、それは `AGENTS.md`「外へ出すもの」と `settings.json` の `permissions` で足りる
+- 脅威モデルが違う。ここでコマンドを書くのは Claude であって、フックを騙そうとする攻撃者ではない。現実の失敗は「うっかり `--no-verify`」であり、それは `claude/CLAUDE.md`「外へ出すもの」と `settings.json` の `permissions` で足りる
 
 **この失敗が否定したのはフックという機構ではなく、開かれた面を塞ぐ設計である。**両者を混ぜて機構ごと禁じると、終端のある用途まで巻き添えになる。判定は次で行う。
 
@@ -207,14 +206,20 @@ git log -S'excludedCommands' -- README.md
 
 **セッションの親を固定しない。**`settings.json` の `agent` は置かず、どのプロジェクトでも素の Claude で始める。
 判断・実装・テストは自分で進め、大量の読み込み・独立したレビュー・並列にできる大きな作業だけを
-`claude/agents/` の役へ振る。流れの正本は `AGENTS.md`「委任」にある。
+`claude/agents/` の役へ振る。流れの正本は `claude/CLAUDE.md`「委任」にある。
 
 | 側 | 役 | effort |
 | --- | --- | --- |
-| Claude | researcher / prose-reviewer | high |
-| Codex | prose-reviewer | high |
+| Claude | researcher / prose-reviewer | 固定しない（セッションを継承） |
+| Codex | researcher / prose-reviewer | 固定しない（親を継承） |
 
 Codex 側はどれも `sandbox_mode = "read-only"` で、ファイルを書き換えるのは Claude 側だけである。
+
+**effort は固定しない（2026-09-23）。**Opus 5.5 と gpt-6-sol はどちらも既定が `medium` になり、公式はどちらも
+既定から始めて、上げて良くなると測れた仕事だけを上げるよう勧めている。以前の `high` は測って決めた値ではなかった。
+
+**Claude の役を振るときは、同じ依頼を Codex にも並行で出す**（`claude/skills/codex`）。Codex を起動するのは
+親で、サブエージェントには `Bash` を渡さない。渡すと下の `researcher` の権限の境界が消える。
 
 **手順は役ではなく `skills/` に置く**（`root-cause`）。両ホストへ同じ実体を張るので、
 Claude も Codex も、親が自分で調べるときに同じ本文を読む。
@@ -269,7 +274,7 @@ B は親から Edit / Write を外し、事実集め・テスト・実装・文�
 | C | $1.03 | 2 分 6 秒 | 0 体 | 60k |  +15 |
 
 **B は費用（利用上限の消費）と時間がともに約 10 倍かかり、品質は変わらず、親の文脈もかえって大きくなった。**
-共通ルール（`AGENTS.md`「委任」）の既定も C と同じ形にしてある。
+規範（`claude/CLAUDE.md`「委任」）の既定も C と同じ形にしてある。
 
 ### 専用の親を置くのをやめた理由（2026-09-21）
 
@@ -322,7 +327,38 @@ Skill にしていたが消した。**Skill はモデルが「関連する」と
 
 リポジトリ全体の件数を言うときは grep でも数える、とだけ覚えておく。
 
-### 常時ロードを絞ってから共有コア 1 本へ戻した（2026-09-22）
+### ホスト別の規範へ分けた（2026-09-23）
+
+下の 2026-09-22 の判断（共有コア 1 本へ戻した）を、ユーザーの判断で上書きした。gleanery の構成に揃えている。
+
+- `claude/CLAUDE.md` は Claude 専用で、`AGENTS.md` を import しない。Opus 5.5 は `paths` 付きの rule で
+  条件ロードできるので、常時ロードは絞る
+- `AGENTS.md` は Codex 専用。Codex には `rules/` に当たる機構が無いので、Claude では `paths` 付きの rule が
+  持つ CI とエージェント基盤の規範のうち、Codex が自分で判断するものを短く写す。Claude の `permissions` の構文は写さない
+- 「止まるとき」は分かれる。Claude は Codex と突き合わせる（`codex` スキル）。Codex は別の AI を起動せず、
+  未確認として止めてユーザーへ戻す
+
+2026-09-22 に戻した理由は「分離したまま不変条件を手で 2 箇所へ同期する守りが無かった」ことだった。
+今回はその守りを先に置いた。`tests/test_install.py` が次を見る。
+
+- 必須の不変条件が、`AGENTS.md` と配備後の `CLAUDE.md` のそれぞれにちょうど 1 回ある。
+  `paths` 付きの rule へ逃がすと、コマンドだけの経路で載らないので落とす
+- それ以外の共有の不変条件（rule に置いてよいもの）は、「`claude/CLAUDE.md` + `claude/rules/`」と
+  `AGENTS.md` の名前の集合が一致する
+
+**名前の一致は文意の一致を保証しない。**片方だけ意味を書き換えたことは検出できない。
+
+Codex の使い方は rule ではなく Claude 専用の skill（`claude/skills/codex`）に置いた。gleanery も同じ日に
+Codex の使い方を rule から skill へ移している。`paths` はファイルを読んだときにしか発火せず、Codex を呼ぶ瞬間はそこに当たらない。
+
+### Codex はラッパーを通さずに呼ぶ（2026-09-23）
+
+Claude から Codex へは `codex exec -s read-only --ephemeral -o <file>` を直接呼ぶ。以前は codex プラグインの
+companion を包む自前のスクリプトを置き、往復のログ、thread の継続、`SessionEnd` フックでの片付けを持たせていた。
+`codex exec` は `-o` で最終回答だけをファイルへ書き、`--ephemeral` で thread を残さないので、どれも要らなくなった。
+議論を続けるときは、前回の要点を依頼文に書いて新しく投げる。
+
+### 常時ロードを絞ってから共有コア 1 本へ戻した（2026-09-22。2026-09-23 に上書き）
 
 2026-09-21 に、いったん `AGENTS.md`（Codex 用）と `claude/CLAUDE.md`（Claude 用）へ分離した。
 理由は下に残してある。**やめて、コアを絞ったうえで単一の正本へ戻した。**
@@ -371,7 +407,7 @@ Skill にしていたが消した。**Skill はモデルが「関連する」と
 （`<!-- invariant: ... -->`）を数えるので、言い換えでは腐らない。生成後の payload の行数と
 byte 数にも上限があり、測るのは `install.py` が実際に書き出す文字列そのものである。
 `rules/<name>.md` 形式のファイル参照と、規範の節を鉤括弧で名指しする形の参照も、実在を確かめる。
-`install.py` は展開しきれなかった `@` の import が生成物に残っていれば止まる —— それを解決するのは
+`install.py` は `@` の import が生成物に残っていれば止まる —— それを解決するのは
 配備先を読む Claude Code のほうなので、入口を塞ぐより出口を見るほうが確実である。
 
 **守る対象は、書き直しのときの取りこぼしである。**リポジトリへ書き込める相手は `install.py` 自体を
