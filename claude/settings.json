@@ -100,9 +100,15 @@
   },
   "language": "Japanese",
   "alwaysThinkingEnabled": true,
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "medium"
+    }
+  },
   "tui": "fullscreen",
   "skipWorkflowUsageWarning": true,
   "theme": "dark-ansi",
+  "editorMode": "normal",
   "agentPushNotifEnabled": true,
   "skipAutoPermissionPrompt": true,
   "autoMode": {
@@ -133,10 +139,5 @@
       "**Org-specific CLIs**: clerk, vercel (frequently used non-standard CLIs in this project; treat as routine tooling, not organizational trust grants)",
       "routine under ~/Projects/mitos/ prefix qualifiers apply to the above Trusted repo entry"
     ]
-  },
-  "modelSettings": {
-    "claude-opus-5-5": {
-      "effortLevel": "high"
-    }
   }
 }
