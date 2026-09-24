@@ -64,8 +64,8 @@ codex exec resume <session id> -c 'sandbox_mode="read-only"' -o <dir>/outN.md - 
 
 ## 6. 計画ファイルを書いて共有する
 
-- 作業中のリポジトリの `.claude/plans/<YYYY-MM-DD>-<slug>.md` に書く（1 件 1 ファイル）。Go を受けて切った作業ブランチの
-  最初の commit に入れる。git で追跡しないリポジトリなら、そのリポジトリの `.gitignore` に入れる
+- 作業中のリポジトリの `.claude/plans/<YYYY>/<MM>/<DD>-<slug>.md` に書く（例: `.claude/plans/2026/09/23-docs-audit-slim.md`、
+  1 件 1 ファイル）。Go を受けて切った作業ブランチの最初の commit に入れる。git で追跡しないリポジトリなら、そのリポジトリの `.gitignore` に入れる
 - 合意した時点の記録で、実装の進み具合を書き足さない（進捗ファイルではない）
 - 節: 目的 / 対象外 / 方針 / 採った案と棄却した案（議論で比べたものだけ）/ 手順 / 検証 / リスク。冒頭に日付、Codex の session id と
   往復の数、持ち主の判断を書く
