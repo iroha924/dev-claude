@@ -152,8 +152,31 @@ Codex の差分レビューで出た検査器の誤検出と見逃しを直す�
   - 結果: `python3 -m unittest tests.test_install.CheckPlanTest.test_cancel_needs_reason_text` → 直す前は FAIL
   - 結果: `python3 tests/test_install.py` → Ran 47 tests, OK
 
+- [x] T13: 履歴中の重複 ID を違反にし、ファイル一覧を第 1 親基準にそろえる
+  - 種別: 修正
+  - 計画: S2
+  - 依存: T11（前後の状態比較に足す）
+  - 変更: `claude/skills/grill-codex/scripts/check_plan.py`, `tests/test_install.py`
+  - red: `python3 -m unittest tests.test_install.CheckPlanDoneTest.test_duplicate_id_in_history_fails` → FAIL（途中にだけ重複行を置いた履歴で違反 0 件）
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(grill-codex): done をうっかりの範囲に絞り、変更欄のファイルで実装を確かめる`
+  - 結果: `python3 -m unittest tests.test_install.CheckPlanDoneTest.test_duplicate_id_in_history_fails` → 直す前は FAIL（違反 0 件）
+  - 結果: `python3 tests/test_install.py` → Ran 49 tests, OK。merge コミットの場合のテストは無い（第 1 親基準にそろえたのは読んで確認）
+
+- [x] T14: チェックを付けたコミットが変更欄のファイルを変えているかを見る
+  - 種別: 修正
+  - 計画: S2, S4, S5
+  - 依存: T13（同じ判定の続きに足す）
+  - 変更: `claude/skills/grill-codex/scripts/check_plan.py`, `tests/test_install.py`, `claude/skills/grill-codex/SKILL.md`, `claude/skills/grill-codex/references/implementing.md`, `claude/skills/grill-codex/references/finishing.md`
+  - red: `python3 -m unittest tests.test_install.CheckPlanDoneTest.test_check_with_another_tasks_files_fails` → FAIL（T01 のチェックを T02 の実装と一緒に入れても違反 0 件）
+  - 完了条件: `python3 tests/test_install.py` → OK。`python3 claude/skills/grill-codex/scripts/check_plan.py done .claude/plans/2026/09/27-grill-tasks.tasks.md` → exit 0
+  - コミット: `fix(grill-codex): done をうっかりの範囲に絞り、変更欄のファイルで実装を確かめる`
+  - 結果: `python3 -m unittest tests.test_install.CheckPlanDoneTest.test_check_with_another_tasks_files_fails` → 直す前は FAIL（違反 0 件）
+  - 結果: `python3 tests/test_install.py` → Ran 49 tests, OK
+
 ## 記録
 
 2026-09-27 / T06〜T09 / Codex の差分レビューで検査器に 4 件（rename 後の履歴、A の書式、コードブロック中のコメント記号、取りやめの理由）/ 3 件は検査器を直し、rename は規定で止める（done が落ちるだけで誤って通すことは無く、履歴の追跡を足すと git の解釈が広がる）
 2026-09-27 / T10 / 12 段目の done が T06 を落とした。T06 は [ ] の状態でコミットせず、足したコミットで [x] にしていた / 正当な流れなので検査器を直す（T10 は同じ形で足して終える）
 2026-09-27 / T11, T12 / Codex の 2 回目の差分レビューで、[x] の行を写したコミットを切り替えと数える穴と、全角コロンだけの理由を通す穴 / 切り替えはコミットの前後の tasks を比べる形に替え、理由には文字を求める
+2026-09-27 / T13, T14 / 3 回目の差分レビューで細工した履歴の指摘が続き、直しが次の穴を生むのが 2 回続いたので止まった / Codex と脅威モデルを「正直な実装者のうっかりまで」に決め、重複 ID・第 1 親基準・変更欄の照合を足した

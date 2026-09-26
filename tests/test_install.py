@@ -872,6 +872,29 @@ class CheckPlanDoneTest(unittest.TestCase):
         self.commit("chore: 写した行を消す")
         self.assertTrue(any("T01 にチェックを付けたコミット" in e for e in self.errors()), self.errors())
 
+    def test_duplicate_id_in_history_fails(self) -> None:
+        self.finish("T01", None)
+        text = self.tasks.read_text()
+        self.tasks.write_text(text.replace("- [x] T01:", "- [ ] T01: 写し\n\n- [x] T01:", 1))
+        self.commit("chore: 同じ ID を 2 行にする")
+        self.tasks.write_text(text)
+        (self.repo / "a.py").write_text("pass\n")
+        self.commit("feat(a): a を足す")
+        self.finish("T02", "b.py")
+        self.assertTrue(any("T01 が 2 行ある" in e for e in self.errors()), self.errors())
+
+    def test_check_with_another_tasks_files_fails(self) -> None:
+        # T01 の実装を先にコミットし、T01 のチェックを T02 の実装と一緒に入れる
+        (self.repo / "a.py").write_text("pass\n")
+        self.commit("feat(a): a を足す")
+        (self.repo / "b.py").write_text("pass\n")
+        self.finish("T01", None)
+        (self.repo / "b.py").write_text("pass  # T02 の続き\n")
+        self.finish("T02", None)
+        errors = self.errors()
+        self.assertTrue(any("T01" in e and "変更欄のファイルを変えていない" in e for e in errors), errors)
+        self.assertFalse(any("T02" in e for e in errors), errors)
+
     def test_unknown_base_is_unverifiable(self) -> None:
         self.finish("T01", "a.py")
         self.finish("T02", "b.py")

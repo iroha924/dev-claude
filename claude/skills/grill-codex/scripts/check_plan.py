@@ -9,6 +9,8 @@
 git が失敗したなど行に結び付かないものは「検査できなかった」と出して、同じく 1 で終える。
 
 書式と履歴だけを見る。テストの成否と実装の正しさは見ない。記載のコマンドは実行しない。
+done が防ぐのは正直な実装者のうっかり（チェックを実装と別のコミットで付ける、実装を入れずに付ける）までで、
+細工した履歴は対象外。チェックを付けたコミットが、そのタスクの変更欄のファイルを変えていることまでを見る。
 読むのは frontmatter の `key: value` の行、`## ` の見出し、手順・完了条件の ID 行、タスク行とその欄だけ。
 HTML コメントとコードブロックの中は読まない（雛形の注釈や、plan に貼った例を拾わないため）。
 見出しの一覧と「進め方」の本文は assets/ の雛形から読む。雛形と検査がずれないため。
@@ -383,16 +385,25 @@ def git(repo: Path, *args: str) -> str:
     return run.stdout
 
 
-def states(repo: Path, rev: str, rel: str) -> dict[str, str]:
-    """あるコミットの時点の tasks の、ID ごとの状態。ファイルが無ければ空。"""
+def states(repo: Path, rev: str, rel: str) -> tuple[dict[str, str], list[str]]:
+    """あるコミットの時点の tasks の、ID ごとの状態と、2 行以上ある ID。ファイルが無ければ空。"""
     if not git(repo, "ls-tree", "--name-only", rev, "--", rel).strip():
-        return {}
+        return {}, []
     out: dict[str, str] = {}
+    dups: list[str] = []
     for line in mask(git(repo, "show", f"{rev}:{rel}")):
         m = TASK.match(line)
         if m:
+            if m.group(2) in out:
+                dups.append(m.group(2))
             out.setdefault(m.group(2), m.group(1))
-    return out
+    return out, dups
+
+
+def declared(task: Task) -> list[str]:
+    """変更欄にバッククォートで書いたパス。末尾が / ならその下を指す。"""
+    value = task.one("変更")
+    return re.findall(r"`([^`]+)`", value[0]) if value else []
 
 
 def check_done(path: Path) -> Doc:
@@ -411,11 +422,14 @@ def check_done(path: Path) -> Doc:
         doc.error(1, "tasks に未コミットの変更がある。コミットしてから検査する")
         return doc
 
-    # 各コミットの直前と直後の tasks を比べ、未完了（か無い）から [x] / [-] になったものを切り替えとする。
-    # 差分の行だけを見ると、既にある [x] の行を写したコミットを切り替えと取り違える
+    # 各コミットの直前（第 1 親）と直後の tasks を比べ、未完了（か無い）から [x] / [-] になったものを切り替えとする。
+    # 差分の行だけを見ると、既にある [x] の行を写したコミットを切り替えと取り違える。
+    # 防ぐのは正直な実装者のうっかりまでで、細工した履歴は対象外。ただし同じ ID が 2 行ある時点があれば人が見る
     last_flip: dict[str, tuple[str, str]] = {}
     for sha in git(repo, "rev-list", "--reverse", f"{base}..HEAD", "--", rel).split():
-        before, after = states(repo, f"{sha}^", rel), states(repo, sha, rel)
+        (before, _), (after, dups) = states(repo, f"{sha}^", rel), states(repo, sha, rel)
+        for tid in dict.fromkeys(dups):
+            doc.error(1, f"コミット {sha[:7]} の時点で {tid} が 2 行ある。ID は振り直さず、足すタスクには次の番号を付ける")
         for tid, state in after.items():
             if state in "x-" and before.get(tid, " ") == " ":
                 last_flip[tid] = (sha, state)
@@ -427,10 +441,14 @@ def check_done(path: Path) -> Doc:
         if not flip or flip[1] != t.state:
             doc.error(t.line, f"{t.id} を [{t.state}] にしたコミットが {base}..HEAD に無い。実装と同じコミットでチェックを付ける")
             continue
-        if t.state == "x":
-            files = git(repo, "show", "--name-only", "--format=", flip[0]).split("\n")
-            if not any(f and not f.startswith(PLANS_DIR) for f in files):
-                doc.error(t.line, f"{t.id} にチェックを付けたコミット {flip[0][:7]} が {PLANS_DIR} の外を変えていない。チェックは実装と同じコミットで付ける")
+        if t.state != "x":
+            continue
+        # 状態を比べたのと同じ第 1 親を基準にする（merge の combined diff は第 2 親と同じファイルを省く）
+        files = [f for f in git(repo, "diff", "--name-only", f"{flip[0]}^", flip[0]).split("\n") if f]
+        if not any(not f.startswith(PLANS_DIR) for f in files):
+            doc.error(t.line, f"{t.id} にチェックを付けたコミット {flip[0][:7]} が {PLANS_DIR} の外を変えていない。チェックは実装と同じコミットで付ける")
+        elif not any(f == d or (d.endswith("/") and f.startswith(d)) for f in files for d in declared(t)):
+            doc.error(t.line, f"{t.id} にチェックを付けたコミット {flip[0][:7]} が、変更欄のファイルを変えていない。チェックはそのタスクの実装と同じコミットで付ける（変えるファイルが計画と違ったなら、チェックを付ける前に変更欄を直して記録節に書く）")
     return doc
 
 
