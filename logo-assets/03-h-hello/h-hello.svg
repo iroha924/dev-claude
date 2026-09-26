@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 270 270" fill="none">
+  <title>03  H Monogram</title>
+  <desc>Faithful vector trace from the selected source-grid logo; outlined artwork.</desc>
+  <metadata id="trace-decisions">Chosen: direct editable vector tracing from the original 20-logo grid. Rejected: redesigning the mark or tracing the later raster asset sheet.</metadata>
+  <defs>
+    <linearGradient id="h_hello-yellow" x1="0" y1="0" x2="0.72" y2="1">
+      <stop offset="0" stop-color="#FFDF3D"/>
+      <stop offset="1" stop-color="#FFD334"/>
+    </linearGradient>
+    <filter id="h_hello-shadow" x="-20%" y="-20%" width="140%" height="145%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="0.7" stdDeviation="0.65" flood-color="#6B6250" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+  <g id="h-hello-logo">
+    <g id="h_hello-mascot">
+    <path id="h_hello-white-mascot" fill="#FFFFFF" d="M 91.1 109.45 C 111.1 88.45 149.1 87.45 166.1 100.45 C 177.1 109.45 182.1 122.45 182.1 138.45 C 182.1 161.45 181.1 189.45 181.1 219.45 L 93.1 219.45 L 94.1 154.45 C 82.1 151.45 75.1 143.45 74.1 134.45 C 73.1 124.45 80.1 115.45 91.1 109.45 Z"/>
+    <path id="h_hello-h-and-face-01" d="M3056 25278 c-138 -197 -156 -1151 -156 -8303 l0 -8080 1725 28 1725 27 50 3050 c28 1678 86 3105 129 3172 57 87 533 122 1688 122 2991 1 3883 138 3883 596 0 388 -202 426 -1599 303 -1537 -136 -4195 -75 -4701 108 -594 215 -985 568 -1058 955 -215 1150 1291 2604 3204 3092 796 203 2590 200 3390 -6 1324 -342 2342 -1128 2816 -2174 437 -964 477 -1530 404 -5643 l-68 -3825 1600 0 c880 0 1624 38 1653 85 29 47 83 1363 120 2925 97 4141 -69 5553 -825 7000 -977 1870 -2964 3085 -5536 3386 -1555 182 -3346 -112 -4625 -759 l-475 -240 0 2081 c0 1486 -34 2116 -120 2202 -82 82 -581 120 -1594 120 -1410 0 -1481 -10 -1630 -222z" transform="translate(31.1 35.45) translate(0 270) scale(0.01 -0.01)" fill="#111110" fill-rule="evenodd"/>
+    <path id="h_hello-h-and-face-02" d="M6303 18206 c-164 -308 36 -627 369 -587 553 66 553 696 0 762 -179 21 -292 -32 -369 -175z" transform="translate(31.1 35.45) translate(0 270) scale(0.01 -0.01)" fill="#111110" fill-rule="evenodd"/>
+    <path id="h_hello-h-and-face-03" d="M11124 18284 c-286 -286 -31 -728 385 -667 304 45 473 331 330 558 -134 215 -546 278 -715 109z" transform="translate(31.1 35.45) translate(0 270) scale(0.01 -0.01)" fill="#111110" fill-rule="evenodd"/>
+    </g>
+  </g>
+</svg>

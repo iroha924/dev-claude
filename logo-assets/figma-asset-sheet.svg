@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="480" viewBox="0 0 1600 480" fill="none">
+  <title>Four selected logo assets</title>
+  <desc>Figma-editable logo sheet with separate background, logo, label, and divider elements.</desc>
+  <metadata id="trace-decisions">Chosen: direct editable vector tracing from the original 20-logo grid. Rejected: redesigning the marks or tracing the later raster asset sheet.</metadata>
+  <defs>
+    
+    <linearGradient id="abstract_head-yellow" x1="0" y1="0" x2="0.72" y2="1">
+      <stop offset="0" stop-color="#FFDF3D"/>
+      <stop offset="1" stop-color="#FFD334"/>
+    </linearGradient>
+    <filter id="abstract_head-shadow" x="-20%" y="-20%" width="140%" height="145%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="0.7" stdDeviation="0.65" flood-color="#6B6250" flood-opacity="0.16"/>
+    </filter>
+  
+    <linearGradient id="hexagon_badge-yellow" x1="0" y1="0" x2="0.72" y2="1">
+      <stop offset="0" stop-color="#FFDF3D"/>
+      <stop offset="1" stop-color="#FFD334"/>
+    </linearGradient>
+    <filter id="hexagon_badge-shadow" x="-20%" y="-20%" width="140%" height="145%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="0.7" stdDeviation="0.65" flood-color="#6B6250" flood-opacity="0.16"/>
+    </filter>
+  
+    <linearGradient id="h_hello-yellow" x1="0" y1="0" x2="0.72" y2="1">
+      <stop offset="0" stop-color="#FFDF3D"/>
+      <stop offset="1" stop-color="#FFD334"/>
+    </linearGradient>
+    <filter id="h_hello-shadow" x="-20%" y="-20%" width="140%" height="145%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="0.7" stdDeviation="0.65" flood-color="#6B6250" flood-opacity="0.16"/>
+    </filter>
+  
+    <linearGradient id="black_arch-yellow" x1="0" y1="0" x2="0.72" y2="1">
+      <stop offset="0" stop-color="#FFDF3D"/>
+      <stop offset="1" stop-color="#FFD334"/>
+    </linearGradient>
+    <filter id="black_arch-shadow" x="-20%" y="-20%" width="140%" height="145%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="0.7" stdDeviation="0.65" flood-color="#6B6250" flood-opacity="0.16"/>
+    </filter>
+  
+  </defs>
+  <rect id="sheet-background" width="1600" height="480" rx="28" fill="#FEFEFC"/>
+  <path id="divider-1" d="M 430 56 V 424" stroke="#D8D4CA" stroke-width="1"/>
+  <path id="divider-2" d="M 810 56 V 424" stroke="#D8D4CA" stroke-width="1"/>
+  <path id="divider-3" d="M 1190 56 V 424" stroke="#D8D4CA" stroke-width="1"/>
+
+  <g id="card-abstract-head">
+    <g id="logo-abstract-head" transform="translate(87.5 82) scale(1.04)">
+      <g id="abstract-head-logo">
+    <g id="abstract_head-silhouette" filter="url(#abstract_head-shadow)">
+    <path id="abstract_head-yellow-shape-01" d="M10200 22186 c-2606 -266 -4854 -1098 -6110 -2261 -1088 -1008 -1496 -2339 -962 -3135 917 -1364 4792 -2107 10142 -1946 2483 74 2670 39 3003 -571 162 -295 179 -780 205 -5698 l29 -5375 1902 0 1902 0 -35 7025 c-39 7734 -20 7484 -680 8841 -1148 2359 -4842 3586 -9396 3120z m-2784 -3255 c253 -222 307 -596 134 -930 -284 -550 -1045 -528 -1315 38 -137 288 -140 372 -22 619 247 515 787 637 1203 273z m7484 -31 c124 -124 200 -333 200 -550 0 -933 -1280 -1019 -1458 -98 -131 681 763 1143 1258 648z" transform="translate(0 0) translate(0 255) scale(0.01 -0.01)" fill="url(#abstract_head-yellow)" fill-rule="evenodd"/>
+    </g>
+    <g id="abstract_head-eyes" fill="#111110">
+    <path id="abstract_head-eye-01" d="M6603 19071 c-136 -68 -314 -244 -397 -391 -134 -239 -132 -303 19 -621 280 -585 1035 -619 1325 -58 342 660 -306 1393 -947 1070z" transform="translate(0 0) translate(0 255) scale(0.01 -0.01)" fill="#111110" fill-rule="evenodd"/>
+    <path id="abstract_head-eye-02" d="M13799 18827 c-563 -716 417 -1643 1082 -1023 284 265 294 821 19 1096 -302 302 -833 267 -1101 -73z" transform="translate(0 0) translate(0 255) scale(0.01 -0.01)" fill="#111110" fill-rule="evenodd"/>
+    </g>
+  </g>
+    </g>
+    <text id="label-abstract-head" x="220" y="392" fill="#111110" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" letter-spacing="1.4" text-anchor="middle">01  ABSTRACT HEAD</text>
+  </g>
+  <g id="card-hexagon-badge">
+    <g id="logo-hexagon-badge" transform="translate(467.5 82) scale(1.02)">
+      <g id="hexagon-badge-logo">
+    <g id="hexagon_badge-badge" filter="url(#hexagon_badge-shadow)">
+    <path id="hexagon_badge-hexagon-01" d="M12000 25332 c-192 -81 -2409 -1363 -5925 -3426 -1527 -895 -2887 -1760 -3023 -1921 -136 -162 -295 -472 -353 -688 -70 -261 -96 -2085 -78 -5371 28 -4809 36 -4988 234 -5325 157 -267 567 -561 1750 -1256 850 -499 2811 -1653 4357 -2564 1547 -912 2976 -1711 3176 -1777 206 -68 503 -90 687 -50 179 38 1518 769 2975 1623 1458 854 3415 2001 4350 2549 935 547 1763 1047 1841 1110 77 63 223 294 323 514 168 370 182 783 184 5443 2 4888 -4 5057 -204 5469 -226 467 -307 525 -2594 1857 -797 465 -1630 950 -1850 1078 -4440 2594 -4699 2731 -5200 2765 -275 18 -567 4 -650 -30z m1950 -5229 c1214 -386 2029 -877 2904 -1751 1361 -1358 1973 -2970 2298 -6052 171 -1615 334 -4480 268 -4678 -76 -223 -377 -326 -560 -192 -139 102 -184 428 -265 1922 -270 5001 -798 6944 -2295 8453 -1197 1207 -2748 1796 -4720 1794 -2111 -3 -4214 -723 -5204 -1782 -507 -542 -784 -1222 -610 -1501 198 -319 754 -607 1516 -786 949 -223 3990 -244 5661 -40 998 122 1103 119 1214 -33 126 -172 86 -519 -71 -616 -212 -131 -2546 -335 -3861 -338 l-1425 -3 0 -935 c0 -1770 -415 -5993 -613 -6231 -143 -172 -431 -172 -574 0 -82 100 -73 446 37 1325 187 1501 195 1388 -109 1527 -230 105 -281 90 -454 -130 -385 -489 -1263 -405 -1435 136 -107 340 131 1005 406 1130 141 64 331 300 439 545 151 341 244 433 437 433 293 0 374 -171 300 -630 -48 -296 -16 -370 246 -556 165 -117 322 -214 348 -214 56 0 165 1629 187 2796 l16 846 -659 121 c-1633 302 -2627 1191 -2418 2162 331 1534 2090 2837 4547 3368 1302 281 3414 238 4449 -90z m-5470 -2877 c37 -244 -223 -526 -485 -526 -241 0 -521 416 -433 644 161 422 850 333 918 -118z m4863 317 c86 -87 157 -241 157 -343 0 -199 -249 -500 -414 -500 -267 0 -486 225 -486 499 0 442 441 646 743 344z m791 -5187 c30 -80 34 -293 7 -475 -27 -182 -13 -377 30 -432 133 -172 1065 -913 1309 -1040 362 -191 1225 -295 1759 -212 409 63 519 45 677 -113 421 -421 -137 -726 -1316 -721 -737 3 -1282 171 -1870 576 l-489 336 -276 -237 c-324 -279 -817 -312 -1082 -73 -267 242 -256 1162 17 1435 110 110 268 200 350 200 94 0 150 95 150 257 0 141 47 343 104 450 120 226 549 259 630 49z" transform="translate(0 0) translate(0 260) scale(0.01 -0.01)" fill="url(#hexagon_badge-yellow)" fill-rule="evenodd"/>
+    </g>
+    <g id="hexagon_badge-mascot-linework" fill="#111110">
+    <path id="hexagon_badge-line-01" d="M9508 20194 c-2455 -531 -4224 -1839 -4554 -3369 -209 -971 785 -1860 2418 -2162 l659 -121 -16 -846 c-22 -1167 -131 -2796 -187 -2796 -26 0 -180 94 -342 210 -263 187 -291 258 -265 675 28 442 15 467 -249 497 -243 28 -301 -23 -472 -408 -111 -251 -300 -488 -442 -552 -275 -125 -513 -790 -406 -1130 172 -541 1050 -625 1435 -136 173 220 224 235 454 130 305 -139 297 -35 112 -1533 -155 -1245 -120 -1453 247 -1453 97 0 226 60 287 134 197 237 613 4459 613 6216 l0 921 1925 60 c2252 71 3271 201 3450 440 157 210 156 248 -8 473 -124 170 -202 174 -1125 62 -1587 -192 -3985 -247 -4980 -114 -1431 192 -2365 647 -2360 1150 4 386 365 1006 839 1440 1059 973 3057 1614 5039 1617 1984 2 3521 -586 4739 -1812 1473 -1483 2008 -3460 2275 -8413 53 -977 123 -1821 157 -1875 101 -164 536 -111 628 76 104 212 -17 2738 -227 4725 -325 3082 -937 4694 -2298 6052 -875 874 -1690 1365 -2904 1751 -1033 328 -3147 371 -4442 91z" transform="translate(0 0) translate(0 260) scale(0.01 -0.01)" fill="#111110" fill-rule="evenodd"/>
+    <path id="hexagon_badge-line-02" d="M7839 17599 c-295 -115 -371 -385 -189 -663 180 -275 467 -305 698 -74 338 338 -59 912 -509 737z" transform="translate(0 0) translate(0 260) scale(0.01 -0.01)" fill="#111110" fill-rule="evenodd"/>
+    <path id="hexagon_badge-line-03" d="M12775 17592 c-242 -141 -230 -655 18 -788 107 -57 239 -104 293 -104 165 0 414 301 414 500 0 210 -254 502 -432 497 -65 -2 -197 -49 -293 -105z" transform="translate(0 0) translate(0 260) scale(0.01 -0.01)" fill="#111110" fill-rule="evenodd"/>
+    <path id="hexagon_badge-line-04" d="M13504 12307 c-57 -107 -104 -286 -104 -398 0 -123 -113 -263 -288 -353 -347 -179 -412 -328 -412 -949 0 -334 54 -525 183 -642 267 -241 758 -206 1086 77 l281 242 327 -248 c789 -600 1871 -822 2947 -603 482 98 656 387 392 651 -158 158 -268 176 -677 113 -534 -83 -1397 21 -1759 212 -244 127 -1176 868 -1309 1040 -43 55 -57 250 -30 432 27 182 23 395 -7 475 -81 210 -510 177 -630 -49z" transform="translate(0 0) translate(0 260) scale(0.01 -0.01)" fill="#111110" fill-rule="evenodd"/>
+    </g>
+  </g>
+    </g>
+    <text id="label-hexagon-badge" x="600" y="392" fill="#111110" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" letter-spacing="1.4" text-anchor="middle">02  HEXAGON BADGE</text>
+  </g>
+  <g id="card-h-hello">
+    <g id="logo-h-hello" transform="translate(847.5 82) scale(0.98)">
+      <g id="h-hello-logo">
+    <g id="h_hello-mascot">
+    <path id="h_hello-white-mascot" fill="#FFFFFF" d="M 91.1 109.45 C 111.1 88.45 149.1 87.45 166.1 100.45 C 177.1 109.45 182.1 122.45 182.1 138.45 C 182.1 161.45 181.1 189.45 181.1 219.45 L 93.1 219.45 L 94.1 154.45 C 82.1 151.45 75.1 143.45 74.1 134.45 C 73.1 124.45 80.1 115.45 91.1 109.45 Z"/>
+    <path id="h_hello-h-and-face-01" d="M3056 25278 c-138 -197 -156 -1151 -156 -8303 l0 -8080 1725 28 1725 27 50 3050 c28 1678 86 3105 129 3172 57 87 533 122 1688 122 2991 1 3883 138 3883 596 0 388 -202 426 -1599 303 -1537 -136 -4195 -75 -4701 108 -594 215 -985 568 -1058 955 -215 1150 1291 2604 3204 3092 796 203 2590 200 3390 -6 1324 -342 2342 -1128 2816 -2174 437 -964 477 -1530 404 -5643 l-68 -3825 1600 0 c880 0 1624 38 1653 85 29 47 83 1363 120 2925 97 4141 -69 5553 -825 7000 -977 1870 -2964 3085 -5536 3386 -1555 182 -3346 -112 -4625 -759 l-475 -240 0 2081 c0 1486 -34 2116 -120 2202 -82 82 -581 120 -1594 120 -1410 0 -1481 -10 -1630 -222z" transform="translate(31.1 35.45) translate(0 270) scale(0.01 -0.01)" fill="#111110" fill-rule="evenodd"/>
+    <path id="h_hello-h-and-face-02" d="M6303 18206 c-164 -308 36 -627 369 -587 553 66 553 696 0 762 -179 21 -292 -32 -369 -175z" transform="translate(31.1 35.45) translate(0 270) scale(0.01 -0.01)" fill="#111110" fill-rule="evenodd"/>
+    <path id="h_hello-h-and-face-03" d="M11124 18284 c-286 -286 -31 -728 385 -667 304 45 473 331 330 558 -134 215 -546 278 -715 109z" transform="translate(31.1 35.45) translate(0 270) scale(0.01 -0.01)" fill="#111110" fill-rule="evenodd"/>
+    </g>
+  </g>
+    </g>
+    <text id="label-h-hello" x="980" y="392" fill="#111110" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" letter-spacing="1.4" text-anchor="middle">03  H MONOGRAM</text>
+  </g>
+  <g id="card-black-arch">
+    <g id="logo-black-arch" transform="translate(1227.5 82) scale(1.04)">
+      <g id="black-arch-logo">
+    <g id="black_arch-white-mascot"><path id="black_arch-white-mascot-body" fill="#FFFFFF" d="M 65 89 C 88 60 139 58 172 71 C 196 81 207 105 212 135 C 216 160 215 190 216 226 L 79 226 C 82 210 87 187 92 164 C 94 149 95 134 95 121 C 78 119 65 115 62 106 C 59 100 60 95 65 89 Z"/><path id="black_arch-white-left-arm" fill="#FFFFFF" d="M 72 148 C 67 151 65 156 64 161 C 60 163 58 168 59 174 C 60 181 66 185 72 184 C 78 184 82 180 84 176 C 87 176 90 178 93 180 L 95 168 C 91 167 87 165 84 162 C 85 157 82 151 78 148 C 76 147 74 147 72 148 Z"/></g>
+    <g id="black_arch-black-arch-and-linework" filter="url(#black_arch-shadow)">
+    <path id="black_arch-black-shape-01" d="M11285 23244 c-1581 -286 -3118 -997 -4419 -2044 -2183 -1756 -3888 -4959 -4477 -8410 -246 -1441 -223 -3415 52 -4440 422 -1573 1450 -3029 2745 -3891 667 -443 1860 -975 2477 -1104 270 -57 320 -34 368 165 145 599 873 4409 848 4432 -16 15 -193 95 -392 178 -352 145 -368 142 -490 -85 -136 -254 -655 -545 -974 -545 -293 0 -699 364 -771 691 -95 432 180 1001 550 1140 198 75 325 204 360 367 87 411 258 695 453 757 321 102 401 -41 332 -594 l-65 -520 529 -370 c291 -204 562 -337 601 -296 68 70 315 2042 444 3535 l57 660 1468 60 c2336 96 3819 413 3819 819 0 298 -335 327 -1450 124 -1582 -287 -5019 -308 -5924 -35 -869 261 -1126 521 -1126 1138 0 1276 1894 2843 4150 3435 1064 279 3084 307 4100 58 1559 -383 2700 -1016 3617 -2006 1663 -1795 2328 -4063 2592 -8846 l68 -1234 546 534 c1015 991 1934 2560 2279 3891 595 2294 298 4623 -897 7042 -1502 3041 -4093 4861 -7678 5394 -1267 188 -2752 188 -3792 0z" transform="translate(0 0) translate(0 255) scale(0.01 -0.01)" fill="#111110" fill-rule="evenodd"/>
+    <path id="black_arch-black-shape-02" d="M8757 16043 c-86 -87 -157 -241 -157 -343 0 -199 249 -500 414 -500 260 0 486 225 486 484 0 482 -418 684 -743 359z" transform="translate(0 0) translate(0 255) scale(0.01 -0.01)" fill="#111110" fill-rule="evenodd"/>
+    <path id="black_arch-black-shape-03" d="M13620 16080 c-66 -66 -120 -214 -120 -330 0 -115 54 -264 120 -330 66 -66 215 -120 330 -120 116 0 264 54 330 120 66 66 120 215 120 330 0 116 -54 264 -120 330 -66 66 -214 120 -330 120 -115 0 -264 -54 -330 -120z" transform="translate(0 0) translate(0 255) scale(0.01 -0.01)" fill="#111110" fill-rule="evenodd"/>
+    <path id="black_arch-black-shape-04" d="M14957 10643 c-86 -87 -157 -258 -157 -381 0 -131 -120 -313 -288 -437 -340 -252 -464 -746 -303 -1209 189 -540 833 -699 1250 -308 l221 208 385 -251 c599 -390 1455 -598 2121 -515 722 90 935 204 895 482 -29 202 -102 222 -981 276 -1125 69 -1273 123 -2025 743 -533 439 -575 504 -575 891 0 590 -236 808 -543 501z" transform="translate(0 0) translate(0 255) scale(0.01 -0.01)" fill="#111110" fill-rule="evenodd"/>
+    </g>
+  </g>
+    </g>
+    <text id="label-black-arch" x="1360" y="392" fill="#111110" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" letter-spacing="1.4" text-anchor="middle">04  BLACK ARCH</text>
+  </g>
+</svg>
