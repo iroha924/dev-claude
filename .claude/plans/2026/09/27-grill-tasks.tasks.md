@@ -99,7 +99,7 @@ Codex の差分レビューで出た検査器の誤検出と見逃しを直す�
   - 結果: `python3 claude/skills/grill-codex/scripts/check_plan.py plan .claude/plans/2026/09/27-grill-tasks.plan.md` → 足した検査が A5 を指摘 → A5 を書き直して exit 0
   - 結果: `python3 tests/test_install.py` → Ran 44 tests, OK
 
-- [ ] T08: 取りやめの理由が ID だけの記録を通さない
+- [x] T08: 取りやめの理由が ID だけの記録を通さない
   - 種別: 修正
   - 計画: S2
   - 依存: T06（同じテストの足場に足す）
@@ -107,6 +107,8 @@ Codex の差分レビューで出た検査器の誤検出と見逃しを直す�
   - red: `python3 -m unittest tests.test_install.CheckPlanTest.test_cancel_needs_reason_text` → FAIL（ID だけの記録で通る）
   - 完了条件: `python3 tests/test_install.py` → OK
   - コミット: `fix(grill-codex): 取りやめの記録に理由を求める`
+  - 結果: `python3 -m unittest tests.test_install.CheckPlanTest.test_cancel_needs_reason_text` → 直す前は FAIL（ID だけの記録で理由の違反が出なかった）
+  - 結果: `python3 tests/test_install.py` → Ran 45 tests, OK
 
 - [ ] T09: 実装中に plan / tasks の名前を変えないと書く
   - 種別: 変更

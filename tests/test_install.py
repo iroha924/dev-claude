@@ -752,6 +752,11 @@ class CheckPlanTest(unittest.TestCase):
         self.edit(self.tasks, "## 記録\n", "## 記録\n\n2026-09-27 / T02 / 不要になった / 取りやめ\n")
         self.assert_fails("tasks", "plan の S2 を担うタスクが無い")
 
+    def test_cancel_needs_reason_text(self) -> None:
+        self.edit(self.tasks, "- [ ] T01:", "- [-] T01:")
+        self.edit(self.tasks, "## 記録\n", "## 記録\n\n2026-09-27 / T01\n")
+        self.assert_fails("tasks", "T01 を取りやめたのに記録節に理由が無い")
+
     def test_done_task_needs_result(self) -> None:
         self.edit(self.tasks, "- [ ] T01:", "- [x] T01:")
         self.assert_fails("tasks", "T01 は [x] なのに結果行が無い")

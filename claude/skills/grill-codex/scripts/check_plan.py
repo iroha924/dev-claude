@@ -294,7 +294,7 @@ def parse_tasks(doc: Doc, got: list[tuple[str, int]]) -> list[Task]:
 def check_task_fields(doc: Doc, tasks: list[Task], steps: set[str]) -> None:
     seen: set[str] = set()
     covered: set[str] = set()
-    record = "\n".join(l for l, _ in section(doc.lines, "記録"))
+    record = [l for l, _ in section(doc.lines, "記録")]
     if not tasks:
         doc.error(1, "タスクが 1 つも無い。`- [ ] T01: …` を書く")
     for t in tasks:
@@ -354,12 +354,23 @@ def check_task_fields(doc: Doc, tasks: list[Task], steps: set[str]) -> None:
                     doc.error(i, f"{t.id} の結果に「`<command>` → <観測>」が無い")
         elif results:
             doc.error(results[0][1], f"{t.id} は完了していないのに結果行がある。途中の発見は記録節へ移す")
-        if t.state == "-" and t.id not in record:
+        if t.state == "-" and not has_reason(record, t.id):
             doc.error(t.line, f"{t.id} を取りやめたのに記録節に理由が無い。記録節に {t.id} と理由を書く")
         seen.add(t.id)
 
     for s in sorted(steps - covered, key=lambda s: int(s[1:])):
         doc.error(1, f"plan の {s} を担うタスクが無い（取りやめを除く）。{s} を計画欄に持つタスクを足すか、plan を直して Go を取り直す")
+
+
+def has_reason(record: list[str], tid: str) -> bool:
+    """記録節に、その ID と、日付・区切り・ID 以外の言葉を持つ行があるか。"""
+    for line in record:
+        if not re.search(rf"(?<![0-9]){tid}(?![0-9])", line):
+            continue
+        rest = re.sub(r"T\d+|\d{4}-\d{2}-\d{2}|[/\s〜~,、-]", "", line.lstrip("- "))
+        if rest:
+            return True
+    return False
 
 
 def git(repo: Path, *args: str) -> str:
