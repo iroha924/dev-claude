@@ -367,8 +367,8 @@ def has_reason(record: list[str], tid: str) -> bool:
     for line in record:
         if not re.search(rf"(?<![0-9]){tid}(?![0-9])", line):
             continue
-        rest = re.sub(r"T\d+|\d{4}-\d{2}-\d{2}|[/\s〜~,、-]", "", line.lstrip("- "))
-        if rest:
+        rest = re.sub(r"T\d+|\d{4}-\d{2}-\d{2}", "", line)
+        if re.search(r"[^\W\d_]", rest):  # 記号だけ（`：` や `/`）では理由にならない。文字を 1 つ以上
             return True
     return False
 
@@ -381,6 +381,18 @@ def git(repo: Path, *args: str) -> str:
     if run.returncode != 0:
         raise Unverifiable(f"git {' '.join(args)} が失敗した: {run.stderr.strip()}")
     return run.stdout
+
+
+def states(repo: Path, rev: str, rel: str) -> dict[str, str]:
+    """あるコミットの時点の tasks の、ID ごとの状態。ファイルが無ければ空。"""
+    if not git(repo, "ls-tree", "--name-only", rev, "--", rel).strip():
+        return {}
+    out: dict[str, str] = {}
+    for line in mask(git(repo, "show", f"{rev}:{rel}")):
+        m = TASK.match(line)
+        if m:
+            out.setdefault(m.group(2), m.group(1))
+    return out
 
 
 def check_done(path: Path) -> Doc:
@@ -399,18 +411,13 @@ def check_done(path: Path) -> Doc:
         doc.error(1, "tasks に未コミットの変更がある。コミットしてから検査する")
         return doc
 
+    # 各コミットの直前と直後の tasks を比べ、未完了（か無い）から [x] / [-] になったものを切り替えとする。
+    # 差分の行だけを見ると、既にある [x] の行を写したコミットを切り替えと取り違える
     last_flip: dict[str, tuple[str, str]] = {}
     for sha in git(repo, "rev-list", "--reverse", f"{base}..HEAD", "--", rel).split():
-        removed, added = {}, {}
-        for line in git(repo, "show", "--format=", "--unified=0", sha, "--", rel).splitlines():
-            if line.startswith(("---", "+++")):
-                continue
-            m = TASK.match(line[1:]) if line[:1] in "+-" else None
-            if m:
-                (removed if line[0] == "-" else added)[m.group(2)] = m.group(1)
-        for tid, state in added.items():
-            # 途中で足したタスクを足したコミットで終えると、[ ] の状態は履歴に残らない。無かった行も切り替えに数える
-            if removed.get(tid, " ") == " " and state in "x-":
+        before, after = states(repo, f"{sha}^", rel), states(repo, sha, rel)
+        for tid, state in after.items():
+            if state in "x-" and before.get(tid, " ") == " ":
                 last_flip[tid] = (sha, state)
 
     for t in tasks:

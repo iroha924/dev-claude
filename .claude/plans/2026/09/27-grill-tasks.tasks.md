@@ -130,7 +130,30 @@ Codex の差分レビューで出た検査器の誤検出と見逃しを直す�
   - 結果: `python3 -m unittest tests.test_install.CheckPlanDoneTest.test_task_added_and_finished_in_one_commit_passes` → 直す前は FAIL（意図した違反で落ちた）
   - 結果: `python3 tests/test_install.py` → Ran 46 tests, OK
 
+- [x] T11: 写した [x] の行を、チェックを付けたコミットと取り違えない
+  - 種別: 修正
+  - 計画: S2
+  - 依存: T10（同じ切り替えの判定を置き換える）
+  - 変更: `claude/skills/grill-codex/scripts/check_plan.py`, `tests/test_install.py`
+  - red: `python3 -m unittest tests.test_install.CheckPlanDoneTest.test_copied_check_line_is_not_a_new_check` → FAIL（写したコミットを切り替えと数えて違反が出ない）
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(grill-codex): 写した行と記号だけの理由を通さない`
+  - 結果: `python3 -m unittest tests.test_install.CheckPlanDoneTest.test_copied_check_line_is_not_a_new_check` → 直す前は FAIL
+  - 結果: `python3 tests/test_install.py` → Ran 47 tests, OK
+
+- [x] T12: 記号だけの取りやめ理由を通さない
+  - 種別: 修正
+  - 計画: S2
+  - 依存: T08（同じ理由の判定を直す）
+  - 変更: `claude/skills/grill-codex/scripts/check_plan.py`, `tests/test_install.py`
+  - red: `python3 -m unittest tests.test_install.CheckPlanTest.test_cancel_needs_reason_text` → FAIL（`2026-09-27 / T01：` を理由ありとして通す）
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(grill-codex): 写した行と記号だけの理由を通さない`
+  - 結果: `python3 -m unittest tests.test_install.CheckPlanTest.test_cancel_needs_reason_text` → 直す前は FAIL
+  - 結果: `python3 tests/test_install.py` → Ran 47 tests, OK
+
 ## 記録
 
 2026-09-27 / T06〜T09 / Codex の差分レビューで検査器に 4 件（rename 後の履歴、A の書式、コードブロック中のコメント記号、取りやめの理由）/ 3 件は検査器を直し、rename は規定で止める（done が落ちるだけで誤って通すことは無く、履歴の追跡を足すと git の解釈が広がる）
 2026-09-27 / T10 / 12 段目の done が T06 を落とした。T06 は [ ] の状態でコミットせず、足したコミットで [x] にしていた / 正当な流れなので検査器を直す（T10 は同じ形で足して終える）
+2026-09-27 / T11, T12 / Codex の 2 回目の差分レビューで、[x] の行を写したコミットを切り替えと数える穴と、全角コロンだけの理由を通す穴 / 切り替えはコミットの前後の tasks を比べる形に替え、理由には文字を求める

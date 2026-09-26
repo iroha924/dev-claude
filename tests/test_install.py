@@ -754,7 +754,7 @@ class CheckPlanTest(unittest.TestCase):
 
     def test_cancel_needs_reason_text(self) -> None:
         self.edit(self.tasks, "- [ ] T01:", "- [-] T01:")
-        self.edit(self.tasks, "## 記録\n", "## 記録\n\n2026-09-27 / T01\n")
+        self.edit(self.tasks, "## 記録\n", "## 記録\n\n2026-09-27 / T01：\n")
         self.assert_fails("tasks", "T01 を取りやめたのに記録節に理由が無い")
 
     def test_done_task_needs_result(self) -> None:
@@ -858,6 +858,19 @@ class CheckPlanDoneTest(unittest.TestCase):
         (self.repo / "c.py").write_text("pass\n")
         self.commit("feat(c): c を足す")
         self.assertEqual(self.errors(), [])
+
+    def test_copied_check_line_is_not_a_new_check(self) -> None:
+        # チェックだけのコミットの後に、[x] の行を写して別の変更と一緒に入れても、切り替えに数えない
+        self.finish("T01", None)
+        self.finish("T02", "b.py")
+        line = next(l for l in self.tasks.read_text().splitlines() if l.startswith("- [x] T01:"))
+        self.tasks.write_text(self.tasks.read_text().replace("## 記録\n", f"{line}\n\n## 記録\n"))
+        (self.repo / "a.py").write_text("pass\n")
+        self.commit("chore: 写す")
+        text = self.tasks.read_text()
+        self.tasks.write_text(text.replace(f"{line}\n\n## 記録\n", "## 記録\n"))
+        self.commit("chore: 写した行を消す")
+        self.assertTrue(any("T01 にチェックを付けたコミット" in e for e in self.errors()), self.errors())
 
     def test_unknown_base_is_unverifiable(self) -> None:
         self.finish("T01", "a.py")
