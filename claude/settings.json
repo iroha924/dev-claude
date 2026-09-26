@@ -76,7 +76,7 @@
     "frontend-design@claude-plugins-official": true,
     "code-review@claude-plugins-official": true,
     "serena@claude-plugins-official": true,
-    "gleanery@gleanery": true
+    "sphica@sphica": true
   },
   "extraKnownMarketplaces": {
     "openai-codex": {
@@ -85,10 +85,10 @@
         "repo": "openai/codex-plugin-cc"
       }
     },
-    "gleanery": {
+    "sphica": {
       "source": {
         "source": "github",
-        "repo": "iroha924/gleanery"
+        "repo": "iroha924/sphica"
       }
     }
   },
