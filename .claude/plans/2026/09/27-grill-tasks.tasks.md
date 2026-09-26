@@ -74,4 +74,46 @@ SKILL.md を 12 段の流れと案内に絞り、段ごとの詳細を reference
   - 結果: `wc -l claude/skills/grill-codex/SKILL.md` → 87。description は 436 字
   - 結果: `python3 tests/test_install.py` → Ran 42 tests, OK
 
+## P3: 差分レビューの直し
+
+Codex の差分レビューで出た検査器の誤検出と見逃しを直す。
+
+- [x] T06: コメントとコードブロックの読み飛ばしを 1 回の走査にする
+  - 種別: 修正
+  - 計画: S2
+  - 依存: T03（テストの足場を使う）
+  - 変更: `claude/skills/grill-codex/scripts/check_plan.py`, `tests/test_install.py`
+  - red: `python3 -m unittest tests.test_install.CheckPlanTest.test_comment_marker_inside_code_block` → FAIL（正しい plan が「節の見出しと順序が雛形と違う」で落ちる）
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(grill-codex): コードブロック中のコメント記号で見出しを消さない`
+  - 結果: `python3 -m unittest tests.test_install.CheckPlanTest.test_comment_marker_inside_code_block` → 直す前は FAIL（見出しの順序違反で落ちた）
+  - 結果: `python3 tests/test_install.py` → Ran 43 tests, OK
+
+- [ ] T07: 完了条件 A の行が「コマンド → 期待」かを検査する
+  - 種別: 追加
+  - 計画: S2
+  - 依存: T06（同じテストの足場に足す）
+  - 変更: `claude/skills/grill-codex/scripts/check_plan.py`, `tests/test_install.py`, `.claude/plans/2026/09/27-grill-tasks.plan.md`
+  - 完了条件: `python3 tests/test_install.py` → OK。`python3 claude/skills/grill-codex/scripts/check_plan.py plan .claude/plans/2026/09/27-grill-tasks.plan.md` → exit 0
+  - コミット: `feat(grill-codex): 完了条件がコマンドと期待で書かれているかを見る`
+
+- [ ] T08: 取りやめの理由が ID だけの記録を通さない
+  - 種別: 修正
+  - 計画: S2
+  - 依存: T06（同じテストの足場に足す）
+  - 変更: `claude/skills/grill-codex/scripts/check_plan.py`, `tests/test_install.py`
+  - red: `python3 -m unittest tests.test_install.CheckPlanTest.test_cancel_needs_reason_text` → FAIL（ID だけの記録で通る）
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(grill-codex): 取りやめの記録に理由を求める`
+
+- [ ] T09: 実装中に plan / tasks の名前を変えないと書く
+  - 種別: 変更
+  - 計画: S4
+  - 依存: T04（implementing.md に足す）
+  - 変更: `claude/skills/grill-codex/references/implementing.md`
+  - 完了条件: `grep -n "名前を変えない" claude/skills/grill-codex/references/implementing.md` → 1 行
+  - コミット: `docs(grill-codex): 実装中に plan と tasks の名前を変えないと書く`
+
 ## 記録
+
+2026-09-27 / T06〜T09 / Codex の差分レビューで検査器に 4 件（rename 後の履歴、A の書式、コードブロック中のコメント記号、取りやめの理由）/ 3 件は検査器を直し、rename は規定で止める（done が落ちるだけで誤って通すことは無く、履歴の追跡を足すと git の解釈が広がる）

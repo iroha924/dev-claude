@@ -768,6 +768,12 @@ class CheckPlanTest(unittest.TestCase):
         self.edit(self.plan, "## 未解決\n\nなし\n", "## 未解決\n\n- どちらにするか\n")
         self.assert_fails("plan", "approved なのに未解決が「なし」でない")
 
+    def test_comment_marker_inside_code_block(self) -> None:
+        # コードブロックの中の `<!--` と `-->` はコメントではない。間の見出しを消さない
+        self.edit(self.plan, "## 採った案と棄却した案\n", "```html\n<!--\n```\n\n## 採った案と棄却した案\n")
+        self.edit(self.plan, "## リスク\n", "```\n```python\n## 見出しではない\n-->\n```\n\n## リスク\n")
+        self.assertEqual(self.errors("plan"), [])
+
     def test_missing_section(self) -> None:
         self.edit(self.plan, "## リスク\n", "")
         self.assert_fails("plan", "節の見出しと順序が雛形と違う")

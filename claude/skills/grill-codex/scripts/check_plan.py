@@ -26,6 +26,7 @@ ASSETS = Path(__file__).resolve().parent.parent / "assets"
 PLANS_DIR = ".claude/plans/"
 
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+FENCE_CLOSE = re.compile(r"^\s*(`{3,}|~{3,})\s*$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 PLAN_NAME = re.compile(r"^(\d{2}-[a-z0-9][a-z0-9-]*)\.plan\.md$")
 TASKS_NAME = re.compile(r"^(\d{2}-[a-z0-9][a-z0-9-]*)\.tasks\.md$")
@@ -62,20 +63,35 @@ class Doc:
 
 
 def mask(text: str) -> list[str]:
-    """HTML コメントとコードブロックの中身を空行にする。行番号は変えない。"""
-    text = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
-    out, fence = [], None
+    """HTML コメントとコードブロックの中身を空行にする。行番号は変えない。
+
+    1 行ずつ両方を同時に見る。コメントを先に全体から消すと、コードブロックの中の `<!--` から
+    別のコードブロックの `-->` までを消してしまう。
+    """
+    out: list[str] = []
+    fence, comment = None, False
     for line in text.split("\n"):
-        m = FENCE.match(line)
         if fence:
+            m = FENCE_CLOSE.match(line)  # 閉じは記号だけの行。```python は閉じではない
             if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence):
                 fence = None
             out.append("")
-        elif m:
-            fence = m.group(1)
+            continue
+        if comment:
+            end = line.find("-->")
+            if end < 0:
+                out.append("")
+                continue
+            comment, line = False, line[end + 3:]
+        elif FENCE.match(line):
+            fence = FENCE.match(line).group(1)
             out.append("")
-        else:
-            out.append(line)
+            continue
+        line = re.sub(r"<!--.*?-->", "", line)
+        start = line.find("<!--")
+        if start >= 0:
+            comment, line = True, line[:start]
+        out.append(line)
     return out
 
 
