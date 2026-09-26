@@ -54,13 +54,15 @@ plan と tasks の形を決め、それを機械で検査できるようにす�
 
 SKILL.md を 12 段の流れと案内に絞り、段ごとの詳細を references に分ける。
 
-- [ ] T04: references の 3 ファイルを書く
+- [x] T04: references の 3 ファイルを書く
   - 種別: 追加
   - 計画: S4
   - 依存: T01（references が雛形の欄の名前を使う）, T02（references が検査器のサブコマンドと出力を説明する）
   - 変更: `claude/skills/grill-codex/references/planning.md`, `claude/skills/grill-codex/references/implementing.md`, `claude/skills/grill-codex/references/finishing.md`
   - 完了条件: `wc -l claude/skills/grill-codex/references/*.md` → 100 行を超えるファイルは冒頭に `## Contents` がある。`python3 tests/test_install.py` → exit 0
   - コミット: `docs(grill-codex): 段ごとの手順を references に分ける`
+  - 結果: `wc -l claude/skills/grill-codex/references/*.md` → planning 104 / implementing 62 / finishing 26。100 行を超える planning.md の 3 行目に `## Contents`
+  - 結果: `python3 tests/test_install.py` → Ran 42 tests, OK
 
 - [ ] T05: SKILL.md を 12 段の流れと案内に書き直す
   - 種別: 変更
