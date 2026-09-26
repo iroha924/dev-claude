@@ -22,13 +22,14 @@ base: main
 
 plan と tasks の形を決め、それを機械で検査できるようにする。
 
-- [ ] T01: plan と tasks の雛形を書く
+- [x] T01: plan と tasks の雛形を書く
   - 種別: 追加
   - 計画: S1
   - 依存: なし
   - 変更: `claude/skills/grill-codex/assets/plan-template.md`, `claude/skills/grill-codex/assets/tasks-template.md`
   - 完了条件: `test -f claude/skills/grill-codex/assets/plan-template.md && test -f claude/skills/grill-codex/assets/tasks-template.md` → exit 0。雛形の節とタスク欄が plan の「方針」の plan の雛形・tasks の雛形と一致する
   - コミット: `feat(grill-codex): plan と tasks の雛形を足す`
+  - 結果: `test -f …plan-template.md && test -f …tasks-template.md` → exit 0。雛形の「進め方」がこの tasks の「進め方」と diff で一致
 
 - [ ] T02: 検査器 check_plan.py を書く
   - 種別: 追加
