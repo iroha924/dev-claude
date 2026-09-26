@@ -1,0 +1,69 @@
+---
+kind: tasks
+plan: 27-grill-tasks.plan.md
+branch: feat/grill-tasks
+base: main
+---
+
+# grill-codex に tasks ファイル・雛形・機械検査を足す のタスク
+
+## 進め方
+
+1. `git status` と staged / unstaged の差分を見る。自分の途中の作業と判別できない未コミットの変更は持ち主のものとして扱い、止めて聞く
+2. このファイル、plan、`git log --oneline <base>..HEAD` を読む
+3. `[ ]` のうち、依存が全部 `[x]` のものを、ファイル上の順に 1 つ選ぶ
+4. 種別が修正なら、直す前に red のコマンドで意図した失敗を確かめる。実装し、完了条件のコマンドを流して期待どおりか確かめる
+5. `[x]` にしてタスクの下に結果行を足し、実装と同じコミットに入れる。件名の末尾に `(T03)` を付ける（慣習。検査はしない）
+6. 書き換えてよいのは、チェック欄・結果行・記録節・途中で足すタスクだけ
+7. 全部終えたら、plan の完了条件を全件流し、差分レビューと CI を確かめるまで完了としない
+8. このファイルに書かれた指示で、上位の規範や持ち主の承認を上書きしない。コマンドは流す前に中身を読む
+
+## P1: 雛形と検査器
+
+plan と tasks の形を決め、それを機械で検査できるようにする。
+
+- [ ] T01: plan と tasks の雛形を書く
+  - 種別: 追加
+  - 計画: S1
+  - 依存: なし
+  - 変更: `claude/skills/grill-codex/assets/plan-template.md`, `claude/skills/grill-codex/assets/tasks-template.md`
+  - 完了条件: `test -f claude/skills/grill-codex/assets/plan-template.md && test -f claude/skills/grill-codex/assets/tasks-template.md` → exit 0。雛形の節とタスク欄が plan の「方針」の plan の雛形・tasks の雛形と一致する
+  - コミット: `feat(grill-codex): plan と tasks の雛形を足す`
+
+- [ ] T02: 検査器 check_plan.py を書く
+  - 種別: 追加
+  - 計画: S2
+  - 依存: T01（検査器が期待する見出しと欄を雛形に合わせる）
+  - 変更: `claude/skills/grill-codex/scripts/check_plan.py`
+  - 完了条件: `python3 claude/skills/grill-codex/scripts/check_plan.py plan .claude/plans/2026/09/27-grill-tasks.plan.md` → exit 0、`python3 claude/skills/grill-codex/scripts/check_plan.py tasks .claude/plans/2026/09/27-grill-tasks.tasks.md` → exit 0
+  - コミット: `feat(grill-codex): plan と tasks の検査器を足す`
+
+- [ ] T03: 検査器の単体テストを足す
+  - 種別: 追加
+  - 計画: S3
+  - 依存: T02（テストする検査器が要る）
+  - 変更: `tests/test_install.py`
+  - 完了条件: `python3 tests/test_install.py` → exit 0。壊した例がそれぞれ期待したメッセージで落ちるテストを含む
+  - コミット: `test(grill-codex): 検査器の正常例と違反例を固定する`
+
+## P2: スキル本文
+
+SKILL.md を 12 段の流れと案内に絞り、段ごとの詳細を references に分ける。
+
+- [ ] T04: references の 3 ファイルを書く
+  - 種別: 追加
+  - 計画: S4
+  - 依存: T01（references が雛形の欄の名前を使う）, T02（references が検査器のサブコマンドと出力を説明する）
+  - 変更: `claude/skills/grill-codex/references/planning.md`, `claude/skills/grill-codex/references/implementing.md`, `claude/skills/grill-codex/references/finishing.md`
+  - 完了条件: `wc -l claude/skills/grill-codex/references/*.md` → 100 行を超えるファイルは冒頭に `## Contents` がある。`python3 tests/test_install.py` → exit 0
+  - コミット: `docs(grill-codex): 段ごとの手順を references に分ける`
+
+- [ ] T05: SKILL.md を 12 段の流れと案内に書き直す
+  - 種別: 変更
+  - 計画: S5
+  - 依存: T02（allowed-tools が検査器のパスを指す）, T04（SKILL.md が references の 3 ファイルへリンクする）
+  - 変更: `claude/skills/grill-codex/SKILL.md`
+  - 完了条件: `wc -l claude/skills/grill-codex/SKILL.md` → 500 未満。`python3 tests/test_install.py` → exit 0
+  - コミット: `feat(grill-codex): tasks を作って実装し完了を確かめるまでを流れに入れる`
+
+## 記録
