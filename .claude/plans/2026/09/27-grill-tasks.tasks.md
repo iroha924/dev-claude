@@ -64,12 +64,14 @@ SKILL.md を 12 段の流れと案内に絞り、段ごとの詳細を reference
   - 結果: `wc -l claude/skills/grill-codex/references/*.md` → planning 104 / implementing 62 / finishing 26。100 行を超える planning.md の 3 行目に `## Contents`
   - 結果: `python3 tests/test_install.py` → Ran 42 tests, OK
 
-- [ ] T05: SKILL.md を 12 段の流れと案内に書き直す
+- [x] T05: SKILL.md を 12 段の流れと案内に書き直す
   - 種別: 変更
   - 計画: S5
   - 依存: T02（allowed-tools が検査器のパスを指す）, T04（SKILL.md が references の 3 ファイルへリンクする）
   - 変更: `claude/skills/grill-codex/SKILL.md`
   - 完了条件: `wc -l claude/skills/grill-codex/SKILL.md` → 500 未満。`python3 tests/test_install.py` → exit 0
   - コミット: `feat(grill-codex): tasks を作って実装し完了を確かめるまでを流れに入れる`
+  - 結果: `wc -l claude/skills/grill-codex/SKILL.md` → 87。description は 436 字
+  - 結果: `python3 tests/test_install.py` → Ran 42 tests, OK
 
 ## 記録
