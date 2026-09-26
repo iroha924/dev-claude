@@ -156,6 +156,29 @@ class CodexAgentDeploymentTest(unittest.TestCase):
             self.assertFalse(destination.exists())
 
 
+class CodexRuleDeploymentTest(unittest.TestCase):
+    def test_deploys_rules_as_regular_files(self) -> None:
+        # Codex は ~/.codex/rules の symlink を読まない（2026-09-26 に codex-cli 0.157.1 で実測）
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source_dir = root / "source"
+            destination_dir = root / "destination"
+            manifest = root / "manifest.json"
+            source_dir.mkdir()
+            source = source_dir / "package-runners.rules"
+            source.write_text('prefix_rule(pattern = ["npx"], decision = "prompt")\n')
+
+            with (
+                patch.object(install, "CODEX_RULE_SRC", source_dir),
+                patch.object(install, "CODEX_RULE_DST", destination_dir),
+                patch.object(install, "CODEX_RULE_MANIFEST", manifest),
+            ):
+                install.materialize_codex_rules(force=False)
+
+            destination = destination_dir / source.name
+            self.assertFalse(destination.is_symlink())
+            self.assertEqual(destination.read_text(), source.read_text())
+
 # 名前を付けた不変条件。文言ではなく ID で検査する。本文を書き換えても腐らないが、
 # 意味を別物へ差し替えたことまでは検出できない。失うと取り返しがつかないものだけを挙げる。
 REQUIRED_INVARIANTS = (

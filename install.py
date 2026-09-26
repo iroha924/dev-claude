@@ -33,6 +33,9 @@ CODEX_DST = HOME / ".codex"
 CODEX_AGENT_SRC = REPO / "codex" / "agents"
 CODEX_AGENT_DST = CODEX_DST / "agents"
 CODEX_AGENT_MANIFEST = CODEX_DST / ".hir4ta-agents-manifest.json"
+CODEX_RULE_SRC = REPO / "codex" / "rules"
+CODEX_RULE_DST = CODEX_DST / "rules"
+CODEX_RULE_MANIFEST = CODEX_DST / ".hir4ta-rules-manifest.json"
 
 # 実ファイルでデプロイするもの。Cowork が symlink を拒否する 2 つだけに絞る。
 # skills は公式に live reload を持つので symlink のままにする価値がある。
@@ -167,62 +170,73 @@ def materialize(force: bool) -> dict[str, str]:
     return new_manifest
 
 
-def load_codex_agent_manifest() -> dict[str, str]:
-    if not CODEX_AGENT_MANIFEST.is_file():
+def load_codex_manifest(manifest: Path, suffix: str, label: str) -> dict[str, str]:
+    if not manifest.is_file():
         return {}
     try:
-        deployed = json.loads(CODEX_AGENT_MANIFEST.read_text()).get("deployed", {})
+        deployed = json.loads(manifest.read_text()).get("deployed", {})
     except (json.JSONDecodeError, OSError):
         return {}
     if not isinstance(deployed, dict):
-        raise SystemExit(f"Codex agent manifest の形式が不正: {CODEX_AGENT_MANIFEST}")
+        raise SystemExit(f"Codex {label} manifest の形式が不正: {manifest}")
     for name, recorded in deployed.items():
         valid_name = (
             isinstance(name, str)
             and Path(name).name == name
             and "/" not in name
             and "\\" not in name
-            and name.endswith(".toml")
+            and name.endswith(suffix)
         )
         valid_digest = isinstance(recorded, str) and re.fullmatch(r"[0-9a-f]{64}", recorded)
         if not valid_name or not valid_digest:
-            raise SystemExit(f"Codex agent manifest の項目が不正: {name!r}")
+            raise SystemExit(f"Codex {label} manifest の項目が不正: {name!r}")
     return deployed
 
 
 def materialize_codex_agents(force: bool) -> None:
     """Codex の agent 定義を実ファイルでデプロイする。"""
-    CODEX_AGENT_DST.mkdir(parents=True, exist_ok=True)
-    previous = load_codex_agent_manifest()
-    sources = {path.name: path for path in CODEX_AGENT_SRC.glob("*.toml")}
+    materialize_codex(CODEX_AGENT_SRC, CODEX_AGENT_DST, CODEX_AGENT_MANIFEST, ".toml", "agent", force)
+
+
+def materialize_codex_rules(force: bool) -> None:
+    """Codex の rules を実ファイルでデプロイする。symlink の .rules は読まれない。"""
+    materialize_codex(CODEX_RULE_SRC, CODEX_RULE_DST, CODEX_RULE_MANIFEST, ".rules", "rule", force)
+
+
+def materialize_codex(
+    source_dir: Path, destination_dir: Path, manifest: Path, suffix: str, label: str, force: bool
+) -> None:
+    destination_dir.mkdir(parents=True, exist_ok=True)
+    previous = load_codex_manifest(manifest, suffix, label)
+    sources = {path.name: path for path in source_dir.glob(f"*{suffix}")}
 
     edited = []
     for name, recorded in previous.items():
-        destination = CODEX_AGENT_DST / name
+        destination = destination_dir / name
         if destination.is_file() and not destination.is_symlink():
             if digest(destination) != recorded:
                 edited.append(name)
     if edited and not force:
-        print("Codex agent のデプロイ先が編集されている。上書きすると失われるので中止した:", file=sys.stderr)
+        print(f"Codex {label} のデプロイ先が編集されている。上書きすると失われるので中止した:", file=sys.stderr)
         for name in edited:
-            print(f"  {rel(CODEX_AGENT_DST / name)}", file=sys.stderr)
+            print(f"  {rel(destination_dir / name)}", file=sys.stderr)
         print(
             "\n編集元は "
-            f"{rel(CODEX_AGENT_SRC)} 側にある。編集をそちらへ移してから再実行するか、"
+            f"{rel(source_dir)} 側にある。編集をそちらへ移してから再実行するか、"
             "捨ててよいなら --force を付ける。",
             file=sys.stderr,
         )
         raise SystemExit(1)
 
     for name in sorted(previous.keys() - sources.keys()):
-        destination = CODEX_AGENT_DST / name
+        destination = destination_dir / name
         if destination.is_symlink() or destination.exists():
             destination.unlink()
             print(f"  削除 : {rel(destination)}（編集元から消えている）")
 
     deployed: dict[str, str] = {}
     for name, source in sorted(sources.items()):
-        destination = CODEX_AGENT_DST / name
+        destination = destination_dir / name
         if destination.is_symlink():
             destination.unlink()
         elif destination.exists() and name not in previous and digest(destination) != digest(source):
@@ -232,10 +246,10 @@ def materialize_codex_agents(force: bool) -> None:
         shutil.copyfile(source, destination)
         deployed[name] = digest(destination)
 
-    CODEX_AGENT_MANIFEST.write_text(
+    manifest.write_text(
         json.dumps({"deployed": deployed}, ensure_ascii=False, indent=2) + "\n"
     )
-    print(f"  デプロイ : {rel(CODEX_AGENT_DST)}/ （{len(deployed)} 件）")
+    print(f"  デプロイ : {rel(destination_dir)}/ （{len(deployed)} 件）")
 
 
 def install_git_hooks() -> None:
@@ -319,13 +333,14 @@ def deploy_symlinks(force: bool) -> None:
             link(skill, DST / "skills" / skill.name)
             link(skill, agents_skills / skill.name)
 
-    # Codex 側。Codex 用の規範の AGENTS.md と、サブエージェントの定義を配る。
+    # Codex 側。Codex 用の規範の AGENTS.md と、サブエージェントの定義と rules を配る。
     # config.toml は配らない — Codex 自身が marketplaces の last_updated などを
     # 書き換えるので、symlink にすると git が常に汚れる。
     if CODEX_DST.is_dir():
         print(f"リンク先: {REPO / 'AGENTS.md'}")
         link(REPO / "AGENTS.md", CODEX_DST / "AGENTS.md")
         materialize_codex_agents(force)
+        materialize_codex_rules(force)
     else:
         print("  skip : ~/.codex が無いので Codex 分は張らない")
 

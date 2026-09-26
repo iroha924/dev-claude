@@ -167,7 +167,7 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 
 **`Read(...)` の deny は戻さない**（2026-09-14 にユーザーが判断。deny は日常の作業の邪魔になる）。監査で同じ指摘が出たら、この判断を返す。`autoMode.environment` は置かず、組み込みの既定を使う。`/auto-mode-setup` は symlink 越しに `claude/settings.json` へ `"$defaults"` なしで書き、全プロジェクトの信頼先を置き換えるので、`tests/test_install.py` が `autoMode` の無いことを見る（2026-09-23 に gleanery 固有の値が入っていたのを消した）。
 
-**`ask` は `Bash(bunx *)` `Bash(bun x *)` `Bash(npx *)` の 3 件**（2026-09-26）。lockfile に無い名前を黙って npm から取得して実行するので、来歴の確認を人に挟む（`bunx biome` が `@biomejs/biome` ではなく無関係な `biome@0.3.3` を実行した）。ask は auto mode でも、複合コマンドやコマンド置換の中でも確認を出す（公式の permissions の文書）。前方一致なので `npm exec`・`pnpm dlx`・絶対パスは通る。規範の 1 行は常時ロードの上限を超えるので足していない。
+**`ask` は `Bash(bunx *)` `Bash(bun x *)` `Bash(npx *)` の 3 件**（2026-09-26）。lockfile に無い名前を黙って npm から取得して実行するので、来歴の確認を人に挟む（`bunx biome` が `@biomejs/biome` ではなく無関係な `biome@0.3.3` を実行した）。ask は auto mode でも、複合コマンドやコマンド置換の中でも確認を出す（公式の permissions の文書）。前方一致なので `npm exec`・`pnpm dlx`・絶対パスは通る。規範の 1 行は常時ロードの上限を超えるので足していない。Codex 側は `codex/rules/package-runners.rules` の `prefix_rule` で同じ 3 つを `prompt` にし、`install.py` が `~/.codex/rules/` へ実ファイルで配る（symlink の `.rules` は読まれない。codex-cli 0.157.1 で実測）。`codex exec` は承認を求めないので、当たると確認ではなく拒否になる。`~/.codex/rules/default.rules` は Codex が許可を書き込むファイルなので配らない。
 
 導入時の設定内容・OS 別セットアップ・相性の悪いコマンドの調査結果（`gh` の TLS 検証失敗、SSH がプロキシを通らない、pnpm ストアだけを `allowWrite` する理由）は git 履歴に残している。
 

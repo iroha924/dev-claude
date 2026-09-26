@@ -1,0 +1,14 @@
+# Commands that fetch and run a package not in the lockfile. Ask before each one (codex exec rejects it instead).
+prefix_rule(
+    pattern = [["bunx", "npx"]],
+    decision = "prompt",
+    justification = "bunx and npx fetch and run packages outside the lockfile; check the package's provenance first",
+    match = ["bunx biome --version", "npx some-package"],
+    not_match = ["bun run fix", "npm view some-package"],
+)
+prefix_rule(
+    pattern = ["bun", "x"],
+    decision = "prompt",
+    justification = "bun x is bunx",
+    match = ["bun x biome --version"],
+)
