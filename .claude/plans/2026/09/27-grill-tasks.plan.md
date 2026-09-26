@@ -172,7 +172,7 @@ frontmatter: `kind: tasks` / `plan: <DD>-<slug>.plan.md` / `branch` / `base`。
 - A2: `python3 claude/skills/grill-codex/scripts/check_plan.py plan .claude/plans/2026/09/27-grill-tasks.plan.md` → exit 0
 - A3: `python3 claude/skills/grill-codex/scripts/check_plan.py done .claude/plans/2026/09/27-grill-tasks.tasks.md` → exit 0
 - A4: `wc -l claude/skills/grill-codex/SKILL.md` → 500 未満。100 行を超える reference の冒頭に目次がある
-- A5: `codex` スキルでの差分レビューで、重大な指摘が残らない
+- A5: codex スキルでレビューする `git diff main..feat/grill-tasks` → 重大な指摘が残らない
 
 ## リスク
 
@@ -186,3 +186,5 @@ frontmatter: `kind: tasks` / `plan: <DD>-<slug>.plan.md` / `branch` / `base`。
 なし
 
 ## 変更履歴
+
+- 2026-09-27 / 完了条件の行に書式検査を足し（T07）、A5 を「`<command>` → <期待>」の形に書き直した / 差分レビューの指摘で、A の書式を検査していなかった / Go 不要（書き方だけで範囲は同じ）

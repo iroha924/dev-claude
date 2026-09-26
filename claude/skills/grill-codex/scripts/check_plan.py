@@ -180,6 +180,9 @@ def check_plan(path: Path) -> tuple[Doc, set[str]]:
         doc.error(dict(got)["要点"], f"要点の箇条が {len(bullets)} 行。3〜7 行にする")
     steps = ids_in(doc, "手順", "S")
     ids_in(doc, "完了条件", "A")
+    for line, i in section(doc.lines, "完了条件"):
+        if STEP_ID.match(line) and not COMMAND.search(line):
+            doc.error(i, "完了条件に「`<command>` → <期待する結果>」が無い。実装の後に流して確かめられる形で書く")
     if status == "approved":
         body = [(l.strip(), i) for l, i in section(doc.lines, "未解決") if l.strip()]
         if [b for b, _ in body] != ["なし"]:

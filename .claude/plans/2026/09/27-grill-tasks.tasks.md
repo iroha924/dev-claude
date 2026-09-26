@@ -89,13 +89,15 @@ Codex の差分レビューで出た検査器の誤検出と見逃しを直す�
   - 結果: `python3 -m unittest tests.test_install.CheckPlanTest.test_comment_marker_inside_code_block` → 直す前は FAIL（見出しの順序違反で落ちた）
   - 結果: `python3 tests/test_install.py` → Ran 43 tests, OK
 
-- [ ] T07: 完了条件 A の行が「コマンド → 期待」かを検査する
+- [x] T07: 完了条件 A の行が「コマンド → 期待」かを検査する
   - 種別: 追加
   - 計画: S2
   - 依存: T06（同じテストの足場に足す）
   - 変更: `claude/skills/grill-codex/scripts/check_plan.py`, `tests/test_install.py`, `.claude/plans/2026/09/27-grill-tasks.plan.md`
   - 完了条件: `python3 tests/test_install.py` → OK。`python3 claude/skills/grill-codex/scripts/check_plan.py plan .claude/plans/2026/09/27-grill-tasks.plan.md` → exit 0
   - コミット: `feat(grill-codex): 完了条件がコマンドと期待で書かれているかを見る`
+  - 結果: `python3 claude/skills/grill-codex/scripts/check_plan.py plan .claude/plans/2026/09/27-grill-tasks.plan.md` → 足した検査が A5 を指摘 → A5 を書き直して exit 0
+  - 結果: `python3 tests/test_install.py` → Ran 44 tests, OK
 
 - [ ] T08: 取りやめの理由が ID だけの記録を通さない
   - 種別: 修正

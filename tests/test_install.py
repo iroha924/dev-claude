@@ -774,6 +774,10 @@ class CheckPlanTest(unittest.TestCase):
         self.edit(self.plan, "## リスク\n", "```\n```python\n## 見出しではない\n-->\n```\n\n## リスク\n")
         self.assertEqual(self.errors("plan"), [])
 
+    def test_acceptance_needs_command(self) -> None:
+        self.edit(self.plan, "- A1: `make test` → exit 0", "- A1: 何となく正しい")
+        self.assert_fails("plan", "完了条件に「`<command>` → <期待する結果>」が無い")
+
     def test_missing_section(self) -> None:
         self.edit(self.plan, "## リスク\n", "")
         self.assert_fails("plan", "節の見出しと順序が雛形と違う")
