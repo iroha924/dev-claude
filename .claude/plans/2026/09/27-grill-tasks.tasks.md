@@ -110,13 +110,14 @@ Codex の差分レビューで出た検査器の誤検出と見逃しを直す�
   - 結果: `python3 -m unittest tests.test_install.CheckPlanTest.test_cancel_needs_reason_text` → 直す前は FAIL（ID だけの記録で理由の違反が出なかった）
   - 結果: `python3 tests/test_install.py` → Ran 45 tests, OK
 
-- [ ] T09: 実装中に plan / tasks の名前を変えないと書く
+- [x] T09: 実装中に plan / tasks の名前を変えないと書く
   - 種別: 変更
   - 計画: S4
   - 依存: T04（implementing.md に足す）
   - 変更: `claude/skills/grill-codex/references/implementing.md`
   - 完了条件: `grep -n "名前を変えない" claude/skills/grill-codex/references/implementing.md` → 1 行
   - コミット: `docs(grill-codex): 実装中に plan と tasks の名前を変えないと書く`
+  - 結果: `grep -n "名前を変えない" claude/skills/grill-codex/references/implementing.md` → 1 行（15 行目）
 
 ## 記録
 
