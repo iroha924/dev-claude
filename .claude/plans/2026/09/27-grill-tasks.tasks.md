@@ -31,13 +31,15 @@ plan と tasks の形を決め、それを機械で検査できるようにす�
   - コミット: `feat(grill-codex): plan と tasks の雛形を足す`
   - 結果: `test -f …plan-template.md && test -f …tasks-template.md` → exit 0。雛形の「進め方」がこの tasks の「進め方」と diff で一致
 
-- [ ] T02: 検査器 check_plan.py を書く
+- [x] T02: 検査器 check_plan.py を書く
   - 種別: 追加
   - 計画: S2
   - 依存: T01（検査器が期待する見出しと欄を雛形に合わせる）
   - 変更: `claude/skills/grill-codex/scripts/check_plan.py`
   - 完了条件: `python3 claude/skills/grill-codex/scripts/check_plan.py plan .claude/plans/2026/09/27-grill-tasks.plan.md` → exit 0、`python3 claude/skills/grill-codex/scripts/check_plan.py tasks .claude/plans/2026/09/27-grill-tasks.tasks.md` → exit 0
   - コミット: `feat(grill-codex): plan と tasks の検査器を足す`
+  - 結果: `python3 claude/skills/grill-codex/scripts/check_plan.py plan .claude/plans/2026/09/27-grill-tasks.plan.md` → exit 0（違反 0 件）
+  - 結果: `python3 claude/skills/grill-codex/scripts/check_plan.py tasks .claude/plans/2026/09/27-grill-tasks.tasks.md` → exit 0（違反 0 件）。done は T01 の切り替えコミットを認め、T02〜T05 の未完了だけを出した
 
 - [ ] T03: 検査器の単体テストを足す
   - 種別: 追加
