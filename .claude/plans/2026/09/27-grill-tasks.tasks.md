@@ -117,7 +117,7 @@ Codex の差分レビューで出た検査器の誤検出と見逃しを直す�
   - 変更: `claude/skills/grill-codex/references/implementing.md`
   - 完了条件: `grep -n "名前を変えない" claude/skills/grill-codex/references/implementing.md` → 1 行
   - コミット: `docs(grill-codex): 実装中に plan と tasks の名前を変えないと書く`
-  - 結果: `grep -n "名前を変えない" claude/skills/grill-codex/references/implementing.md` → 1 行（15 行目）
+  - 結果: `grep -n "名前を変えない" claude/skills/grill-codex/references/implementing.md` → 1 行（16 行目）
 
 ## 記録
 
