@@ -409,7 +409,8 @@ def check_done(path: Path) -> Doc:
             if m:
                 (removed if line[0] == "-" else added)[m.group(2)] = m.group(1)
         for tid, state in added.items():
-            if removed.get(tid) == " " and state in "x-":
+            # 途中で足したタスクを足したコミットで終えると、[ ] の状態は履歴に残らない。無かった行も切り替えに数える
+            if removed.get(tid, " ") == " " and state in "x-":
                 last_flip[tid] = (sha, state)
 
     for t in tasks:
@@ -417,7 +418,7 @@ def check_done(path: Path) -> Doc:
             continue
         flip = last_flip.get(t.id)
         if not flip or flip[1] != t.state:
-            doc.error(t.line, f"{t.id} を [ ] から [{t.state}] に変えたコミットが {base}..HEAD に無い。実装と同じコミットでチェックを付ける")
+            doc.error(t.line, f"{t.id} を [{t.state}] にしたコミットが {base}..HEAD に無い。実装と同じコミットでチェックを付ける")
             continue
         if t.state == "x":
             files = git(repo, "show", "--name-only", "--format=", flip[0]).split("\n")

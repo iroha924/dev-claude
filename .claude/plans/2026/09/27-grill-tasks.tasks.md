@@ -119,6 +119,18 @@ Codex の差分レビューで出た検査器の誤検出と見逃しを直す�
   - コミット: `docs(grill-codex): 実装中に plan と tasks の名前を変えないと書く`
   - 結果: `grep -n "名前を変えない" claude/skills/grill-codex/references/implementing.md` → 1 行（16 行目）
 
+- [x] T10: 途中で足してそのまま終えたタスクを done で落とさない
+  - 種別: 修正
+  - 計画: S2
+  - 依存: T03（done のテストの足場を使う）
+  - 変更: `claude/skills/grill-codex/scripts/check_plan.py`, `tests/test_install.py`, `claude/skills/grill-codex/references/implementing.md`, `claude/skills/grill-codex/references/finishing.md`
+  - red: `python3 -m unittest tests.test_install.CheckPlanDoneTest.test_task_added_and_finished_in_one_commit_passes` → FAIL（T03 を [ ] から [x] に変えたコミットが無い、で落ちる）
+  - 完了条件: `python3 tests/test_install.py` → OK。`python3 claude/skills/grill-codex/scripts/check_plan.py done .claude/plans/2026/09/27-grill-tasks.tasks.md` → exit 0
+  - コミット: `fix(grill-codex): 途中で足してそのまま終えたタスクを done で落とさない`
+  - 結果: `python3 -m unittest tests.test_install.CheckPlanDoneTest.test_task_added_and_finished_in_one_commit_passes` → 直す前は FAIL（意図した違反で落ちた）
+  - 結果: `python3 tests/test_install.py` → Ran 46 tests, OK
+
 ## 記録
 
 2026-09-27 / T06〜T09 / Codex の差分レビューで検査器に 4 件（rename 後の履歴、A の書式、コードブロック中のコメント記号、取りやめの理由）/ 3 件は検査器を直し、rename は規定で止める（done が落ちるだけで誤って通すことは無く、履歴の追跡を足すと git の解釈が広がる）
+2026-09-27 / T10 / 12 段目の done が T06 を落とした。T06 は [ ] の状態でコミットせず、足したコミットで [x] にしていた / 正当な流れなので検査器を直す（T10 は同じ形で足して終える）

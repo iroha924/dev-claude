@@ -845,6 +845,20 @@ class CheckPlanDoneTest(unittest.TestCase):
         self.finish("T02", None)
         self.assertTrue(any("T02 にチェックを付けたコミット" in e and "外を変えていない" in e for e in self.errors()))
 
+    def test_task_added_and_finished_in_one_commit_passes(self) -> None:
+        # 途中で足したタスクを、足したコミットでそのまま終える。[ ] の状態は履歴に残らない
+        self.finish("T01", "a.py")
+        self.finish("T02", "b.py")
+        added = (
+            "- [x] T03: c を足す\n  - 種別: 追加\n  - 計画: S1\n  - 依存: なし\n  - 変更: `c.py`\n"
+            "  - 完了条件: `python3 c.py` → exit 0\n  - コミット: `feat(c): c を足す`\n"
+            "  - 結果: `python3 c.py` → exit 0\n\n## 記録\n"
+        )
+        self.tasks.write_text(self.tasks.read_text().replace("## 記録\n", added))
+        (self.repo / "c.py").write_text("pass\n")
+        self.commit("feat(c): c を足す")
+        self.assertEqual(self.errors(), [])
+
     def test_unknown_base_is_unverifiable(self) -> None:
         self.finish("T01", "a.py")
         self.finish("T02", "b.py")
