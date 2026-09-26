@@ -447,7 +447,8 @@ def check_done(path: Path) -> Doc:
         # 状態を比べたのと同じ第 1 親を基準にする（merge の combined diff は第 2 親と同じファイルを省く）
         # -z で生のパスを読む。既定では日本語や空白を含むパスが引用符付きになり、変更欄と一致しない
         files = [f for f in git(repo, "diff", "--name-only", "-z", f"{flip[0]}^", flip[0]).split("\0") if f]
-        if not any(not f.startswith(PLANS_DIR) for f in files):
+        files = [f for f in files if not f.startswith(PLANS_DIR)]  # 外の変更と変更欄の一致を、同じファイルで満たす
+        if not files:
             doc.error(t.line, f"{t.id} にチェックを付けたコミット {flip[0][:7]} が {PLANS_DIR} の外を変えていない。チェックは実装と同じコミットで付ける")
         elif not any(f == d or (d.endswith("/") and f.startswith(d)) for f in files for d in declared(t)):
             doc.error(t.line, f"{t.id} にチェックを付けたコミット {flip[0][:7]} が、変更欄のファイルを変えていない。チェックはそのタスクの実装と同じコミットで付ける（変えるファイルが計画と違ったなら、チェックを付ける前に変更欄を直して記録節に書く）")

@@ -903,6 +903,15 @@ class CheckPlanDoneTest(unittest.TestCase):
         self.finish("T02", "b.py")
         self.assertEqual(self.errors(), [])
 
+    def test_changes_are_matched_outside_plans(self) -> None:
+        # plans の外の変更と、変更欄との一致を、別々のファイルで満たさない
+        self.tasks.write_text(self.tasks.read_text().replace("  - 変更: `a.py`\n", "  - 変更: `.claude/plans/notes.md`\n"))
+        self.commit("docs: 変更欄を直す")
+        (self.repo / ".claude" / "plans" / "notes.md").write_text("x\n")
+        self.finish("T01", "unrelated.py")
+        self.finish("T02", "b.py")
+        self.assertTrue(any("T01" in e and "変更欄のファイルを変えていない" in e for e in self.errors()), self.errors())
+
     def test_unknown_base_is_unverifiable(self) -> None:
         self.finish("T01", "a.py")
         self.finish("T02", "b.py")
