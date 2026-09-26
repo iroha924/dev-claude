@@ -895,6 +895,14 @@ class CheckPlanDoneTest(unittest.TestCase):
         self.assertTrue(any("T01" in e and "変更欄のファイルを変えていない" in e for e in errors), errors)
         self.assertFalse(any("T02" in e for e in errors), errors)
 
+    def test_non_ascii_path_in_changes_passes(self) -> None:
+        # git は日本語や空白を含むパスを既定で引用符付きで出す。生のパスで照合する
+        self.tasks.write_text(self.tasks.read_text().replace("  - 変更: `a.py`\n", "  - 変更: `日本語 の.py`\n"))
+        self.commit("docs: 変更欄を直す")
+        self.finish("T01", "日本語 の.py")
+        self.finish("T02", "b.py")
+        self.assertEqual(self.errors(), [])
+
     def test_unknown_base_is_unverifiable(self) -> None:
         self.finish("T01", "a.py")
         self.finish("T02", "b.py")

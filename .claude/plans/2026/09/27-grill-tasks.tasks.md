@@ -174,9 +174,21 @@ Codex の差分レビューで出た検査器の誤検出と見逃しを直す�
   - 結果: `python3 -m unittest tests.test_install.CheckPlanDoneTest.test_check_with_another_tasks_files_fails` → 直す前は FAIL（違反 0 件）
   - 結果: `python3 tests/test_install.py` → Ran 49 tests, OK
 
+- [x] T15: 日本語や空白を含むパスを変更欄と照合できるようにする
+  - 種別: 修正
+  - 計画: S2, S4, S5
+  - 依存: T14（変更欄の照合を直す）
+  - 変更: `claude/skills/grill-codex/scripts/check_plan.py`, `tests/test_install.py`, `claude/skills/grill-codex/SKILL.md`, `claude/skills/grill-codex/references/finishing.md`
+  - red: `python3 -m unittest tests.test_install.CheckPlanDoneTest.test_non_ascii_path_in_changes_passes` → FAIL（正しいコミットを「変更欄のファイルを変えていない」で落とす）
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(grill-codex): 日本語や空白を含むパスを変更欄と照合する`
+  - 結果: `python3 -m unittest tests.test_install.CheckPlanDoneTest.test_non_ascii_path_in_changes_passes` → 直す前は FAIL（意図した違反で落ちた）
+  - 結果: `python3 tests/test_install.py` → Ran 50 tests, OK
+
 ## 記録
 
 2026-09-27 / T06〜T09 / Codex の差分レビューで検査器に 4 件（rename 後の履歴、A の書式、コードブロック中のコメント記号、取りやめの理由）/ 3 件は検査器を直し、rename は規定で止める（done が落ちるだけで誤って通すことは無く、履歴の追跡を足すと git の解釈が広がる）
 2026-09-27 / T10 / 12 段目の done が T06 を落とした。T06 は [ ] の状態でコミットせず、足したコミットで [x] にしていた / 正当な流れなので検査器を直す（T10 は同じ形で足して終える）
 2026-09-27 / T11, T12 / Codex の 2 回目の差分レビューで、[x] の行を写したコミットを切り替えと数える穴と、全角コロンだけの理由を通す穴 / 切り替えはコミットの前後の tasks を比べる形に替え、理由には文字を求める
 2026-09-27 / T13, T14 / 3 回目の差分レビューで細工した履歴の指摘が続き、直しが次の穴を生むのが 2 回続いたので止まった / Codex と脅威モデルを「正直な実装者のうっかりまで」に決め、重複 ID・第 1 親基準・変更欄の照合を足した
+2026-09-27 / T15 / 4 回目の差分レビューで、変更欄の重なるタスクどうしを区別できない点、引用符付きのパス、文書と検査器の食い違い / 1 つ目はファイル単位の照合の限界として文書に書き（plan の C23 の範囲）、2 つ目は -z で直し、3 つ目は文書を直す
