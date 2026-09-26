@@ -41,13 +41,14 @@ plan と tasks の形を決め、それを機械で検査できるようにす�
   - 結果: `python3 claude/skills/grill-codex/scripts/check_plan.py plan .claude/plans/2026/09/27-grill-tasks.plan.md` → exit 0（違反 0 件）
   - 結果: `python3 claude/skills/grill-codex/scripts/check_plan.py tasks .claude/plans/2026/09/27-grill-tasks.tasks.md` → exit 0（違反 0 件）。done は T01 の切り替えコミットを認め、T02〜T05 の未完了だけを出した
 
-- [ ] T03: 検査器の単体テストを足す
+- [x] T03: 検査器の単体テストを足す
   - 種別: 追加
   - 計画: S3
   - 依存: T02（テストする検査器が要る）
   - 変更: `tests/test_install.py`
   - 完了条件: `python3 tests/test_install.py` → exit 0。壊した例がそれぞれ期待したメッセージで落ちるテストを含む
   - コミット: `test(grill-codex): 検査器の正常例と違反例を固定する`
+  - 結果: `python3 tests/test_install.py` → Ran 42 tests, OK（新規 16 件: 正常例 2、違反例 10 はそれぞれ期待したメッセージで落ちる、done の履歴 4）
 
 ## P2: スキル本文
 

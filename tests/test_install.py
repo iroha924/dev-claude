@@ -583,5 +583,262 @@ class FetchUpdatesTest(unittest.TestCase):
         self.assertIn("2026-09-22", self.state.read_text())
 
 
+def load_check_plan():
+    import importlib.util
+    path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"
+    spec = importlib.util.spec_from_file_location("check_plan", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclass が型注釈を解くときに自分のモジュールを引く
+    spec.loader.exec_module(module)
+    return module
+
+
+VALID_PLAN = """---
+kind: plan
+status: approved
+codex_session: 01a0dec0-0000-0000-0000-000000000000
+codex_rounds: 2
+approved_at: 2026-09-27
+---
+
+# 例の計画
+
+## 要点
+
+- a を足す
+- b を直す
+- c は変えない
+
+## 持ち主の決定
+
+## 目的
+
+## 対象外
+
+## 前提
+
+## 方針
+
+```markdown
+## コードブロックの中の見出しは数えない
+- [ ] T09: コードブロックの中のタスクも数えない
+```
+
+## 採った案と棄却した案
+
+## 手順
+
+- S1: a を足す
+- S2: b を直す
+
+## 完了条件
+
+- A1: `make test` → exit 0
+
+## リスク
+
+## 未解決
+
+なし
+
+## 変更履歴
+"""
+
+
+def valid_tasks(cp) -> str:
+    steps = "\n".join(
+        l for l, _ in cp.section(cp.mask((cp.ASSETS / "tasks-template.md").read_text()), "進め方") if l.strip()
+    )
+    return f"""---
+kind: tasks
+plan: 27-example.plan.md
+branch: feat/example
+base: main
+---
+
+# 例の計画 のタスク
+
+## 進め方
+
+{steps}
+
+## P1: 足す
+
+a を足す。
+
+- [ ] T01: a を足す
+  - 種別: 追加
+  - 計画: S1
+  - 依存: なし
+  - 変更: `a.py`
+  - 完了条件: `python3 a.py` → exit 0
+  - コミット: `feat(a): a を足す`
+
+## P2: 直す
+
+- [ ] T02: b を直す
+  - 種別: 修正
+  - 計画: S2
+  - 依存: T01（a の関数を呼ぶ）
+  - 変更: `b.py`
+  - red: `python3 b.py` → exit 1
+  - 完了条件: `python3 b.py` → exit 0
+  - コミット: `fix(b): b を直す`
+
+## 記録
+"""
+
+
+class CheckPlanTest(unittest.TestCase):
+    """grill-codex の検査器が、正常例を通し、壊した例をそれぞれ期待した理由で落とすこと。"""
+
+    def setUp(self) -> None:
+        self.cp = load_check_plan()
+        self.dir = tempfile.TemporaryDirectory()
+        self.plans = Path(self.dir.name) / ".claude" / "plans" / "2026" / "09"
+        self.plans.mkdir(parents=True)
+        self.plan = self.plans / "27-example.plan.md"
+        self.tasks = self.plans / "27-example.tasks.md"
+        self.plan.write_text(VALID_PLAN)
+        self.tasks.write_text(valid_tasks(self.cp))
+
+    def tearDown(self) -> None:
+        self.dir.cleanup()
+
+    def errors(self, kind: str) -> list[str]:
+        check = {"plan": lambda p: self.cp.check_plan(p)[0], "tasks": lambda p: self.cp.check_tasks(p)[0]}
+        return check[kind](self.plan if kind == "plan" else self.tasks).errors
+
+    def edit(self, path: Path, old: str, new: str) -> None:
+        text = path.read_text()
+        self.assertEqual(text.count(old), 1, old)
+        path.write_text(text.replace(old, new))
+
+    def assert_fails(self, kind: str, message: str) -> None:
+        errors = self.errors(kind)
+        self.assertTrue(any(message in e for e in errors), f"「{message}」で落ちるはず: {errors}")
+
+    def test_template_sections_are_pinned(self) -> None:
+        # 雛形の見出しを変えたら、検査器と、それを使う SKILL.md と references も見直す
+        self.assertEqual(
+            self.cp.template_headings("plan-template.md"),
+            ["要点", "持ち主の決定", "目的", "対象外", "前提", "方針", "採った案と棄却した案",
+             "手順", "完了条件", "リスク", "未解決", "変更履歴"],
+        )
+        self.assertEqual(self.cp.template_headings("tasks-template.md"), ["進め方", "P1: <フェーズ名>", "記録"])
+
+    def test_valid_examples_pass(self) -> None:
+        self.assertEqual(self.errors("plan"), [])
+        self.assertEqual(self.errors("tasks"), [])
+
+    def test_missing_field(self) -> None:
+        self.edit(self.tasks, "  - 完了条件: `python3 a.py` → exit 0\n", "")
+        self.assert_fails("tasks", "T01 に「完了条件」欄が無い")
+
+    def test_dependency_must_come_first(self) -> None:
+        self.edit(self.tasks, "  - 依存: なし\n", "  - 依存: T02（b が要る）\n")
+        self.assert_fails("tasks", "T01 の依存先 T02 が自分より前に無い")
+
+    def test_dependency_needs_reason(self) -> None:
+        self.edit(self.tasks, "T01（a の関数を呼ぶ）", "T01")
+        self.assert_fails("tasks", "依存先ごとに理由を書く")
+
+    def test_every_step_has_a_task(self) -> None:
+        self.edit(self.tasks, "  - 計画: S2\n", "  - 計画: S1\n")
+        self.assert_fails("tasks", "plan の S2 を担うタスクが無い")
+
+    def test_cancelled_task_does_not_cover_a_step(self) -> None:
+        self.edit(self.tasks, "- [ ] T02:", "- [-] T02:")
+        self.edit(self.tasks, "## 記録\n", "## 記録\n\n2026-09-27 / T02 / 不要になった / 取りやめ\n")
+        self.assert_fails("tasks", "plan の S2 を担うタスクが無い")
+
+    def test_done_task_needs_result(self) -> None:
+        self.edit(self.tasks, "- [ ] T01:", "- [x] T01:")
+        self.assert_fails("tasks", "T01 は [x] なのに結果行が無い")
+
+    def test_fix_needs_red(self) -> None:
+        self.edit(self.tasks, "  - red: `python3 b.py` → exit 1\n", "")
+        self.assert_fails("tasks", "T02 は修正なのに red 欄が無い")
+
+    def test_fixed_steps_must_not_change(self) -> None:
+        self.edit(self.tasks, "止めて聞く", "進める")
+        self.assert_fails("tasks", "「進め方」の本文が雛形と違う")
+
+    def test_approved_plan_has_nothing_open(self) -> None:
+        self.edit(self.plan, "## 未解決\n\nなし\n", "## 未解決\n\n- どちらにするか\n")
+        self.assert_fails("plan", "approved なのに未解決が「なし」でない")
+
+    def test_missing_section(self) -> None:
+        self.edit(self.plan, "## リスク\n", "")
+        self.assert_fails("plan", "節の見出しと順序が雛形と違う")
+
+
+class CheckPlanDoneTest(unittest.TestCase):
+    """done が、チェックと実装が同じコミットにあることを git の履歴で確かめること。"""
+
+    def setUp(self) -> None:
+        self.cp = load_check_plan()
+        self.dir = tempfile.TemporaryDirectory()
+        self.repo = Path(self.dir.name)
+        self.git("init", "-q", "-b", "main")
+        (self.repo / "README").write_text("x\n")
+        self.commit("chore: init")
+        self.git("switch", "-q", "-c", "feat/example")
+        plans = self.repo / ".claude" / "plans" / "2026" / "09"
+        plans.mkdir(parents=True)
+        (plans / "27-example.plan.md").write_text(VALID_PLAN)
+        self.tasks = plans / "27-example.tasks.md"
+        self.tasks.write_text(valid_tasks(self.cp))
+        self.commit("docs: 計画を置く")
+
+    def tearDown(self) -> None:
+        self.dir.cleanup()
+
+    def git(self, *args: str) -> None:
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+             "-c", "core.hooksPath=/dev/null", *args],
+            cwd=self.repo, check=True, capture_output=True,
+        )
+
+    def commit(self, subject: str) -> None:
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", subject)
+
+    def finish(self, tid: str, impl: str | None) -> None:
+        text = self.tasks.read_text().replace(f"- [ ] {tid}:", f"- [x] {tid}:")
+        anchor = f"  - コミット: `{'feat(a): a を足す' if tid == 'T01' else 'fix(b): b を直す'}`\n"
+        self.tasks.write_text(text.replace(anchor, anchor + "  - 結果: `python3 x.py` → exit 0\n"))
+        if impl:
+            (self.repo / impl).write_text("pass\n")
+        self.commit(f"feat: {tid} を終える")  # 件名に ID が無くても、差分で対応が決まる
+
+    def errors(self) -> list[str]:
+        return self.cp.check_done(self.tasks).errors
+
+    def test_check_with_implementation_passes(self) -> None:
+        self.finish("T01", "a.py")
+        self.finish("T02", "b.py")
+        self.assertEqual(self.errors(), [])
+
+    def test_unfinished_task_fails(self) -> None:
+        self.finish("T01", "a.py")
+        self.assertTrue(any("T02 が完了していない" in e for e in self.errors()))
+
+    def test_check_without_implementation_fails(self) -> None:
+        self.finish("T01", "a.py")
+        self.finish("T02", None)
+        self.assertTrue(any("T02 にチェックを付けたコミット" in e and "外を変えていない" in e for e in self.errors()))
+
+    def test_unknown_base_is_unverifiable(self) -> None:
+        self.finish("T01", "a.py")
+        self.finish("T02", "b.py")
+        text = self.tasks.read_text().replace("base: main", "base: no-such-branch")
+        self.tasks.write_text(text)
+        self.commit("docs: base を壊す")
+        with self.assertRaises(self.cp.Unverifiable):
+            self.cp.check_done(self.tasks)
+
+
 if __name__ == "__main__":
     unittest.main()
