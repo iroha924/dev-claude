@@ -77,6 +77,15 @@ deep-latest が openai/codex の正式リリースを拾い、記録が無いと
   - コミット: `feat(deep-latest): Codex CLI の正式バージョンのタグを cli.md の検証バージョンから拾う`
   - 結果: `python3 tests/test_install.py` → OK（59 件、CodexCliTagsTest 3 件を含む）。`fetch_updates.py check --days 30 --state /dev/null` → 6 ソースとも ok、codex-cli は `since_from: cli.md codex-cli 0.157.1`、項目 0（最新の正式タグ rust-v0.157.1 と同じ）
 
+- [x] T07: T04 のレビューの指摘（バージョン比較と検証行の欠落のテストの見逃し、SKILL.md 冒頭の説明）を直す
+  - 種別: 変更
+  - 計画: S5
+  - 依存: T04（直す対象のテストと説明が要る）
+  - 変更: `tests/test_install.py`, `.claude/skills/deep-latest/SKILL.md`
+  - 完了条件: `python3 tests/test_install.py` → OK。バージョンを文字列で比べる実装と、検証の行が無くても通す実装に差し替えると、それぞれ CodexCliTagsTest が落ちる
+  - コミット: `test(deep-latest): codex-cli のバージョン比較と検証行の欠落をテストで捕まえ、冒頭の説明を合わせる`
+  - 結果: `python3 tests/test_install.py` → OK（59 件）。バージョンを文字列のまま比べる差し替え → `test_lists_only_stable_tags_newer_than_cli_md` が FAIL。検証の行が無いと `[0, 0, 0]` を返す差し替え → `test_failures_are_not_reported_as_no_updates (broken='no-verified-line')` が FAIL。どちらも元に戻した
+
 ## P4: 記録
 
 README が今の判断（rules の穴と塞ぎ方、cli.md が入口、app-server ブリッジを作らない理由）と一致する。
@@ -95,3 +104,5 @@ README が今の判断（rules の穴と塞ぎ方、cli.md が入口、app-serve
 2026-09-27 / T04 / GitHub の List releases API は 1000 件（10 ページ）より先が 422「Only the first 1000 results are available.」で、合意した「空のページまで取る」ができない。ページ内も日付順でない / 実装中の相談として新しい会話で Codex と議論する
 2026-09-27 / T04 / Codex は D（タグの列挙と cli.md の下限、記録なし）に賛成し、未公開ノートの扱い（C6）を足すよう指摘。Go が要るとの指摘（C7）を受けて持ち主に聞き、D に決まった / T04 の名前を「GitHub リリースを足す」から「Codex CLI の正式バージョンのタグを足す」へ、変更欄に `claude/skills/codex/references/cli.md` と `README.md` を足し、完了条件に since_from を足した。plan の方針 5 を直した
 2026-09-27 / T05 / T04 より先に T05 を終えた（T05 は T02 にだけ依存し、T04 は Codex の返答待ちだったため）/ 順序の入れ替えだけで、欄は変えていない
+2026-09-27 / T04 / タスクごとのレビュー（新しい会話、870d272）: F1 文字列比較への退行を捕まえない、F2 検証行の欠落のケースが別の失敗で通る、F3 SKILL.md 冒頭の説明が codex-cli に合わない。failed_checks（テストと実 API は Codex の sandbox で流せない）は A1・A6 で手元で確認済み / 3 件とも受理し T07 で直した
+2026-09-27 / T01 / T01 のレビューは dfdf3e3 で返り、T06 で直した（上の行）。T02・T03 はスキルの手順の文書で、最後の全差分レビューに含める

@@ -660,7 +660,8 @@ class CodexCliTagsTest(unittest.TestCase):
         self.cli.write_text("# Codex の呼び方\n\n検証: codex-cli 0.157.1（2026-09-27）\n")
         self.ls_remote = subprocess.CompletedProcess([], 0, "".join(
             f"{'0' * 40}\trefs/tags/{tag}\n"
-            for tag in ("rust-v0.156.0", "rust-v0.157.1", "rust-v0.157.2", "rust-v0.159.0-alpha.8", "rust-v0.158.0", "v1.0.0")
+            for tag in ("rust-v0.156.0", "rust-v0.157.1", "rust-v0.157.10", "rust-v0.157.9", "rust-v0.159.0-alpha.8",
+                        "rust-v0.158.0", "v1.0.0")
         ), "")
         self.patches = [
             patch.object(self.fu, "SOURCES", [("codex-cli", "git-tags", "https://github.com/openai/codex")]),
@@ -681,7 +682,8 @@ class CodexCliTagsTest(unittest.TestCase):
     def test_lists_only_stable_tags_newer_than_cli_md(self) -> None:
         entry = self.source()
         self.assertTrue(entry["ok"])
-        self.assertEqual([i["title"] for i in entry["new_items"]], ["rust-v0.158.0", "rust-v0.157.2"])
+        # 0.157.10 と 0.157.9 は文字列で比べると逆に並ぶ
+        self.assertEqual([i["title"] for i in entry["new_items"]], ["rust-v0.158.0", "rust-v0.157.10", "rust-v0.157.9"])
         self.assertEqual(entry["new_items"][0]["link"], "https://github.com/openai/codex/releases/tag/rust-v0.158.0")
 
     def test_keeps_reporting_until_cli_md_is_raised(self) -> None:
@@ -690,13 +692,17 @@ class CodexCliTagsTest(unittest.TestCase):
         result_path.write_text(json.dumps(result))
         self.fu.commit(result_path, self.state)
         self.assertNotIn("codex-cli", self.state.read_text())
-        self.assertEqual(self.source()["new_count"], 2)
+        self.assertEqual(self.source()["new_count"], 3)
         self.cli.write_text("検証: codex-cli 0.158.0（2026-10-01）\n")
         self.assertEqual(self.source()["new_count"], 0)
 
     def test_failures_are_not_reported_as_no_updates(self) -> None:
+        good = self.ls_remote
         for broken in ("ls-remote", "no-stable-tag", "no-verified-line"):
             with self.subTest(broken=broken):
+                # 1 つずつ壊す。前のケースの壊れ方が残ると、別の理由で ok:false になって通ってしまう
+                self.ls_remote = good
+                self.cli.write_text("検証: codex-cli 0.157.1（2026-09-27）\n")
                 if broken == "ls-remote":
                     self.ls_remote = subprocess.CompletedProcess([], 128, "", "fatal: unable to access")
                 elif broken == "no-stable-tag":
