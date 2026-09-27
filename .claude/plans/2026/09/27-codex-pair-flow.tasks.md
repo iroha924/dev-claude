@@ -80,13 +80,14 @@ deep-latest が openai/codex の正式リリースを拾い、記録が無いと
 
 README が今の判断（rules の穴と塞ぎ方、cli.md が入口、app-server ブリッジを作らない理由）と一致する。
 
-- [ ] T05: README の read-only の記述と Codex の呼び方の節を直す
+- [x] T05: README の read-only の記述と Codex の呼び方の節を直す
   - 種別: 変更
   - 計画: S6
   - 依存: T02（README が cli.md とスキーマを指すので、それらが要る）
   - 変更: `README.md`
   - 完了条件: `python3 tests/test_install.py` → OK（README 内の節参照とリンクの検査を含む）
   - コミット: `docs(readme): rules の allow で read-only が抜ける件と、Codex の呼び方の判断を記録する`
+  - 結果: `python3 tests/test_install.py` → OK（節参照・リンク・用語の検査を含む）。「Codex はラッパーを通さずに呼ぶ」の見出しは参照元があるので名前を保ち、日付だけ足した
 
 ## 記録
 2026-09-27 / T01 / タスクごとのレビュー（新しい会話、dfdf3e3）: F1 コメントにだけある `--ignore-rules` を通す、F2 チルダのコードブロックを見ない。どちらも再現付き / 書き間違いで起こり得るので受理し、T06 を足して直した

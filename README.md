@@ -217,6 +217,11 @@ git log -S'excludedCommands' -- README.md
 | Codex | researcher / prose-reviewer | 固定しない（親を継承） |
 
 Codex 側はどれも `sandbox_mode = "read-only"` で、ファイルを書き換えるのは Claude 側だけである。
+**ただし read-only は `~/.codex/rules/*.rules` の allow に当たるコマンドには効かない**（実測 2026-09-27: `codex exec -s read-only` で
+`git add` が通った）。対話で「常に許可」した `git commit`・`git push`・`npm publish` などがそこに溜まる。Claude から直接呼ぶ
+`codex exec` は `--ignore-rules` で塞いでいる（`claude/skills/codex/references/cli.md`）。対話の Codex とそのサブエージェントには
+渡す口が無いので、効いてほしくない allow は各 PC で `~/.codex/rules/default.rules` から消す。forbidden を配って塞ぐことは
+しない（対話の使い勝手を落とし、全プロジェクトに効くため）。
 
 **effort は固定しない（2026-09-23）。**Opus 5.5 と gpt-6-sol はどちらも既定が `medium` になり、公式はどちらも
 既定から始めて、上げて良くなると測れた仕事だけを上げるよう勧めている。以前の `high` は測って決めた値ではなかった。
@@ -354,12 +359,30 @@ Skill にしていたが消した。**Skill はモデルが「関連する」と
 Codex の使い方は rule ではなく Claude 専用の skill（`claude/skills/codex`）に置いた。gleanery も同じ日に
 Codex の使い方を rule から skill へ移している。`paths` はファイルを読んだときにしか発火せず、Codex を呼ぶ瞬間はそこに当たらない。
 
-### Codex はラッパーを通さずに呼ぶ（2026-09-23）
+### Codex はラッパーを通さずに呼ぶ（2026-09-23、2026-09-27 に更新）
 
-Claude から Codex へは `codex exec -s read-only --ephemeral -o <file>` を直接呼ぶ。以前は codex プラグインの
-companion を包む自前のスクリプトを置き、往復のログ、thread の継続、`SessionEnd` フックでの片付けを持たせていた。
-`codex exec` は `-o` で最終回答だけをファイルへ書き、`--ephemeral` で thread を残さないので、どれも要らなくなった。
-議論を続けるときは、前回の要点を依頼文に書いて新しく投げる。
+Claude から Codex へは `codex exec` を直接呼ぶ。**コマンドと既知の癖は `claude/skills/codex/references/cli.md` の 1 枚にだけ置き**、
+先頭に検証した codex-cli のバージョンを書く。他のスキルはそこを参照し、`tests/test_install.py` の `CodexCliTest` が
+コードブロックへの写しと `--ignore-rules` / read-only の付け忘れを落とす。以前は codex プラグインの companion を包む自前のスクリプト
+（`bin/codex-talk`）を置き、往復のログ、thread の継続、`SessionEnd` フックでの片付けを持たせていたが、`-o` で最終回答だけを
+ファイルへ受けられるので要らなくなった。
+
+2026-09-27 に、Claude と Codex がペアプロのように往復を続けられる形へ直した（持ち主の方針。削るのは議論ではなく往復の手間）。
+
+- 同じ論点は `codex exec resume <session id>` で続け、前回の要点を書き直さない。論点が変わったら新しい会話。
+  それまでの `--ephemeral` で毎回新しく投げる形は、Codex が文脈を読み直し、Claude が要点を書き直していた
+- コードの差分レビューと計画の議論は `--output-schema` で返答を固定する（`claude/skills/codex/assets/` の 2 つ）。
+  レビューは `reviewed_scope` で「指摘ゼロ」と「見ていない」を分け、議論は指摘 ID ごとの立場と `no_major_open` で閉じる
+- grill-codex の実装中は、挙動を変えるタスクを終えるたびに、新しい会話でそのコミットのレビューを並行して走らせる
+
+**会話を続けるための常駐ブリッジは作らない。**`codex mcp-server`（`codex` / `codex-reply` で thread を続けられた）は削除済みで、
+代わりの `codex app-server` を抱える MCP サーバーを自作する案、公式の Claude Code 用プラグインの `task --resume-last`、
+コミュニティ製のブリッジを比べて採らなかった。
+
+- 1 往復の固定費は、一言で返す依頼で新規 7 秒・resume 6〜10 秒だった（実測 2026-09-27）。議論の 1 往復は 10〜15 分なので、
+  常駐させて削れるのは誤差で、broker の実装と運用の費用に見合わない。`bin/codex-talk` で一度払って捨てた複雑さでもある
+- 公式プラグインは任意の thread を指定する引数が無く、通常のタスクに outputSchema を渡せず、rules を扱わない
+- コミュニティ製は 0.157 で未検証か、承認と sandbox を外すのが既定のものが多い
 
 ### 常時ロードを絞ってから共有コア 1 本へ戻した（2026-09-22。2026-09-23 に上書き）
 
