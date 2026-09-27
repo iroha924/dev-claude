@@ -26,10 +26,6 @@
       "Edit(//tmp/**)",
       "Edit(//private/tmp/**)"
     ],
-    "ask": [
-      "Bash(bunx *)",
-      "Bash(bun x *)"
-    ],
     "deny": [
       "Bash(git commit *--no-verify*)",
       "Bash(git push *--no-verify*)",
