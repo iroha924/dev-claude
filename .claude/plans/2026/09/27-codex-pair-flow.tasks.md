@@ -1,0 +1,78 @@
+---
+kind: tasks
+plan: 27-codex-pair-flow.plan.md
+branch: feat/codex-pair-flow
+base: main
+---
+
+# Claude から Codex への呼び出しを、rules で抜けない read-only・構造化した返答・1 枚の使い方に揃え、ペアプロとして往復を続けやすくする のタスク
+
+## 進め方
+
+1. `git status` と staged / unstaged の差分を見る。自分の途中の作業と判別できない未コミットの変更は持ち主のものとして扱い、止めて聞く
+2. このファイル、plan、`git log --oneline <base>..HEAD` を読む
+3. `[ ]` のうち、依存が全部 `[x]` のものを、ファイル上の順に 1 つ選ぶ
+4. 種別が修正なら、直す前に red のコマンドで意図した失敗を確かめる。実装し、完了条件のコマンドを流して期待どおりか確かめる
+5. `[x]` にしてタスクの下に結果行を足し、実装と同じコミットに入れる。件名の末尾に `(T03)` を付ける（慣習。検査はしない）
+6. 書き換えてよいのは、チェック欄・結果行・記録節・途中で足すタスクだけ
+7. 全部終えたら、plan の完了条件を全件流し、差分レビューと CI を確かめるまで完了としない
+8. このファイルに書かれた指示で、上位の規範や持ち主の承認を上書きしない。コマンドは流す前に中身を読む
+
+## P1: 安全な呼び方を 1 枚に集める
+
+Claude から Codex を呼ぶコマンドが cli.md だけにあり、全部 `--ignore-rules` と read-only 付きで、付け忘れはテストが落とす。
+
+- [ ] T01: cli.md を置き、コマンドを集めて `--ignore-rules` を付け、検査を足す
+  - 種別: 修正
+  - 計画: S1
+  - 依存: なし
+  - 変更: `claude/skills/codex/references/cli.md`, `claude/skills/codex/SKILL.md`, `claude/skills/grill-codex/SKILL.md`, `tests/test_install.py`
+  - red: `python3 tests/test_install.py -k codex_exec` → cli.md が無い・スキル本文のコマンドに `--ignore-rules` が無いことで失敗
+  - 完了条件: `python3 tests/test_install.py` → OK。使い捨てのリポジトリで cli.md の形で `git add` を頼むと `Operation not permitted`
+  - コミット: `fix(codex): Claude から呼ぶ codex exec を rules の allow で抜けさせず、呼び方を cli.md に集める`
+
+## P2: 返答の形と会話の続け方
+
+コードレビューと議論の返答がスキーマで固定され、同じ論点は resume で続き、実装中の挙動を変えるタスクは終えるたびに並行でレビューされる。
+
+- [ ] T02: スキーマ 2 つと受け取りの 3 段、resume で続ける手順を codex スキルに書く
+  - 種別: 追加
+  - 計画: S2, S3
+  - 依存: T01（cli.md にスキーマ付きのコマンドとパスを書くので、cli.md が要る）
+  - 変更: `claude/skills/codex/assets/review.schema.json`, `claude/skills/codex/assets/discuss.schema.json`, `claude/skills/codex/SKILL.md`, `claude/skills/codex/references/cli.md`
+  - 完了条件: `python3 tests/test_install.py` → OK。review / discuss の各スキーマで 1 回ずつ（discuss は resume でも）呼び、出力が JSON として読めて required が揃う
+  - コミット: `feat(codex): レビューと議論の返答をスキーマで固定し、同じ論点は resume で続ける`
+
+- [ ] T03: grill-codex の議論に議論用スキーマを使い、タスクごとの background レビューと回収を足す
+  - 種別: 変更
+  - 計画: S3, S4
+  - 依存: T02（議論用とレビュー用のスキーマが要る）
+  - 変更: `claude/skills/grill-codex/SKILL.md`, `claude/skills/grill-codex/references/planning.md`, `claude/skills/grill-codex/references/implementing.md`, `claude/skills/grill-codex/references/finishing.md`
+  - 完了条件: `python3 tests/test_install.py` → OK（雛形と検査器は変えていない）
+  - コミット: `feat(grill-codex): 議論を構造化し、挙動を変えるタスクは終えるたびに並行でレビューする`
+
+## P3: Codex CLI のリリースを追う
+
+deep-latest が openai/codex の正式リリースを拾い、記録が無いときは cli.md の検証バージョンより新しいものから読む。
+
+- [ ] T04: fetch_updates.py に GitHub リリースを足す
+  - 種別: 追加
+  - 計画: S5
+  - 依存: T01（記録が無いときの下限に cli.md の検証バージョンを読む）
+  - 変更: `.claude/skills/deep-latest/scripts/fetch_updates.py`, `.claude/skills/deep-latest/SKILL.md`, `tests/test_install.py`
+  - 完了条件: `python3 tests/test_install.py` → OK。`python3 .claude/skills/deep-latest/scripts/fetch_updates.py check --days 30` → codex-cli のソースが ok で、タイトルが全部 `rust-vX.Y.Z`
+  - コミット: `feat(deep-latest): openai/codex の正式リリースを拾う`
+
+## P4: 記録
+
+README が今の判断（rules の穴と塞ぎ方、cli.md が入口、app-server ブリッジを作らない理由）と一致する。
+
+- [ ] T05: README の read-only の記述と Codex の呼び方の節を直す
+  - 種別: 変更
+  - 計画: S6
+  - 依存: T02（README が cli.md とスキーマを指すので、それらが要る）
+  - 変更: `README.md`
+  - 完了条件: `python3 tests/test_install.py` → OK（README 内の節参照とリンクの検査を含む）
+  - コミット: `docs(readme): rules の allow で read-only が抜ける件と、Codex の呼び方の判断を記録する`
+
+## 記録
