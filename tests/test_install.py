@@ -459,6 +459,57 @@ class TermTest(unittest.TestCase):
             self.assertFalse(any(re.search(p, word) for p in UNCOMMON_TERMS), word)
 
 
+CODEX_CLI = install.SRC / "skills" / "codex" / "references" / "cli.md"
+CODEX_CLI_VERIFIED = re.compile(r"^検証: codex-cli \d+\.\d+\.\d+（\d{4}-\d{2}-\d{2}）$")
+
+
+def fenced_codex_exec_lines(path: Path) -> list[tuple[int, str]]:
+    out = []
+    inside = False
+    for i, line in enumerate(path.read_text().splitlines(), 1):
+        if line.lstrip().startswith("```"):
+            inside = not inside
+        elif inside and line.lstrip().startswith("codex exec"):
+            out.append((i, line))
+    return out
+
+
+class CodexCliTest(unittest.TestCase):
+    """Claude から Codex を呼ぶコマンドは cli.md の 1 か所に置き、rules の allow で read-only を抜けさせない。
+
+    文書に書いたコマンドの付け忘れと写しの増殖を止める。Claude が実際に組み立てた呼び出しまでは保証しない。
+    plans/ は過去の記録なので見ない。
+    """
+
+    def test_codex_exec_commands_live_only_in_cli_md(self) -> None:
+        for path in text_files():
+            if path.suffix != ".md" or path == CODEX_CLI or ".claude/plans/" in path.as_posix():
+                continue
+            for i, line in fenced_codex_exec_lines(path):
+                self.fail(
+                    f"{path.relative_to(install.REPO)}:{i} codex exec のコマンドは "
+                    f"{CODEX_CLI.relative_to(install.REPO)} にだけ書き、ここからは参照する: {line.strip()}"
+                )
+
+    def test_codex_exec_commands_ignore_rules_and_stay_read_only(self) -> None:
+        lines = fenced_codex_exec_lines(CODEX_CLI)
+        self.assertTrue(lines, "cli.md にコマンドが無い")
+        for i, line in lines:
+            where = f"cli.md:{i}"
+            self.assertIn("--ignore-rules", line, f"{where} --ignore-rules が無い（rules の allow で sandbox を抜ける）")
+            if " resume " in line:
+                self.assertIn("sandbox_mode=\"read-only\"", line, f"{where} resume は -c 'sandbox_mode=\"read-only\"' を渡す")
+            else:
+                self.assertIn("-s read-only", line, f"{where} -s read-only が無い")
+
+    def test_cli_md_records_the_verified_codex_version(self) -> None:
+        head = CODEX_CLI.read_text().splitlines()[:5]
+        self.assertTrue(
+            any(CODEX_CLI_VERIFIED.match(line) for line in head),
+            "cli.md の先頭 5 行に「検証: codex-cli X.Y.Z（YYYY-MM-DD）」が無い",
+        )
+
+
 class ReferenceTest(unittest.TestCase):
     """規範が指す先が実在すること。
 

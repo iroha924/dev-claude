@@ -66,20 +66,11 @@ python3 <skill>/scripts/check_plan.py done  <X>.tasks.md   # 全完了と、チ�
 
 ## Codex の起動と再開
 
+コマンドは `codex` スキルの `references/cli.md`（`~/.claude/skills/codex/references/cli.md`）にだけある。呼ぶ前に読み、そこの新しい会話と resume の形をそのまま使う。
 依頼文と出力は `<dir>`（planning.md の 2 で作る一時ディレクトリ）に置く。
 
-```bash
-# 1 往復目
-codex exec -s read-only -o <dir>/out1.md - < <dir>/prompt1.md > <dir>/log1 2>&1
-# 2 往復目以降
-codex exec resume <session id> -c 'sandbox_mode="read-only"' -o <dir>/outN.md - < <dir>/promptN.md > <dir>/logN 2>&1
-```
-
-- `--ephemeral` を付けない（付けると続きを話せない）。`<dir>/log1` の先頭の `session id:` を控え、`--last` ではなくその id で再開する
-- **再開には `-c 'sandbox_mode="read-only"'` を毎回付ける。**付けずに再開すると `workspace-write` になり、Codex が書き込める
-  （実測 2026-09-23: 付けないと `touch` が通り、付けると `Operation not permitted`）
-- cwd は対象のリポジトリにする。モデルと effort は渡さない
-- Bash の `run_in_background` で投げ、完了の通知を待つ。1 往復 10〜15 分かかる。途中で止めない
+- `--ephemeral` を付けない（付けると続きを話せない）。`<dir>/log1` の `session id:` を控え、`--last` ではなくその id で再開する
+- 1 往復 10〜15 分かかる。途中で止めない
 - 失敗の見分け: 終了コードが 0 でない、出力が空、`session id` が無い。同じ依頼文で 1 度だけやり直し、それでも失敗したら
   議論を止めて持ち主へ報告する。**Codex の沈黙を合意に読み替えない**
 

@@ -22,7 +22,7 @@ base: main
 
 Claude から Codex を呼ぶコマンドが cli.md だけにあり、全部 `--ignore-rules` と read-only 付きで、付け忘れはテストが落とす。
 
-- [ ] T01: cli.md を置き、コマンドを集めて `--ignore-rules` を付け、検査を足す
+- [x] T01: cli.md を置き、コマンドを集めて `--ignore-rules` を付け、検査を足す
   - 種別: 修正
   - 計画: S1
   - 依存: なし
@@ -30,6 +30,7 @@ Claude から Codex を呼ぶコマンドが cli.md だけにあり、全部 `--
   - red: `python3 tests/test_install.py -k codex_exec` → cli.md が無い・スキル本文のコマンドに `--ignore-rules` が無いことで失敗
   - 完了条件: `python3 tests/test_install.py` → OK。使い捨てのリポジトリで cli.md の形で `git add` を頼むと `Operation not permitted`
   - コミット: `fix(codex): Claude から呼ぶ codex exec を rules の allow で抜けさせず、呼び方を cli.md に集める`
+  - 結果: red 実測 `python3 tests/test_install.py -k CodexCli` → cli.md が無い 2 件の ERROR と、codex/SKILL.md:18 の直書きで FAIL。実装後 `python3 tests/test_install.py` → OK（54 件）。使い捨てのリポジトリで cli.md の新しい会話の形で `git add a.txt` を頼む → 終了コード 128、`.git/index.lock': Operation not permitted`、`git status --short` は `?? a.txt`
 
 ## P2: 返答の形と会話の続け方
 

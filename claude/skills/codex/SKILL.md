@@ -7,19 +7,13 @@ description: 調査・文章のレビュー・差分のレビュー・判断の�
 
 ## 頼み方
 
+**コマンドと既知の癖は [references/cli.md](references/cli.md) にだけある。呼ぶ前に読む。**コマンドを他の場所へ写さない。
+
 依頼文と出力は実行ごとに別の一時ディレクトリに置く。前回の出力を今回の結果と取り違えないため。
-Bash の呼び出しをまたいでシェル変数は残らないので、パスは実際の値で書く。
 
 1. `mktemp -d`（scratchpad があれば `mktemp -d <scratchpad>/codex.XXXXXX`）を流し、出たパスを `<dir>` とする
-2. `<dir>/prompt.md` に依頼文を書く
-3. Bash の `run_in_background` で投げ、完了の通知を待つ。途中で止めない
-
-```bash
-codex exec -s read-only --ephemeral -o <dir>/out.md - < <dir>/prompt.md > <dir>/log 2>&1
-```
-
-- モデルと effort は渡さない。`~/.codex/config.toml` に従う
-- cwd は対象のリポジトリにする。git リポジトリの外で頼むなら `--skip-git-repo-check` を足す
+2. `<dir>/prompt1.md` に依頼文を書く
+3. cli.md のコマンドで投げ、完了の通知を待つ
 
 依頼文に入れるもの:
 
