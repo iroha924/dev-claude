@@ -28,8 +28,7 @@
     ],
     "ask": [
       "Bash(bunx *)",
-      "Bash(bun x *)",
-      "Bash(npx *)"
+      "Bash(bun x *)"
     ],
     "deny": [
       "Bash(git commit *--no-verify*)",
