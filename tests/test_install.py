@@ -463,13 +463,20 @@ CODEX_CLI = install.SRC / "skills" / "codex" / "references" / "cli.md"
 CODEX_CLI_VERIFIED = re.compile(r"^検証: codex-cli \d+\.\d+\.\d+（\d{4}-\d{2}-\d{2}）$")
 
 
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+
+
 def fenced_codex_exec_lines(path: Path) -> list[tuple[int, str]]:
+    """コードブロック内の codex exec の行。閉じるのは開いたのと同じ記号で、同じ長さ以上の行だけ（CommonMark）。"""
     out = []
-    inside = False
+    opened = ""
     for i, line in enumerate(path.read_text().splitlines(), 1):
-        if line.lstrip().startswith(("```", "~~~")):
-            inside = not inside
-        elif inside and line.lstrip().startswith("codex exec"):
+        fence = FENCE.match(line)
+        if fence and not opened:
+            opened = fence.group(1)
+        elif fence and fence.group(1)[0] == opened[0] and len(fence.group(1)) >= len(opened) and not line.strip().strip(opened[0]):
+            opened = ""
+        elif opened and line.lstrip().startswith("codex exec"):
             out.append((i, line))
     return out
 
@@ -513,6 +520,12 @@ class CodexCliTest(unittest.TestCase):
             path = Path(tmp) / "x.md"
             path.write_text("~~~bash\ncodex exec -s read-only - < p\n~~~\n")
             self.assertEqual([i for i, _ in fenced_codex_exec_lines(path)], [2])
+
+    def test_longer_fence_keeps_an_inner_fence_as_text(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "x.md"
+            path.write_text("````markdown\n```bash\ncodex exec -s read-only - < p\n```\n````\n")
+            self.assertEqual([i for i, _ in fenced_codex_exec_lines(path)], [3])
 
     def test_flag_in_a_shell_comment_does_not_count(self) -> None:
         self.assertNotIn("--ignore-rules", command_part("codex exec -s read-only - < p  # --ignore-rules"))
