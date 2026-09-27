@@ -211,10 +211,10 @@ git log -S'excludedCommands' -- README.md
 判断・実装・テストは自分で進め、大量の読み込み・独立したレビュー・並列にできる大きな作業だけを
 `claude/agents/` の役へ振る。流れの定義は `claude/CLAUDE.md`「委任」にある。
 
-| 側 | 役 | effort |
-| --- | --- | --- |
-| Claude | researcher / prose-reviewer | 固定しない（セッションを継承） |
-| Codex | researcher / prose-reviewer | 固定しない（親を継承） |
+| 側 | 役 |
+| --- | --- |
+| Claude | researcher / prose-reviewer |
+| Codex | researcher / prose-reviewer |
 
 Codex 側はどれも `sandbox_mode = "read-only"` で、ファイルを書き換えるのは Claude 側だけである。
 **ただし read-only は `~/.codex/rules/*.rules` の allow に当たるコマンドには効かない**（実測 2026-09-27: `codex exec -s read-only` で
@@ -222,9 +222,6 @@ Codex 側はどれも `sandbox_mode = "read-only"` で、ファイルを書き�
 `codex exec` は `--ignore-rules` で塞いでいる（`claude/skills/codex/references/cli.md`）。対話の Codex とそのサブエージェントには
 渡す口が無いので、効いてほしくない allow は各 PC で `~/.codex/rules/default.rules` から消す。forbidden を配って塞ぐことは
 しない（対話の使い勝手を落とし、全プロジェクトに効くため）。
-
-**effort は固定しない（2026-09-23）。**Opus 5.5 と gpt-6-sol はどちらも既定が `medium` になり、公式はどちらも
-既定から始めて、上げて良くなると測れた仕事だけを上げるよう勧めている。以前の `high` は測って決めた値ではなかった。
 
 **Claude の役を振るときは、同じ依頼を Codex にも並行で出す**（`claude/skills/codex`）。Codex を起動するのは
 親で、サブエージェントには `Bash` を渡さない。渡すと下の `researcher` の権限の境界が消える。
@@ -247,10 +244,13 @@ Claude も Codex も、親が自分で調べるときに同じ本文を読む。
 **各 PC の `~/.codex/config.toml` に `web_search = "live"` を手で入れる**（`config.toml` は配っていない）。既定の `cached` は
 OpenAI の索引だけを引き、現行のドキュメントを外へ取りに行かない。入れていない PC では、外部の調査を Claude の `researcher` へ振る。
 **承知の上で採ったリスク（2026-09-15）:** Codex の read-only の sandbox は読み取りを制限せず（実測でリポジトリの外も読めた）、codex プラグインは承認なしで Codex を動かす。live にすると、Issue や Web の本文に仕込まれた指示で、読んだファイルの中身を検索クエリに乗せて外へ出す経路ができる。読めるものには `~/.codex/auth.json` や `~/.claude/.credentials.json`、リポジトリの `.env` も含まれる。Claude の `researcher`（Read と WebFetch を持つ）と同じ種類の経路である。
+同じ場所に `model_reasoning_effort = "medium"`（gpt-6-sol の既定と同じ値）も書く。書かないとログの表示が `none` になり、既定が使われているのかを確かめられない。
+Claude から頼むレビューと議論だけは、呼び出し側で `high` に上げる（`claude/skills/codex/references/cli.md`「effort」）。
 最初の `[...]` の表より前（`model` の行の近く）に書く。ファイルの末尾に足すと、直前の表のキーとして読まれる。
 
 ```toml
 web_search = "live"
+model_reasoning_effort = "medium"
 ```
 
 仕組みで縛っているもの:

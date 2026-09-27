@@ -8,7 +8,7 @@ Claude から Codex（`codex exec`）を呼ぶコマンドは、このファイ�
 ## コマンド
 
 依頼文と出力は実行ごとの一時ディレクトリ `<dir>` に置く。Bash の呼び出しをまたいでシェル変数は残らないので、パスは実際の値で書く。
-cwd は対象のリポジトリにする。git リポジトリの外なら `--skip-git-repo-check` を足す。モデルと effort は渡さない（`~/.codex/config.toml` に従う）。
+cwd は対象のリポジトリにする。git リポジトリの外なら `--skip-git-repo-check` を足す。モデルは渡さない（`~/.codex/config.toml` に従う）。effort は下の「effort」の表で決める。
 
 ```bash
 # 新しい会話
@@ -31,9 +31,9 @@ codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules -o <
 
 ```bash
 # 新しい会話でスキーマを使う
-codex exec -s read-only --ignore-rules --output-schema ~/.claude/skills/codex/assets/review.schema.json -o <dir>/out1.json - < <dir>/prompt1.md > <dir>/log1 2>&1
+codex exec -s read-only --ignore-rules -c model_reasoning_effort="high" --output-schema ~/.claude/skills/codex/assets/review.schema.json -o <dir>/out1.json - < <dir>/prompt1.md > <dir>/log1 2>&1
 # 同じ会話の続きでスキーマを使う
-codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules --output-schema ~/.claude/skills/codex/assets/discuss.schema.json -o <dir>/outN.json - < <dir>/promptN.md > <dir>/logN 2>&1
+codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules -c model_reasoning_effort="high" --output-schema ~/.claude/skills/codex/assets/discuss.schema.json -o <dir>/outN.json - < <dir>/promptN.md > <dir>/logN 2>&1
 ```
 
 受け取りの 2 段目（JSON として読めて top-level の required が揃う）はこの 1 行で見る。0 で終われば通っている。
@@ -48,6 +48,21 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
 - strict は通常の完了でスキーマ適合を保証する（例外は拒否と出力の中断）。型と enum を受け取り側で検査し直さない
 - 途中の発言にもスキーマがかかるという報告がある（openai/codex#19816、この環境では未再現）。読むのは `-o` の最終回答だけ
 - 実測 2026-09-27: review の形のスキーマで 49 秒、正しい JSON が返り、`unverified` に「実行による再現はしていません」が入った
+
+## effort
+
+| 用途 | effort | 渡し方 |
+|---|---|---|
+| コードの差分レビュー、計画・判断の議論（スキーマを使うもの） | `high` | `-c model_reasoning_effort="high"`。resume のたびに付ける |
+| 調査、文章のレビュー | 既定（`medium`） | 渡さない |
+
+- gpt-6-sol の既定は `medium`（`~/.codex/models_cache.json` の `default_reasoning_level`、2026-09-27）。公式は既定から始め、
+  複雑な変更やデバッグは medium か high、と案内している（https://learn.chatgpt.com/guides/best-practices 、
+  https://developers.openai.com/api/docs/guides/reasoning 、2026-09-27 閲覧）。レビューと議論は複雑な変更の検証そのものなので high にした
+- この分け方はこのリポジトリの仕事で測ったものではない。第三者の測定では medium → high で Intelligence Index が 40 → 43、
+  費用 1.5 倍（Artificial Analysis、2026-09-22）
+- `~/.codex/config.toml` に `model_reasoning_effort` が無いと、ログ先頭の表示が `reasoning effort: none` になる。未設定の意味か `none` が送られているのかは
+  未確認なので、各 PC の config.toml には `model_reasoning_effort = "medium"` を書く（実測 2026-09-27: 書くと `medium`、`-c` で上書きすると `high`。resume でも効く）
 
 ## 必ず守ること
 
