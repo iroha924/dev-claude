@@ -43,7 +43,7 @@ allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/check_plan.py *)
 | 7 | セルフチェック: `check_plan.py tasks` と AI の検査表 | 同上 |
 | 8 | 持ち主にフェーズとタスク名を確認してもらう。**これが Go** | 同上 |
 | 9 | 作業ブランチを切り、plan と tasks を最初のコミットに入れる | [references/implementing.md](references/implementing.md) |
-| 10 | tasks の「進め方」どおりに 1 タスクずつ実装し、終えたコミットの中でチェックを付ける | 同上 |
+| 10 | tasks の「進め方」どおりに 1 タスクずつ実装し、終えたコミットの中でチェックを付ける。挙動を変えるタスクは、終えるたびに新しい会話で並行してレビューさせる | 同上 |
 | 11 | 実装作業の終わり（完了の宣言ではない） | [references/finishing.md](references/finishing.md) |
 | 12 | `check_plan.py done`、plan の完了条件の全件実行、差分レビュー、CI | 同上 |
 
@@ -69,11 +69,12 @@ python3 <skill>/scripts/check_plan.py done  <X>.tasks.md   # 全完了と、チ�
 コマンドは `codex` スキルの `references/cli.md`（`~/.claude/skills/codex/references/cli.md`）にだけある。呼ぶ前に読み、そこの新しい会話と resume の形をそのまま使う。
 依頼文と出力は `<dir>`（planning.md の 2 で作る一時ディレクトリ）に置く。
 
+- 議論の往復は cli.md のスキーマ付きの形で、`discuss.schema.json` を使う。タスクごとのレビューは `review.schema.json`（implementing.md）
 - `--ephemeral` を付けない（付けると続きを話せない）。`<dir>/log1` の `session id:` を控え、`--last` ではなくその id で再開する
 - 1 往復 10〜15 分かかる。途中で止めない
-- 失敗の見分け: 終了コードが 0 でない、出力が空、`session id` が無い。同じ依頼文で 1 度だけやり直し、それでも失敗したら
+- 失敗の見分け: 終了コードが 0 でない、出力が空、JSON として読めない、`session id` が無い。同じ依頼文で 1 度だけやり直し、それでも失敗したら
   議論を止めて持ち主へ報告する。**Codex の沈黙を合意に読み替えない**
 
 ## 実装の後
 
-差分のレビューは `codex` スキルで頼む（finishing.md の 12 段目）。合意した計画の方針を見直す相談だけがこのスキルに入る。
+最後の全差分のレビューは `codex` スキルで、新しい会話で頼む（finishing.md の 12 段目）。合意した計画の方針を見直す相談だけがこのスキルに入る。

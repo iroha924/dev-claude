@@ -45,13 +45,14 @@ Claude から Codex を呼ぶコマンドが cli.md だけにあり、全部 `--
   - コミット: `feat(codex): レビューと議論の返答をスキーマで固定し、同じ論点は resume で続ける`
   - 結果: `python3 tests/test_install.py` → OK。cli.md の形で review.schema.json（新規、対象 dfdf3e3）、discuss.schema.json（新規と resume）を 1 回ずつ流す → 3 回とも exit 0、required の 1 行検査が 0。review の `reviewed_scope.target` は `dfdf3e3`、resume の discuss は C1 に `accept`、残りに `hold` を返した
 
-- [ ] T03: grill-codex の議論に議論用スキーマを使い、タスクごとの background レビューと回収を足す
+- [x] T03: grill-codex の議論に議論用スキーマを使い、タスクごとの background レビューと回収を足す
   - 種別: 変更
   - 計画: S3, S4
   - 依存: T02（議論用とレビュー用のスキーマが要る）
   - 変更: `claude/skills/grill-codex/SKILL.md`, `claude/skills/grill-codex/references/planning.md`, `claude/skills/grill-codex/references/implementing.md`, `claude/skills/grill-codex/references/finishing.md`
   - 完了条件: `python3 tests/test_install.py` → OK（雛形と検査器は変えていない）
   - コミット: `feat(grill-codex): 議論を構造化し、挙動を変えるタスクは終えるたびに並行でレビューする`
+  - 結果: `python3 tests/test_install.py` → OK（雛形と check_plan.py は未変更）。`python3 claude/skills/grill-codex/scripts/check_plan.py tasks` をこのファイルに流す → 違反 0 件
 
 ## P3: Codex CLI のリリースを追う
 
