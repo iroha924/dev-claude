@@ -23,7 +23,7 @@ function usage() {
   return `使い方:
   atlas validate <type> <input.json> [--json]     検証だけ行う。診断を返す
   atlas render   <type> <input.json> <out.html>   検証を通ったものだけを描く
-  atlas icons    <語> [--provider aws|azure|gcp|logo] [--json]
+  atlas icons    <ワード> [--provider aws|azure|gcp|logo] [--json]
   atlas doctor
 
 型: ${Object.keys(COMPILERS).join(', ')}`;
@@ -95,7 +95,7 @@ async function main() {
     const provider = providerFlag >= 0 ? rest[providerFlag + 1] : undefined;
     const hits = search(positional[0] || '', { limit: 8, provider });
     if (json) { console.log(JSON.stringify(hits, null, 2)); return; }
-    if (!hits.length) { console.log('該当なし。別の語で引く。'); return; }
+    if (!hits.length) { console.log('該当なし。別のワードで引く。'); return; }
     for (const h of hits) console.log(`${h.id.padEnd(46)} ${h.title}${h.aliases ? `  (${h.aliases.join(', ')})` : ''}`);
     return;
   }

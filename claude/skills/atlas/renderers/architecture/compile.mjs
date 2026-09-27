@@ -86,7 +86,7 @@ export function compile(ir) {
       if (near) {
         fail('input/unknown-icon', `"${raw.id}" のアイコン "${raw.icon}" が同梱の索引にない。`,
           { id: raw.id, icon: raw.icon, near },
-          near.length ? near.map((c) => `icon を "${c}" にする`) : ['atlas icons <語> で引き直す', 'icon を外す']);
+          near.length ? near.map((c) => `icon を "${c}" にする`) : ['atlas icons <ワード> で引き直す', 'icon を外す']);
       }
     }
     const textLeft = x + PAD_X + (n.hasIcon ? ICON + ICON_GAP : 0);

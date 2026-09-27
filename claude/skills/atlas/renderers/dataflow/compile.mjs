@@ -77,13 +77,13 @@ export function compile(ir) {
         { id: raw.id, length: raw.note.length, limit: LIMITS.noteChars }, ['note は形式・量・保持期間だけにする']);
     }
     // アイコンは右上に置く。その幅ぶん箱を広げる。
-    // 幅を据え置いてラベル側を詰めると、収まっていた語が 2 行に折れる
+    // 幅を据え置いてラベル側を詰めると、収まっていた言葉が 2 行に折れる
     if (raw.icon) {
       const near = suggestIcon(raw.icon);
       if (near) {
         fail('input/unknown-icon', `"${raw.id}" のアイコン "${raw.icon}" が同梱の索引にない。`,
           { id: raw.id, icon: raw.icon, near },
-          near.length ? near.map((c) => `icon を "${c}" にする`) : ['atlas icons <語> で引き直す', 'icon を外す']);
+          near.length ? near.map((c) => `icon を "${c}" にする`) : ['atlas icons <ワード> で引き直す', 'icon を外す']);
       }
     }
     const iconRoom = raw.icon ? ICON + ICON_INSET : 0;

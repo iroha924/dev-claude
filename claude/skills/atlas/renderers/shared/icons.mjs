@@ -1,5 +1,5 @@
 // アイコンの検索と読み出し。index.json は 390KB あるので LLM には読ませず、
-// `atlas icons <語>` 越しに引かせる。レンダラーは resolve() で使う分だけディスクから読む。
+// `atlas icons <ワード>` 越しに引かせる。レンダラーは resolve() で使う分だけディスクから読む。
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +20,7 @@ function manifest() {
 
 const index = () => manifest().icons;
 
-// 部分一致だけで並べると、短い語ほど無関係な長い id を先に拾う
+// 部分一致だけで並べると、短いワードほど無関係な長い id を先に拾う
 // （実測: "s3" が aws:s3-on-outposts を aws:simple-storage-service より先に返した）。
 // 完全一致を上に積み、同点なら id が短い方を優先する。
 function score(entry, q) {

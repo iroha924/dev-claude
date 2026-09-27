@@ -49,7 +49,7 @@ function grade(ir, expect, scene) {
   if (expect.labelsMention) {
     const text = JSON.stringify(ir);
     const missing = expect.labelsMention.filter((w) => !text.includes(w));
-    add('求めた語がラベルに出ている', missing.length === 0, `欠け: ${missing.join(', ')}`);
+    add('求めたワードがラベルに出ている', missing.length === 0, `欠け: ${missing.join(', ')}`);
   }
   if (expect.minLanes) add(`レーン ${expect.minLanes} 本以上`, (ir.lanes || []).length >= expect.minLanes, `${(ir.lanes || []).length} 本`);
   if (expect.requireBackEdge) {

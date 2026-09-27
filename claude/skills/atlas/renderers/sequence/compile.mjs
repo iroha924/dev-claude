@@ -67,7 +67,7 @@ export function compile(ir) {
       if (near) {
         fail('input/unknown-icon', `参加者 "${p.id}" のアイコン "${p.icon}" が同梱の索引にない。`,
           { id: p.id, icon: p.icon, near },
-          near.length ? near.map((c) => `icon を "${c}" にする`) : ['atlas icons <語> で引き直す', 'icon を外す']);
+          near.length ? near.map((c) => `icon を "${c}" にする`) : ['atlas icons <ワード> で引き直す', 'icon を外す']);
       }
     }
     const hasIcon = Boolean(p.icon);

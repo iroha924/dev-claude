@@ -13,7 +13,7 @@
     { "id": "start", "kind": "start", "label": "/atlas <描きたいもの>", "col": 0, "stage": "決める" },
     { "id": "d-type", "kind": "decision", "label": "型が明らかか", "col": 1, "stage": "決める" },
     { "id": "ask", "kind": "step", "label": "型を聞く", "note": "AskUserQuestion", "col": 2, "stage": "決める" },
-    { "id": "icons", "kind": "script", "label": "atlas icons <語>", "note": "id を記憶で書かない", "col": 3, "stage": "書く" },
+    { "id": "icons", "kind": "script", "label": "atlas icons <ワード>", "note": "id を記憶で書かない", "col": 3, "stage": "書く" },
     { "id": "ir", "kind": "step", "label": "IR を書く", "note": "スクラッチパッドへ", "col": 4, "stage": "書く" },
     { "id": "ref", "kind": "reference", "label": "references/<型>.md", "col": 4, "stage": "書く" },
     { "id": "validate", "kind": "script", "label": "atlas validate", "note": "座標つきの診断", "col": 5, "stage": "確かめる" },
