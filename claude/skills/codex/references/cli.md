@@ -20,6 +20,35 @@ codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules -o <
 - Bash の `run_in_background` で投げ、完了の通知を待つ。重い依頼は 1 往復 10〜15 分かかる。途中で止めない
 - 続ける見込みの無い 1 回きりなら、新しい会話に `--ephemeral` を足してよい（セッションファイルを残さない。付けた会話は resume できない）
 
+## 返答の形
+
+コードの差分レビューと、計画や判断の議論は、返答をスキーマで固定する。調査と文章のレビューは自由形式のまま。
+
+| 用途 | スキーマ | 要点 |
+|---|---|---|
+| コードの差分レビュー | `~/.claude/skills/codex/assets/review.schema.json` | `reviewed_scope`（target / covered / not_covered / failed_checks）で「指摘ゼロ」と「見ていない」を分ける |
+| 計画・判断の議論 | `~/.claude/skills/codex/assets/discuss.schema.json` | 指摘 ID ごとの `stance`、`agreed` / `disputed`、`no_major_open` |
+
+```bash
+# 新しい会話でスキーマを使う
+codex exec -s read-only --ignore-rules --output-schema ~/.claude/skills/codex/assets/review.schema.json -o <dir>/out1.json - < <dir>/prompt1.md > <dir>/log1 2>&1
+# 同じ会話の続きでスキーマを使う
+codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules --output-schema ~/.claude/skills/codex/assets/discuss.schema.json -o <dir>/outN.json - < <dir>/promptN.md > <dir>/logN 2>&1
+```
+
+受け取りの 2 段目（JSON として読めて top-level の required が揃う）はこの 1 行で見る。0 で終われば通っている。
+
+```bash
+python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sys.argv[2])); sys.exit(0 if set(s['required']) <= set(d) else 1)" <dir>/out1.json <schema>
+```
+
+- `--output-schema` は strict で送られる。スキーマの全 object に `additionalProperties: false`、全プロパティを `required`、
+  値が無いことがある欄は `["integer", "null"]` のように null との union で書く（openai/codex rust-v0.157.1 の
+  `codex-rs/exec/tests/suite/output_schema.rs`、https://developers.openai.com/api/docs/guides/structured-outputs）
+- strict は通常の完了でスキーマ適合を保証する（例外は拒否と出力の中断）。型と enum を受け取り側で検査し直さない
+- 途中の発言にもスキーマがかかるという報告がある（openai/codex#19816、この環境では未再現）。読むのは `-o` の最終回答だけ
+- 実測 2026-09-27: review の形のスキーマで 49 秒、正しい JSON が返り、`unverified` に「実行による再現はしていません」が入った
+
 ## 必ず守ること
 
 | 項目 | 理由 | 出典 |

@@ -1,0 +1,36 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "reviewed_scope", "findings", "unverified"],
+  "properties": {
+    "summary": { "type": "string" },
+    "reviewed_scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target", "covered", "not_covered", "failed_checks"],
+      "properties": {
+        "target": { "type": "string", "description": "依頼されたコミット SHA か範囲。依頼文のものをそのまま書く" },
+        "covered": { "type": "array", "items": { "type": "string" }, "description": "実際に読んだファイルや観点" },
+        "not_covered": { "type": "array", "items": { "type": "string" }, "description": "依頼の範囲のうち見られなかったもの" },
+        "failed_checks": { "type": "array", "items": { "type": "string" }, "description": "流そうとして失敗した検査やコマンド" }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "path", "line", "claim", "evidence", "certainty"],
+        "properties": {
+          "id": { "type": "string", "description": "F1, F2…" },
+          "path": { "type": "string" },
+          "line": { "type": ["integer", "null"] },
+          "claim": { "type": "string", "description": "何が悪いか。重い順に並べる" },
+          "evidence": { "type": "string", "description": "根拠。再現の手順か、読んだ箇所" },
+          "certainty": { "type": "string", "enum": ["reproduced", "read", "guess"] }
+        }
+      }
+    },
+    "unverified": { "type": "array", "items": { "type": "string" } }
+  }
+}

@@ -36,13 +36,14 @@ Claude から Codex を呼ぶコマンドが cli.md だけにあり、全部 `--
 
 コードレビューと議論の返答がスキーマで固定され、同じ論点は resume で続き、実装中の挙動を変えるタスクは終えるたびに並行でレビューされる。
 
-- [ ] T02: スキーマ 2 つと受け取りの 3 段、resume で続ける手順を codex スキルに書く
+- [x] T02: スキーマ 2 つと受け取りの 3 段、resume で続ける手順を codex スキルに書く
   - 種別: 追加
   - 計画: S2, S3
   - 依存: T01（cli.md にスキーマ付きのコマンドとパスを書くので、cli.md が要る）
   - 変更: `claude/skills/codex/assets/review.schema.json`, `claude/skills/codex/assets/discuss.schema.json`, `claude/skills/codex/SKILL.md`, `claude/skills/codex/references/cli.md`
   - 完了条件: `python3 tests/test_install.py` → OK。review / discuss の各スキーマで 1 回ずつ（discuss は resume でも）呼び、出力が JSON として読めて required が揃う
   - コミット: `feat(codex): レビューと議論の返答をスキーマで固定し、同じ論点は resume で続ける`
+  - 結果: `python3 tests/test_install.py` → OK。cli.md の形で review.schema.json（新規、対象 dfdf3e3）、discuss.schema.json（新規と resume）を 1 回ずつ流す → 3 回とも exit 0、required の 1 行検査が 0。review の `reviewed_scope.target` は `dfdf3e3`、resume の discuss は C1 に `accept`、残りに `hold` を返した
 
 - [ ] T03: grill-codex の議論に議論用スキーマを使い、タスクごとの background レビューと回収を足す
   - 種別: 変更
