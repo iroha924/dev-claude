@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
+import subprocess
 import sys
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -26,7 +28,13 @@ SOURCES = [
     ("claude-code-docs", "sitemap", "https://code.claude.com/docs/sitemap.xml"),
     ("codex", "rss", "https://learn.chatgpt.com/docs/changelog/rss.xml"),
     ("openai-news", "rss", "https://openai.com/news/rss.xml"),
+    # CLI のリリースノートは上の changelog に載らない。GitHub の API は 1000 件より先を返さない（2026-09-27 に超えていた）ので
+    # タグを列挙し、cli.md の検証バージョンより新しい正式バージョンを毎回すべて出す。記録は持たない。
+    ("codex-cli", "git-tags", "https://github.com/openai/codex"),
 ]
+RELEASE_TAG = re.compile(r"refs/tags/(rust-v(\d+)\.(\d+)\.(\d+))$")
+CODEX_CLI_MD = Path(__file__).resolve().parents[4] / "claude" / "skills" / "codex" / "references" / "cli.md"
+VERIFIED = re.compile(r"^検証: codex-cli (\d+)\.(\d+)\.(\d+)（", re.M)
 ATOM = "{http://www.w3.org/2005/Atom}"
 SITEMAP = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 
@@ -44,6 +52,36 @@ def fetch(url: str) -> ET.Element:
     request = urllib.request.Request(url, headers={"User-Agent": "deep-latest"})
     with urllib.request.urlopen(request, timeout=30) as response:
         return ET.fromstring(response.read())
+
+
+def release_tags(repo: str) -> list[tuple[list[int], str]]:
+    listed = subprocess.run(
+        ["git", "ls-remote", "--refs", "--tags", repo, "rust-v*"], capture_output=True, text=True, timeout=60,
+    )
+    if listed.returncode != 0:
+        raise RuntimeError(listed.stderr.strip() or f"git ls-remote が {listed.returncode} で終わった")
+    tags = []
+    for line in listed.stdout.splitlines():
+        match = RELEASE_TAG.search(line)
+        if match:
+            tags.append(([int(n) for n in match.groups()[1:]], match.group(1)))
+    if not tags:
+        raise RuntimeError("正式バージョンのタグが 1 つも無い")
+    return tags
+
+
+def verified_codex_version() -> list[int]:
+    match = VERIFIED.search(CODEX_CLI_MD.read_text())
+    if not match:
+        raise RuntimeError(f"{CODEX_CLI_MD} に「検証: codex-cli X.Y.Z（」の行が無い")
+    return [int(n) for n in match.groups()]
+
+
+def newer_tags(repo: str) -> tuple[list[int], list[dict]]:
+    """cli.md の検証バージョンより新しい正式タグ。ノートがまだ公開されていないタグもそのまま出す。"""
+    floor = verified_codex_version()
+    newer = sorted((pair for pair in release_tags(repo) if pair[0] > floor), reverse=True)
+    return floor, [{"title": tag, "date": None, "link": f"{repo}/releases/tag/{tag}"} for _, tag in newer]
 
 
 def items(kind: str, root: ET.Element) -> list[dict]:
@@ -98,6 +136,9 @@ def check(days: int, state_path: Path) -> dict:
     fallback = datetime.now(timezone.utc) - timedelta(days=days)
     result = {"checked_at": datetime.now(timezone.utc).isoformat(), "sources": []}
     for name, kind, url in SOURCES:
+        if kind == "git-tags":
+            result["sources"].append(tag_entry(name, url))
+            continue
         seen = load_seen(state, name)
         since, seen_links = seen if seen else (fallback, set())
         entry = {"name": name, "url": url, "since": since.isoformat(), "since_from": "record" if seen else f"{days} days"}
@@ -123,6 +164,21 @@ def check(days: int, state_path: Path) -> dict:
     result["any_new"] = any(s.get("new_count") for s in result["sources"])
     result["all_ok"] = all(s["ok"] for s in result["sources"])
     return result
+
+
+def tag_entry(name: str, url: str) -> dict:
+    """記録を持たないので newest は常に None。commit はこのソースを書かない。"""
+    entry = {"name": name, "url": url, "since": None, "since_from": "cli.md"}
+    try:
+        floor, new = newer_tags(url)
+    except Exception as error:
+        entry.update(ok=False, error=f"{type(error).__name__}: {error}")
+        return entry
+    entry.update(
+        ok=True, since_from="cli.md codex-cli " + ".".join(map(str, floor)),
+        newest=None, links_at_newest=[], new_count=len(new), new_items=new,
+    )
+    return entry
 
 
 def commit(result_path: Path, state_path: Path) -> None:

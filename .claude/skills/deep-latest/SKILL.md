@@ -8,6 +8,7 @@ argument-hint: "[--full] [--days N]"
 
 この設定が公式のアップデートから取り残されていないかを見る。前回の実行で最後に見た項目を
 `~/.claude/deep-latest-seen.json` に記録し、それより新しい項目だけを起点にする（PC ごとの記録。無ければ直近 N 日）。
+Codex CLI のタグ（`codex-cli`）だけは記録を持たず、`cli.md` の検証バージョンより新しいものを毎回出す（手順 1）。
 
 `deep-audit` との境界: あちらが見るのは**リポジトリの内部**（構造・整合性・死んだファイル）で、こちらは
 **公式の変化への追従**を見る。1 回でまとめて済ませようとしない。
@@ -27,9 +28,14 @@ argument-hint: "[--full] [--days N]"
 python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" check [--days N] > <scratchpad>/updates.json
 ```
 
-見るソースは 5 本（Claude Code の Atom、Claude Platform のリリースノートの RSS、Claude Code のドキュメントの
-sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュースの RSS）。出力の `sources[].ok` が
+見るソースは 6 本（Claude Code の Atom、Claude Platform のリリースノートの RSS、Claude Code のドキュメントの
+sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュースの RSS、Codex CLI の正式バージョンのタグ）。出力の `sources[].ok` が
 `false` のソースは、取得に失敗している。**取得できなかったことを「更新なし」と読み替えない。**
+
+`codex-cli` だけは記録を持たない。`claude/skills/codex/references/cli.md` の「検証: codex-cli X.Y.Z」より新しい正式バージョン
+（`rust-vX.Y.Z` のタグ）を毎回すべて出す。CLI のリリースノートは changelog の RSS に載らないので、ここで拾う。
+項目があれば、各リンクのノートを読み、cli.md の「バージョン行を上げるとき」の手順で cli.md を確かめ直す。
+**cli.md を上げるまで同じ項目が毎回出るのは、確かめ直す作業が残っている合図である。**
 
 - **`any_new` が `false`、`all_ok` が `true`、`--full` が無い**: 手順 6 で記録を進め、「前回から更新はありません」と、
   見たソースと各 `since` を報告して終わる

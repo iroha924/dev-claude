@@ -1,0 +1,32 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "points", "agreed", "disputed", "no_major_open", "unverified"],
+  "properties": {
+    "summary": { "type": "string" },
+    "points": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "stance", "claim", "evidence", "certainty", "alternative"],
+        "properties": {
+          "id": { "type": "string", "description": "新しい指摘は C1, C2… と続きの番号。相手の回答への返事は同じ ID" },
+          "stance": {
+            "type": "string",
+            "enum": ["agree", "oppose", "missing", "accept", "rebut", "hold"],
+            "description": "計画の項目へは agree / oppose / missing。相手の回答へは accept / rebut / hold"
+          },
+          "claim": { "type": "string" },
+          "evidence": { "type": "string", "description": "URL と引用、file:line、実測" },
+          "certainty": { "type": "string", "enum": ["primary", "guess"] },
+          "alternative": { "type": ["string", "null"], "description": "反対するときの代案" }
+        }
+      }
+    },
+    "agreed": { "type": "array", "items": { "type": "string" } },
+    "disputed": { "type": "array", "items": { "type": "string" } },
+    "no_major_open": { "type": "boolean", "description": "直した計画に重大な未解決点が無いと確かめたときだけ true" },
+    "unverified": { "type": "array", "items": { "type": "string" } }
+  }
+}

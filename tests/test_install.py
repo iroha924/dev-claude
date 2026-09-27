@@ -459,6 +459,85 @@ class TermTest(unittest.TestCase):
             self.assertFalse(any(re.search(p, word) for p in UNCOMMON_TERMS), word)
 
 
+CODEX_CLI = install.SRC / "skills" / "codex" / "references" / "cli.md"
+CODEX_CLI_VERIFIED = re.compile(r"^検証: codex-cli \d+\.\d+\.\d+（\d{4}-\d{2}-\d{2}）$")
+
+
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+
+
+def fenced_codex_exec_lines(path: Path) -> list[tuple[int, str]]:
+    """コードブロック内の codex exec の行。閉じるのは開いたのと同じ記号で、同じ長さ以上の行だけ（CommonMark）。"""
+    out = []
+    opened = ""
+    for i, line in enumerate(path.read_text().splitlines(), 1):
+        fence = FENCE.match(line)
+        if fence and not opened:
+            opened = fence.group(1)
+        elif fence and fence.group(1)[0] == opened[0] and len(fence.group(1)) >= len(opened) and not line.strip().strip(opened[0]):
+            opened = ""
+        elif opened and line.lstrip().startswith("codex exec"):
+            out.append((i, line))
+    return out
+
+
+def command_part(line: str) -> str:
+    """シェルのコメントを落とす。コメントに書いたフラグは効かない。"""
+    return re.split(r"\s#", line, maxsplit=1)[0]
+
+
+class CodexCliTest(unittest.TestCase):
+    """Claude から Codex を呼ぶコマンドは cli.md の 1 か所に置き、rules の allow で read-only を抜けさせない。
+
+    文書に書いたコマンドの付け忘れと写しの増殖を止める。Claude が実際に組み立てた呼び出しまでは保証しない。
+    plans/ は過去の記録なので見ない。
+    """
+
+    def test_codex_exec_commands_live_only_in_cli_md(self) -> None:
+        for path in text_files():
+            if path.suffix != ".md" or path == CODEX_CLI or ".claude/plans/" in path.as_posix():
+                continue
+            for i, line in fenced_codex_exec_lines(path):
+                self.fail(
+                    f"{path.relative_to(install.REPO)}:{i} codex exec のコマンドは "
+                    f"{CODEX_CLI.relative_to(install.REPO)} にだけ書き、ここからは参照する: {line.strip()}"
+                )
+
+    def test_codex_exec_commands_ignore_rules_and_stay_read_only(self) -> None:
+        lines = fenced_codex_exec_lines(CODEX_CLI)
+        self.assertTrue(lines, "cli.md にコマンドが無い")
+        for i, line in lines:
+            line = command_part(line)
+            where = f"cli.md:{i}"
+            self.assertIn("--ignore-rules", line, f"{where} --ignore-rules が無い（rules の allow で sandbox を抜ける）")
+            if " resume " in line:
+                self.assertIn("sandbox_mode=\"read-only\"", line, f"{where} resume は -c 'sandbox_mode=\"read-only\"' を渡す")
+            else:
+                self.assertIn("-s read-only", line, f"{where} -s read-only が無い")
+
+    def test_tilde_fence_is_a_code_block(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "x.md"
+            path.write_text("~~~bash\ncodex exec -s read-only - < p\n~~~\n")
+            self.assertEqual([i for i, _ in fenced_codex_exec_lines(path)], [2])
+
+    def test_longer_fence_keeps_an_inner_fence_as_text(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "x.md"
+            path.write_text("````markdown\n```bash\ncodex exec -s read-only - < p\n```\n````\n")
+            self.assertEqual([i for i, _ in fenced_codex_exec_lines(path)], [3])
+
+    def test_flag_in_a_shell_comment_does_not_count(self) -> None:
+        self.assertNotIn("--ignore-rules", command_part("codex exec -s read-only - < p  # --ignore-rules"))
+
+    def test_cli_md_records_the_verified_codex_version(self) -> None:
+        head = CODEX_CLI.read_text().splitlines()[:5]
+        self.assertTrue(
+            any(CODEX_CLI_VERIFIED.match(line) for line in head),
+            "cli.md の先頭 5 行に「検証: codex-cli X.Y.Z（YYYY-MM-DD）」が無い",
+        )
+
+
 class ReferenceTest(unittest.TestCase):
     """規範が指す先が実在すること。
 
@@ -581,6 +660,71 @@ class FetchUpdatesTest(unittest.TestCase):
         self.assertFalse(result["all_ok"])
         self.assertEqual(self.state.read_text().count("newest"), before.count("newest"))
         self.assertIn("2026-09-22", self.state.read_text())
+
+
+class CodexCliTagsTest(unittest.TestCase):
+    """codex-cli のソースは cli.md の検証バージョンより新しい正式タグを毎回出し、記録を持たない。ネットワークには出ない。"""
+
+    def setUp(self) -> None:
+        self.fu = load_fetch_updates()
+        self.dir = tempfile.TemporaryDirectory()
+        self.state = Path(self.dir.name) / "seen.json"
+        self.cli = Path(self.dir.name) / "cli.md"
+        self.cli.write_text("# Codex の呼び方\n\n検証: codex-cli 0.157.1（2026-09-27）\n")
+        self.ls_remote = subprocess.CompletedProcess([], 0, "".join(
+            f"{'0' * 40}\trefs/tags/{tag}\n"
+            for tag in ("rust-v0.156.0", "rust-v0.157.1", "rust-v0.157.10", "rust-v0.157.9", "rust-v0.159.0-alpha.8",
+                        "rust-v0.158.0", "v1.0.0")
+        ), "")
+        self.patches = [
+            patch.object(self.fu, "SOURCES", [("codex-cli", "git-tags", "https://github.com/openai/codex")]),
+            patch.object(self.fu, "CODEX_CLI_MD", self.cli),
+            patch.object(self.fu.subprocess, "run", lambda *a, **k: self.ls_remote),
+        ]
+        for p_ in self.patches:
+            p_.start()
+
+    def tearDown(self) -> None:
+        for p_ in self.patches:
+            p_.stop()
+        self.dir.cleanup()
+
+    def source(self) -> dict:
+        return self.fu.check(7, self.state)["sources"][0]
+
+    def test_lists_only_stable_tags_newer_than_cli_md(self) -> None:
+        entry = self.source()
+        self.assertTrue(entry["ok"])
+        # 0.157.10 と 0.157.9 は文字列で比べると逆に並ぶ
+        self.assertEqual([i["title"] for i in entry["new_items"]], ["rust-v0.158.0", "rust-v0.157.10", "rust-v0.157.9"])
+        self.assertEqual(entry["new_items"][0]["link"], "https://github.com/openai/codex/releases/tag/rust-v0.158.0")
+
+    def test_keeps_reporting_until_cli_md_is_raised(self) -> None:
+        result = self.fu.check(7, self.state)
+        result_path = Path(self.dir.name) / "result.json"
+        result_path.write_text(json.dumps(result))
+        self.fu.commit(result_path, self.state)
+        self.assertNotIn("codex-cli", self.state.read_text())
+        self.assertEqual(self.source()["new_count"], 3)
+        self.cli.write_text("検証: codex-cli 0.158.0（2026-10-01）\n")
+        self.assertEqual(self.source()["new_count"], 0)
+
+    def test_failures_are_not_reported_as_no_updates(self) -> None:
+        good = self.ls_remote
+        for broken in ("ls-remote", "no-stable-tag", "no-verified-line"):
+            with self.subTest(broken=broken):
+                # 1 つずつ壊す。前のケースの壊れ方が残ると、別の理由で ok:false になって通ってしまう
+                self.ls_remote = good
+                self.cli.write_text("検証: codex-cli 0.157.1（2026-09-27）\n")
+                if broken == "ls-remote":
+                    self.ls_remote = subprocess.CompletedProcess([], 128, "", "fatal: unable to access")
+                elif broken == "no-stable-tag":
+                    self.ls_remote = subprocess.CompletedProcess([], 0, f"{'0' * 40}\trefs/tags/rust-v0.159.0-alpha.8\n", "")
+                else:
+                    self.cli.write_text("# Codex の呼び方\n")
+                entry = self.source()
+                self.assertFalse(entry["ok"])
+                self.assertNotIn("new_count", entry)
 
 
 def load_check_plan():

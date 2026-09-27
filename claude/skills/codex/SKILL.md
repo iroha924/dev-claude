@@ -7,26 +7,22 @@ description: 調査・文章のレビュー・差分のレビュー・判断の�
 
 ## 頼み方
 
+**コマンドと既知の癖は [references/cli.md](references/cli.md) にだけある。呼ぶ前に読む。**コマンドを他の場所へ写さない。
+
 依頼文と出力は実行ごとに別の一時ディレクトリに置く。前回の出力を今回の結果と取り違えないため。
-Bash の呼び出しをまたいでシェル変数は残らないので、パスは実際の値で書く。
 
 1. `mktemp -d`（scratchpad があれば `mktemp -d <scratchpad>/codex.XXXXXX`）を流し、出たパスを `<dir>` とする
-2. `<dir>/prompt.md` に依頼文を書く
-3. Bash の `run_in_background` で投げ、完了の通知を待つ。途中で止めない
-
-```bash
-codex exec -s read-only --ephemeral -o <dir>/out.md - < <dir>/prompt.md > <dir>/log 2>&1
-```
-
-- モデルと effort は渡さない。`~/.codex/config.toml` に従う
-- cwd は対象のリポジトリにする。git リポジトリの外で頼むなら `--skip-git-repo-check` を足す
+2. `<dir>/prompt1.md` に依頼文を書く
+3. cli.md のコマンドで投げ、完了の通知を待つ
 
 依頼文に入れるもの:
 
 - 範囲（`git diff <base>..<head>`、ファイル、問い）
 - 持ち主が決めたこと。指摘の対象にしないと書く
 - 受け入れ条件
-- 返す形。レビューなら重い順・`file:line`・確かさ（再現済み / 読んで確定 / 推測）、調査なら答え・根拠（URL と引用）・未確認
+- 返す形。コードの差分レビューは `review.schema.json`、計画や判断の議論は `discuss.schema.json` で固定する（cli.md「返答の形」）。
+  レビューの依頼文には、対象のコミット SHA か範囲を書き、`reviewed_scope.target` にそのまま写すよう頼む。
+  調査と文章のレビューは自由形式で、答え・根拠（URL と引用）・未確認を返させる
 - ファイルを書き換えないこと、別の AI（`claude`、`codex exec`）を起動しないこと
 - 文章のレビューなら、下書きの本文・rubric・確認済みの事実・テンプレートを本文に埋める。
   素の `codex exec` は writing-quality を読み込んでいない
@@ -46,12 +42,24 @@ codex exec -s read-only --ephemeral -o <dir>/out.md - < <dir>/prompt.md > <dir>/
 
 片方が返らなかったときは、返った側だけで進めず、返らなかったことを報告に書く。
 Claude 側の役（`researcher` と `prose-reviewer`）は `Bash` を持たないので、Codex を起動するのは親である。
-**Codex の `read-only` は書き込みを止めるが、読み取りは隔離しない**（README「委任の構成（素の claude で始める）」の実測）ので、隔離の根拠にしない。
+**Codex の `read-only` は読み取りを隔離しない**（README「委任の構成（素の claude で始める）」の実測）ので、隔離の根拠にしない。
 
 ## 受け取り方
 
-- `<dir>/out.md` が最終の答え。読んだら `<dir>` を消す
-- 終了コードが 0 でない、または `out.md` が空なら `<dir>/log` を読む。利用上限・障害で返らなかったら
-  「Codex のレビュー未完了」と明示する。**Codex の沈黙を合意に読み替えない**
+終了状態の見方と `<dir>` の片付けは cli.md「受け取り」。スキーマで固定した返答は、次の 3 段を通ってから受け取る。
+
+1. 終了コードが 0 で、`-o` の出力が空でない
+2. JSON として読めて、スキーマの top-level の required が揃う（cli.md「返答の形」の 1 行）。読めなければ切れた出力か失敗時の自由文なので、
+   「Codex の返答なし」として扱う。型と enum は検査し直さない（strict が保証する）
+3. レビューなら、`reviewed_scope.target` が頼んだ SHA / 範囲と一致し、`not_covered` と `failed_checks` の中身を差分とログで確かめる。
+   **この照合を通るまで、`findings` が空でも「指摘なし」と読まない**
+
+- 利用上限・障害で返らなかったら「Codex のレビュー未完了」と明示する。**Codex の沈黙を合意に読み替えない**
 - 指摘は主張として扱う。コードか再現で裏を取ってから受け入れる。採否は `review-triage` スキル
-- 議論を続けるときは、前回の要点と受け入れた点を依頼文に書いて新しく投げる（`--ephemeral` なので継続できない）
+
+## 続けるとき
+
+- 同じ論点の 2 往復目以降は、`<dir>/log1` の `session id:` を控え、cli.md の resume で続ける。前回の要点を書き直さず、
+  指摘 ID ごとの受理 / 反論 / 保留と、新しく分かった事実だけを渡す
+- 論点が変わったら新しい会話にする。古い前提に引きずられないため
+- 同じ会話へ並行で投げない。並行で頼むなら会話を分ける
