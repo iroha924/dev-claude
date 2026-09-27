@@ -72,6 +72,8 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
 
 ## バージョン行を上げるとき
 
-1. 手元の `codex --version` と、上の「検証」の行のバージョンの間にある正式リリース（https://github.com/openai/codex/releases の `rust-vX.Y.Z`）のノートを先に読む
+1. 手元の `codex --version` と、上の「検証」の行のバージョンの間にある正式リリース（https://github.com/openai/codex/releases の `rust-vX.Y.Z`）のノートを先に読む。
+   一覧は deep-latest の `codex-cli` のソースが出す。**ノートがまだ公開されていないバージョンがあれば、そこを越えて上げない**
+   （上げると、後でノートが公開されても deep-latest が出さなくなる）
 2. このファイルの各項目のうち、変わり得るものを実測し直し、表の日付を直す
 3. 同じ変更の中で「検証」の行を上げる

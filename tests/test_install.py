@@ -649,6 +649,65 @@ class FetchUpdatesTest(unittest.TestCase):
         self.assertIn("2026-09-22", self.state.read_text())
 
 
+class CodexCliTagsTest(unittest.TestCase):
+    """codex-cli のソースは cli.md の検証バージョンより新しい正式タグを毎回出し、記録を持たない。ネットワークには出ない。"""
+
+    def setUp(self) -> None:
+        self.fu = load_fetch_updates()
+        self.dir = tempfile.TemporaryDirectory()
+        self.state = Path(self.dir.name) / "seen.json"
+        self.cli = Path(self.dir.name) / "cli.md"
+        self.cli.write_text("# Codex の呼び方\n\n検証: codex-cli 0.157.1（2026-09-27）\n")
+        self.ls_remote = subprocess.CompletedProcess([], 0, "".join(
+            f"{'0' * 40}\trefs/tags/{tag}\n"
+            for tag in ("rust-v0.156.0", "rust-v0.157.1", "rust-v0.157.2", "rust-v0.159.0-alpha.8", "rust-v0.158.0", "v1.0.0")
+        ), "")
+        self.patches = [
+            patch.object(self.fu, "SOURCES", [("codex-cli", "git-tags", "https://github.com/openai/codex")]),
+            patch.object(self.fu, "CODEX_CLI_MD", self.cli),
+            patch.object(self.fu.subprocess, "run", lambda *a, **k: self.ls_remote),
+        ]
+        for p_ in self.patches:
+            p_.start()
+
+    def tearDown(self) -> None:
+        for p_ in self.patches:
+            p_.stop()
+        self.dir.cleanup()
+
+    def source(self) -> dict:
+        return self.fu.check(7, self.state)["sources"][0]
+
+    def test_lists_only_stable_tags_newer_than_cli_md(self) -> None:
+        entry = self.source()
+        self.assertTrue(entry["ok"])
+        self.assertEqual([i["title"] for i in entry["new_items"]], ["rust-v0.158.0", "rust-v0.157.2"])
+        self.assertEqual(entry["new_items"][0]["link"], "https://github.com/openai/codex/releases/tag/rust-v0.158.0")
+
+    def test_keeps_reporting_until_cli_md_is_raised(self) -> None:
+        result = self.fu.check(7, self.state)
+        result_path = Path(self.dir.name) / "result.json"
+        result_path.write_text(json.dumps(result))
+        self.fu.commit(result_path, self.state)
+        self.assertNotIn("codex-cli", self.state.read_text())
+        self.assertEqual(self.source()["new_count"], 2)
+        self.cli.write_text("検証: codex-cli 0.158.0（2026-10-01）\n")
+        self.assertEqual(self.source()["new_count"], 0)
+
+    def test_failures_are_not_reported_as_no_updates(self) -> None:
+        for broken in ("ls-remote", "no-stable-tag", "no-verified-line"):
+            with self.subTest(broken=broken):
+                if broken == "ls-remote":
+                    self.ls_remote = subprocess.CompletedProcess([], 128, "", "fatal: unable to access")
+                elif broken == "no-stable-tag":
+                    self.ls_remote = subprocess.CompletedProcess([], 0, f"{'0' * 40}\trefs/tags/rust-v0.159.0-alpha.8\n", "")
+                else:
+                    self.cli.write_text("# Codex の呼び方\n")
+                entry = self.source()
+                self.assertFalse(entry["ok"])
+                self.assertNotIn("new_count", entry)
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"

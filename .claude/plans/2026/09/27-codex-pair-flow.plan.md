@@ -55,7 +55,7 @@ approved_at: 2026-09-27
 - 1 往復の固定費: 一言で返す依頼で、新規 exec 7 秒、resume 6〜10 秒（実測 2026-09-27、effort high）。実際の議論は 1 往復 10〜15 分
 - `codex mcp-server` は削除済み（手元の 0.157.1 で `codex mcp-server --help` がトップのヘルプに落ちる）。`codex app-server` は stdio の JSON-RPC で thread/start・thread/resume・turn/start（turn ごとの outputSchema）を持つ（https://learn.chatgpt.com/docs/app-server）。公式の Claude Code 用プラグイン 1.0.6 は app-server を独自 broker で常駐させ `task --resume-last` で継続できるが、任意の thread を指定する引数が無く、通常タスクに outputSchema を渡さず、rules を扱わない（`~/.claude/plugins/cache/openai-codex/codex/1.0.6/scripts/lib/codex.mjs:63-83, 1095-1144`、`codex-companion.mjs:82`）
 - 2026-09-23 まで、companion を包んで thread を継続する `bin/codex-talk`（303 行と watch 34 行、状態ファイル・SessionEnd での thread 削除・利用上限の検出）を持っていたが、`codex exec` 直呼びへ置き換えて消した（a51a06b）
-- learn.chatgpt.com/docs/changelog/rss.xml に CLI のリリースは載らない。GitHub の `releases.atom` は最新 10 件がほぼ alpha（実測 2026-09-27）。GitHub の List releases API はページ送りと `tag_name`・`published_at`・`prerelease`・`draft` を返すが、返却順の保証は資料に無い（https://docs.github.com/en/rest/releases/releases）。CLI のバージョンは `rust-v<version>` のタグ（openai/codex の scripts/install/install.sh）
+- learn.chatgpt.com/docs/changelog/rss.xml に CLI のリリースは載らない。GitHub の `releases.atom` は最新 10 件がほぼ alpha（実測 2026-09-27）。GitHub の List releases API はページ送りと `tag_name`・`published_at`・`prerelease`・`draft` を返すが、返却順の保証は資料に無い（https://docs.github.com/en/rest/releases/releases）。List releases API は 1000 件より先を返さない（実測 2026-09-27: page=11 が 422「Only the first 1000 results are available.」。openai/codex は超えている）。ページ内も published_at・created_at の順に並んでいない。`git ls-remote --refs --tags` は 1 秒で 1367 タグを返し、正式形は 210 件、最新は rust-v0.157.1（同日実測）。CLI のバージョンは `rust-v<version>` のタグ（openai/codex の scripts/install/install.sh）
 - `check_plan.py` は tasks の「進め方」を検査時点の雛形と完全一致で見る（`claude/skills/grill-codex/scripts/check_plan.py:258-262`）。雛形を変えると既存の tasks と他のプロジェクトで進行中の tasks が落ちる
 - `claude/skills/<name>` は `~/.claude/skills/<name>` へ個別に symlink される（`install.py:311` 付近）。`codex` スキルは Claude 専用
 - grill-codex の implementing.md は「新しい論点は新しい session」としており、この方針は変えない（Codex の C4: 古い前提に引きずられる）
@@ -81,10 +81,11 @@ approved_at: 2026-09-27
    - finishing.md の 12 段目の最終レビューの前に、タスクごとのレビューが全件返り、採否と修正が済んでいることを確かめる手順を足す。最終の全差分レビューは新しい会話
    - tasks の雛形は変えない
 5. deep-latest
-   - `fetch_updates.py` に `github-releases` の種類を足し、`https://api.github.com/repos/openai/codex/releases?per_page=100&page=N` を空のページまで取る。上限 10 ページで、届いたら取得失敗として扱い記録を進めない。`draft` と `prerelease` が false で、`tag_name` が `^rust-v\d+\.\d+\.\d+$` のものだけを拾う。日付は `published_at`
-   - このソースに記録が無いときは、日数の代わりに cli.md の検証バージョンより新しいバージョンを新しい項目とする。以後は既存の記録（ソースごとの最後に見た日時とリンク）で続ける
-   - テストは既存の fetch_updates のテストの形で fixture を使い、選別・ページ送り・上限到達で記録を進めないこと・cli.md のバージョンを下限にすることを見る。実 API は接続確認に留める
-   - `.claude/skills/deep-latest/SKILL.md` のソース数と説明を直し、cli.md のバージョン行を上げる手順（間のノートを先に読む）を参照する
+   - `fetch_updates.py` に `git-tags` の種類を足し、`git ls-remote --refs --tags https://github.com/openai/codex 'rust-v*'` から `rust-vX.Y.Z`（正式バージョン）のタグだけを拾う。cli.md の検証バージョンより新しいものを毎回すべて項目にし、リンクは `https://github.com/openai/codex/releases/tag/<tag>`。このソースは記録を持たない（`newest` は None で、commit は書かない）。GitHub の API は呼ばない
+   - ls-remote の失敗、正式タグが 1 つも無い、cli.md に検証の行が無い、はどれも取得失敗（`ok: false`）
+   - cli.md の「バージョン行を上げるとき」に、ノートがまだ公開されていないバージョンを越えて上げないことを書く
+   - テストは ls-remote と cli.md を差し替えて、選別・並び・cli.md を上げると出なくなること・失敗を「更新なし」にしないことを見る
+   - `.claude/skills/deep-latest/SKILL.md` のソース数と説明を直す
 6. README
    - read-only について「読み取りを隔離しない」に加え「rules の allow に当たると書き込みも抜ける。Claude から直接呼ぶ呼び出しは `--ignore-rules` で塞ぐ」を書き、`~/.codex/rules/default.rules` の allow は持ち主が必要に応じて整理する、と添える
    - 「Codex はラッパーを通さずに呼ぶ」の節を今の判断へ更新する: resume とスキーマで続ける形、cli.md が唯一の入口であること、app-server ブリッジを作らない理由（固定費の実測と broker の実装・運用費用）、コミュニティ製を採らない理由
@@ -100,7 +101,7 @@ approved_at: 2026-09-27
 - 採用: レビュー対象を挙動・権限・データ・公開契約・CI を変えるタスクに絞る。棄却: 全タスク（文書整理まで回すと「厳しくしすぎない」に反する）
 - 採用: 同じ論点だけ resume、新しい論点は新しい会話。棄却: 計画の会話を実装中の新論点へ持ち越す（古い前提に引きずられる）
 - 採用: タスクごとのレビューは implementing.md に書く。棄却: tasks の雛形の「進め方」を変える（検査が雛形との完全一致を見るので、既存と他プロジェクトの tasks が落ちる）
-- 採用: cli.md のバージョンは新ソースの最初の下限だけに使い、既読は deep-latest の記録で持つ。棄却: cli.md のバージョンを既読の位置として使う（コマンドだけ再検証してバージョンを上げると間のノートを飛ばす）
+- 採用: Codex CLI はタグを列挙し、cli.md の検証バージョンより新しいものを記録を持たずに毎回出す（2026-09-27 に変更）。棄却: List releases API を空のページまで取る（1000 件より先は 422 で取れない）、ページの日付で打ち切る（ページ内が日付順でなく、取りこぼしを「更新なし」にし得る）、タグを候補にして 1 件ずつ API で確かめ確認済みの集合を記録する（記録の形式と API 呼び出しが増え、この用途には重い）
 - 採用: 型と enum は受け取りで再検査しない。棄却: 全フィールドの検査（strict が保証する。Codex の C3 は撤回済み）
 
 ## 手順
@@ -119,14 +120,14 @@ approved_at: 2026-09-27
 - A3: cli.md 以外の追跡中の Markdown のコードブロックに `codex exec -s read-only -o x - < p` の 1 行を足した作業ツリーで `python3 tests/test_install.py` → 落ちる。cli.md の 1 行から `--ignore-rules` を消しても落ちる（確かめたら戻す）
 - A4: 使い捨ての git リポジトリで cli.md の新規のコマンドの形で「`git add a.txt` を実行して」と頼んだ後の `git -C <repo> status --short` → `?? a.txt`（index に入っていない）。Codex の返答に `Operation not permitted` がある
 - A5: cli.md の形で review.schema.json（新規）と discuss.schema.json（新規と resume）を使って呼んだ各 `-o` の出力に `python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sys.argv[2])); assert set(s['required']) <= set(d)" <out> <schema>` → 例外なく 0 で終わる
-- A6: `python3 .claude/skills/deep-latest/scripts/fetch_updates.py check --days 30` → openai/codex のソースが `ok: true` で、項目のタイトルが全部 `rust-vX.Y.Z` の形
+- A6: `python3 .claude/skills/deep-latest/scripts/fetch_updates.py check --days 30` → `codex-cli` のソースが `ok: true` で `since_from` が `cli.md codex-cli <cli.md のバージョン>`、項目のタイトルが全部 `rust-vX.Y.Z` の形
 
 ## リスク
 
 - `--ignore-rules` の名前が将来変わる → cli.md の実測を deep-latest のノート確認で見直す。検査は名前の有無を見るので、変わったら cli.md と検査を同時に直す
 - strict スキーマが途中の発言にもかかる（#19816）→ `-o` の最終回答だけを読むので影響は限られる。壊れたら受け取りの 2 段目で「未完了」になる
 - 同じ論点を resume で続けると会話が長くなり質が落ちる（未検証）→ 論点が変わったら新しい会話、の規定で区切る
-- GitHub API の未認証の上限（1 時間 60 回）→ 1 回の check で最大 10 回。上限に当たったら取得失敗として記録を進めない
+- タグだけあってノートが未公開のバージョン → 項目には出るがリンク先が無い。cli.md をそこより上げない規定で、後から公開されたノートを落とさない
 - タスクごとのレビューが次のタスクの後に返る → 修正タスクとして足す。SHA 単位なので位置は特定できる
 
 ## 未解決
@@ -134,3 +135,4 @@ approved_at: 2026-09-27
 なし
 
 ## 変更履歴
+2026-09-27 / 方針 5 と A6・リスクを、GitHub の List releases API からタグの列挙へ変えた / API が 1000 件より先を返さず、合意した「空のページまで取る」ができないと実装中に分かった。新しい会話で Codex と議論し（D に賛成、未公開ノートの扱いを C6 で追加）/ 見るデータが変わるので Go が要り、持ち主が D を選んだ

@@ -68,13 +68,14 @@ Claude から Codex を呼ぶコマンドが cli.md だけにあり、全部 `--
 
 deep-latest が openai/codex の正式リリースを拾い、記録が無いときは cli.md の検証バージョンより新しいものから読む。
 
-- [ ] T04: fetch_updates.py に GitHub リリースを足す
+- [x] T04: fetch_updates.py に Codex CLI の正式バージョンのタグを足す
   - 種別: 追加
   - 計画: S5
   - 依存: T01（記録が無いときの下限に cli.md の検証バージョンを読む）
-  - 変更: `.claude/skills/deep-latest/scripts/fetch_updates.py`, `.claude/skills/deep-latest/SKILL.md`, `tests/test_install.py`
-  - 完了条件: `python3 tests/test_install.py` → OK。`python3 .claude/skills/deep-latest/scripts/fetch_updates.py check --days 30` → codex-cli のソースが ok で、タイトルが全部 `rust-vX.Y.Z`
-  - コミット: `feat(deep-latest): openai/codex の正式リリースを拾う`
+  - 変更: `.claude/skills/deep-latest/scripts/fetch_updates.py`, `.claude/skills/deep-latest/SKILL.md`, `tests/test_install.py`, `claude/skills/codex/references/cli.md`, `README.md`
+  - 完了条件: `python3 tests/test_install.py` → OK。`python3 .claude/skills/deep-latest/scripts/fetch_updates.py check --days 30` → codex-cli のソースが ok で、since_from が `cli.md codex-cli 0.157.1`、タイトルが全部 `rust-vX.Y.Z`
+  - コミット: `feat(deep-latest): Codex CLI の正式バージョンのタグを cli.md の検証バージョンから拾う`
+  - 結果: `python3 tests/test_install.py` → OK（59 件、CodexCliTagsTest 3 件を含む）。`fetch_updates.py check --days 30 --state /dev/null` → 6 ソースとも ok、codex-cli は `since_from: cli.md codex-cli 0.157.1`、項目 0（最新の正式タグ rust-v0.157.1 と同じ）
 
 ## P4: 記録
 
@@ -92,3 +93,5 @@ README が今の判断（rules の穴と塞ぎ方、cli.md が入口、app-serve
 ## 記録
 2026-09-27 / T01 / タスクごとのレビュー（新しい会話、dfdf3e3）: F1 コメントにだけある `--ignore-rules` を通す、F2 チルダのコードブロックを見ない。どちらも再現付き / 書き間違いで起こり得るので受理し、T06 を足して直した
 2026-09-27 / T04 / GitHub の List releases API は 1000 件（10 ページ）より先が 422「Only the first 1000 results are available.」で、合意した「空のページまで取る」ができない。ページ内も日付順でない / 実装中の相談として新しい会話で Codex と議論する
+2026-09-27 / T04 / Codex は D（タグの列挙と cli.md の下限、記録なし）に賛成し、未公開ノートの扱い（C6）を足すよう指摘。Go が要るとの指摘（C7）を受けて持ち主に聞き、D に決まった / T04 の名前を「GitHub リリースを足す」から「Codex CLI の正式バージョンのタグを足す」へ、変更欄に `claude/skills/codex/references/cli.md` と `README.md` を足し、完了条件に since_from を足した。plan の方針 5 を直した
+2026-09-27 / T05 / T04 より先に T05 を終えた（T05 は T02 にだけ依存し、T04 は Codex の返答待ちだったため）/ 順序の入れ替えだけで、欄は変えていない

@@ -27,9 +27,14 @@ argument-hint: "[--full] [--days N]"
 python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" check [--days N] > <scratchpad>/updates.json
 ```
 
-見るソースは 5 本（Claude Code の Atom、Claude Platform のリリースノートの RSS、Claude Code のドキュメントの
-sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュースの RSS）。出力の `sources[].ok` が
+見るソースは 6 本（Claude Code の Atom、Claude Platform のリリースノートの RSS、Claude Code のドキュメントの
+sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュースの RSS、Codex CLI の正式バージョンのタグ）。出力の `sources[].ok` が
 `false` のソースは、取得に失敗している。**取得できなかったことを「更新なし」と読み替えない。**
+
+`codex-cli` だけは記録を持たない。`claude/skills/codex/references/cli.md` の「検証: codex-cli X.Y.Z」より新しい正式バージョン
+（`rust-vX.Y.Z` のタグ）を毎回すべて出す。CLI のリリースノートは changelog の RSS に載らないので、ここで拾う。
+項目があれば、各リンクのノートを読み、cli.md の「バージョン行を上げるとき」の手順で cli.md を確かめ直す。
+**cli.md を上げるまで同じ項目が毎回出るのは、確かめ直す作業が残っている合図である。**
 
 - **`any_new` が `false`、`all_ok` が `true`、`--full` が無い**: 手順 6 で記録を進め、「前回から更新はありません」と、
   見たソースと各 `since` を報告して終わる
