@@ -74,6 +74,16 @@ Claude から Codex を呼ぶコマンドが cli.md だけにあり、全部 `--
   - コミット: `feat(grill-codex): 議論を構造化し、挙動を変えるタスクは終えるたびに並行でレビューする`
   - 結果: `python3 tests/test_install.py` → OK（雛形と check_plan.py は未変更）。`python3 claude/skills/grill-codex/scripts/check_plan.py tasks` をこのファイルに流す → 違反 0 件
 
+- [x] T09: タスクごとのレビューの出力先が、消えた一時ディレクトリを指すのを直す
+  - 種別: 修正
+  - 計画: S4
+  - 依存: T03（直す対象の手順が要る）
+  - 変更: `claude/skills/grill-codex/references/implementing.md`
+  - red: `grep -n "mktemp" claude/skills/grill-codex/references/implementing.md` → 一致なし（レビューの一時ディレクトリを作る手順が無い）
+  - 完了条件: 同じ grep → タスクごとのレビューの節に `mktemp -d` の行がある。`python3 tests/test_install.py` → OK
+  - コミット: `fix(grill-codex): タスクごとのレビューはレビューごとに一時ディレクトリを作る`
+  - 結果: red は一致なし（exit 1）を実測。修正後の grep で 1 行一致、`python3 tests/test_install.py` → OK
+
 ## P3: Codex CLI のリリースを追う
 
 deep-latest が openai/codex の正式リリースを拾い、記録が無いときは cli.md の検証バージョンより新しいものから読む。
@@ -117,3 +127,4 @@ README が今の判断（rules の穴と塞ぎ方、cli.md が入口、app-serve
 2026-09-27 / T04 / タスクごとのレビュー（新しい会話、870d272）: F1 文字列比較への退行を捕まえない、F2 検証行の欠落のケースが別の失敗で通る、F3 SKILL.md 冒頭の説明が codex-cli に合わない。failed_checks（テストと実 API は Codex の sandbox で流せない）は A1・A6 で手元で確認済み / 3 件とも受理し T07 で直した
 2026-09-27 / T01 / T01 のレビューは dfdf3e3 で返り、T06 で直した（上の行）。T02・T03 はスキルの手順の文書で、最後の全差分レビューに含める
 2026-09-27 / 全体 / 全差分のレビュー（新しい会話、main..58d51d6、1 ラウンド目）: F1 後続のシェルコマンドに置いた `--ignore-rules` を通す、F2 4 つのバッククォートのフェンス内の写しを見逃す / F1 は書き間違いでは起きずわざと作る必要があるので棄却（README 2026-09-22 の脅威モデル: 守るのは書き直しの取りこぼしで、敵対的な回避は採らない）。F2 は Markdown の例で普通に起こるので受理し T08 で直した
+2026-09-27 / 全体 / 全差分のレビュー（新しい会話、main..61f6f3c、2 ラウンド目）: F1 タスクごとのレビューの出力先 `<dir>` が planning.md の 3 で消えた後を指す / 読んで確定なので受理し T09 で直した
