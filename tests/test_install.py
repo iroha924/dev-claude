@@ -467,11 +467,16 @@ def fenced_codex_exec_lines(path: Path) -> list[tuple[int, str]]:
     out = []
     inside = False
     for i, line in enumerate(path.read_text().splitlines(), 1):
-        if line.lstrip().startswith("```"):
+        if line.lstrip().startswith(("```", "~~~")):
             inside = not inside
         elif inside and line.lstrip().startswith("codex exec"):
             out.append((i, line))
     return out
+
+
+def command_part(line: str) -> str:
+    """シェルのコメントを落とす。コメントに書いたフラグは効かない。"""
+    return re.split(r"\s#", line, maxsplit=1)[0]
 
 
 class CodexCliTest(unittest.TestCase):
@@ -495,12 +500,22 @@ class CodexCliTest(unittest.TestCase):
         lines = fenced_codex_exec_lines(CODEX_CLI)
         self.assertTrue(lines, "cli.md にコマンドが無い")
         for i, line in lines:
+            line = command_part(line)
             where = f"cli.md:{i}"
             self.assertIn("--ignore-rules", line, f"{where} --ignore-rules が無い（rules の allow で sandbox を抜ける）")
             if " resume " in line:
                 self.assertIn("sandbox_mode=\"read-only\"", line, f"{where} resume は -c 'sandbox_mode=\"read-only\"' を渡す")
             else:
                 self.assertIn("-s read-only", line, f"{where} -s read-only が無い")
+
+    def test_tilde_fence_is_a_code_block(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "x.md"
+            path.write_text("~~~bash\ncodex exec -s read-only - < p\n~~~\n")
+            self.assertEqual([i for i, _ in fenced_codex_exec_lines(path)], [2])
+
+    def test_flag_in_a_shell_comment_does_not_count(self) -> None:
+        self.assertNotIn("--ignore-rules", command_part("codex exec -s read-only - < p  # --ignore-rules"))
 
     def test_cli_md_records_the_verified_codex_version(self) -> None:
         head = CODEX_CLI.read_text().splitlines()[:5]

@@ -32,6 +32,16 @@ Claude から Codex を呼ぶコマンドが cli.md だけにあり、全部 `--
   - コミット: `fix(codex): Claude から呼ぶ codex exec を rules の allow で抜けさせず、呼び方を cli.md に集める`
   - 結果: red 実測 `python3 tests/test_install.py -k CodexCli` → cli.md が無い 2 件の ERROR と、codex/SKILL.md:18 の直書きで FAIL。実装後 `python3 tests/test_install.py` → OK（54 件）。使い捨てのリポジトリで cli.md の新しい会話の形で `git add a.txt` を頼む → 終了コード 128、`.git/index.lock': Operation not permitted`、`git status --short` は `?? a.txt`
 
+- [x] T06: 付け忘れの検査がコメントのフラグとチルダのコードブロックを見逃すのを直す
+  - 種別: 修正
+  - 計画: S1
+  - 依存: T01（直す対象の検査が要る）
+  - 変更: `tests/test_install.py`
+  - red: `python3 tests/test_install.py -k CodexCli` → `test_tilde_fence_is_a_code_block` が `[] != [2]` で FAIL、`test_flag_in_a_shell_comment_does_not_count` が ERROR
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(test): codex exec の検査でコメントのフラグとチルダのコードブロックを見逃さない`
+  - 結果: red 実測は上のとおり（F2 は意図どおりの失敗。F1 は Codex が再現済みで、元の判定が行全体の部分一致なのを読んで確定）。修正後 `python3 tests/test_install.py` → OK
+
 ## P2: 返答の形と会話の続け方
 
 コードレビューと議論の返答がスキーマで固定され、同じ論点は resume で続き、実装中の挙動を変えるタスクは終えるたびに並行でレビューされる。
@@ -79,3 +89,5 @@ README が今の判断（rules の穴と塞ぎ方、cli.md が入口、app-serve
   - コミット: `docs(readme): rules の allow で read-only が抜ける件と、Codex の呼び方の判断を記録する`
 
 ## 記録
+2026-09-27 / T01 / タスクごとのレビュー（新しい会話、dfdf3e3）: F1 コメントにだけある `--ignore-rules` を通す、F2 チルダのコードブロックを見ない。どちらも再現付き / 書き間違いで起こり得るので受理し、T06 を足して直した
+2026-09-27 / T04 / GitHub の List releases API は 1000 件（10 ページ）より先が 422「Only the first 1000 results are available.」で、合意した「空のページまで取る」ができない。ページ内も日付順でない / 実装中の相談として新しい会話で Codex と議論する
