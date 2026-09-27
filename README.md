@@ -220,7 +220,7 @@ Codex 側はどれも `sandbox_mode = "read-only"` で、ファイルを書き�
 **ただし read-only は `~/.codex/rules/*.rules` の allow に当たるコマンドには効かない**（実測 2026-09-27: `codex exec -s read-only` で
 `git add` が通った）。対話で「常に許可」した `git commit`・`git push`・`npm publish` などがそこに溜まる。Claude から直接呼ぶ
 `codex exec` は `--ignore-rules` で塞いでいる（`claude/skills/codex/references/cli.md`）。対話の Codex とそのサブエージェントには
-渡す口が無いので、効いてほしくない allow は各 PC で `~/.codex/rules/default.rules` から消す。forbidden を配って塞ぐことは
+渡す口が無く、サブエージェントの read-only も allow に当たると抜ける（実測 2026-09-27）ので、効いてほしくない allow は各 PC で `~/.codex/rules/default.rules` から消す。forbidden を配って塞ぐことは
 しない（対話の使い勝手を落とし、全プロジェクトに効くため）。
 
 **Claude の役を振るときは、同じ依頼を Codex にも並行で出す**（`claude/skills/codex`）。Codex を起動するのは

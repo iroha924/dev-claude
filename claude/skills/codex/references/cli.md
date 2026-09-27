@@ -76,13 +76,13 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
 
 塞げる範囲: Claude が直接呼ぶ `codex exec` の shell コマンドについて、rules の allow による sandbox の回避だけ。
 **read-only は読み取りを隔離しない**（リポジトリの外も `~/.codex/auth.json` も読める。README「委任の構成（素の claude で始める）」）。
-プラグイン・MCP・フック経由の動作と、対話の Codex のサブエージェントは対象外。
+プラグイン・MCP・フック経由の動作と、対話の Codex は対象外。`--ignore-rules` はサブエージェントにも引き継がれる（実測 2026-09-27: 付けずに `researcher` へ `git add` を頼むと通り、付けると `Operation not permitted`。allow に無い `touch` はどちらでも止まる）。
 
 ## 受け取り
 
 - `<dir>/out*.md`（`-o` の先）が最終の答え。`-o` は stdout にも同じものを出すので、log にも残る
 - 終了コードが 0 でない、または出力が空なら `<dir>/log*` を読む。利用上限・障害で返らなかったら「Codex の返答なし」と明示する
-- **終了コード 0 は、Codex の中で走ったコマンドの成功を意味しない**（openai/codex#15536）。検査を流したと書かれていたら、自分で同じコマンドを流して確かめる
+- **終了コード 0 は、Codex の中で走ったコマンドの成功を意味しない**（openai/codex#15536。実測 2026-09-27: 中の `ls` が 1、`git add` が 128 で失敗しても `codex exec` は 0）。検査を流したと書かれていたら、自分で同じコマンドを流して確かめる
 - 読み終えた `<dir>` は消す
 
 ## バージョン行を上げるとき
