@@ -7,6 +7,8 @@ import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as install_et
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -634,7 +636,9 @@ class FetchUpdatesTest(unittest.TestCase):
         self.assertEqual([i["link"] for i in result["sources"][0]["new_items"]], ["b"])
 
     def test_every_new_item_is_reported(self) -> None:
-        self.pages = [(f"p{i}", f"Tue, 22 Sep 2026 00:{i:02d}:00 GMT") for i in range(60)]
+        # check() counts only items inside its 7-day window, so the dates follow today
+        now = datetime.now(timezone.utc)
+        self.pages = [(f"p{i}", format_datetime(now - timedelta(hours=1, minutes=i), usegmt=True)) for i in range(60)]
         first = self.run_once()
         self.assertEqual(len(first["sources"][0]["new_items"]), 60)
         self.assertFalse(self.fu.check(7, self.state)["any_new"])
