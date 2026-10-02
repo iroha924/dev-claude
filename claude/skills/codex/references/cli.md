@@ -51,18 +51,27 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
 
 ## effort
 
+直すのが難しい失敗（schema・マイグレーション・書き込みの経路・権限・セキュリティ・リリース）に関わるものだけ `high` にする。
+
 | 用途 | effort | 渡し方 |
 |---|---|---|
-| コードの差分レビュー、計画・判断の議論（スキーマを使うもの） | `high` | `-c model_reasoning_effort="high"`。resume のたびに付ける |
-| 調査、文章のレビュー | 既定（`medium`） | 渡さない |
+| PR を merge する前の全差分のレビュー | `high` | `-c model_reasoning_effort="high"` |
+| 計画・判断の議論のうち、schema・マイグレーション・権限・リリース・セキュリティに関わるもの | `high` | 同上。resume のたびに付ける |
+| タスクごとの差分レビューのうち、schema・マイグレーション・書き込みの経路・権限に触れるもの | `high` | 同上 |
+| 資料どうしが食い違う調査の決着、元の指摘が重い（P1 相当の）修正の再レビュー | `high` | 同上 |
+| 上に当たらない議論・タスクごとのレビュー・修正の差分の再レビュー、一次情報の調査、文章のレビュー | 既定（`medium`） | 渡さない |
+| `xhigh` 以上 | 使わない | `high` でも決着しない判断に限り、持ち主に聞いてから |
 
-- gpt-6-sol の既定は `medium`（`~/.codex/models_cache.json` の `default_reasoning_level`、2026-09-27）。公式は既定から始め、
-  複雑な変更やデバッグは medium か high、と案内している（https://learn.chatgpt.com/guides/best-practices 、
-  https://developers.openai.com/api/docs/guides/reasoning 、2026-09-27 閲覧）。レビューと議論は複雑な変更の検証そのものなので high にした
-- この分け方はこのリポジトリの仕事で測ったものではない。第三者の測定では medium → high で Intelligence Index が 40 → 43、
-  費用 1.5 倍（Artificial Analysis、2026-09-22）
-- `~/.codex/config.toml` に `model_reasoning_effort` が無いと、ログ先頭の表示が `reasoning effort: none` になる。未設定の意味か `none` が送られているのかは
-  未確認なので、各 PC の config.toml には `model_reasoning_effort = "medium"` を書く（実測 2026-09-27: 書くと `medium`、`-c` で上書きすると `high`。resume でも効く）
+- gpt-6.1-sol の既定は `low`（この PC の `~/.codex/models_cache.json` の `default_reasoning_level`、codex-cli 0.160.0、2026-10-02）。
+  API の既定は `medium`（https://developers.openai.com/api/docs/guides/latest-model 、2026-10-02 閲覧）で、両者は一致しない
+- 公式の案内: medium は直す前提の複雑な技術作業、high は hard reasoning・complex debugging・deep planning、xhigh は demanding review と
+  deep research で評価が効果を示したとき（https://learn.chatgpt.com/codex/model-selection 、https://developers.openai.com/api/docs/guides/reasoning 、2026-10-02 閲覧）
+- 第三者の測定（Artificial Analysis、2026-10-02 取得）: gpt-6.1-sol の medium → high で Intelligence Index 48 → 50、推論トークン約 2 倍、
+  1 タスクの費用 $0.21 → $0.32、最初の回答トークンまで約 5.5 秒 → 約 57 秒。6.1-sol の medium は 6-sol の high を全体の指数で上回る（48 対 42）
+- 実測（sphica PR #247、2026-10-02、high）: タスクごとのレビューで本物の欠陥が出たのはマイグレーションと capture の書き込み経路のタスクで、
+  テスト・文面のタスクは指摘なし。medium で同じ指摘が出るかは測っていない
+- `~/.codex/config.toml` に `model_reasoning_effort` が無いと、モデルの既定（gpt-6.1-sol では `low`）で動く。各 PC の config.toml には
+  `model_reasoning_effort = "medium"` を書く（実測 2026-09-27: 書くと `medium`、`-c` で上書きすると `high`。resume でも効く）
 
 ## 必ず守ること
 

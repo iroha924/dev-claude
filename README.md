@@ -244,8 +244,8 @@ Claude も Codex も、親が自分で調べるときに同じ本文を読む。
 **各 PC の `~/.codex/config.toml` に `web_search = "live"` を手で入れる**（`config.toml` は配っていない）。既定の `cached` は
 OpenAI の索引だけを引き、現行のドキュメントを外へ取りに行かない。入れていない PC では、外部の調査を Claude の `researcher` へ振る。
 **承知の上で採ったリスク（2026-09-15）:** Codex の read-only の sandbox は読み取りを制限せず（実測でリポジトリの外も読めた）、codex プラグインは承認なしで Codex を動かす。live にすると、Issue や Web の本文に仕込まれた指示で、読んだファイルの中身を検索クエリに乗せて外へ出す経路ができる。読めるものには `~/.codex/auth.json` や `~/.claude/.credentials.json`、リポジトリの `.env` も含まれる。Claude の `researcher`（Read と WebFetch を持つ）と同じ種類の経路である。
-同じ場所に `model_reasoning_effort = "medium"`（gpt-6-sol の既定と同じ値）も書く。書かないとログの表示が `none` になり、既定が使われているのかを確かめられない。
-Claude から頼むレビューと議論だけは、呼び出し側で `high` に上げる（`claude/skills/codex/references/cli.md`「effort」）。
+同じ場所に `model_reasoning_effort = "medium"` も書く。書かないとモデルの既定で動き、gpt-6.1-sol ではそれが `low` になる（codex-cli 0.160.0 のカタログ、2026-10-02）。
+Claude から頼むもののうち、直すのが難しい失敗に関わる議論とレビューだけを呼び出し側で `high` に上げる（`claude/skills/codex/references/cli.md`「effort」）。
 最初の `[...]` の表より前（`model` の行の近く）に書く。ファイルの末尾に足すと、直前の表のキーとして読まれる。
 
 ```toml
