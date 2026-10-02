@@ -636,7 +636,7 @@ class FetchUpdatesTest(unittest.TestCase):
         self.assertEqual([i["link"] for i in result["sources"][0]["new_items"]], ["b"])
 
     def test_every_new_item_is_reported(self) -> None:
-        # check() counts only items inside its 7-day window, so the dates follow today
+        # check() は 7 日の窓の中の記事だけを数えるので、日付を今日から数える
         now = datetime.now(timezone.utc)
         self.pages = [(f"p{i}", format_datetime(now - timedelta(hours=1, minutes=i), usegmt=True)) for i in range(60)]
         first = self.run_once()
