@@ -97,13 +97,14 @@ Codex 用の規範に grill と merge の前の `/review` が入り、バージ�
   - コミット: `docs(codex): Codex のバージョンを上げるときにロールのキーと grill の前提も確かめ直す`
   - 結果: `python3 tests/test_install.py` → OK（69 件。CodexCliTest と ReferenceTest を含む）。確かめ直す対象は、ロールの効くキー、grill のツールの名前と引数、往復を観測するログ、sandbox が書き込みを止めるディレクトリ（保存先の議論で足した）
 
-- [ ] T07: 会社 PC の Codex に読ませる `codex/SETUP.md` を足し、README の案内と既存の記述を直し、この PC で認識を確かめる
+- [x] T07: 会社 PC の Codex に読ませる `codex/SETUP.md` を足し、README の案内と既存の記述を直し、この PC で認識を確かめる
   - 種別: 追加
   - 計画: S7, S8
   - 依存: T03（SETUP.md が前提にする install.py の挙動が要る）, T04（一覧に載せる grill と plan-critic が要る）, T05（SETUP.md が参照する規範の行が要る）
   - 変更: `codex/SETUP.md`, `README.md`
   - 完了条件: `python3 tests/test_install.py` → OK。実 HOME でブランチの `install.py` を流した後、使える役とスキルを `codex exec -s read-only --ignore-rules` → 役 3 つとスキル 6 つ（grill / code-comments / writing-quality / root-cause / review-triage / agent-config）を答える
   - コミット: `docs(codex): 会社 PC の Codex が読む SETUP.md を足し、README を codex/skills の配布に合わせる`
+  - 結果: `python3 tests/test_install.py` → OK（69 件）。実 HOME（hook でブランチの install.py が走った後）で `codex exec -s read-only --ignore-rules --ephemeral` に聞く → 規範の最初の見出しは「作業するときの規範」、定義済みの役は plan-critic / prose-reviewer / researcher（と組み込みの default / explorer / worker）、スキルに grill / code-comments / writing-quality / root-cause / review-triage / agent-config を含む（codex-cli 0.160.1）
 
 ## 記録
 
