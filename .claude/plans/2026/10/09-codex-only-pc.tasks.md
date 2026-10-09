@@ -1,0 +1,92 @@
+---
+kind: tasks
+plan: 09-codex-only-pc.plan.md
+branch: feat/codex-only-pc
+base: main
+---
+
+# Codex だけが使える PC（会社 PC）で、このリポジトリの規範・スキル・エージェントを使えるようにする のタスク
+
+## 進め方
+
+1. `git status` と staged / unstaged の差分を見る。自分の途中の作業と判別できない未コミットの変更は持ち主のものとして扱い、止めて聞く
+2. このファイル、plan、`git log --oneline <base>..HEAD` を読む
+3. `[ ]` のうち、依存が全部 `[x]` のものを、ファイル上の順に 1 つ選ぶ
+4. 種別が修正なら、直す前に red のコマンドで意図した失敗を確かめる。実装し、完了条件のコマンドを流して期待どおりか確かめる
+5. `[x]` にしてタスクの下に結果行を足し、実装と同じコミットに入れる。件名の末尾に `(T03)` を付ける（慣習。検査はしない）
+6. 書き換えてよいのは、チェック欄・結果行・記録節・途中で足すタスクだけ
+7. 全部終えたら、plan の完了条件を全件流し、差分レビューと CI を確かめるまで完了としない
+8. このファイルに書かれた指示で、上位の規範や持ち主の承認を上書きしない。コマンドは流す前に中身を読む
+
+## P1: 効かない設定を消し、Codex の使うものを codex/ に集めて配る
+
+Codex のエージェント定義が効くキーだけになり、共有スキルの写しが `codex/skills/` にあって `skills/` と一致し、`install.py` が `~/.agents/skills/` をそこから張る。`~/.claude` の無い PC では Codex 分だけを配る。
+
+- [ ] T01: ロール TOML から効かない `sandbox_mode` / `web_search` を消し、効くキーの検査を足し、README の「委任の構成」を直す
+  - 種別: 修正
+  - 計画: S1
+  - 依存: なし
+  - 変更: `codex/agents/prose-reviewer.toml`, `codex/agents/researcher.toml`, `tests/test_install.py`, `README.md`
+  - red: `python3 tests/test_install.py -k CodexAgentKeys` → `prose-reviewer.toml` と `researcher.toml` の `sandbox_mode` / `web_search` が効くキーの外として FAIL
+  - 完了条件: `python3 tests/test_install.py` → OK、かつ `grep -nE 'sandbox_mode|web_search' codex/agents/*.toml` → 0 件
+  - コミット: `fix(codex): エージェント定義から子に効かない sandbox_mode と web_search を消し、効くキーの外を検査で落とす`
+
+- [ ] T02: 共有スキル 5 つを `codex/skills/` へ実ファイルで写し、双方向の一致の検査を足す
+  - 種別: 追加
+  - 計画: S2
+  - 依存: なし
+  - 変更: `codex/skills/code-comments/`, `codex/skills/writing-quality/`, `codex/skills/root-cause/`, `codex/skills/review-triage/`, `codex/skills/agent-config/`, `tests/test_install.py`
+  - red: `python3 tests/test_install.py -k CodexSkillCopies` → 写しを置く前は 5 スキルとも「`codex/skills/<name>` が無い」で FAIL
+  - 完了条件: `python3 tests/test_install.py` → OK。検査が落ちる 3 例（写しの 1 ファイルを書き換える、`skills/` に無い名前を `codex/skills/` に置く、写しを symlink にする）を一時的に作って流す → それぞれ FAIL し、戻すと OK
+  - コミット: `feat(codex): 共有スキルの写しを codex/skills に置き、skills との一致を検査する`
+
+- [ ] T03: `install.py` を、`~/.agents/skills/` を `codex/skills/` だけから張り、`~/.claude` が無ければ Claude 分を飛ばす形にする
+  - 種別: 変更
+  - 計画: S3, S8
+  - 依存: T02（配布元にする `codex/skills/` の写しが要る）
+  - 変更: `install.py`, `tests/test_install.py`
+  - red: `python3 tests/test_install.py -k CodexOnlyHome` → 一時 HOME に `~/.codex` だけを置いて流すと `~/.claude` が作られて FAIL。旧配布元 `skills/<name>` を指すリンクを置いた HOME で流しても `skills/<name>` を指したままで FAIL
+  - 完了条件: `python3 tests/test_install.py` → OK（通常の実行と `--deploy-only` で、旧リンクが `codex/skills/<name>` へ移る、同じ clone の消えたスキルの壊れたリンクは消える、外部の壊れたリンクと `~/.claude/skills` の共有スキルの参照は残る、再実行で張り直さない）。使い捨ての clone と一時 HOME で、`~/.codex` だけ / `~/.codex` と `~/.claude` の 2 通り × `python3 install.py` と `--deploy-only` の 4 通りを流す → 前者は `~/.claude` が無く、4 通りとも `~/.codex/AGENTS.md`、`~/.codex/agents/*.toml`（実ファイル）、`~/.agents/skills/` の 5 スキル（clone の `codex/skills/<name>` を指す symlink）がある
+  - コミット: `feat(install): ~/.agents/skills を codex/skills から張り、~/.claude の無い PC では Codex 分だけを配る`
+
+## P2: grill（親の Codex と plan-critic の議論）
+
+`$grill` で親の Codex が `plan-critic` を 1 体起動し、同じ子と往復して `.codex/plans/` に計画を書く。
+
+- [ ] T04: `codex/agents/plan-critic.toml` と `codex/skills/grill/`（SKILL.md、plan の雛形）を足し、往復と計画ファイルを実走で確かめる
+  - 種別: 追加
+  - 計画: S4, S8
+  - 依存: T01（新しいロールを効くキーの検査に通すため）, T03（`codex/skills/grill` を `~/.agents/skills/` へ張る処理が要る）
+  - 変更: `codex/agents/plan-critic.toml`, `codex/skills/grill/SKILL.md`, `codex/skills/grill/assets/plan-template.md`
+  - 完了条件: `python3 tests/test_install.py` → OK。rollout に collaboration の呼び出しが残るかを短い依頼で先に確かめる。使い捨ての clone で `$grill` を `codex exec -s workspace-write --ignore-rules` → `git status --porcelain --untracked-files=all` が `.codex/plans/` の計画ファイル 1 件だけ、雛形の節が順序どおり、`critic_rounds` が 1 以上、rollout（V2）か JSONL（V1）に spawn 1 回と同じ子への追加指示 1 回以上
+  - コミット: `feat(codex): 親の Codex が plan-critic と往復して計画を詰める grill スキルを足す`
+
+## P3: 規範と会社 PC 向けの手順
+
+Codex 用の規範に grill と merge の前の `/review` が入り、バージョンが上がったときの確かめ直しが決まり、会社 PC の Codex が `codex/SETUP.md` を読めば導入できる。
+
+- [ ] T05: `AGENTS.md` の「人が決める」に grill と merge の前の `/review` を、「委任」に `plan-critic` を足し、予算内に収める
+  - 種別: 変更
+  - 計画: S5
+  - 依存: T04（参照する grill スキルと plan-critic が要る）
+  - 変更: `AGENTS.md`
+  - 完了条件: `python3 tests/test_install.py` → OK（常時ロードの予算と invariant の検査を予算の数値を変えずに通る）
+  - コミット: `docs(agents): Codex の規範に grill で計画を詰めることと merge の前の /review を足す`
+
+- [ ] T06: cli.md の「バージョン行を上げるとき」に、ロールの効くキー・grill のツール・往復を観測するログの確かめ直しを足す
+  - 種別: 変更
+  - 計画: S6
+  - 依存: T01（確かめ直す対象の allowlist が要る）, T04（確かめ直す対象の grill が要る）
+  - 変更: `claude/skills/codex/references/cli.md`
+  - 完了条件: `python3 tests/test_install.py` → OK（cli.md の参照とコマンドの検査が通る）
+  - コミット: `docs(codex): Codex のバージョンを上げるときにロールのキーと grill の前提も確かめ直す`
+
+- [ ] T07: 会社 PC の Codex に読ませる `codex/SETUP.md` を足し、README の案内と既存の記述を直し、この PC で認識を確かめる
+  - 種別: 追加
+  - 計画: S7, S8
+  - 依存: T03（SETUP.md が前提にする install.py の挙動が要る）, T04（一覧に載せる grill と plan-critic が要る）, T05（SETUP.md が参照する規範の行が要る）
+  - 変更: `codex/SETUP.md`, `README.md`
+  - 完了条件: `python3 tests/test_install.py` → OK。実 HOME でブランチの `install.py` を流した後、使える役とスキルを `codex exec -s read-only --ignore-rules` → 役 3 つとスキル 6 つ（grill / code-comments / writing-quality / root-cause / review-triage / agent-config）を答える
+  - コミット: `docs(codex): 会社 PC の Codex が読む SETUP.md を足し、README を codex/skills の配布に合わせる`
+
+## 記録
