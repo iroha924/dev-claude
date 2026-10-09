@@ -160,7 +160,7 @@ def check_local_edits(manifest: dict[str, str]) -> list[str]:
     edited = []
     for name, recorded in manifest.items():
         current = DST / name
-        if not current.is_file():
+        if current.is_symlink() or not current.is_file():
             continue
         if digest(current) != recorded:
             edited.append(name)
@@ -185,31 +185,47 @@ def materialize(force: bool) -> dict[str, str]:
 
     new_manifest: dict[str, str] = {}
 
+    # 配る先に元からあった、このリポジトリのものでないもの（manifest に記録が無い実ファイル、
+    # 外を指す symlink）は、上書きの前に退避し、消さない。
+    def clear_for(path: Path, wanted: str) -> None:
+        if path.is_symlink():
+            if ours(path):
+                path.unlink()
+            else:
+                backup(path)
+        elif path.exists() and str(path.relative_to(DST)) not in manifest and path.read_text() != wanted:
+            backup(path)
+
     # CLAUDE.md: 実ファイルで置く。symlink だと Cowork が丸ごと落とす。
     claude_md = DST / "CLAUDE.md"
-    if claude_md.is_symlink():
-        claude_md.unlink()
-    claude_md.write_text(render_claude_md())
+    rendered = render_claude_md()
+    clear_for(claude_md, rendered)
+    claude_md.write_text(rendered)
     new_manifest["CLAUDE.md"] = digest(claude_md)
     print(f"  デプロイ : {rel(claude_md)}")
 
-    # rules/: ディレクトリごと実ファイルで置く。消えた rule をデプロイ先へ残さない。
+    # rules/: 実ディレクトリで置く。配布元から消えた rule は、自分が置いた（記録がある）実ファイルだけ消す。
     rules_dst = DST / "rules"
     if rules_dst.is_symlink():
-        rules_dst.unlink()
+        if ours(rules_dst):
+            rules_dst.unlink()
+        else:
+            backup(rules_dst)
     rules_dst.mkdir(parents=True, exist_ok=True)
 
-    wanted = {p.name for p in (SRC / "rules").glob("*.md")}
+    sources = {p.name: p for p in (SRC / "rules").glob("*.md")}
     for stale in rules_dst.glob("*.md"):
-        if stale.name not in wanted:
-            stale.unlink()
-            print(f"  削除 : {rel(stale)}（編集元から消えている）")
+        if stale.name in sources or stale.is_symlink() or f"rules/{stale.name}" not in manifest:
+            continue
+        stale.unlink()
+        print(f"  削除 : {rel(stale)}（編集元から消えている）")
 
-    for rule in sorted((SRC / "rules").glob("*.md")):
-        dest = rules_dst / rule.name
+    for name, rule in sorted(sources.items()):
+        dest = rules_dst / name
+        clear_for(dest, rule.read_text())
         shutil.copyfile(rule, dest)
-        new_manifest[f"rules/{rule.name}"] = digest(dest)
-    print(f"  デプロイ : {rel(rules_dst)}/ （{len(wanted)} 件）")
+        new_manifest[f"rules/{name}"] = digest(dest)
+    print(f"  デプロイ : {rel(rules_dst)}/ （{len(sources)} 件）")
 
     MANIFEST.write_text(json.dumps({"deployed": new_manifest}, ensure_ascii=False, indent=2) + "\n")
     return new_manifest

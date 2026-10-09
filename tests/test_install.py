@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -30,6 +32,7 @@ for variable in GIT_LOCAL_ENV_VARS:
 
 # 実際の HOME へ退避しないための網。個々のテストは isolated_home で一時 HOME の下へ向け直す。
 install.BACKUP_ROOT = Path(tempfile.mkdtemp(prefix="hir4ta-test-backup-"))
+atexit.register(shutil.rmtree, install.BACKUP_ROOT, True)
 
 
 @contextmanager
@@ -151,6 +154,68 @@ class BackupTest(unittest.TestCase):
 
             self.assertTrue(sibling.is_symlink(), "別の clone を指すリンクを消した")
             self.assertFalse(own.is_symlink(), "このリポジトリの壊れたリンクが残った")
+
+
+class ForeignClaudeTest(unittest.TestCase):
+    """~/.claude に元からある、このリポジトリが配っていない CLAUDE.md と rules を守る。"""
+
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name)
+        self.home = isolated_home(self.root / "home")
+        self.home.__enter__()
+        (install.DST / "rules").mkdir(parents=True)
+        self.shared_rule = sorted((install.SRC / "rules").glob("*.md"))[0].name
+
+    def tearDown(self) -> None:
+        self.home.__exit__(None, None, None)
+        self.directory.cleanup()
+
+    def test_unrecorded_claude_md_is_backed_up(self) -> None:
+        (install.DST / "CLAUDE.md").write_text("company\n")
+        install.materialize(force=False)
+        self.assertEqual((install.DST / "CLAUDE.md").read_text(), install.render_claude_md())
+        self.assertTrue(files_with(self.root, "company\n"), "元の CLAUDE.md が残っていない")
+
+    def test_unrecorded_rule_missing_from_source_stays(self) -> None:
+        company = install.DST / "rules" / "company.md"
+        company.write_text("company rule\n")
+        install.materialize(force=False)
+        self.assertEqual(company.read_text(), "company rule\n")
+
+    def test_unrecorded_rule_with_the_same_name_is_backed_up(self) -> None:
+        (install.DST / "rules" / self.shared_rule).write_text("company rule\n")
+        install.materialize(force=False)
+        self.assertTrue(files_with(self.root, "company rule\n"), "同名の元の rule が残っていない")
+
+    def test_external_rules_directory_is_kept(self) -> None:
+        company = self.root / "company-rules"
+        company.mkdir()
+        (company / "company.md").write_text("company rule\n")
+        (install.DST / "rules").rmdir()
+        (install.DST / "rules").symlink_to(company)
+        install.materialize(force=False)
+        self.assertFalse((install.DST / "rules").is_symlink())
+        self.assertTrue(links_to(install.HOME, company), "外の rules へのリンクが残っていない")
+        self.assertEqual((company / "company.md").read_text(), "company rule\n")
+        self.assertFalse((company / self.shared_rule).exists(), "外のディレクトリへ書いた")
+
+    def test_recorded_rule_replaced_by_an_external_link_stays(self) -> None:
+        company = self.root / "company.md"
+        company.write_text("company rule\n")
+        stale = install.DST / "rules" / "old.md"
+        stale.symlink_to(company)
+        install.MANIFEST.write_text(json.dumps({"deployed": {"rules/old.md": install.digest(company)}}))
+        install.materialize(force=False)
+        self.assertTrue(stale.is_symlink(), "外へのリンクを消した")
+        self.assertNotIn("rules/old.md", install.load_manifest())
+
+    def test_recorded_edit_still_stops(self) -> None:
+        install.materialize(force=False)
+        (install.DST / "CLAUDE.md").write_text("local edit\n")
+        with self.assertRaises(SystemExit):
+            install.materialize(force=False)
+        self.assertEqual((install.DST / "CLAUDE.md").read_text(), "local edit\n")
 
 
 class GitEnvironmentTest(unittest.TestCase):

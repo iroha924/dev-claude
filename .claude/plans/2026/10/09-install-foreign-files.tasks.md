@@ -46,7 +46,7 @@ pre-commit から走るテストが使い捨てのリポジトリだけを触り
   - コミット: `fix(install): 外を指す symlink を消さずに退避し、退避先を ~/.hir4ta-backup にまとめる`
   - 結果: red 実測 `python3 tests/test_install.py -k BackupTest` → 外を指すリンクが残らない（link と Codex の agent）、同じ秒の 1 回目の退避が消える、別の clone を指す壊れたリンクを掃除で消す、の 4 件 FAIL（このリポジトリを指すリンクを退避せずに張り直す 1 件は変更前から通る）。直した後 `python3 tests/test_install.py` → OK（76 件）。テストの後も実際の `~/.hir4ta-backup` は作られていない
 
-- [ ] T03: `materialize()` が記録の無い `CLAUDE.md` と rules を退避し、配布元に無いものを残す
+- [x] T03: `materialize()` が記録の無い `CLAUDE.md` と rules を退避し、配布元に無いものを残す
   - 種別: 修正
   - 計画: S2
   - 依存: T02（`backup()` と `ours()` が要る）
@@ -54,6 +54,7 @@ pre-commit から走るテストが使い捨てのリポジトリだけを触り
   - red: `python3 tests/test_install.py -k ForeignClaude` → 記録の無い `CLAUDE.md` が退避されずに上書きされ、会社の rule（`company.md`） が消え、同名の rule が退避されずに上書きされ、外を指す `rules` ディレクトリのリンクが消える、で FAIL
   - 完了条件: `python3 tests/test_install.py` → OK。一時 HOME に会社の `CLAUDE.md` と 会社の rule（`company.md`） を置いて `python3 install.py --deploy-only` → 元の中身が `~/.hir4ta-backup/` にあり、`company.md` が残る
   - コミット: `fix(install): 記録の無い CLAUDE.md と rules を上書きの前に退避し、配布元に無い rule を消さない`
+  - 結果: red 実測 `python3 tests/test_install.py -k ForeignClaude` → 記録の無い CLAUDE.md・同名の rule の元の中身が残らない、company.md が消える、外の rules ディレクトリへのリンクが残らない、記録済みの名前を置き換えた外へのリンクを消す、の 5 件が失敗（記録済みの編集で止まる 1 件は変更前から通る）。直した後 `python3 tests/test_install.py` → OK（82 件）。一時 HOME に会社の CLAUDE.md と company.md を置いて `python3 install.py --deploy-only` → CLAUDE.md の元の中身が `~/.hir4ta-backup/<日時>/.claude/CLAUDE.md` にあり、company.md はその場に残った
 
 ## P3: hook を worktree と既存の設定から守る
 
