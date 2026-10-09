@@ -75,6 +75,16 @@ Codex のエージェント定義が効くキーだけになり、共有スキ�
   - コミット: `feat(codex): 親の Codex が plan-critic と往復して計画を詰める grill スキルを足す`
   - 結果: `python3 tests/test_install.py` → OK（69 件）。事前の試験（codex-cli 0.160.1、read-only）で plan-critic を起動し同じ子へ 1 回追加の指示 → rollout に `spawn_agent`（agent_type plan-critic、fork_turns none）と `followup_task`（target /root/probe_plan_critic）が残った（V2 系）。使い捨ての clone（7c3f367 系の clone、スキルは作業ツリーのもの）で `$grill` を `codex exec -s workspace-write --ignore-rules` → 1 回目は `.codex/plans/` への保存が sandbox に拒否され（記録節）、保存先を直した 2 回目は `.plans/2026/10/09-install-help-claude-skip.plan.md` ができて節は雛形と一致、`critic_rounds: 2`、`git status --porcelain --untracked-files=all` はその 1 件だけ、rollout に spawn_agent 1 回と同じ子（/root/plan_critic）への followup_task 1 回
 
+- [x] T09: grill の手順で、V2 の task_name の衝突と、V1 で子を閉じた後に戻せないことを直す
+  - 種別: 修正
+  - 計画: S4
+  - 依存: T04（直す対象の grill が要る）
+  - 変更: `codex/skills/grill/SKILL.md`
+  - red: 同じセッションで `spawn_agent(task_name="plan_critic", …)` を 2 回呼ぶよう `codex exec -s read-only --ignore-rules` → 2 回目が `agent path /root/plan_critic already exists` で失敗
+  - 完了条件: `python3 tests/test_install.py` → OK。SKILL.md の起動の例が論点ごとの `task_name` になり、V1 は Go を受けるまで閉じず、閉じた子へ戻すときの `resume_agent` がある
+  - コミット: `fix(codex): grill で論点ごとに子の名前を変え、Go まで子を閉じない`
+  - 結果: red は上のとおり実測（codex-cli 0.160.1。T04 のコミットへの Codex のレビュー F1 を再現）。F2（V1 の close と、Go の前の直しを同じ子と詰める手順の食い違い）は手順どうしの照合で成り立つので、Go まで閉じないことと resume_agent を書いた。直した後 `python3 tests/test_install.py` → OK（69 件）
+
 ## P3: 規範と会社 PC 向けの手順
 
 Codex 用の規範に grill と merge の前の `/review` が入り、バージョンが上がったときの確かめ直しが決まり、会社 PC の Codex が `codex/SETUP.md` を読めば導入できる。
@@ -112,3 +122,4 @@ Codex 用の規範に grill と merge の前の `/review` が入り、バージ�
 - 2026-10-09 / T02 / 挙動を変えない写しと検査の追加なので、タスクごとのレビューは省いた（最後の全差分のレビューで見る）
 - 2026-10-09 / T04 / 完了条件を変えた。前: `git status --porcelain --untracked-files=all` が `.codex/plans/` の計画ファイル 1 件だけ。新: `.plans/` の計画ファイルがあって読め、差分がその 1 件だけで保存の確認の一時ファイルが残らない / `.codex/` は Codex の sandbox が書き込みを止める（実測。plan の変更履歴を参照）
 - 2026-10-09 / T03 / Codex のレビューは指摘なし。Codex が sandbox の都合で流せなかった全テストと 4 通りの実走は、こちらで流して確かめ済み
+- 2026-10-09 / T09 / T04 のコミットへの Codex のレビューで 2 件（F1 V2 の task_name の衝突、F2 V1 の close と Go 前の直しの食い違い）。F1 は再現、F2 は照合で成り立つので、review-triage で両方を採り、修正タスク T09 を P2 の末尾に足して直した
