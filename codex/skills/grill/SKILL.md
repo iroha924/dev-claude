@@ -34,13 +34,14 @@ description: 計画を、サブエージェントの plan-critic と同じ会話
 
 | 段 | V1（`spawn_agent` に `fork_context` がある） | V2（`spawn_agent` に `task_name` がある） |
 |---|---|---|
-| 起動 | `spawn_agent(agent_type="plan-critic", fork_context=false, message=…)` | `spawn_agent(task_name="plan_critic_<slug>", agent_type="plan-critic", fork_turns="none", message=…)` |
+| 起動 | `spawn_agent(agent_type="plan-critic", fork_context=false, message=…)` | `spawn_agent(task_name="plan_critic_<名前>", agent_type="plan-critic", fork_turns="none", message=…)` |
 | 同じ子へ次の往復 | `send_input(target=<agent_id>, message=…)` | `followup_task(target=<task_name のパス>, message=…)` |
 | 待つ | `wait_agent(targets=[<agent_id>])`。完了の状態に子の回答が入る | `wait_agent()`。戻りは通知の概要だけで、子の回答の本文は完了の通知として別に届く |
 | 終わる | Go を受けてから `close_agent(target=<agent_id>)`。閉じた子へ戻すときは `resume_agent(id=<agent_id>)` | 終了のツールは無い。追加の指示を送らなければよい |
 
 - 親の履歴を渡さない（`fork_context=false` / `fork_turns="none"`）。渡すと独立した批評にならない
-- V2 の `task_name` は同じセッションの中で使い回せない（2 回目は `agent path ... already exists` で起動に失敗する）。論点ごとに `<slug>` を変え、使ったことのある名前なら末尾に番号を足す
+- V2 の `task_name` は英小文字・数字・アンダースコアだけで書く（ハイフンがあると起動に失敗する）。`<名前>` は plan の slug のハイフンをアンダースコアに変えたものにする
+- V2 の `task_name` は同じセッションの中で使い回せない（2 回目は `agent path ... already exists` で起動に失敗する）。論点ごとに `<名前>` を変え、使ったことのある名前なら末尾に番号を足す
 - 子は Go を受けるまで閉じない。持ち主の直しを同じ子と詰めるため
 - 起動・同じ子への追加の指示・待つ、のどれかが無ければ「この環境では grill は未対応」と持ち主に報告して止める。`codex exec` や `codex review` を起動したり、汎用の役で代わりをさせたりしない
 - 待つのは子が終わるまで。時間切れで戻ったら、もう一度待つ。子の沈黙を合意に読まない

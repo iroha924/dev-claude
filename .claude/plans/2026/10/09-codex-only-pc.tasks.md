@@ -140,6 +140,16 @@ Codex 用の規範に grill と merge の前の `/review` が入り、バージ�
   - コミット: `fix(codex): 会社 PC の事前確認で既存の ~/.claude を止め、CODEX_HOME が未設定なら進む`
   - 結果: red は上のとおり実測（全差分のレビュー F1。F2 の CODEX_HOME は公式の既定値 ~/.codex と照合）。直した後 `python3 tests/test_install.py` → OK（72 件）。`install.py` が manifest の無い `~/.claude` を区別できない点は今回の変更より前からある挙動なので、持ち主へ報告する
 
+- [x] T12: grill の V2 の起動で、ハイフンを含む slug を task_name に入れて失敗するのを直す
+  - 種別: 修正
+  - 計画: S4
+  - 依存: T09（直す対象の task_name の手順が要る）
+  - 変更: `codex/skills/grill/SKILL.md`
+  - red: `spawn_agent(task_name="plan_critic_add-feature", …)` を 1 回呼ぶよう `codex exec -s read-only --ignore-rules` → `agent_name must use only lowercase letters, digits, and underscores`
+  - 完了条件: `python3 tests/test_install.py` → OK。SKILL.md の V2 の起動の例が、slug のハイフンをアンダースコアに変えた名前を使う
+  - コミット: `fix(codex): grill の V2 の子の名前を英小文字・数字・アンダースコアにそろえる`
+  - 結果: red は上のとおり実測（codex-cli 0.160.1。2 回目の全差分のレビュー F1 を再現）。直した後 `python3 tests/test_install.py` → OK（72 件）
+
 ## 記録
 
 - 2026-10-09 / T08 / T01 のコミットへの Codex のレビューで、キーの読み取りの抜け 2 件（F1 コメントの三重引用符、F2 引用符付きのキー）が再現した / review-triage で両方を採り、修正タスク T08 を T02 の前に足して直した。読めない形は ValueError で落とす形にした
@@ -148,3 +158,5 @@ Codex 用の規範に grill と merge の前の `/review` が入り、バージ�
 - 2026-10-09 / T03 / Codex のレビューは指摘なし。Codex が sandbox の都合で流せなかった全テストと 4 通りの実走は、こちらで流して確かめ済み
 - 2026-10-09 / T09 / T04 のコミットへの Codex のレビューで 2 件（F1 V2 の task_name の衝突、F2 V1 の close と Go 前の直しの食い違い）。F1 は再現、F2 は照合で成り立つので、review-triage で両方を採り、修正タスク T09 を P2 の末尾に足して直した
 - 2026-10-09 / T10, T11 / 削除のコミットの後の全差分のレビューで 3 件（F1 会社 PC の ~/.claude を事前確認で見ていない、F2 CODEX_HOME が未設定でも止まる、F3 行末コメントでキーの読み取りがすり抜ける）。review-triage で 3 件とも採り、削除のコミットを revert して P4 に修正タスクを足した
+- 2026-10-09 / T10, T11 / 記録の上の行の「削除のコミットを revert して」は、revert だと done が全タスクのチェックを revert のコミットに読み違えたので、push 前のブランチから削除と revert の 2 コミットを外し、T10・T11 を T09 の後ろへ積み直す形に変えた
+- 2026-10-09 / T12 / 2 回目の全差分のレビュー（main..3882f22）で、前回の 3 件の直りを確認。新しく 1 件（F1 V2 の task_name にハイフン入りの slug）。再現したので採り、push 前の削除のコミットを外して修正タスク T12 を足した
