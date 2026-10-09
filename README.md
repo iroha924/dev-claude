@@ -261,6 +261,7 @@ Claude も Codex も、親が自分で調べるときに同じ本文を読む。
 **レビューの役はここに置かない。**コードのレビューはプラグインが観点を配り、そのリポジトリ固有の
 レビュアーはそのリポジトリの `.claude/agents/` に置く。**例外は `prose-reviewer` 1 本だけ**で、
 `writing-quality` の Step 5 段 2（まっさらなコンテキストのレビュアーを立てる）が要求している。
+返す形は `skills/writing-quality/references/review.md` にあり、基準ごとに 合格 / 不合格 / 未検証 / 該当なし を付け、欠落も要求か読み手の前提と位置を根拠に指摘する（2026-10-09。それまでは「引用できない指摘は書くな」で、欠落を無関係な文の引用に押し込んでいた。`tests/writing-quality/results/` に変更前後の記録がある）。
 あのスキルは Slack・メール・issue も対象にする汎用のものなので、ここ以外に置き場所が無い。
 
 **`AGENTS.md` から `/gleanery:winnow` と `/gleanery:review` の名指しは落とした。**

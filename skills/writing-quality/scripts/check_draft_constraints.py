@@ -8,8 +8,13 @@ AI 臭さの機械判定は、このリポジトリの実データでは修正�
 
   python3 check_draft_constraints.py <draft> [--template <path>] [--max-chars <n>]
 
+対応する形式は Markdown（.md / .markdown）とテキスト（.txt）だけ。HTML などをここで読むと、
+見出しも段落も拾えないまま「満たしている」と答えてしまうので、検査せずに終了コード 2 で止める。
+その内容は SKILL.md の手順でレビューする。
+
 終了コード 1 は、空の下書き・見出しの欠落・字数超過だけに割り当てる。未記入マーカーと
 逐語的重複は意図的なことがあるので、警告として出して終了コードを変えない。
+終了コード 2 は、ファイルが無い・未対応の形式・UTF-8 で読めないなど、検査が走っていないとき。
 """
 
 from __future__ import annotations
@@ -27,6 +32,8 @@ FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 # 有限の固定リストにする。山括弧や HTML コメントを「プレースホルダーらしきもの」として
 # 拾い始めると、塞ぐ面に終端が無くなり、本文中の正当な表記を誤検出する。
 PLACEHOLDERS = ("TODO", "TBD", "FIXME", "XXX")
+
+SUPPORTED = {".md": "Markdown", ".markdown": "Markdown", ".txt": "テキスト"}
 
 
 def headings(text: str) -> list[tuple[int, str]]:
@@ -63,6 +70,32 @@ def body_paragraphs(text: str) -> list[str]:
     return out
 
 
+def load(path: Path, role: str) -> tuple[str, str] | None:
+    """(形式, 本文) を返す。読めなければ理由を出して None。呼び出し側は終了コード 2 で止める。"""
+    try:
+        exists = path.is_file()
+    except OSError as e:
+        print(f"{role}が読めない: {path}（{type(e).__name__}）。検査は走っていない", file=sys.stderr)
+        return None
+    if not exists:
+        print(f"{role}が無い: {path}。検査は走っていない", file=sys.stderr)
+        return None
+    kind = SUPPORTED.get(path.suffix.lower())
+    if kind is None:
+        print(
+            f"{role}は未対応の形式: {path.suffix or '拡張子なし'}（対応は .md / .markdown / .txt）。"
+            "検査は走っていない。内容は SKILL.md の手順でレビューする",
+            file=sys.stderr,
+        )
+        return None
+    try:
+        # BOM 付きで保存されると先頭の見出しが `\ufeff## 概要` になり、一致しなくなる。
+        return kind, path.read_text(encoding="utf-8-sig")
+    except (UnicodeDecodeError, OSError) as e:
+        print(f"{role}が読めない: {path}（{type(e).__name__}）。検査は走っていない", file=sys.stderr)
+        return None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("draft", type=Path)
@@ -70,11 +103,10 @@ def main() -> int:
     ap.add_argument("--max-chars", type=int, help="ユーザーが明示した上限のときだけ渡す")
     args = ap.parse_args()
 
-    if not args.draft.is_file():
-        print(f"下書きが無い: {args.draft}", file=sys.stderr)
+    loaded = load(args.draft, "下書き")
+    if loaded is None:
         return 2
-    # BOM 付きで保存されると先頭の見出しが `﻿## 概要` になり、一致しなくなる。
-    draft = args.draft.read_text(encoding="utf-8-sig")
+    kind, draft = loaded
 
     failures: list[str] = []
     warnings: list[str] = []
@@ -83,12 +115,15 @@ def main() -> int:
         failures.append("下書きが空である")
 
     if args.template:
-        if not args.template.is_file():
-            print(f"テンプレートが無い: {args.template}", file=sys.stderr)
+        loaded_template = load(args.template, "テンプレート")
+        if loaded_template is None:
+            return 2
+        if kind != "Markdown" or loaded_template[0] != "Markdown":
+            print("見出しの検査は Markdown の下書きと Markdown のテンプレートでだけ行う。検査は走っていない", file=sys.stderr)
             return 2
         # 個数で比べる。同名の見出しが 2 つあるテンプレートを 1 つで満たさないため。
         # 順序と、下書き側の余分な見出しは見ない（構造の追加まで縛る根拠がない）。
-        missing = Counter(headings(args.template.read_text(encoding="utf-8-sig"))) - Counter(headings(draft))
+        missing = Counter(headings(loaded_template[1])) - Counter(headings(draft))
         if missing:
             shown = " / ".join(f"{'#' * lv} {name}" + (f" ×{n}" if n > 1 else "") for (lv, name), n in missing.items())
             failures.append("テンプレートの見出しが欠けている: " + shown)
@@ -107,7 +142,8 @@ def main() -> int:
         if n > 1:
             warnings.append(f"同じ段落が {n} 回: {para.splitlines()[0][:60]}")
 
-    print(f"{args.draft}: {n_chars} 字 / 見出し {len(headings(draft))} 個")
+    shown_headings = f"{len(headings(draft))} 個" if kind == "Markdown" else "対象外"
+    print(f"{args.draft}: 形式 {kind} / {n_chars} 字 / 見出し {shown_headings}")
     for w in warnings:
         print(f"  warning: {w}")
     for f in failures:

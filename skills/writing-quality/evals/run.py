@@ -43,9 +43,13 @@ def main() -> int:
             if got != want_warnings:
                 problems.append(f"warning {got} 件（期待 {want_warnings} 件）")
 
-        needle = case.get("expect_in_output")
-        if needle and needle not in out:
-            problems.append(f"出力に「{needle}」が無い")
+        needles = case.get("expect_in_output") or []
+        for needle in [needles] if isinstance(needles, str) else needles:
+            if needle not in out:
+                problems.append(f"出力に「{needle}」が無い")
+        for banned in case.get("expect_not_in_output") or []:
+            if banned in out:
+                problems.append(f"出力に「{banned}」がある")
 
         mark = "✗" if problems else "✓"
         print(f"{mark} {case['id']}")
