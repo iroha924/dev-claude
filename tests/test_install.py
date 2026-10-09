@@ -218,6 +218,59 @@ class ForeignClaudeTest(unittest.TestCase):
         self.assertEqual((install.DST / "CLAUDE.md").read_text(), "local edit\n")
 
 
+@unittest.skipUnless((install.REPO / ".git").exists(), "git の履歴が無い（pre-commit が index を書き出した先）")
+class HookTest(unittest.TestCase):
+    """hook を入れた使い捨ての clone で、worktree と既存の core.hooksPath を見る。"""
+
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name)
+        self.repo = self.root / "repo"
+        subprocess.run(["git", "clone", "-q", str(install.REPO), str(self.repo)], check=True)
+        # 作業ツリーの install.py で試す。clone はコミット済みのものしか持たない。
+        shutil.copyfile(install.REPO / "install.py", self.repo / "install.py")
+
+    def tearDown(self) -> None:
+        self.directory.cleanup()
+
+    def run_in_repo(self, args: list[str], home: Path, **env: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            args, cwd=self.repo, capture_output=True, text=True,
+            env={**os.environ, "HOME": str(home), **env},
+        )
+
+    def test_worktree_of_an_old_commit_does_not_deploy(self) -> None:
+        setup_home, observed_home = self.root / "setup-home", self.root / "observed-home"
+        setup_home.mkdir()
+        observed_home.mkdir()
+        installed = self.run_in_repo([sys.executable, "install.py"], setup_home)
+        self.assertEqual(installed.returncode, 0, installed.stderr)
+
+        # a44bf22 は worktree の判定を持たない hook のコミット
+        added = self.run_in_repo(
+            ["git", "worktree", "add", "-q", "--detach", str(self.root / "wt"), "a44bf22"], observed_home
+        )
+
+        self.assertEqual(added.returncode, 0, added.stderr)
+        self.assertEqual(list(observed_home.iterdir()), [], "worktree の作成で配り直した")
+
+    def test_keeps_a_foreign_hooks_path(self) -> None:
+        home = self.root / "home"
+        home.mkdir()
+        global_config = self.root / "gitconfig"
+        global_config.write_text("[core]\n\thooksPath = /company/hooks\n")
+
+        installed = self.run_in_repo([sys.executable, "install.py"], home, GIT_CONFIG_GLOBAL=str(global_config))
+
+        self.assertEqual(installed.returncode, 0, installed.stderr)
+        local = subprocess.run(
+            ["git", "-C", str(self.repo), "config", "--local", "--get", "core.hooksPath"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(local.stdout.strip(), "", "既存の core.hooksPath を上書きした")
+        self.assertIn("/company/hooks", installed.stdout)
+
+
 class GitEnvironmentTest(unittest.TestCase):
     def test_git_location_variables_are_cleared(self) -> None:
         self.assertIn("GIT_INDEX_FILE", GIT_LOCAL_ENV_VARS)

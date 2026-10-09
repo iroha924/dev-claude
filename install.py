@@ -328,10 +328,23 @@ def install_git_hooks() -> None:
     不変条件が消えた規範をそのままデプロイしてしまう。止められる位置はここだけである。
     """
     hooks_dir = REPO / "githooks"
+    # 会社や他のツールが置いた core.hooksPath（global を含む）は変えない。変えると、その hook が止まる。
+    current = subprocess.run(
+        ["git", "-C", str(REPO), "config", "--get", "core.hooksPath"], capture_output=True, text=True
+    ).stdout.strip()
+    if current not in ("", "githooks", str(hooks_dir)):
+        print(f"  hooks: core.hooksPath が {current} なので入れない（pull/commit 後の再デプロイと commit 前の検査は走らない）")
+        return
     hooks_dir.mkdir(exist_ok=True)
 
     # post-checkout は第3引数が 1（branch 切替）のときだけ走らせる。
     # ファイル単位の checkout で毎回デプロイすると無駄が多い。
+    # linked worktree では配らない。bisect や Claude の worktree で、切り出したコミットの設定が
+    # 全体へ配られ、worktree を消すとリンクが壊れる。
+    in_main_worktree = (
+        '[ "$(git rev-parse --path-format=absolute --git-dir)" = '
+        '"$(git rev-parse --path-format=absolute --git-common-dir)" ] || exit 0\n'
+    )
     bodies = {
         "post-merge": "",
         "post-rewrite": "",
@@ -344,7 +357,7 @@ def install_git_hooks() -> None:
             "#!/usr/bin/env bash\n"
             "# install.py が生成。設定の実ファイルを ~/.claude へ再デプロイする。\n"
             "set -euo pipefail\n"
-            f"{guard}"
+            f"{in_main_worktree}{guard}"
             'exec python3 "$(git rev-parse --show-toplevel)/install.py" --deploy-only\n'
         )
         hook.chmod(0o755)
@@ -363,11 +376,13 @@ def install_git_hooks() -> None:
     )
     pre_commit.chmod(0o755)
 
+    # 絶対パスにする。相対だと linked worktree では切り出したコミットの githooks/ が走り、
+    # 上の判定を持たない過去の hook が配ってしまう。clone を動かしたら --unset して流し直す。
     subprocess.run(
-        ["git", "-C", str(REPO), "config", "core.hooksPath", "githooks"],
+        ["git", "-C", str(REPO), "config", "core.hooksPath", str(hooks_dir)],
         check=True,
     )
-    print("  hooks: core.hooksPath -> githooks（pull/checkout/commit 後に再デプロイ）")
+    print(f"  hooks: core.hooksPath -> {hooks_dir}（pull/checkout/commit 後に再デプロイ）")
 
 
 def deploy_claude_links() -> None:

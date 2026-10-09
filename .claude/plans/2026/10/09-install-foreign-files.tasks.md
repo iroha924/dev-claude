@@ -60,7 +60,7 @@ pre-commit から走るテストが使い捨てのリポジトリだけを触り
 
 `git worktree add` で全体の設定が切り替わらず、他の `core.hooksPath` を上書きしない。
 
-- [ ] T04: `core.hooksPath` をメインの clone の絶対パスにし、linked worktree では配らず、既存の他の値を尊重する
+- [x] T04: `core.hooksPath` をメインの clone の絶対パスにし、linked worktree では配らず、既存の他の値を尊重する
   - 種別: 修正
   - 計画: S3
   - 依存: T01（hook を試すテストが元のリポジトリを触らない土台が要る）
@@ -68,6 +68,7 @@ pre-commit から走るテストが使い捨てのリポジトリだけを触り
   - red: 使い捨ての clone で一時 HOME を渡して `python3 install.py` を流し、空の一時 HOME で `git worktree add --detach <dir> a44bf22` → 空の HOME に `.claude` などが作られる
   - 完了条件: `python3 tests/test_install.py` → OK。同じ手順で空の HOME に何も作られない。global に別の `core.hooksPath` がある使い捨ての clone で `python3 install.py` → local の値が設定されず、見送った表示が出る
   - コミット: `fix(install): hook の場所を絶対パスにし、worktree と他の core.hooksPath では配らない`
+  - 結果: red 実測 `python3 tests/test_install.py -k HookTest`（使い捨ての clone に作業ツリーの install.py を写して流す）→ a44bf22 を切り出した worktree で観測用の HOME に配られる、global の core.hooksPath が local の `githooks` で上書きされる、の 2 件が失敗。直した後 `python3 tests/test_install.py` → OK（84 件）。このリポジトリで `python3 install.py` → core.hooksPath が `<REPO>/githooks` の絶対パスになり、post-* の 4 本に worktree の判定が入った
 
 ## P4: 説明
 
@@ -80,3 +81,4 @@ pre-commit から走るテストが使い捨てのリポジトリだけを触り
   - コミット: `docs(readme): 退避先と hook の場所、見送った穴を書く`
 
 ## 記録
+- 2026-10-09 / T04 / pre-commit は index を `.git` の無い一時ディレクトリへ書き出して流すので、過去のコミットの履歴が要る HookTest は git clone できずエラーになった。`.git` が無いときは skipUnless で飛ばし、通常の実行で流す形にした（pre-commit では skipped=2 と出る）
