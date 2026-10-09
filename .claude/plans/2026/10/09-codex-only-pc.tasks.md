@@ -22,7 +22,7 @@ base: main
 
 Codex のエージェント定義が効くキーだけになり、共有スキルの写しが `codex/skills/` にあって `skills/` と一致し、`install.py` が `~/.agents/skills/` をそこから張る。`~/.claude` の無い PC では Codex 分だけを配る。
 
-- [ ] T01: ロール TOML から効かない `sandbox_mode` / `web_search` を消し、効くキーの検査を足し、README の「委任の構成」を直す
+- [x] T01: ロール TOML から効かない `sandbox_mode` / `web_search` を消し、効くキーの検査を足し、README の「委任の構成」を直す
   - 種別: 修正
   - 計画: S1
   - 依存: なし
@@ -30,6 +30,7 @@ Codex のエージェント定義が効くキーだけになり、共有スキ�
   - red: `python3 tests/test_install.py -k CodexAgentKeys` → `prose-reviewer.toml` と `researcher.toml` の `sandbox_mode` / `web_search` が効くキーの外として FAIL
   - 完了条件: `python3 tests/test_install.py` → OK、かつ `grep -nE 'sandbox_mode|web_search' codex/agents/*.toml` → 0 件
   - コミット: `fix(codex): エージェント定義から子に効かない sandbox_mode と web_search を消し、効くキーの外を検査で落とす`
+  - 結果: red 実測 `python3 tests/test_install.py -k CodexAgentKeys` → `prose-reviewer.toml: 子に効かないキー ['sandbox_mode']` で FAIL。直した後 `python3 tests/test_install.py` → OK（62 件）、`grep -nE 'sandbox_mode|web_search' codex/agents/*.toml` → 0 件。macOS の python3 が 3.9 で tomllib が無いため、キーの読み取りは標準の re で書いた
 
 - [ ] T02: 共有スキル 5 つを `codex/skills/` へ実ファイルで写し、双方向の一致の検査を足す
   - 種別: 追加

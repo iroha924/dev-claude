@@ -216,8 +216,13 @@ git log -S'excludedCommands' -- README.md
 | Claude | researcher / prose-reviewer |
 | Codex | researcher / prose-reviewer |
 
-Codex 側はどれも `sandbox_mode = "read-only"` で、ファイルを書き換えるのは Claude 側だけである。
-**ただし read-only は `~/.codex/rules/*.rules` の allow に当たるコマンドには効かない**（実測 2026-09-27: `codex exec -s read-only` で
+**Codex の役の TOML では、書き込みも Web 検索も制限できない。**子は親の sandbox・承認・設定を継ぎ、ロールで効くのは
+`developer_instructions`・モデルと effort まわり・`features` と `skills` の無効化だけである（codex-cli 0.160.1 の
+`codex-rs/core/src/agent/role.rs`、2026-10-09。公式の subagents ページは `sandbox_mode` を書けると説明しており、ソースと食い違う）。
+以前は `sandbox_mode = "read-only"` と `web_search = "live"` を書いていたが、どちらも効いていなかったので消した。効くキーの外は
+`tests/test_install.py` の `CodexAgentKeysTest` が落とす。Claude から `codex exec -s read-only` で呼ぶ経路では親が read-only なので
+役も書けないが、対話の Codex（親が workspace-write）から起動した役は書ける。書き換えないことは役の指示で頼んでいるだけである。
+**read-only は `~/.codex/rules/*.rules` の allow に当たるコマンドには効かない**（実測 2026-09-27: `codex exec -s read-only` で
 `git add` が通った）。対話で「常に許可」した `git commit`・`git push`・`npm publish` などがそこに溜まる。Claude から直接呼ぶ
 `codex exec` は `--ignore-rules` で塞いでいる（`claude/skills/codex/references/cli.md`）。対話の Codex とそのサブエージェントには
 渡す口が無く、サブエージェントの read-only も allow に当たると抜ける（実測 2026-09-27）ので、効いてほしくない allow は各 PC で `~/.codex/rules/default.rules` から消す。forbidden を配って塞ぐことは

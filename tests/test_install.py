@@ -181,6 +181,63 @@ class CodexRuleDeploymentTest(unittest.TestCase):
             self.assertFalse(destination.is_symlink())
             self.assertEqual(destination.read_text(), source.read_text())
 
+
+# ロール TOML のうち、子のエージェントに実際に効くキー。codex-cli 0.160.1 の
+# codex-rs/core/src/agent/role.rs の AgentRoleOverrides（2026-10-09 に確認）と、
+# ロールのメタデータ（agent-roles の agent_role_config.rs）。sandbox_mode・web_search・
+# mcp_servers は読み込めても子に効かず、子は親の sandbox と設定を継ぐ。公式の subagents
+# ページは sandbox_mode を書けると説明しており、ソースと食い違う。features と skills は
+# 無効化の向きにだけ効く。Codex のバージョンを上げたら role.rs を見直す（cli.md）。
+CODEX_ROLE_KEYS = {
+    "name",
+    "description",
+    "nickname_candidates",
+    "developer_instructions",
+    "model",
+    "model_reasoning_effort",
+    "model_reasoning_summary",
+    "model_verbosity",
+    "personality",
+    "service_tier",
+    "features",
+    "skills",
+}
+
+
+def toml_top_level_keys(text: str) -> set[str]:
+    """トップレベルのキーと表の名前。tomllib は 3.11 からで、macOS の python3 は 3.9 のため。
+
+    ロール TOML が使う形（`key = ...`、`\"\"\"` の複数行文字列、`[table]`）だけを扱う。
+    """
+    keys: set[str] = set()
+    in_string = in_table = False
+    for line in text.splitlines():
+        if in_string:
+            in_string = line.count('"""') % 2 == 0
+            continue
+        stripped = line.strip()
+        table = re.match(r"\[+\s*([A-Za-z0-9_-]+)", stripped)
+        if table:
+            keys.add(table.group(1))
+            in_table = True
+        else:
+            key = re.match(r"([A-Za-z0-9_-]+)\s*=", stripped)
+            if key and not in_table:
+                keys.add(key.group(1))
+        in_string = line.count('"""') % 2 == 1
+    return keys
+
+
+class CodexAgentKeysTest(unittest.TestCase):
+    def test_roles_use_only_keys_that_reach_the_child(self) -> None:
+        for path in sorted(install.CODEX_AGENT_SRC.glob("*.toml")):
+            extra = toml_top_level_keys(path.read_text()) - CODEX_ROLE_KEYS
+            self.assertFalse(extra, f"{path.name}: 子に効かないキー {sorted(extra)}")
+
+    def test_reads_keys_outside_strings_and_tables(self) -> None:
+        text = 'name = "x"\ndeveloper_instructions = """\nsandbox_mode = "no"\n"""\n[features]\nshell_tool = false\n'
+        self.assertEqual(toml_top_level_keys(text), {"name", "developer_instructions", "features"})
+
 # 名前を付けた不変条件。文言ではなく ID で検査する。本文を書き換えても腐らないが、
 # 意味を別物へ差し替えたことまでは検出できない。失うと取り返しがつかないものだけを挙げる。
 REQUIRED_INVARIANTS = (
