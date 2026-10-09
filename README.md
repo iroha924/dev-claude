@@ -24,7 +24,7 @@ git clone git@github.com:iroha924/hir4ta-developer.git ~/Projects/hir4ta-develop
 
 `install.py` は `~/.claude`、`~/.codex`、`~/.agents` へ必要な設定をデプロイする。`~/.claude` が無い PC では Claude 分を、`~/.codex` が無い PC では Codex 分を飛ばすので、Claude Code と Codex は先に一度起動してディレクトリを作っておく。Codex の `config.toml` はデプロイしない。配る先に元からあった、このリポジトリのものでないものは消さず、`~/.hir4ta-backup/<日時>/` へ退避する（下の「配る先に元からあるもの」）。
 
-`CLAUDE.md`、`rules/`、Codex の agent 定義は symlink ではなく実ファイルでデプロイする。Cowork セッションは working directory の外を指す symlink の `~/.claude/CLAUDE.md` と `~/.claude/rules/` をエラーを出さずにスキップする（公式 memory ページの Warning）。`CLAUDE.md` には `@` の import を置かない — Cowork は user scope から作業ディレクトリ外へ解決する import も同様にスキップする。Codex 0.149.0 以降は symlink の agent 定義を拒否し、symlink の場合も起動時のエラーは `agent type is currently not available` となるため、`codex/agents/` を `~/.codex/agents/` へコピーする。
+`CLAUDE.md`、`rules/`、Codex の agent 定義は symlink ではなく実ファイルでデプロイする。Cowork セッションは working directory の外を指す symlink の `~/.claude/CLAUDE.md` と `~/.claude/rules/` をエラーを出さずにスキップする（公式 memory ページの Warning）。`CLAUDE.md` には `@` の import を置かない — Cowork は user scope から作業ディレクトリ外へ解決する import も同様にスキップする。Codex は symlink の agent 定義を拒否し（2026-09-22 に確認）、symlink の場合も起動時のエラーは `agent type is currently not available` となるため、`codex/agents/` を `~/.codex/agents/` へコピーする。
 
 二重ロードを止めるのに `claudeMdExcludes`（project scope）を使い、公式の `instructionFiles` は使わない。パターンにはリポジトリのディレクトリ名を入れない（`**/AGENTS.md` の形にする）。名前を入れると、worktree（`.claude/worktrees/<名前>/`）や別名の clone で外れ、Codex 用の `AGENTS.md` が Claude にも載る。**`instructionFiles` は user scope の settings でしか効かないので、全プロジェクトで AGENTS.md の直読みを止めてしまう** — このリポジトリ固有の事情を、`AGENTS.md` 1 本で書かれた他のリポジトリへ持ち込まないため。代償として、clone してから `install.py` を走らせるまでの間にこのリポジトリで Claude Code を開くと、規範が 1 枚も載らない（エラーは出ない）。
 
@@ -68,6 +68,12 @@ git add -A && git commit -m "docs: ルールを更新" && git push
 `install.py` で git hook を導入済みの PC では、`git pull` により反映される。symlink は編集元を直接参照し、実ファイルでデプロイするファイルは hook が再生成する。hook 未導入の PC では `install.py` を実行する。
 
 `~/.claude/CLAUDE.md` は `claude/CLAUDE.md` の**作業ツリー**から生成する。生成が走るのは上の 4 フックが動いたとき（commit / merge / rebase / branch 切り替え）なので、**編集しただけではデプロイしたものは変わらない**。このリポジトリで Claude を開いているあいだ、規範として載っているのは最後にフックが走った時点のバージョンである。
+
+**Claude と Codex のバージョンは文書に書かない**（2026-10-09、持ち主の判断）。どちらも常に最新に追従するので、
+書いた番号はすぐ古くなり、書き換える作業だけが残る。いつ確かめたかは日付で書き、今の挙動は今の挙動として書く。
+ソースの行を根拠にするときは、番号の付かない commit SHA の URL で固定する。バージョンが要る実行の記録
+（`tests/writing-quality/results/` のような評価の記録、deep-latest の既読記録）はその例外で、当時の事実として残す。
+`tests/test_install.py` の `VersionPinTest` が、ツール名に続く番号と、これまで使われた番号の形を commit の前に落とす。
 
 ### なぜ symlink 側で編集しないのか
 
@@ -190,7 +196,7 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 
 **`Read(...)` の deny は戻さない**（2026-09-14 にユーザーが判断。deny は日常の作業の邪魔になる）。監査で同じ指摘が出たら、この判断を返す。`autoMode.environment` は置かず、組み込みの既定を使う。`/auto-mode-setup` は symlink 越しに `claude/settings.json` へ `"$defaults"` なしで書き、全プロジェクトの信頼先を置き換えるので、`tests/test_install.py` が `autoMode` の無いことを見る（2026-09-23 に gleanery 固有の値が入っていたのを消した）。
 
-**Claude の `ask` も、Codex の `prefix_rule` も置かない**（2026-09-27、持ち主の判断）。2026-09-26 に `Bash(bunx *)` `Bash(bun x *)` `Bash(npx *)` を置いたが（`bunx biome` が `@biomejs/biome` ではなく無関係な `biome@0.3.3` を実行したため）、グローバルの設定は全リポジトリに効き、エージェントが `npx` を使うたびにセッションをまたいで確認が出て、邪魔なだけだった。パッケージの来歴の確認は、常時規範の「新しく足す依存は install 前に来歴を確かめる」が持つ。Codex 側も同じ 3 つを `codex/rules/package-runners.rules` の `prefix_rule` で `prompt` にしていたが、同じ理由で消した（`codex exec` は承認を求めないので、当たると確認ではなく拒否になっていた）。Codex の rules を足すなら `codex/rules/*.rules` に置けば、`install.py` が `~/.codex/rules/` へ実ファイルで配る（symlink の `.rules` は読まれない。codex-cli 0.157.1 で実測）。`~/.codex/rules/default.rules` は Codex が許可を書き込むファイルなので配らない。
+**Claude の `ask` も、Codex の `prefix_rule` も置かない**（2026-09-27、持ち主の判断）。2026-09-26 に `Bash(bunx *)` `Bash(bun x *)` `Bash(npx *)` を置いたが（`bunx biome` が `@biomejs/biome` ではなく無関係な `biome@0.3.3` を実行したため）、グローバルの設定は全リポジトリに効き、エージェントが `npx` を使うたびにセッションをまたいで確認が出て、邪魔なだけだった。パッケージの来歴の確認は、常時規範の「新しく足す依存は install 前に来歴を確かめる」が持つ。Codex 側も同じ 3 つを `codex/rules/package-runners.rules` の `prefix_rule` で `prompt` にしていたが、同じ理由で消した（`codex exec` は承認を求めないので、当たると確認ではなく拒否になっていた）。Codex の rules を足すなら `codex/rules/*.rules` に置けば、`install.py` が `~/.codex/rules/` へ実ファイルで配る（symlink の `.rules` は読まれない。2026-09-26 に実測）。`~/.codex/rules/default.rules` は Codex が許可を書き込むファイルなので配らない。
 
 導入時の設定内容・OS 別セットアップ・相性の悪いコマンドの調査結果（`gh` の TLS 検証失敗、SSH がプロキシを通らない、pnpm ストアだけを `allowWrite` する理由）は git 履歴に残している。
 
@@ -204,7 +210,7 @@ git log -S'excludedCommands' -- README.md
 
 | スキル | 見るもの |
 | --- | --- |
-| `/deep-latest` | **外**。Claude と Codex の公式アップデートを日付付きのソース（Atom / RSS / sitemap）から前回の記録以降の分だけ拾い（Codex CLI だけはタグを列挙し、`cli.md` の検証バージョンより新しいものを出す）、廃止された機構・公式と食い違う記述・使えるのに使っていない新機能を探す。前回から更新が無ければすぐ終わる。`--full` で公式の現行の仕様と全体を突き合わせる |
+| `/deep-latest` | **外**。Claude と Codex の公式アップデートを日付付きのソース（Atom / RSS / sitemap）から前回の記録以降の分だけ拾い（Codex CLI はタグを列挙し、前回までに見ていないものを出す。ノートを読み切れなかった回は記録を進めない）、廃止された機構・公式と食い違う記述・使えるのに使っていない新機能を探す。前回から更新が無ければすぐ終わる。`--full` で公式の現行の仕様と全体を突き合わせる |
 | `/deep-audit` | **内**。`claude/skills/docs-audit`（rules / claude-md / agents / skills / hooks / permissions の 6 対象）を回し、それが個別には見ない層（呼び出し元を失ったファイル、ルール同士の矛盾、README と実態の食い違い、常駐コンテキストの量）を上乗せする |
 
 実ファイルは `.claude/skills/<name>/SKILL.md`。**`claude/skills/` ではなくリポジトリ直下の `.claude/skills/` に置いてある** — 監査対象がこのリポジトリ自身なので、他のプロジェクトへ配る意味がない。`install.py` は触らず、ここで `claude` を起動したときだけ `/name` で見える。
@@ -213,7 +219,7 @@ git log -S'excludedCommands' -- README.md
 
 `/deep-latest` は、前回の実行で最後に見た項目を **`~/.claude/deep-latest-seen.json` に記録する**（PC ごと。リポジトリには置かない）。耐えた指摘を一覧で見せて、**PR を作るかをその場で持ち主に聞き**、作るなら Codex の差分レビューを通して PR を 1 つ作る（merge はしない）。棄却の理由と取得できなかったソースは、PR 本文か最後の報告に書く。Artifact は作らない（2026-09-24、トークンの消費を抑えるため）。
 
-下の「週次の GitHub Actions を廃止した経緯」の記録ファイルとは、重さの種類が違う。あちらは無人で回すための 3 つの記録と状態の昇格・再試行・PR の書き戻しだった。こちらは人がその場にいて採否を決め、記録は各ソースの最後に見た項目 1 つだけで、ファイルが無くなっても直近 7 日を見るのに戻るだけで壊れない。
+下の「週次の GitHub Actions を廃止した経緯」の記録ファイルとは、重さの種類が違う。あちらは無人で回すための 3 つの記録と状態の昇格・再試行・PR の書き戻しだった。こちらは人がその場にいて採否を決め、記録は各ソースの最後に見た項目（Codex CLI は見たタグの一覧）だけで、ファイルが無くなっても直近 7 日（Codex CLI は大きい順に 5 件）を見るのに戻るだけで壊れない。
 
 指摘は価値ゲート（具体化・モデル非依存の維持・フックを追加しない）と `proposal-challenge` による敵対的セルフレビューを通す。**指摘ゼロは正しい結果**で、無理に提案をひねり出さない。
 
@@ -240,8 +246,8 @@ git log -S'excludedCommands' -- README.md
 | Codex | researcher / prose-reviewer |
 
 **Codex の役の TOML では、書き込みも Web 検索も制限できない。**子は親の sandbox・承認・設定を継ぎ、ロールで効くのは
-`developer_instructions`・モデルと effort まわり・`features` と `skills` の無効化だけである（codex-cli 0.160.1 の
-`codex-rs/core/src/agent/role.rs`、2026-10-09。公式の subagents ページは `sandbox_mode` を書けると説明しており、ソースと食い違う）。
+`developer_instructions`・モデルと effort まわり・`features` と `skills` の無効化だけである（https://github.com/openai/codex/blob/d27764b82f7118f674371e6d6e76271d9d606edb/codex-rs/core/src/agent/role.rs 、
+2026-10-09 に確認。公式の subagents ページは `sandbox_mode` を書けると説明しており、ソースと食い違う）。
 以前は `sandbox_mode = "read-only"` と `web_search = "live"` を書いていたが、どちらも効いていなかったので消した。効くキーの外は
 `tests/test_install.py` の `CodexAgentKeysTest` が落とす。Claude から `codex exec -s read-only` で呼ぶ経路では親が read-only なので
 役も書けないが、対話の Codex（親が workspace-write）から起動した役は書ける。書き換えないことは役の指示で頼んでいるだけである。
@@ -273,7 +279,7 @@ Claude も Codex も、親が自分で調べるときに同じ本文を読む。
 **各 PC の `~/.codex/config.toml` に `web_search = "live"` を手で入れる**（`config.toml` は配っていない）。既定の `cached` は
 OpenAI の索引だけを引き、現行のドキュメントを外へ取りに行かない。入れていない PC では、外部の調査を Claude の `researcher` へ振る。
 **承知の上で採ったリスク（2026-09-15）:** Codex の read-only の sandbox は読み取りを制限せず（実測でリポジトリの外も読めた）、codex プラグインは承認なしで Codex を動かす。live にすると、Issue や Web の本文に仕込まれた指示で、読んだファイルの中身を検索クエリに乗せて外へ出す経路ができる。読めるものには `~/.codex/auth.json` や `~/.claude/.credentials.json`、リポジトリの `.env` も含まれる。Claude の `researcher`（Read と WebFetch を持つ）と同じ種類の経路である。
-同じ場所に `model_reasoning_effort = "medium"` も書く。書かないとモデルの既定で動き、gpt-6.1-sol ではそれが `low` になる（codex-cli 0.160.0 のカタログ、2026-10-02）。
+同じ場所に `model_reasoning_effort = "medium"` も書く。書かないとモデルの既定で動き、gpt-6.1-sol ではそれが `low` になる（`~/.codex/models_cache.json` のカタログ、2026-10-02 に確認）。
 Claude から頼むもののうち、直すのが難しい失敗に関わる議論とレビューだけを呼び出し側で `high` に上げる（`claude/skills/codex/references/cli.md`「effort」）。
 最初の `[...]` の表より前（`model` の行の近く）に書く。ファイルの末尾に足すと、直前の表のキーとして読まれる。
 
@@ -391,7 +397,7 @@ Codex の使い方を rule から skill へ移している。`paths` はファ�
 ### Codex はラッパーを通さずに呼ぶ（2026-09-23、2026-09-27 に更新）
 
 Claude から Codex へは `codex exec` を直接呼ぶ。**コマンドと既知の癖は `claude/skills/codex/references/cli.md` の 1 枚にだけ置き**、
-先頭に検証した codex-cli のバージョンを書く。他のスキルはそこを参照し、`tests/test_install.py` の `CodexCliTest` が
+バージョンは書かず、各項目に確かめた日付を書く（Claude も Codex も常に最新に追従するため。2026-10-09）。他のスキルはそこを参照し、`tests/test_install.py` の `CodexCliTest` が
 コードブロックへの写しと `--ignore-rules` / read-only の付け忘れを落とす。以前は codex プラグインの companion を包む自前のスクリプト
 （`bin/codex-talk`）を置き、往復のログ、thread の継続、`SessionEnd` フックでの片付けを持たせていたが、`-o` で最終回答だけを
 ファイルへ受けられるので要らなくなった。
@@ -528,7 +534,7 @@ python3 tests/test_install.py    # どのディレクトリからでも動く
   実際に `paths` を付けられたのは 134 行中 16 行だけだった
 - **`@import` は分量を減らさない。**「Splitting into `@path` imports helps organization but doesn't
   reduce context, since imported files load at launch」（公式 memory ページ）
-- Claude が `AGENTS.md` を直接読む機能は v2.1.277 で入ったが、**ユーザースコープの `AGENTS.md` は
+- Claude が `AGENTS.md` を直接読む機能はある（2026-09-21 に確認）が、**ユーザースコープの `AGENTS.md` は
   公式に定義が無い**（`~/.claude/` の一覧に無い）。さらに feature flag を取得しない
   セッション（テレメトリの無効化など）や、install・更新の直後の最初のセッションでは静かに読まれない。`install.py` が展開して配る今の形のほうが頑健である
 

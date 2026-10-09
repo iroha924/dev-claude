@@ -34,7 +34,7 @@ cli.md のバージョン行が無くても、前回から後に出た Codex CLI
 
 ## P2: 文書からバージョンを外し、検査で止める
 
-- [ ] T02: バージョンを見つける検査を足して今の文書で落ちることを確かめ、cli.md・README・スキルの参照文書・テストのコメントから番号と、番号を書くよう求める説明を外す
+- [x] T02: バージョンを見つける検査を足して今の文書で落ちることを確かめ、cli.md・README・スキルの参照文書・テストのコメントから番号と、番号を書くよう求める説明を外す
   - 種別: 修正
   - 計画: S1, S3
   - 依存: T01（cli.md のバージョン行を消すには、deep-latest がそれに頼らなくなっている必要がある）
@@ -42,5 +42,7 @@ cli.md のバージョン行が無くても、前回から後に出た Codex CLI
   - red: `python3 tests/test_install.py -k VersionPin` → 今の文書の番号（cli.md の検証の行、README、docs-audit・docs-author の参照文書、テストのコメント）で失敗
   - 完了条件: `python3 tests/test_install.py` → OK。番号を 1 つ書いて stage し、作業ツリーだけ戻して `git commit` → pre-commit で落ちる
   - コミット: `docs: Claude と Codex のバージョンを文書に書かず、書いたら検査で落とす`
+  - 結果: red 実測 — `VersionPinTest` を足した時点で、今の文書の 18 か所（cli.md の検証の行とタグの URL、README 6 か所、docs-audit と docs-author の参照文書 8 か所、テストのコメント 2 か所）で失敗。検出の漏れ（番号の直後の日本語で `\w` が境界にならない）とテスト自体の引っかかりを直した。番号で時点を示していた箇所は、その記述が入ったコミットの日付を確認日とし、タグを指していた URL は commit SHA に固定した。cli.md のバージョン行を必須にしていたテストを消した。直した後 `python3 tests/test_install.py` → OK（93 件）。番号を書いたファイルを stage して作業ツリーから消し `git commit` → pre-commit で `pin-probe.md:3 に ['Codex CLI …']` と失敗した
 
 ## 記録
+- 2026-10-09 / T02 / pre-commit の試しを、T02 の変更を stage する前に流して、古いテスト（index の中身）で検査されて commit が通ってしまった（使い捨てのファイル 1 つだけの commit）。push 前だったので `git reset --mixed HEAD~1` で取り除き（作業ツリーは触っていない）、T02 の変更を stage してから試し直して、意図どおり落ちることを確かめた

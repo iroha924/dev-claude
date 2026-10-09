@@ -447,7 +447,7 @@ class CodexAgentDeploymentTest(unittest.TestCase):
 
 class CodexRuleDeploymentTest(unittest.TestCase):
     def test_deploys_rules_as_regular_files(self) -> None:
-        # Codex は ~/.codex/rules の symlink を読まない（2026-09-26 に codex-cli 0.157.1 で実測）
+        # Codex は ~/.codex/rules の symlink を読まない（2026-09-26 に実測）
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source_dir = root / "source"
@@ -469,12 +469,12 @@ class CodexRuleDeploymentTest(unittest.TestCase):
             self.assertEqual(destination.read_text(), source.read_text())
 
 
-# ロール TOML のうち、子のエージェントに実際に効くキー。codex-cli 0.160.1 の
+# ロール TOML のうち、子のエージェントに実際に効くキー。openai/codex の d27764b82f71 の
 # codex-rs/core/src/agent/role.rs の AgentRoleOverrides（2026-10-09 に確認）と、
 # ロールのメタデータ（agent-roles の agent_role_config.rs）。sandbox_mode・web_search・
 # mcp_servers は読み込めても子に効かず、子は親の sandbox と設定を継ぐ。公式の subagents
 # ページは sandbox_mode を書けると説明しており、ソースと食い違う。features と skills は
-# 無効化の向きにだけ効く。Codex のバージョンを上げたら role.rs を見直す（cli.md）。
+# 無効化の向きにだけ効く。Codex の新しいリリースが出たら role.rs を見直す（cli.md）。
 CODEX_ROLE_KEYS = {
     "name",
     "description",
@@ -907,6 +907,55 @@ def text_files() -> list[Path]:
     return out
 
 
+# Claude Code と Codex CLI のバージョンの番号。どちらも常に最新に追従するので、文書にバージョンを書かない
+# （2026-10-09、持ち主の判断）。いつ確かめたかは日付で、今の挙動は今の挙動として書く。
+# 拾うのは、ツール名に続く番号、Codex のタグ、ツール名の無いまま使われてきた形（Claude Code の 2.x.yyy、
+# Codex CLI の 0.1yy.z）。他の製品が同じ形の番号を使うと誤って拾い、ツール名の無い別の形は拾えない。
+VERSION_PINS = (
+    re.compile(r"(?:Claude Code|Codex CLI|codex-cli|Codex)\s*v?\d+\.\d+(?:\.\d+)?"),
+    re.compile(r"rust-v\d+\.\d+\.\d+"),
+    # 前後は英数字と記号だけで区切る。\w は日本語も含むので、「v2.x.yyy以降」を取り逃がす。
+    re.compile(r"(?<![0-9A-Za-z_.])v?2\.\d+\.\d{3}(?![0-9A-Za-z_.])"),
+    re.compile(r"(?<![0-9A-Za-z_.])v?0\.1\d{2}\.\d+(?![0-9A-Za-z_.])"),
+)
+# 当時の事実の記録は書き換えない。
+VERSION_PIN_EXEMPT = (".claude/plans/", "tests/writing-quality/results/")
+
+
+def version_pins(text: str) -> list[str]:
+    return [m.group(0) for pattern in VERSION_PINS for m in pattern.finditer(text)]
+
+
+class VersionPinTest(unittest.TestCase):
+    def test_no_tool_versions_in_documents(self) -> None:
+        for path in text_files():
+            rel = path.relative_to(install.REPO).as_posix()
+            if rel.startswith(VERSION_PIN_EXEMPT):
+                continue
+            try:
+                text = path.read_text()
+            except UnicodeDecodeError:
+                continue
+            for i, line in enumerate(text.splitlines(), 1):
+                found = version_pins(line)
+                self.assertFalse(
+                    found, f"{rel}:{i} に {found}。バージョンではなく、確認した日付か今の挙動で書く"
+                )
+
+    def test_finds_the_forms_used_so_far(self) -> None:
+        # 番号をソースに書くとこの検査自体に当たるので、組み立てる
+        for text in (
+            "Claude Code v" + "2.2.0", "Codex CLI " + "0." + "160.1", "codex-cli v" + "0." + "160.1",
+            "rust-v" + "0." + "158.0", "2." + "1.280 で LSP が加わった", "v2." + "1.271以降", "v2." + "1.280 より前",
+            "0." + "160.1 で実測", "Codex " + "0." + "149.0 以降",
+        ):
+            self.assertTrue(version_pins(text), text)
+
+    def test_leaves_other_numbers(self) -> None:
+        for text in ("`@<sha>  # v1.2.3`", "Python 3.9", "gpt-6.1-sol", "2026-10-09", "node 20.11.1", "Opus 5.5"):
+            self.assertEqual(version_pins(text), [], text)
+
+
 class TermTest(unittest.TestCase):
     def test_no_uncommon_terms(self) -> None:
         this = Path(__file__).resolve()
@@ -930,7 +979,6 @@ class TermTest(unittest.TestCase):
 
 
 CODEX_CLI = install.SRC / "skills" / "codex" / "references" / "cli.md"
-CODEX_CLI_VERIFIED = re.compile(r"^検証: codex-cli \d+\.\d+\.\d+（\d{4}-\d{2}-\d{2}）$")
 
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
@@ -999,13 +1047,6 @@ class CodexCliTest(unittest.TestCase):
 
     def test_flag_in_a_shell_comment_does_not_count(self) -> None:
         self.assertNotIn("--ignore-rules", command_part("codex exec -s read-only - < p  # --ignore-rules"))
-
-    def test_cli_md_records_the_verified_codex_version(self) -> None:
-        head = CODEX_CLI.read_text().splitlines()[:5]
-        self.assertTrue(
-            any(CODEX_CLI_VERIFIED.match(line) for line in head),
-            "cli.md の先頭 5 行に「検証: codex-cli X.Y.Z（YYYY-MM-DD）」が無い",
-        )
 
 
 class ReferenceTest(unittest.TestCase):
@@ -1179,7 +1220,7 @@ class CodexCliTagsTest(unittest.TestCase):
         return [i["title"] for i in result["sources"][0]["new_items"]]
 
     def test_first_run_lists_the_five_newest_stable_tags(self) -> None:
-        # 0.157.10 と 0.157.9 は文字列で比べると逆に並ぶ。プレリリースと別の形のタグは出さない
+        # 末尾が 10 のタグと 9 のタグは、文字列で比べると逆に並ぶ。プレリリースと別の形のタグは出さない
         self.assertEqual(self.titles(self.check()), [
             fake_tag(0, 157, 10), fake_tag(0, 157, 9), fake_tag(0, 156, 0), fake_tag(0, 155, 0), fake_tag(0, 154, 0),
         ])
