@@ -46,7 +46,7 @@
 
 | 測れない | 測るには |
 |---|---|
-| 実際に載ったか | CLAUDE.md と rules は `/context` の Memory files。直接読まれた AGENTS.md は `/memory` の一覧（以前はどちらにも出なかった。2026-09-24 に出ることを確かめた） |
+| 実際に載ったか | CLAUDE.md と rules は `/context` の Memory files。直接読まれた AGENTS.md は `/memory` の一覧（以前はどちらにも出なかった。2026-09-23 に出ることを確かめた） |
 | いつ・なぜ載ったか | `InstructionsLoaded` フック。直接読まれた AGENTS.md では発火しない |
 | 守られているか | 該当する作業を回して観察する |
 

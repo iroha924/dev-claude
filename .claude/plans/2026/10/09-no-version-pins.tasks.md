@@ -56,6 +56,17 @@ cli.md のバージョン行が無くても、前回から後に出た Codex CLI
   - コミット: `fix(test): バージョンの検査を計画どおりの除外にし、置き換えた確認日と意味を直す`
   - 結果: red は上のとおり実測（全差分のレビュー F1）。直した後 `python3 tests/test_install.py` → OK（94 件。除外の範囲を、git の一覧と書き出し先の両方で見るテストを足した）。F2: 「2026-09-23 より前は出なかった」を「以前は出なかった。2026-09-24 に出ることを確かめた」のように、過去の挙動と確認日に分けた。F3: `git log --all -S` で最初に書かれた日を辿り直し、P7 を 2026-08-08、omitClaudeMd を 2026-09-19、Memory files を 2026-09-24 にした。F4: 新しい実行記録にもバージョンを書かない（日付で足りる）と README に書き、評価の手順書から CLI のバージョンを書く指示を外した
 
+- [x] T04: Memory files の確認日を、記述を最初に書いた日にそろえる
+  - 種別: 修正
+  - 計画: S3
+  - 依存: T03（直す対象の確認日が要る）
+  - 変更: `claude/skills/docs-audit/references/claude-md.md`
+  - red: `git show 731d997:claude/skills/docs-audit/references/claude-md.md` → 2026-09-23 の時点で「実際に載ったか」の行に /memory の一覧の記述がすでにあり、2026-09-24 は確認先を /context に分けた日だった
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(docs-audit): Memory files の確認日を、記述を最初に書いた日にそろえる`
+  - 結果: 再レビュー（00682ca..ba81f3d）の指摘 F1 を履歴で確かめて直した。`python3 tests/test_install.py` → OK
+
 ## 記録
 - 2026-10-09 / T02 / pre-commit の試しを、T02 の変更を stage する前に流して、古いテスト（index の中身）で検査されて commit が通ってしまった（使い捨てのファイル 1 つだけの commit）。push 前だったので `git reset --mixed HEAD~1` で取り除き（作業ツリーは触っていない）、T02 の変更を stage してから試し直して、意図どおり落ちることを確かめた
 - 2026-10-09 / T03 / 全差分のレビュー（main..00682ca、high）で 4 件（F1 除外が計画より広い、F2 確認日が境界に見える、F3 移動の日を確認日にした、F4 新しい実行記録の扱い）。F1 は再現、F2〜F4 は差分と履歴で成り立つので、review-triage で 4 件とも採り、修正タスク T03 を足した
+- 2026-10-09 / T04 / 直しの再レビューで 1 件（Memory files の確認日に、確認先を分けた日を使っていた）。履歴で成り立つので採り、修正タスク T04 を足した
