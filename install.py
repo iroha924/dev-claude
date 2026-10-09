@@ -38,8 +38,6 @@ CODEX_AGENT_MANIFEST = CODEX_DST / ".hir4ta-agents-manifest.json"
 CODEX_RULE_SRC = REPO / "codex" / "rules"
 CODEX_RULE_DST = CODEX_DST / "rules"
 CODEX_RULE_MANIFEST = CODEX_DST / ".hir4ta-rules-manifest.json"
-# Codex が読むスキルの置き場。skills/ の写しと Codex 専用のスキルを置き、Codex へはここから配る。
-CODEX_SKILL_SRC = REPO / "codex" / "skills"
 AGENTS_SKILL_DST = HOME / ".agents" / "skills"
 
 # 実ファイルでデプロイするもの。Cowork が symlink を拒否する 2 つだけに絞る。
@@ -326,7 +324,7 @@ def deploy_claude_links() -> None:
     for agent in sorted((SRC / "agents").glob("*.md")):
         link(agent, DST / "agents" / agent.name)
 
-    # 両ホスト共有のスキルの編集元。Claude へはここから張る。
+    # 両ホスト共有のスキル。Codex 側へは deploy_codex_links が同じ実ファイルを張る。
     shared = REPO / "skills"
     if shared.is_dir():
         for skill in sorted(p for p in shared.iterdir() if p.is_dir()):
@@ -339,10 +337,10 @@ def deploy_codex_links(force: bool) -> None:
     # Codex が読むのは ~/.agents/skills であって $CODEX_HOME/skills ではない。
     # 公式に「follows the symlink target」と明記されているので symlink で足りる。
     # <https://learn.chatgpt.com/docs/build-skills>
-    # skills/ からは張らない。同じ名前の写しが codex/skills/ にあり、両方から張ると後勝ちになる。
-    if CODEX_SKILL_SRC.is_dir():
+    shared = REPO / "skills"
+    if shared.is_dir():
         AGENTS_SKILL_DST.mkdir(parents=True, exist_ok=True)
-        for skill in sorted(p for p in CODEX_SKILL_SRC.iterdir() if p.is_dir()):
+        for skill in sorted(p for p in shared.iterdir() if p.is_dir()):
             link(skill, AGENTS_SKILL_DST / skill.name)
 
     # Codex 用の規範の AGENTS.md と、サブエージェントの定義と rules を配る。

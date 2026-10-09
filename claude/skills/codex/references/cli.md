@@ -100,8 +100,5 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
    一覧は deep-latest の `codex-cli` のソースが出す。**ノートがまだ公開されていないバージョンがあれば、そこを越えて上げない**
    （上げると、後でノートが公開されても deep-latest が出さなくなる）
 2. このファイルの各項目のうち、変わり得るものを実測し直し、表の日付を直す
-   あわせて、Codex の役の TOML で子に効くキー（`tests/test_install.py` の `CODEX_ROLE_KEYS`、`codex-rs/core/src/agent/role.rs`）、
-   grill スキル（`codex/skills/grill`）が前提にするサブエージェントのツールの名前と引数、往復を観測するログ（rollout と `--json`）、
-   sandbox が書き込みを止めるディレクトリ（`codex-rs/protocol/src/permissions.rs`。grill の保存先に響く）を、新しいバージョンのソースで確かめ直す。観測の方法が変わっていたら、子を 1 体起動して同じ子へ 1 回追加の指示を送る短い試験を流し直し、
-   確かめられなければ未検証として止める
+   あわせて、Codex の役の TOML で子に効くキー（`tests/test_install.py` の `CODEX_ROLE_KEYS`、`codex-rs/core/src/agent/role.rs`）を、新しいバージョンのソースで確かめ直す
 3. 同じ変更の中で「検証」の行を上げる
