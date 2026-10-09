@@ -64,15 +64,16 @@ Codex のエージェント定義が効くキーだけになり、共有スキ�
 
 ## P2: grill（親の Codex と plan-critic の議論）
 
-`$grill` で親の Codex が `plan-critic` を 1 体起動し、同じ子と往復して `.codex/plans/` に計画を書く。
+`$grill` で親の Codex が `plan-critic` を 1 体起動し、同じ子と往復して `.plans/` に計画を書く。
 
-- [ ] T04: `codex/agents/plan-critic.toml` と `codex/skills/grill/`（SKILL.md、plan の雛形）を足し、往復と計画ファイルを実走で確かめる
+- [x] T04: `codex/agents/plan-critic.toml` と `codex/skills/grill/`（SKILL.md、plan の雛形）を足し、往復と計画ファイルを実走で確かめる
   - 種別: 追加
   - 計画: S4, S8
   - 依存: T01（新しいロールを効くキーの検査に通すため）, T03（`codex/skills/grill` を `~/.agents/skills/` へ張る処理が要る）
   - 変更: `codex/agents/plan-critic.toml`, `codex/skills/grill/SKILL.md`, `codex/skills/grill/assets/plan-template.md`
-  - 完了条件: `python3 tests/test_install.py` → OK。rollout に collaboration の呼び出しが残るかを短い依頼で先に確かめる。使い捨ての clone で `$grill` を `codex exec -s workspace-write --ignore-rules` → `git status --porcelain --untracked-files=all` が `.codex/plans/` の計画ファイル 1 件だけ、雛形の節が順序どおり、`critic_rounds` が 1 以上、rollout（V2）か JSONL（V1）に spawn 1 回と同じ子への追加指示 1 回以上
+  - 完了条件: `python3 tests/test_install.py` → OK。rollout に collaboration の呼び出しが残るかを短い依頼で先に確かめる。使い捨ての clone で `$grill` を `codex exec -s workspace-write --ignore-rules` → `.plans/` の計画ファイルがあって読め、`git status --porcelain --untracked-files=all` の差分がその 1 件だけで保存の確認の一時ファイルが残らず、雛形の節が順序どおり、`critic_rounds` が 1 以上、rollout（V2）か JSONL（V1）に spawn 1 回と同じ子への追加指示 1 回以上
   - コミット: `feat(codex): 親の Codex が plan-critic と往復して計画を詰める grill スキルを足す`
+  - 結果: `python3 tests/test_install.py` → OK（69 件）。事前の試験（codex-cli 0.160.1、read-only）で plan-critic を起動し同じ子へ 1 回追加の指示 → rollout に `spawn_agent`（agent_type plan-critic、fork_turns none）と `followup_task`（target /root/probe_plan_critic）が残った（V2 系）。使い捨ての clone（7c3f367 系の clone、スキルは作業ツリーのもの）で `$grill` を `codex exec -s workspace-write --ignore-rules` → 1 回目は `.codex/plans/` への保存が sandbox に拒否され（記録節）、保存先を直した 2 回目は `.plans/2026/10/09-install-help-claude-skip.plan.md` ができて節は雛形と一致、`critic_rounds: 2`、`git status --porcelain --untracked-files=all` はその 1 件だけ、rollout に spawn_agent 1 回と同じ子（/root/plan_critic）への followup_task 1 回
 
 ## P3: 規範と会社 PC 向けの手順
 
@@ -106,3 +107,5 @@ Codex 用の規範に grill と merge の前の `/review` が入り、バージ�
 
 - 2026-10-09 / T08 / T01 のコミットへの Codex のレビューで、キーの読み取りの抜け 2 件（F1 コメントの三重引用符、F2 引用符付きのキー）が再現した / review-triage で両方を採り、修正タスク T08 を T02 の前に足して直した。読めない形は ValueError で落とす形にした
 - 2026-10-09 / T02 / 挙動を変えない写しと検査の追加なので、タスクごとのレビューは省いた（最後の全差分のレビューで見る）
+- 2026-10-09 / T04 / 完了条件を変えた。前: `git status --porcelain --untracked-files=all` が `.codex/plans/` の計画ファイル 1 件だけ。新: `.plans/` の計画ファイルがあって読め、差分がその 1 件だけで保存の確認の一時ファイルが残らない / `.codex/` は Codex の sandbox が書き込みを止める（実測。plan の変更履歴を参照）
+- 2026-10-09 / T03 / Codex のレビューは指摘なし。Codex が sandbox の都合で流せなかった全テストと 4 通りの実走は、こちらで流して確かめ済み

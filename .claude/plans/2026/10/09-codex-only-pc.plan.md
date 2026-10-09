@@ -10,7 +10,7 @@ approved_at: 2026-10-09
 
 ## 要点
 
-- Codex 専用の `codex/skills/` に `grill` を置く。親の Codex が新設の `plan-critic` を 1 体起動し、同じ子と最大 4 往復議論して `.codex/plans/` に計画を書く
+- Codex 専用の `codex/skills/` に `grill` を置く。親の Codex が新設の `plan-critic` を 1 体起動し、同じ子と最大 4 往復議論して `.plans/` に計画を書く
 - `codex/` を見れば Codex が使うものが全部ある形にする。共有スキル 5 つの実ファイルの写しを `codex/skills/` に置いて `skills/` との一致を検査で守り、`install.py` は `~/.agents/skills/` をそこだけから張る。`~/.claude` が無い PC では Claude 分を張らない
 - `codex/agents/*.toml` から子に効かない `sandbox_mode` / `web_search` を消し、README を直し、効くキーの外を書いたら落ちる検査を足す
 - Codex 用の `AGENTS.md` に、grill で計画を詰めることと merge の前の `/review`（判定は review-triage）を足す（停止条件と予算の数値は変えない）
@@ -42,7 +42,7 @@ approved_at: 2026-10-09
 - `~/.codex/agents/` に `prose-reviewer` / `researcher` / `plan-critic` の実ファイルがある
 - `~/.agents/skills/` に `grill` / `code-comments` / `writing-quality` / `root-cause` / `review-triage` / `agent-config` の、clone の `codex/skills/<name>` を指す symlink がある
 - `~/.claude` は作られない
-- `$grill` を呼ぶと、子を 1 体起動して同じ子と往復し、`.codex/plans/` に計画を書く
+- `$grill` を呼ぶと、子を 1 体起動して同じ子と往復し、`.plans/` に計画を書く
 - AGENTS.md に merge の前の `/review` と判定の流れがある
 - 会社 PC の Codex は `codex/SETUP.md` を読めば、何を確かめ、何を流し、何を報告するかが分かる
 
@@ -72,6 +72,7 @@ approved_at: 2026-10-09
 - AGENTS.md に「条件付きでスキルを使う短い if/then の規則」を置く運用を OpenAI が紹介している（https://developers.openai.com/blog/skills-agents-sdk 、2026-10-09）
 - `AGENTS.md` は常時ロードの予算の上限ちょうど（非空 91 行・9909 bytes、`tests/test_install.py:220-221`）
 - 公開の前提: 今は private。gitleaks（全履歴 507 コミット）で漏れ 0（2026-10-09）。履歴には削除済みの `web/`、`supabase/migrations/`、`skills/progress-log/`、`claude/scheduled-tasks/` と、個人・会社のメールアドレスが残る。今のツリーにも `.claude/plans/`、`zenn/`、他の私有プロジェクトの名前がある
+- Codex の書き込み可の sandbox でも、作業中のリポジトリの `.codex/` と `.agents/` は書き込めない（実測 2026-10-09、0.160.1: `$grill` が `.codex/plans/` への保存を拒否され、`mkdir -p` で `.codex/plans/t` と `.agents/plans/t` は `Operation not permitted`、`plans/t`・`docs/plans/t`・`.plans/t` は成功）。ソースでは `codex-rs/protocol/src/permissions.rs` の `PROTECTED_METADATA_PATH_NAMES`（`.git`・`.agents`・`.codex` など）
 - `/review` は TUI のスラッシュコマンドで、エージェントは打てない。非対話の `codex review --base <branch>` / `codex exec review` はあるが、Codex の sandbox の中のシェルからは動かない（実測 2026-10-09、0.160.1: `codex exec -s workspace-write` の中で `codex review --uncommitted` が終了コード 1、`failed to initialize in-process app-server client: Operation not permitted`）。公式は `/review` を "Codex starts a dedicated reviewer" と説明する（https://learn.chatgpt.com/docs/code-review?surface=cli ）
 - `prune_broken_links` は `~/.agents/skills` も見るが、リンク先が存在するものは消さない（`install.py:356-372`）。`codex/skills/` に古い写しが残ると配られ続ける
 - `skills/writing-quality/evals/run.py:17-19` は自分の位置から scripts と fixtures を解決するので、ディレクトリ構造ごとのコピーで動く
@@ -88,11 +89,11 @@ approved_at: 2026-10-09
    - 子の返答は JSON: `summary`、`points`（`id`、`stance` は agree / oppose / missing / accept / rebut / hold、`claim`、`evidence`、`certainty` は primary / guess、`alternative`）、`agreed`、`disputed`、`no_major_open`、`unverified`。親は必須項目・型・enum・ID の対応（前回の ID に返事があるか、新しい ID が続き番号か）を見る。崩れていたら同じ子へ 1 回だけ出し直しを頼み、それでも崩れたら議論を止めて持ち主へ報告する
    - 2 往復目以降は ID ごとに受理 / 根拠付き反論 / 保留と、計画の変更箇所だけを渡す
    - 閉じる条件: 最終の形の計画に対する `no_major_open: true` で、重大な `disputed` / `unverified` が残っていないことを親も確かめた。上限 4 往復。決まらない点は選択肢とトレードオフを添えて持ち主に聞く。子の沈黙・失敗を合意に読まない
-   - 計画ファイル: `.codex/plans/<YYYY>/<MM>/<DD>-<slug>.plan.md`。雛形は Claude 用の plan の雛形から `codex_session` / `codex_rounds` を `critic_rounds` に置き換えたもの。コミットするかはそのリポジトリの方針に従う
+   - 計画ファイル: リポジトリの指示に保存先の規定があればそれに従い、無ければ `.plans/<YYYY>/<MM>/<DD>-<slug>.plan.md`。既存の `docs/plans` や `plans` があるだけでは用途を推測して使わない。子を起動する前に、同じ sandbox で保存先のディレクトリに一時ファイルを作って読み戻して消し、書けることを確かめる。書けなければ保存先を黙って変えず、理由を添えて止める。最後の保存も読み戻して確かめ、成功するまで Go の段へ進まない。`.gitignore` などは grill から変えない。雛形は Claude 用の plan の雛形から `codex_session` / `codex_rounds` を `critic_rounds` に置き換えたもの。コミットするかはそのリポジトリの方針に従う
    - 持ち主に「要点」を見せて Go を取る。Go の後は既定ブランチから作業ブランチを切る
 2. `codex/agents/plan-critic.toml`: `name` / `description` / `developer_instructions` だけ。モデルと effort は書かない（解決順は前提のとおり）。指示は「ファイルを書き換えない、子を起動しない、grill を再実行しない、渡された計画と参照先を読み、一次情報で確かめたかを分け、上の JSON で返す」
 3. 既存のロールの修正: `codex/agents/prose-reviewer.toml` と `researcher.toml` から `sandbox_mode` / `web_search` を消す。README の「委任の構成」（219 行目付近）を「ロールでは書き込みも Web 検索も制限できない。どちらも親の sandbox と設定で決まる」に直し、確かめたバージョン（0.160.1、role.rs）と公式ページとの食い違いを書く。`tests/test_install.py` に、`codex/agents/*.toml` のトップレベルのキーが効く集合（`name` / `description` / `nickname_candidates` / `developer_instructions` / `model` / `model_reasoning_effort` / `model_reasoning_summary` / `model_verbosity` / `personality` / `service_tier` / `features` / `skills`）に収まることを見る検査を足し、コメントに確かめたバージョンと出典を書く
-4. バージョンへの追従: バージョンを固定しない。`claude/skills/codex/references/cli.md` の「バージョン行を上げるとき」の 2 に「README の Codex ロールの効くキー（tests の allowlist）、grill が前提にするツールの名前と引数、往復を観測するログ（rollout / `--json`）も、新しいバージョンのソースで確かめ直す。観測方法が変わっていたら S8 の短い事前試験を流し直し、確かめられなければ未検証として止める」を 1 行足す。deep-latest が cli.md の検証のバージョンより新しいタグを毎回出すので、バージョンが上がるたびにここへ戻る
+4. バージョンへの追従: バージョンを固定しない。`claude/skills/codex/references/cli.md` の「バージョン行を上げるとき」の 2 に「README の Codex ロールの効くキー（tests の allowlist）、grill が前提にするツールの名前と引数、往復を観測するログ（rollout / `--json`）、sandbox が書き込みを止めるディレクトリ（`permissions.rs`）も、新しいバージョンのソースで確かめ直す。観測方法が変わっていたら S8 の短い事前試験を流し直し、確かめられなければ未検証として止める」を 1 行足す。deep-latest が cli.md の検証のバージョンより新しいタグを毎回出すので、バージョンが上がるたびにここへ戻る
 5. `install.py`
    - `~/.claude` が無ければ Claude 分（symlink・rules・CLAUDE.md の生成・`~/.claude/skills` への共有スキル・`DST.mkdir`）を飛ばし、その旨を出す。通常の実行と `--deploy-only` の両方に同じ判定を使う。git hook は今までどおり入れる
    - `~/.agents/skills/<name>` は `codex/skills/<name>/` だけから張る（今の `skills/<name>` から張る処理は消す）。`~/.claude/skills/` は今までどおり `skills/` と `claude/skills/` から。既存の PC では `link()` が参照先を `skills/<name>` から `codex/skills/<name>` へ張り替える
@@ -155,7 +156,7 @@ approved_at: 2026-10-09
 - A3: `grep -nE 'sandbox_mode|web_search' codex/agents/*.toml` → 0 件、かつ A1 にキーの検査が入っている
 - A4: 実 HOME でブランチの `install.py` を流した後、使える役とスキルを `codex exec -s read-only --ignore-rules` → 役 3 つ（prose-reviewer / researcher / plan-critic）とスキル 6 つ（grill / code-comments / writing-quality / root-cause / review-triage / agent-config）を答える。あわせて A6 の rollout（V2）か `--json` の JSONL（V1）に、spawn 1 回と同じ子への追加指示 1 回以上が残る。観測手段が使えなければ「ログ非対応で未検証」として止め、往復の失敗とは分けて報告する
 - A5: 全履歴へ `gitleaks git` と `trufflehog git` → 漏れ 0。公開した先の SHA とファイル一覧が承認したものと一致し、`codex/SETUP.md` の URL がその先を指す
-- A6: 使い捨ての clone（作業ツリーがクリーンなことを先に確かめる）で、`$grill` を小さな題材と「確認は不要、計画ファイルを書いたら止まる」の指示で `codex exec -s workspace-write --ignore-rules` → `git status --porcelain --untracked-files=all` の差分が `.codex/plans/<YYYY>/<MM>/<DD>-<slug>.plan.md` の 1 件だけ、雛形の節が順序どおり、`critic_rounds` が 1 以上
+- A6: 使い捨ての clone（作業ツリーがクリーンなことを先に確かめる）で、`$grill` を小さな題材と「確認は不要、計画ファイルを書いたら止まる」の指示で `codex exec -s workspace-write --ignore-rules` → `.plans/<YYYY>/<MM>/<DD>-<slug>.plan.md` があって読め、雛形の節が順序どおり、`critic_rounds` が 1 以上。`git status --porcelain --untracked-files=all` の差分はその 1 件だけで、保存の確認に使った一時ファイルが残っていない
 
 ## リスク
 
@@ -177,3 +178,4 @@ approved_at: 2026-10-09
 - 2026-10-09 / 手順 S8（公開）を外し、方針 8 で merge の後に行って A5 で確かめる形にした / 公開はコミットを伴わず、tasks のどのタスクにも割り当てられないため / Go は未取得なので不要
 - 2026-10-09 / 共有スキルの写しを `codex/skills/` に置いて Codex への配布元にし、会社 PC 向けの指示を `codex/SETUP.md` に移し、完了後に plan と tasks を消す / 持ち主の決定。新しい Codex の会話（01a11f70-b48e-70e1-bf8c-3da3474932e9）で議論 / Go は未取得なので不要
 - 2026-10-09 / 締めの順序（削除前に done と完了条件、削除のコミット、最終レビューと CI、merge、公開、A5）を方針 10 に書いた / 公開を承認した SHA が後から変わらないように（Codex の指摘 C7） / Go は未取得なので不要
+- 2026-10-09 / grill の計画の保存先を `.codex/plans/` から `.plans/`（リポジトリの指示に規定があればそちら）へ変え、子を起動する前の書き込みの確認と、最後の保存の読み戻しを足した。cli.md の確かめ直しに sandbox が止めるディレクトリを足し、A6 を直した / 実測で `.codex/` が sandbox に書き込みを止められ、計画が保存できなかったため。新しい Codex の会話（01a11f85-b348-7370-a8f3-a4bebd3c480b）で議論 / Go は取り直さない（保存先の名前を変えるだけで、範囲・依存・データの扱いは変わらない。持ち主へ報告する）
