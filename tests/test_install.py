@@ -918,8 +918,28 @@ VERSION_PINS = (
     re.compile(r"(?<![0-9A-Za-z_.])v?2\.\d+\.\d{3}(?![0-9A-Za-z_.])"),
     re.compile(r"(?<![0-9A-Za-z_.])v?0\.1\d{2}\.\d+(?![0-9A-Za-z_.])"),
 )
-# 当時の事実の記録は書き換えない。
-VERSION_PIN_EXEMPT = (".claude/plans/", "tests/writing-quality/results/")
+# 当時の事実の記録（計画と評価の実行記録）と記事は書き換えない。fixtures はわざと作った材料。
+# 除外はこれだけにする。text_files() の除外（results・icons の場所を問わない、大きいファイル）は使わない。
+VERSION_PIN_EXEMPT = (".claude/plans/", "tests/writing-quality/results/", "zenn/")
+
+
+def version_pin_files() -> list[Path]:
+    """git で追跡中（書き出し先では書き出された全部）の、TEXT_SUFFIXES のファイル。"""
+    listed = subprocess.run(
+        ["git", "-C", str(install.REPO), "ls-files", "-z"], capture_output=True, text=True,
+    )
+    if listed.returncode == 0:
+        candidates = [install.REPO / name for name in listed.stdout.split("\0") if name]
+    else:
+        candidates = [p for p in install.REPO.rglob("*") if ".git" not in p.relative_to(install.REPO).parts]
+    out = []
+    for path in sorted(candidates):
+        rel = path.relative_to(install.REPO)
+        if rel.as_posix().startswith(VERSION_PIN_EXEMPT) or "fixtures" in rel.parts:
+            continue
+        if path.suffix in TEXT_SUFFIXES and path.is_file() and not path.is_symlink():
+            out.append(path)
+    return out
 
 
 def version_pins(text: str) -> list[str]:
@@ -928,10 +948,8 @@ def version_pins(text: str) -> list[str]:
 
 class VersionPinTest(unittest.TestCase):
     def test_no_tool_versions_in_documents(self) -> None:
-        for path in text_files():
+        for path in version_pin_files():
             rel = path.relative_to(install.REPO).as_posix()
-            if rel.startswith(VERSION_PIN_EXEMPT):
-                continue
             try:
                 text = path.read_text()
             except UnicodeDecodeError:
@@ -950,6 +968,23 @@ class VersionPinTest(unittest.TestCase):
             "0." + "160.1 で実測", "Codex " + "0." + "149.0 以降",
         ):
             self.assertTrue(version_pins(text), text)
+
+    def test_excludes_only_the_records(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            names = ("docs/results/a.md", "docs/icons/a.md", "skills/x/fixtures/a.md", ".claude/plans/a.md",
+                     "tests/writing-quality/results/a.md", "zenn/a.md", "docs/a.md")
+            for name in names:
+                (repo / name).parent.mkdir(parents=True, exist_ok=True)
+                (repo / name).write_text("x\n")
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+            for listed in (True, False):
+                with self.subTest(git=listed), patch.object(install, "REPO", repo):
+                    if not listed:
+                        shutil.rmtree(repo / ".git")
+                    found = {p.relative_to(repo).as_posix() for p in version_pin_files()}
+                    self.assertEqual(found, {"docs/results/a.md", "docs/icons/a.md", "docs/a.md"})
 
     def test_leaves_other_numbers(self) -> None:
         for text in ("`@<sha>  # v1.2.3`", "Python 3.9", "gpt-6.1-sol", "2026-10-09", "node 20.11.1", "Opus 5.5"):

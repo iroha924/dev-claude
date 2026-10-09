@@ -44,5 +44,18 @@ cli.md のバージョン行が無くても、前回から後に出た Codex CLI
   - コミット: `docs: Claude と Codex のバージョンを文書に書かず、書いたら検査で落とす`
   - 結果: red 実測 — `VersionPinTest` を足した時点で、今の文書の 18 か所（cli.md の検証の行とタグの URL、README 6 か所、docs-audit と docs-author の参照文書 8 か所、テストのコメント 2 か所）で失敗。検出の漏れ（番号の直後の日本語で `\w` が境界にならない）とテスト自体の引っかかりを直した。番号で時点を示していた箇所は、その記述が入ったコミットの日付を確認日とし、タグを指していた URL は commit SHA に固定した。cli.md のバージョン行を必須にしていたテストを消した。直した後 `python3 tests/test_install.py` → OK（93 件）。番号を書いたファイルを stage して作業ツリーから消し `git commit` → pre-commit で `pin-probe.md:3 に ['Codex CLI …']` と失敗した
 
+## P3: 全差分のレビューの直し
+
+- [x] T03: 検査の対象を計画どおりの除外にし、番号から日付へ置き換えた箇所の意味と日付を直し、新しい実行記録の扱いを書く
+  - 種別: 修正
+  - 計画: S1, S3
+  - 依存: T02（直す対象の検査と文書が要る）
+  - 変更: `tests/test_install.py`, `README.md`, `tests/writing-quality/README.md`, `claude/skills/docs-audit/references/claude-md.md`, `claude/skills/docs-audit/references/rules.md`, `claude/skills/docs-author/examples/mechanism-decision.md`, `claude/skills/docs-author/references/subagents.md`
+  - red: 一時リポジトリに `docs/results/a.md`・`docs/icons/a.md`・`docs/a.md` を置き、直す前の列挙 `text_files()` → `docs/a.md` だけで、`results/` と `icons/` の下を取りこぼす
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(test): バージョンの検査を計画どおりの除外にし、置き換えた確認日と意味を直す`
+  - 結果: red は上のとおり実測（全差分のレビュー F1）。直した後 `python3 tests/test_install.py` → OK（94 件。除外の範囲を、git の一覧と書き出し先の両方で見るテストを足した）。F2: 「2026-09-23 より前は出なかった」を「以前は出なかった。2026-09-24 に出ることを確かめた」のように、過去の挙動と確認日に分けた。F3: `git log --all -S` で最初に書かれた日を辿り直し、P7 を 2026-08-08、omitClaudeMd を 2026-09-19、Memory files を 2026-09-24 にした。F4: 新しい実行記録にもバージョンを書かない（日付で足りる）と README に書き、評価の手順書から CLI のバージョンを書く指示を外した
+
 ## 記録
 - 2026-10-09 / T02 / pre-commit の試しを、T02 の変更を stage する前に流して、古いテスト（index の中身）で検査されて commit が通ってしまった（使い捨てのファイル 1 つだけの commit）。push 前だったので `git reset --mixed HEAD~1` で取り除き（作業ツリーは触っていない）、T02 の変更を stage してから試し直して、意図どおり落ちることを確かめた
+- 2026-10-09 / T03 / 全差分のレビュー（main..00682ca、high）で 4 件（F1 除外が計画より広い、F2 確認日が境界に見える、F3 移動の日を確認日にした、F4 新しい実行記録の扱い）。F1 は再現、F2〜F4 は差分と履歴で成り立つので、review-triage で 4 件とも採り、修正タスク T03 を足した

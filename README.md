@@ -71,8 +71,9 @@ git add -A && git commit -m "docs: ルールを更新" && git push
 
 **Claude と Codex のバージョンは文書に書かない**（2026-10-09、持ち主の判断）。どちらも常に最新に追従するので、
 書いた番号はすぐ古くなり、書き換える作業だけが残る。いつ確かめたかは日付で書き、今の挙動は今の挙動として書く。
-ソースの行を根拠にするときは、番号の付かない commit SHA の URL で固定する。バージョンが要る実行の記録
-（`tests/writing-quality/results/` のような評価の記録、deep-latest の既読記録）はその例外で、当時の事実として残す。
+ソースの行を根拠にするときは、番号の付かない commit SHA の URL で固定する。新しく残す実行の記録（評価の結果など）にも
+バージョンは書かず、実行した日付で足りる。今ある計画（`.claude/plans/`）と評価の結果（`tests/writing-quality/results/`）は
+当時の事実の記録なので書き換えない。deep-latest の既読記録は PC ごとのファイルで、リポジトリには置かない。
 `tests/test_install.py` の `VersionPinTest` が、ツール名に続く番号と、これまで使われた番号の形を commit の前に落とす。
 
 ### なぜ symlink 側で編集しないのか
