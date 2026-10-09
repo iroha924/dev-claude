@@ -22,7 +22,7 @@ base: main
 
 cli.md のバージョン行が無くても、前回から後に出た Codex CLI の正式リリースを出し、ノートが未公開の回は記録を進めない。
 
-- [ ] T01: codex-cli のソースを既読記録（seen_tags）と --hold に移し、テストを置き換える
+- [x] T01: codex-cli のソースを既読記録（seen_tags）と --hold に移し、テストを置き換える
   - 種別: 修正
   - 計画: S2
   - 依存: なし
@@ -30,6 +30,7 @@ cli.md のバージョン行が無くても、前回から後に出た Codex CLI
   - red: `python3 tests/test_install.py -k CodexCliTags` → 新しいテスト（commit の後に既読のタグを出さない、記録が無いと大きい順に 5 件、--hold で記録を進めない）が、cli.md の行を起点に毎回出す今のコードで失敗
   - 完了条件: `python3 tests/test_install.py` → OK
   - コミット: `fix(deep-latest): Codex CLI のタグも既読記録で追い、cli.md のバージョン行に頼らない`
+  - 結果: red 実測 — 新しいテストは commit の引数の形の違いで先に落ちたので、今のコードの呼び方で同じ場面を作って確かめた（check → commit → check で、既読にしたはずの 2 件が再び出て、記録に codex-cli が無い）。直した後 `python3 tests/test_install.py` → OK（91 件。CodexCliTagsTest 8 件: 初回は大きい順に 5 件、commit で既読、check の後に増えたタグは次に出る、--hold で進めない、消えて戻ったタグは出ない、壊れた記録は初回へ、失敗は ok:false で記録を保つ、ほかのソースの記録を保つ）
 
 ## P2: 文書からバージョンを外し、検査で止める
 

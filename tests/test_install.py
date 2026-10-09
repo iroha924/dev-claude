@@ -1134,69 +1134,102 @@ class FetchUpdatesTest(unittest.TestCase):
         self.assertIn("2026-09-22", self.state.read_text())
 
 
+def fake_tag(*numbers: int, suffix: str = "") -> str:
+    """偽のタグ。番号をソースに書くと VersionPinTest に当たるので、数値から組み立てる。"""
+    return "rust-v" + ".".join(map(str, numbers)) + suffix
+
+
 class CodexCliTagsTest(unittest.TestCase):
-    """codex-cli のソースは cli.md の検証バージョンより新しい正式タグを毎回出し、記録を持たない。ネットワークには出ない。"""
+    """codex-cli のソースは、ほかのソースと同じく既読記録で前回からの新しい正式タグを出す。ネットワークには出ない。"""
 
     def setUp(self) -> None:
         self.fu = load_fetch_updates()
         self.dir = tempfile.TemporaryDirectory()
         self.state = Path(self.dir.name) / "seen.json"
-        self.cli = Path(self.dir.name) / "cli.md"
-        self.cli.write_text("# Codex の呼び方\n\n検証: codex-cli 0.157.1（2026-09-27）\n")
-        self.ls_remote = subprocess.CompletedProcess([], 0, "".join(
-            f"{'0' * 40}\trefs/tags/{tag}\n"
-            for tag in ("rust-v0.156.0", "rust-v0.157.1", "rust-v0.157.10", "rust-v0.157.9", "rust-v0.159.0-alpha.8",
-                        "rust-v0.158.0", "v1.0.0")
-        ), "")
+        self.tags = [fake_tag(0, n, 0) for n in range(150, 157)] + [
+            fake_tag(0, 157, 9), fake_tag(0, 157, 10), fake_tag(0, 159, 0, suffix="-alpha.8"), "v1.0.0",
+        ]
+        self.ls_remote_failed = False
         self.patches = [
             patch.object(self.fu, "SOURCES", [("codex-cli", "git-tags", "https://github.com/openai/codex")]),
-            patch.object(self.fu, "CODEX_CLI_MD", self.cli),
-            patch.object(self.fu.subprocess, "run", lambda *a, **k: self.ls_remote),
+            patch.object(self.fu.subprocess, "run", self.fake_ls_remote),
         ]
         for p_ in self.patches:
             p_.start()
+
+    def fake_ls_remote(self, *args, **kwargs) -> subprocess.CompletedProcess:
+        if self.ls_remote_failed:
+            return subprocess.CompletedProcess([], 128, "", "fatal: unable to access")
+        return subprocess.CompletedProcess([], 0, "".join(f"{'0' * 40}\trefs/tags/{t}\n" for t in self.tags), "")
 
     def tearDown(self) -> None:
         for p_ in self.patches:
             p_.stop()
         self.dir.cleanup()
 
-    def source(self) -> dict:
-        return self.fu.check(7, self.state)["sources"][0]
+    def check(self) -> dict:
+        return self.fu.check(7, self.state)
 
-    def test_lists_only_stable_tags_newer_than_cli_md(self) -> None:
-        entry = self.source()
-        self.assertTrue(entry["ok"])
-        # 0.157.10 と 0.157.9 は文字列で比べると逆に並ぶ
-        self.assertEqual([i["title"] for i in entry["new_items"]], ["rust-v0.158.0", "rust-v0.157.10", "rust-v0.157.9"])
-        self.assertEqual(entry["new_items"][0]["link"], "https://github.com/openai/codex/releases/tag/rust-v0.158.0")
+    def commit(self, result: dict, hold: list[str] | None = None) -> None:
+        path = Path(self.dir.name) / "result.json"
+        path.write_text(json.dumps(result))
+        self.fu.commit(path, self.state, hold or [])
 
-    def test_keeps_reporting_until_cli_md_is_raised(self) -> None:
-        result = self.fu.check(7, self.state)
-        result_path = Path(self.dir.name) / "result.json"
-        result_path.write_text(json.dumps(result))
-        self.fu.commit(result_path, self.state)
-        self.assertNotIn("codex-cli", self.state.read_text())
-        self.assertEqual(self.source()["new_count"], 3)
-        self.cli.write_text("検証: codex-cli 0.158.0（2026-10-01）\n")
-        self.assertEqual(self.source()["new_count"], 0)
+    def titles(self, result: dict) -> list[str]:
+        return [i["title"] for i in result["sources"][0]["new_items"]]
 
-    def test_failures_are_not_reported_as_no_updates(self) -> None:
-        good = self.ls_remote
-        for broken in ("ls-remote", "no-stable-tag", "no-verified-line"):
+    def test_first_run_lists_the_five_newest_stable_tags(self) -> None:
+        # 0.157.10 と 0.157.9 は文字列で比べると逆に並ぶ。プレリリースと別の形のタグは出さない
+        self.assertEqual(self.titles(self.check()), [
+            fake_tag(0, 157, 10), fake_tag(0, 157, 9), fake_tag(0, 156, 0), fake_tag(0, 155, 0), fake_tag(0, 154, 0),
+        ])
+
+    def test_commit_marks_checked_tags_as_seen(self) -> None:
+        self.commit(self.check())
+        self.assertEqual(self.titles(self.check()), [], "初回に出さなかった古いタグも含め、既読にしたタグを出した")
+
+    def test_tag_added_after_check_is_reported_later(self) -> None:
+        result = self.check()
+        self.tags.append(fake_tag(0, 158, 0))
+        self.commit(result)
+        self.assertEqual(self.titles(self.check()), [fake_tag(0, 158, 0)])
+
+    def test_hold_keeps_the_record(self) -> None:
+        self.commit(self.check())
+        self.tags.append(fake_tag(0, 158, 0))
+        self.commit(self.check(), hold=["codex-cli"])
+        self.assertEqual(self.titles(self.check()), [fake_tag(0, 158, 0)], "ノートを読み切れなかった回に記録を進めた")
+
+    def test_tag_that_disappears_and_returns_is_not_reported_again(self) -> None:
+        self.commit(self.check())
+        removed = self.tags.pop(0)
+        self.commit(self.check())
+        self.tags.insert(0, removed)
+        self.assertEqual(self.titles(self.check()), [])
+
+    def test_broken_record_falls_back_to_the_first_run(self) -> None:
+        self.state.write_text(json.dumps({"sources": {"codex-cli": {"seen_tags": "broken"}}}))
+        self.assertEqual(len(self.titles(self.check())), 5)
+
+    def test_failures_are_not_reported_as_no_updates_and_keep_the_record(self) -> None:
+        self.commit(self.check())
+        before = self.state.read_text()
+        for broken in ("ls-remote", "no-stable-tag"):
             with self.subTest(broken=broken):
-                # 1 つずつ壊す。前のケースの壊れ方が残ると、別の理由で ok:false になって通ってしまう
-                self.ls_remote = good
-                self.cli.write_text("検証: codex-cli 0.157.1（2026-09-27）\n")
-                if broken == "ls-remote":
-                    self.ls_remote = subprocess.CompletedProcess([], 128, "", "fatal: unable to access")
-                elif broken == "no-stable-tag":
-                    self.ls_remote = subprocess.CompletedProcess([], 0, f"{'0' * 40}\trefs/tags/rust-v0.159.0-alpha.8\n", "")
-                else:
-                    self.cli.write_text("# Codex の呼び方\n")
-                entry = self.source()
-                self.assertFalse(entry["ok"])
-                self.assertNotIn("new_count", entry)
+                kept, self.tags = self.tags, [fake_tag(0, 159, 0, suffix="-alpha.8")] if broken == "no-stable-tag" else self.tags
+                self.ls_remote_failed = broken == "ls-remote"
+                result = self.check()
+                self.assertFalse(result["sources"][0]["ok"])
+                self.assertNotIn("new_count", result["sources"][0])
+                self.commit(result)
+                self.assertEqual(json.loads(self.state.read_text())["sources"], json.loads(before)["sources"])
+                self.tags, self.ls_remote_failed = kept, False
+
+    def test_other_sources_keep_their_records(self) -> None:
+        self.state.write_text(json.dumps({"sources": {"codex": {"newest": "2026-10-01T00:00:00+00:00", "links_at_newest": ["x"]}}}))
+        self.commit(self.check(), hold=["codex-cli"])
+        self.commit(self.check())
+        self.assertIn("codex", json.loads(self.state.read_text())["sources"])
 
 
 def load_check_plan():
