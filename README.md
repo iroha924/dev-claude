@@ -38,7 +38,7 @@ git clone git@github.com:iroha924/hir4ta-developer.git ~/Projects/hir4ta-develop
 
 - 記録の無い既存の `CLAUDE.md`・同名の rule・同名の Codex の定義、このリポジトリの外を指す symlink、実ファイル・ディレクトリは、置き換える前に `~/.hir4ta-backup/<日時>/<HOME からの相対パス>` へ移す。symlink はリンクそのものを移し、参照先には触らない。退避は溜まるので、要らなくなったら手で消す
 - 配布元に無い rule は、記録がある実ファイルだけを消す。会社や他のツールが置いた rule はその場に残る
-- **`~/.claude/rules` 自体が外のディレクトリへの symlink だった場合は、リンクごと退避し、実ディレクトリを作り直す。**その中の rule は以後読み込まれない。戻すなら、退避先のリンクの参照先から要る rule を `~/.claude/rules/` へ写す
+- **`~/.claude/rules` 自体が外のディレクトリへの symlink だった場合は、リンクごと退避し、実ディレクトリを作り直す。**その中の rule は以後読み込まれない。戻すなら、退避先のリンクの参照先から要る rule を `~/.claude/rules/` へ写す。リンクが相対パスだった場合、参照先は退避先ではなく元の `~/.claude/` を基準に読む（`readlink` で出た相対パスを `~/.claude/` から辿る）
 - 退避先を配る先と同じディレクトリに置かないのは、`~/.claude/skills/<名前>.bak-<日時>/SKILL.md` のような退避がスキルとして読まれうるため（2026-10-09 までの挙動）
 
 hook はメインの clone の中でだけ配る。

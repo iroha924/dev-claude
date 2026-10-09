@@ -177,6 +177,13 @@ class ForeignClaudeTest(unittest.TestCase):
         self.assertEqual((install.DST / "CLAUDE.md").read_text(), install.render_claude_md())
         self.assertTrue(files_with(self.root, "company\n"), "元の CLAUDE.md が残っていない")
 
+    def test_unrecorded_claude_md_with_other_line_endings_is_backed_up(self) -> None:
+        crlf = install.render_claude_md().replace("\n", "\r\n")
+        (install.DST / "CLAUDE.md").write_bytes(crlf.encode())
+        install.materialize(force=False)
+        kept = [p for p in self.root.rglob("CLAUDE.md") if p.read_bytes() == crlf.encode()]
+        self.assertTrue(kept, "改行だけ違う元の CLAUDE.md が残っていない")
+
     def test_unrecorded_rule_missing_from_source_stays(self) -> None:
         company = install.DST / "rules" / "company.md"
         company.write_text("company rule\n")
@@ -226,7 +233,13 @@ class HookTest(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.root = Path(self.directory.name)
         self.repo = self.root / "repo"
-        subprocess.run(["git", "clone", "-q", str(install.REPO), str(self.repo)], check=True)
+        # clone でも global の hook が走りうるので、一時 HOME を渡し、hook を外す。
+        clone_home = self.root / "clone-home"
+        clone_home.mkdir()
+        subprocess.run(
+            ["git", "-c", "core.hooksPath=/dev/null", "clone", "-q", str(install.REPO), str(self.repo)],
+            check=True, env={**os.environ, "HOME": str(clone_home)},
+        )
         # 作業ツリーの install.py で試す。clone はコミット済みのものしか持たない。
         shutil.copyfile(install.REPO / "install.py", self.repo / "install.py")
 

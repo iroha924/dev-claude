@@ -81,5 +81,18 @@ pre-commit から走るテストが使い捨てのリポジトリだけを触り
   - コミット: `docs(readme): 退避先と hook の場所、見送った穴を書く`
   - 結果: `python3 tests/test_install.py` → OK（84 件）。セットアップの退避の説明と hook の場所を直し、「配る先に元からあるもの」の節（退避の範囲、外の rules ディレクトリの戻し方、worktree、clone を移したとき、既存の core.hooksPath、見送った穴 5 つ）を足した
 
+## P5: 全差分のレビューの直し
+
+- [x] T06: 記録の無いファイルをバイト列で比べ、HookTest の clone を一時 HOME で行い、相対リンクの戻し方を書く
+  - 種別: 修正
+  - 計画: S2, S6
+  - 依存: T03（直す対象の比べ方が要る）, T04（直す対象の HookTest が要る）, T05（直す対象の README が要る）
+  - 変更: `install.py`, `tests/test_install.py`, `README.md`
+  - red: `python3 tests/test_install.py -k line_endings` → 改行だけ違う（CRLF）記録の無い CLAUDE.md が退避されずに上書きされて FAIL
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(install): 記録の無いファイルをバイト列で比べ、HookTest の clone を実際の HOME から切り離す`
+  - 結果: red は上のとおり実測（全差分のレビュー F2 を再現）。直した後 `python3 tests/test_install.py` → OK（85 件）。F1（HookTest の最初の clone が実際の HOME と global の hook を引き継ぐ）は clone に一時 HOME と `core.hooksPath=/dev/null` を渡した。F3（相対パスのリンクを退避した後の戻し方）は README に足した
+
 ## 記録
 - 2026-10-09 / T04 / pre-commit は index を `.git` の無い一時ディレクトリへ書き出して流すので、過去のコミットの履歴が要る HookTest は git clone できずエラーになった。`.git` が無いときは skipUnless で飛ばし、通常の実行で流す形にした（pre-commit では skipped=2 と出る）
+- 2026-10-09 / T06 / 全差分のレビュー（main..4755e48、high）で 3 件（F1 HookTest の clone、F2 CRLF の上書き、F3 相対リンクの戻し方）。F2 は再現、F1・F3 は照合で成り立つので、review-triage で 3 件とも採り、修正タスク T06 を足した。タスクごとのレビューは省き、全差分のレビューで代えた

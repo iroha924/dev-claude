@@ -193,7 +193,7 @@ def materialize(force: bool) -> dict[str, str]:
                 path.unlink()
             else:
                 backup(path)
-        elif path.exists() and str(path.relative_to(DST)) not in manifest and path.read_text() != wanted:
+        elif path.exists() and str(path.relative_to(DST)) not in manifest and path.read_bytes() != wanted.encode():
             backup(path)
 
     # CLAUDE.md: 実ファイルで置く。symlink だと Cowork が丸ごと落とす。
