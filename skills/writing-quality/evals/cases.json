@@ -1,5 +1,5 @@
 {
-  "note": "check_draft_constraints.py が仕込んだ欠陥を拾えるかだけを測る。文章の質は主観なので fixture にできない — このスキルの成果物の良し悪しは rubric とレビューが判定する。",
+  "note": "check_draft_constraints.py が仕込んだ欠陥を拾えるか、未対応の形式と読めないファイルを終了コード 2 で止めるかを測る。文章の質はここでは測らない — スキル全体の判断は tests/writing-quality/ の評価ケースが見る。",
   "cases": [
     {
       "id": "clean",
@@ -75,6 +75,106 @@
       "planted_defect": "BOM 付き（先頭見出しを取り落とすと誤って FAIL する）",
       "expect_exit": 0,
       "expect_warnings": 0
+    },
+    {
+      "id": "html-empty",
+      "draft": "empty.html",
+      "template": null,
+      "planted_defect": "HTML で本文が空（Markdown として読むと空と判定できない）",
+      "expect_exit": 2,
+      "expect_in_output": [
+        "未対応",
+        "検査は走っていない"
+      ],
+      "expect_not_in_output": [
+        "Traceback",
+        "満たしている"
+      ]
+    },
+    {
+      "id": "html-missing-heading",
+      "draft": "missing-heading.html",
+      "template": "template.md",
+      "planted_defect": "HTML で見出し「影響範囲」が無い",
+      "expect_exit": 2,
+      "expect_in_output": [
+        "未対応",
+        "検査は走っていない"
+      ],
+      "expect_not_in_output": [
+        "Traceback"
+      ]
+    },
+    {
+      "id": "html-duplicate",
+      "draft": "duplicate.html",
+      "template": null,
+      "planted_defect": "HTML で同じ段落が 2 回",
+      "expect_exit": 2,
+      "expect_in_output": [
+        "未対応",
+        "検査は走っていない"
+      ],
+      "expect_not_in_output": [
+        "Traceback",
+        "満たしている"
+      ]
+    },
+    {
+      "id": "unsupported-template",
+      "draft": "clean.md",
+      "template": "template.html",
+      "planted_defect": "テンプレートが未対応の形式",
+      "expect_exit": 2,
+      "expect_in_output": [
+        "未対応",
+        "検査は走っていない"
+      ],
+      "expect_not_in_output": [
+        "Traceback"
+      ]
+    },
+    {
+      "id": "bad-utf8-draft",
+      "draft": "bad-utf8.md",
+      "template": null,
+      "planted_defect": "下書きが UTF-8 で読めない",
+      "expect_exit": 2,
+      "expect_in_output": [
+        "読めない",
+        "検査は走っていない"
+      ],
+      "expect_not_in_output": [
+        "Traceback"
+      ]
+    },
+    {
+      "id": "bad-utf8-template",
+      "draft": "clean.md",
+      "template": "bad-utf8-template.md",
+      "planted_defect": "テンプレートが UTF-8 で読めない",
+      "expect_exit": 2,
+      "expect_in_output": [
+        "読めない",
+        "検査は走っていない"
+      ],
+      "expect_not_in_output": [
+        "Traceback"
+      ]
+    },
+    {
+      "id": "plain-text",
+      "draft": "plain.txt",
+      "template": null,
+      "planted_defect": null,
+      "expect_exit": 0,
+      "expect_warnings": 0,
+      "expect_in_output": [
+        "形式 テキスト"
+      ],
+      "expect_not_in_output": [
+        "Traceback"
+      ]
     }
   ]
 }
