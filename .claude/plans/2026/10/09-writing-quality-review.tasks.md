@@ -45,13 +45,14 @@ base: main
 
 SKILL.md が作成・修正・レビューのみを分け、共通の基準・根拠・判定を持ち、形式別の手順が references にある。レビュアーが新しい根拠と判定で返す。
 
-- [ ] T03: SKILL.md を書き直し、references（markdown・html・figures・review）を置く
+- [x] T03: SKILL.md を書き直し、references（markdown・html・figures・review）を置く
   - 種別: 変更
   - 計画: S4
   - 依存: T01（references/markdown.md が説明する検査スクリプトの挙動が要る）
   - 変更: `skills/writing-quality/SKILL.md`, `skills/writing-quality/references/markdown.md`, `skills/writing-quality/references/html.md`, `skills/writing-quality/references/figures.md`, `skills/writing-quality/references/review.md`
   - 完了条件: `python3 tests/test_install.py` → OK。`wc -l skills/writing-quality/SKILL.md` → 234 行以下
   - コミット: `feat(writing-quality): 作成・修正・レビューを分け、欠落を根拠付きで指摘し、形式別の手順を references に分ける`
+  - 結果: `python3 tests/test_install.py` → OK（86 件）。`wc -l skills/writing-quality/SKILL.md` → 173 行。`python3 skills/writing-quality/evals/run.py` → 16 件中 0 件の不一致。SKILL.md と references の相対リンク 6 本がすべて開けることを手で確かめた
 
 - [ ] T04: Claude と Codex の prose-reviewer を、新しい根拠・判定・終え方にそろえる
   - 種別: 変更
