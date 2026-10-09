@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """設定を ~/.claude、~/.codex、~/.agents へデプロイする。
 
+~/.claude が無い PC（Codex だけの PC）では Claude 分を飛ばし、Codex 分だけを配る。
+
 新しい PC では clone 後にこれを 1 回叩けばよい。何度実行しても安全。
 
 CLAUDE.md、rules/、Codex の agent 定義を実ファイルとしてデプロイし、残りは symlink にする。
@@ -36,6 +38,9 @@ CODEX_AGENT_MANIFEST = CODEX_DST / ".hir4ta-agents-manifest.json"
 CODEX_RULE_SRC = REPO / "codex" / "rules"
 CODEX_RULE_DST = CODEX_DST / "rules"
 CODEX_RULE_MANIFEST = CODEX_DST / ".hir4ta-rules-manifest.json"
+# Codex が読むスキルの置き場。skills/ の写しと Codex 専用のスキルを置き、Codex へはここから配る。
+CODEX_SKILL_SRC = REPO / "codex" / "skills"
+AGENTS_SKILL_DST = HOME / ".agents" / "skills"
 
 # 実ファイルでデプロイするもの。Cowork が symlink を拒否する 2 つだけに絞る。
 # skills は公式に live reload を持つので symlink のままにする価値がある。
@@ -304,7 +309,7 @@ def install_git_hooks() -> None:
     print("  hooks: core.hooksPath -> githooks（pull/checkout/commit 後に再デプロイ）")
 
 
-def deploy_symlinks(force: bool) -> None:
+def deploy_claude_links() -> None:
     for name in SYMLINKED:
         link(SRC / name, DST / name)
 
@@ -321,19 +326,26 @@ def deploy_symlinks(force: bool) -> None:
     for agent in sorted((SRC / "agents").glob("*.md")):
         link(agent, DST / "agents" / agent.name)
 
-    # 両ホスト共有のスキル。リポジトリ直下の skills/ に置き、同じ実ファイルを両方へ張る。
+    # 両ホスト共有のスキルの編集元。Claude へはここから張る。
+    shared = REPO / "skills"
+    if shared.is_dir():
+        for skill in sorted(p for p in shared.iterdir() if p.is_dir()):
+            link(skill, DST / "skills" / skill.name)
+
+    (SRC / "statusline.py").chmod(0o755)
+
+
+def deploy_codex_links(force: bool) -> None:
     # Codex が読むのは ~/.agents/skills であって $CODEX_HOME/skills ではない。
     # 公式に「follows the symlink target」と明記されているので symlink で足りる。
     # <https://learn.chatgpt.com/docs/build-skills>
-    shared = REPO / "skills"
-    if shared.is_dir():
-        agents_skills = HOME / ".agents" / "skills"
-        agents_skills.mkdir(parents=True, exist_ok=True)
-        for skill in sorted(p for p in shared.iterdir() if p.is_dir()):
-            link(skill, DST / "skills" / skill.name)
-            link(skill, agents_skills / skill.name)
+    # skills/ からは張らない。同じ名前の写しが codex/skills/ にあり、両方から張ると後勝ちになる。
+    if CODEX_SKILL_SRC.is_dir():
+        AGENTS_SKILL_DST.mkdir(parents=True, exist_ok=True)
+        for skill in sorted(p for p in CODEX_SKILL_SRC.iterdir() if p.is_dir()):
+            link(skill, AGENTS_SKILL_DST / skill.name)
 
-    # Codex 側。Codex 用の規範の AGENTS.md と、サブエージェントの定義と rules を配る。
+    # Codex 用の規範の AGENTS.md と、サブエージェントの定義と rules を配る。
     # config.toml は配らない — Codex 自身が marketplaces の last_updated などを
     # 書き換えるので、symlink にすると git が常に汚れる。
     if CODEX_DST.is_dir():
@@ -344,7 +356,17 @@ def deploy_symlinks(force: bool) -> None:
     else:
         print("  skip : ~/.codex が無いので Codex 分は張らない")
 
-    (SRC / "statusline.py").chmod(0o755)
+
+def deploy(force: bool) -> None:
+    """git hook を除くデプロイの全部。--deploy-only と通常の実行が同じ判定で動く。"""
+    if DST.is_dir():
+        print(f"リンク先: {SRC}")
+        deploy_claude_links()
+        materialize(force)
+    else:
+        print("  skip : ~/.claude が無いので Claude 分は張らない")
+    deploy_codex_links(force)
+    prune_broken_links()
 
 
 def prune_broken_links() -> None:
@@ -357,9 +379,9 @@ def prune_broken_links() -> None:
         DST,
         DST / "agents",
         DST / "skills",
-        HOME / ".agents" / "skills",
-        HOME / ".codex",
-        HOME / ".codex" / "agents",
+        AGENTS_SKILL_DST,
+        CODEX_DST,
+        CODEX_AGENT_DST,
         HOME / ".local/bin",
     ):
         if not parent.is_dir():
@@ -386,22 +408,13 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    DST.mkdir(parents=True, exist_ok=True)
-
+    # symlink の作成と掃除は --deploy-only でもやる。実ファイルのデプロイだけだと、pull で
+    # 入ってきた新規スキルのリンクが張られず、改名前の壊れたリンクも残る。
+    deploy(args.force)
     if args.deploy_only:
-        # symlink の作成と掃除もここでやる。実ファイルのデプロイだけだと、pull で入ってきた
-        # 新規スキルのリンクが張られず、改名前の壊れたリンクも残る。
-        deploy_symlinks(args.force)
-        materialize(args.force)
-        prune_broken_links()
         return
-
-    print(f"リンク先: {SRC}")
-    deploy_symlinks(args.force)
-    materialize(args.force)
     install_git_hooks()
-    prune_broken_links()
-    print("完了。Claude Code を再起動すると反映される。")
+    print("完了。Claude Code / Codex を再起動すると反映される。")
 
 
 if __name__ == "__main__":

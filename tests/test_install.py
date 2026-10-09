@@ -181,6 +181,237 @@ class CodexRuleDeploymentTest(unittest.TestCase):
             self.assertFalse(destination.is_symlink())
             self.assertEqual(destination.read_text(), source.read_text())
 
+
+# ロール TOML のうち、子のエージェントに実際に効くキー。codex-cli 0.160.1 の
+# codex-rs/core/src/agent/role.rs の AgentRoleOverrides（2026-10-09 に確認）と、
+# ロールのメタデータ（agent-roles の agent_role_config.rs）。sandbox_mode・web_search・
+# mcp_servers は読み込めても子に効かず、子は親の sandbox と設定を継ぐ。公式の subagents
+# ページは sandbox_mode を書けると説明しており、ソースと食い違う。features と skills は
+# 無効化の向きにだけ効く。Codex のバージョンを上げたら role.rs を見直す（cli.md）。
+CODEX_ROLE_KEYS = {
+    "name",
+    "description",
+    "nickname_candidates",
+    "developer_instructions",
+    "model",
+    "model_reasoning_effort",
+    "model_reasoning_summary",
+    "model_verbosity",
+    "personality",
+    "service_tier",
+    "features",
+    "skills",
+}
+
+
+TOML_TABLE = re.compile(r"\[\[?[ \t]*([A-Za-z0-9_-]+)[ \t]*\]\]?")
+TOML_KEY = re.compile(r"([A-Za-z0-9_-]+)[ \t]*=")
+
+
+def toml_top_level_keys(text: str) -> set[str]:
+    """トップレベルのキーと表の名前。tomllib は 3.11 からで、macOS の python3 は 3.9 のため。
+
+    文字単位で、文字列（ダブルクオート 1 つと 3 つ、シングルクオート 1 つ）とコメントを読み飛ばす。
+    行頭に来てよいのは、裸のキーの `key =`、`[table]`、コメント、空行だけで、それ以外
+    （引用符付きのキー、ドット付きのキー、複数行にまたがる配列、シングルクオート 3 つの文字列、
+    閉じていない文字列）は ValueError で落とす。読めない形を黙って飛ばすと、効かないキーが検査をすり抜ける。
+    """
+
+    def closing(quote: str, start: int, multiline: bool) -> int:
+        pos = start
+        while True:
+            found = text.find(quote, pos)
+            newline = text.find("\n", pos)
+            if found == -1 or (not multiline and newline != -1 and newline < found):
+                raise ValueError(f"閉じていない文字列: {text[start - len(quote):start + 20]!r}")
+            backslashes = 0
+            while quote != "'" and found - backslashes - 1 >= start and text[found - backslashes - 1] == "\\":
+                backslashes += 1
+            if backslashes % 2 == 0:
+                return found + len(quote)
+            pos = found + 1
+
+    keys: set[str] = set()
+    in_table = False
+    line_start = True
+    i = 0
+    while i < len(text):
+        c = text[i]
+        if c == "\n":
+            line_start = True
+            i += 1
+        elif c in " \t\r":
+            i += 1
+        elif c == "#":
+            newline = text.find("\n", i)
+            i = len(text) if newline == -1 else newline
+        elif line_start:
+            line_start = False
+            table = TOML_TABLE.match(text, i)
+            key = TOML_KEY.match(text, i)
+            if table:
+                keys.add(table.group(1))
+                in_table = True
+                i = table.end()
+            elif key:
+                if not in_table:
+                    keys.add(key.group(1))
+                i = key.end()
+            else:
+                raise ValueError(f"行頭が読めない形: {text[i:text.find(chr(10), i)]!r}")
+        elif text.startswith("'''", i):
+            raise ValueError("シングルクオート 3 つの文字列は読まない")
+        elif text.startswith('"""', i):
+            i = closing('"""', i + 3, multiline=True)
+        elif c in "\"'":
+            i = closing(c, i + 1, multiline=False)
+        else:
+            i += 1
+    return keys
+
+
+class CodexAgentKeysTest(unittest.TestCase):
+    def test_roles_use_only_keys_that_reach_the_child(self) -> None:
+        for path in sorted(install.CODEX_AGENT_SRC.glob("*.toml")):
+            extra = toml_top_level_keys(path.read_text()) - CODEX_ROLE_KEYS
+            self.assertFalse(extra, f"{path.name}: 子に効かないキー {sorted(extra)}")
+
+    def test_reads_keys_outside_strings_and_tables(self) -> None:
+        text = 'name = "x"\ndeveloper_instructions = """\nsandbox_mode = "no"\n"""\n[features]\nshell_tool = false\n'
+        self.assertEqual(toml_top_level_keys(text), {"name", "developer_instructions", "features"})
+
+    def test_comment_with_triple_quotes_does_not_hide_keys(self) -> None:
+        text = 'name = "x"\n# 例: """\nsandbox_mode = "read-only"\n'
+        self.assertIn("sandbox_mode", toml_top_level_keys(text))
+
+    def test_escaped_quotes_stay_inside_the_string(self) -> None:
+        text = 'developer_instructions = """\n例: \\"""\nsandbox_mode = "no"\n"""\nname = "x"\n'
+        self.assertEqual(toml_top_level_keys(text), {"developer_instructions", "name"})
+
+    def test_trailing_comment_after_closing_quotes_does_not_hide_keys(self) -> None:
+        text = 'developer_instructions = """\n本文\n""" # 例: """\nsandbox_mode = "read-only"\n'
+        self.assertEqual(toml_top_level_keys(text), {"developer_instructions", "sandbox_mode"})
+
+    def test_comment_after_value_does_not_open_a_string(self) -> None:
+        text = 'name = "x" # 例: """\nsandbox_mode = "read-only"\n'
+        self.assertEqual(toml_top_level_keys(text), {"name", "sandbox_mode"})
+
+    def test_unterminated_string_is_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            toml_top_level_keys('developer_instructions = """\nsandbox_mode = "read-only"\n')
+
+    def test_unsupported_syntax_is_rejected(self) -> None:
+        for text in ('"sandbox_mode" = "read-only"\n', "sandbox.mode = 1\n", "x = '''\n'''\n"):
+            with self.assertRaises(ValueError, msg=text):
+                toml_top_level_keys(text)
+
+
+# codex/skills/ にだけあるスキル。それ以外は skills/ の写しで、Codex へはこちらから配る。
+CODEX_ONLY_SKILLS = {"grill"}
+SKILL_COPY_IGNORED = {"__pycache__", ".DS_Store"}
+
+
+def skill_tree(root: Path) -> dict[str, Path]:
+    """root 以下のファイルを相対パスで引く。symlink も含めて返し、検査側で落とす。"""
+    out: dict[str, Path] = {}
+    for path in sorted(root.rglob("*")):
+        rel = path.relative_to(root)
+        if set(rel.parts) & SKILL_COPY_IGNORED or path.suffix == ".pyc":
+            continue
+        if path.is_symlink() or path.is_file():
+            out[rel.as_posix()] = path
+    return out
+
+
+class CodexSkillCopiesTest(unittest.TestCase):
+    """codex/skills/ の写しが skills/ と一致すること。編集元は skills/。"""
+
+    SYNC = "rsync -a --delete --exclude __pycache__ --exclude .DS_Store skills/{0}/ codex/skills/{0}/"
+
+    def names(self, root: Path, *, ignore: set[str] = set()) -> set[str]:
+        if not root.is_dir():
+            return set()
+        return {p.name for p in root.iterdir() if p.is_dir() and p.name not in ignore | SKILL_COPY_IGNORED}
+
+    def test_every_shared_skill_has_a_copy_and_nothing_else(self) -> None:
+        shared = self.names(install.REPO / "skills")
+        copies = self.names(install.REPO / "codex" / "skills", ignore=CODEX_ONLY_SKILLS)
+        errors = [f"codex/skills/{n} が無い。`{self.SYNC.format(n)}` で写す" for n in sorted(shared - copies)]
+        errors += [
+            f"codex/skills/{n} は skills/ に無い。消したスキルなら codex/skills/{n} も消す"
+            for n in sorted(copies - shared)
+        ]
+        self.assertFalse(errors, "\n".join(errors))
+
+    def test_copies_match_byte_for_byte(self) -> None:
+        for name in sorted(self.names(install.REPO / "skills")):
+            src_root = install.REPO / "skills" / name
+            dst_root = install.REPO / "codex" / "skills" / name
+            if not dst_root.is_dir():
+                continue
+            for root in (src_root, dst_root):
+                self.assertFalse(root.is_symlink(), f"{root} が symlink。実ファイルで置く")
+            src, dst = skill_tree(src_root), skill_tree(dst_root)
+            sync = self.SYNC.format(name)
+            self.assertEqual(sorted(src), sorted(dst), f"{name}: ファイルの一覧が違う。`{sync}` で写す")
+            for rel, path in src.items():
+                self.assertFalse(path.is_symlink() or dst[rel].is_symlink(), f"{name}/{rel} が symlink。実ファイルで置く")
+                self.assertTrue(path.read_bytes() == dst[rel].read_bytes(), f"{name}/{rel} が違う。`{sync}` で写す")
+
+
+class CodexOnlyHomeTest(unittest.TestCase):
+    """git hook が呼ぶ --deploy-only を一時 HOME で流す。通常の実行は hook を入れるので使い捨ての clone で見る。"""
+
+    def deploy(self, home: Path) -> str:
+        result = subprocess.run(
+            [sys.executable, str(install.REPO / "install.py"), "--deploy-only"],
+            env={"HOME": str(home), "PATH": "/usr/bin:/bin"},
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def assert_codex_side(self, home: Path) -> None:
+        agents_md = home / ".codex" / "AGENTS.md"
+        self.assertEqual(agents_md.readlink(), install.REPO / "AGENTS.md")
+        for role in install.CODEX_AGENT_SRC.glob("*.toml"):
+            deployed = home / ".codex" / "agents" / role.name
+            self.assertTrue(deployed.is_file() and not deployed.is_symlink(), deployed)
+        for skill in (p for p in install.CODEX_SKILL_SRC.iterdir() if p.is_dir()):
+            self.assertEqual((home / ".agents" / "skills" / skill.name).readlink(), skill)
+
+    def test_codex_only_home_gets_no_claude_side(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            (home / ".codex").mkdir()
+            self.deploy(home)
+            self.assertFalse((home / ".claude").exists(), "~/.claude が無い PC に作った")
+            self.assert_codex_side(home)
+
+    def test_moves_old_links_to_codex_copies(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            (home / ".codex").mkdir()
+            (home / ".claude").mkdir()
+            agents_skills = home / ".agents" / "skills"
+            agents_skills.mkdir(parents=True)
+            (agents_skills / "code-comments").symlink_to(install.REPO / "skills" / "code-comments")
+            (agents_skills / "gone").symlink_to(install.REPO / "skills" / "gone")
+            (agents_skills / "external").symlink_to("/nonexistent/external-skill")
+
+            self.deploy(home)
+
+            self.assert_codex_side(home)
+            self.assertFalse((agents_skills / "gone").is_symlink(), "消えたスキルの壊れたリンクが残った")
+            self.assertTrue((agents_skills / "external").is_symlink(), "外部の壊れたリンクを消した")
+            self.assertEqual(
+                (home / ".claude" / "skills" / "code-comments").readlink(),
+                install.REPO / "skills" / "code-comments",
+            )
+            self.assertNotIn("link :", self.deploy(home), "2 回目で張り直した")
+
+
 # 名前を付けた不変条件。文言ではなく ID で検査する。本文を書き換えても腐らないが、
 # 意味を別物へ差し替えたことまでは検出できない。失うと取り返しがつかないものだけを挙げる。
 REQUIRED_INVARIANTS = (
