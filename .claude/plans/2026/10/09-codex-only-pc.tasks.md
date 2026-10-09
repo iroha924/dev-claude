@@ -79,13 +79,14 @@ Codex のエージェント定義が効くキーだけになり、共有スキ�
 
 Codex 用の規範に grill と merge の前の `/review` が入り、バージョンが上がったときの確かめ直しが決まり、会社 PC の Codex が `codex/SETUP.md` を読めば導入できる。
 
-- [ ] T05: `AGENTS.md` の「人が決める」に grill と merge の前の `/review` を、「委任」に `plan-critic` を足し、予算内に収める
+- [x] T05: `AGENTS.md` の「人が決める」に grill と merge の前の `/review` を、「委任」に `plan-critic` を足し、予算内に収める
   - 種別: 変更
   - 計画: S5
   - 依存: T04（参照する grill スキルと plan-critic が要る）
   - 変更: `AGENTS.md`
   - 完了条件: `python3 tests/test_install.py` → OK（常時ロードの予算と invariant の検査を予算の数値を変えずに通る）
   - コミット: `docs(agents): Codex の規範に grill で計画を詰めることと merge の前の /review を足す`
+  - 結果: `python3 tests/test_install.py` → OK（69 件。予算の数値は変えず、常時ロードは 91 → 90 行、9909 → 9905 bytes）。空けるために、「作業の種類で決まるものは Skill が持つ…」の 1 行（保守者向けの理由で、README にもある）を消し、「止まるとき」で 2 回出ていた「選択肢とトレードオフを添えて」を 1 回にし、push の行と足した行の言い回しを詰めた。invariant の行は変えていない
 
 - [ ] T06: cli.md の「バージョン行を上げるとき」に、ロールの効くキー・grill のツール・往復を観測するログの確かめ直しを足す
   - 種別: 変更
