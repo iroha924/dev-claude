@@ -88,13 +88,14 @@ Codex 用の規範に grill と merge の前の `/review` が入り、バージ�
   - コミット: `docs(agents): Codex の規範に grill で計画を詰めることと merge の前の /review を足す`
   - 結果: `python3 tests/test_install.py` → OK（69 件。予算の数値は変えず、常時ロードは 91 → 90 行、9909 → 9905 bytes）。空けるために、「作業の種類で決まるものは Skill が持つ…」の 1 行（保守者向けの理由で、README にもある）を消し、「止まるとき」で 2 回出ていた「選択肢とトレードオフを添えて」を 1 回にし、push の行と足した行の言い回しを詰めた。invariant の行は変えていない
 
-- [ ] T06: cli.md の「バージョン行を上げるとき」に、ロールの効くキー・grill のツール・往復を観測するログの確かめ直しを足す
+- [x] T06: cli.md の「バージョン行を上げるとき」に、ロールの効くキー・grill のツール・往復を観測するログの確かめ直しを足す
   - 種別: 変更
   - 計画: S6
   - 依存: T01（確かめ直す対象の allowlist が要る）, T04（確かめ直す対象の grill が要る）
   - 変更: `claude/skills/codex/references/cli.md`
   - 完了条件: `python3 tests/test_install.py` → OK（cli.md の参照とコマンドの検査が通る）
   - コミット: `docs(codex): Codex のバージョンを上げるときにロールのキーと grill の前提も確かめ直す`
+  - 結果: `python3 tests/test_install.py` → OK（69 件。CodexCliTest と ReferenceTest を含む）。確かめ直す対象は、ロールの効くキー、grill のツールの名前と引数、往復を観測するログ、sandbox が書き込みを止めるディレクトリ（保存先の議論で足した）
 
 - [ ] T07: 会社 PC の Codex に読ませる `codex/SETUP.md` を足し、README の案内と既存の記述を直し、この PC で認識を確かめる
   - 種別: 追加
