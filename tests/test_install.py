@@ -292,6 +292,59 @@ class CodexSkillCopiesTest(unittest.TestCase):
                 self.assertTrue(path.read_bytes() == dst[rel].read_bytes(), f"{name}/{rel} が違う。`{sync}` で写す")
 
 
+class CodexOnlyHomeTest(unittest.TestCase):
+    """git hook が呼ぶ --deploy-only を一時 HOME で流す。通常の実行は hook を入れるので使い捨ての clone で見る。"""
+
+    def deploy(self, home: Path) -> str:
+        result = subprocess.run(
+            [sys.executable, str(install.REPO / "install.py"), "--deploy-only"],
+            env={"HOME": str(home), "PATH": "/usr/bin:/bin"},
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def assert_codex_side(self, home: Path) -> None:
+        agents_md = home / ".codex" / "AGENTS.md"
+        self.assertEqual(agents_md.readlink(), install.REPO / "AGENTS.md")
+        for role in install.CODEX_AGENT_SRC.glob("*.toml"):
+            deployed = home / ".codex" / "agents" / role.name
+            self.assertTrue(deployed.is_file() and not deployed.is_symlink(), deployed)
+        for skill in (p for p in install.CODEX_SKILL_SRC.iterdir() if p.is_dir()):
+            self.assertEqual((home / ".agents" / "skills" / skill.name).readlink(), skill)
+
+    def test_codex_only_home_gets_no_claude_side(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            (home / ".codex").mkdir()
+            self.deploy(home)
+            self.assertFalse((home / ".claude").exists(), "~/.claude が無い PC に作った")
+            self.assert_codex_side(home)
+
+    def test_moves_old_links_to_codex_copies(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            (home / ".codex").mkdir()
+            (home / ".claude").mkdir()
+            agents_skills = home / ".agents" / "skills"
+            agents_skills.mkdir(parents=True)
+            (agents_skills / "code-comments").symlink_to(install.REPO / "skills" / "code-comments")
+            (agents_skills / "gone").symlink_to(install.REPO / "skills" / "gone")
+            (agents_skills / "external").symlink_to("/nonexistent/external-skill")
+
+            self.deploy(home)
+
+            self.assert_codex_side(home)
+            self.assertFalse((agents_skills / "gone").is_symlink(), "消えたスキルの壊れたリンクが残った")
+            self.assertTrue((agents_skills / "external").is_symlink(), "外部の壊れたリンクを消した")
+            self.assertEqual(
+                (home / ".claude" / "skills" / "code-comments").readlink(),
+                install.REPO / "skills" / "code-comments",
+            )
+            self.assertNotIn("link :", self.deploy(home), "2 回目で張り直した")
+
+
 # 名前を付けた不変条件。文言ではなく ID で検査する。本文を書き換えても腐らないが、
 # 意味を別物へ差し替えたことまでは検出できない。失うと取り返しがつかないものだけを挙げる。
 REQUIRED_INVARIANTS = (

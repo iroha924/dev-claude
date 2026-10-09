@@ -42,7 +42,7 @@ Codex のエージェント定義が効くキーだけになり、共有スキ�
   - コミット: `feat(codex): 共有スキルの写しを codex/skills に置き、skills との一致を検査する`
   - 結果: red 実測 `python3 tests/test_install.py -k CodexSkillCopies` → 5 スキルとも「codex/skills/<name> が無い」で FAIL。rsync で写した後 OK。3 例を一時的に作って流す → 写しの書き換えは「root-cause/SKILL.md が違う」、skills/ に無い名前は「codex/skills/stray は skills/ に無い」、symlink は「code-comments/SKILL.md が symlink」で FAIL し、戻すと OK。`python3 tests/test_install.py` → OK（64 件）
 
-- [ ] T03: `install.py` を、`~/.agents/skills/` を `codex/skills/` だけから張り、`~/.claude` が無ければ Claude 分を飛ばす形にする
+- [x] T03: `install.py` を、`~/.agents/skills/` を `codex/skills/` だけから張り、`~/.claude` が無ければ Claude 分を飛ばす形にする
   - 種別: 変更
   - 計画: S3, S8
   - 依存: T02（配布元にする `codex/skills/` の写しが要る）
@@ -50,6 +50,7 @@ Codex のエージェント定義が効くキーだけになり、共有スキ�
   - red: `python3 tests/test_install.py -k CodexOnlyHome` → 一時 HOME に `~/.codex` だけを置いて流すと `~/.claude` が作られて FAIL。旧配布元 `skills/<name>` を指すリンクを置いた HOME で流しても `skills/<name>` を指したままで FAIL
   - 完了条件: `python3 tests/test_install.py` → OK（通常の実行と `--deploy-only` で、旧リンクが `codex/skills/<name>` へ移る、同じ clone の消えたスキルの壊れたリンクは消える、外部の壊れたリンクと `~/.claude/skills` の共有スキルの参照は残る、再実行で張り直さない）。使い捨ての clone と一時 HOME で、`~/.codex` だけ / `~/.codex` と `~/.claude` の 2 通り × `python3 install.py` と `--deploy-only` の 4 通りを流す → 前者は `~/.claude` が無く、4 通りとも `~/.codex/AGENTS.md`、`~/.codex/agents/*.toml`（実ファイル）、`~/.agents/skills/` の 5 スキル（clone の `codex/skills/<name>` を指す symlink）がある
   - コミット: `feat(install): ~/.agents/skills を codex/skills から張り、~/.claude の無い PC では Codex 分だけを配る`
+  - 結果: red 実測（変更前の install.py に CODEX_SKILL_SRC の定数だけ足して）`python3 tests/test_install.py -k CodexOnlyHome` → 「~/.claude が無い PC に作った」と「skills/root-cause != codex/skills/root-cause」の 2 件 FAIL。変更後 OK、`python3 tests/test_install.py` → OK（66 件）。使い捨ての clone（7780571 + 変更後の install.py）と一時 HOME で 4 通りを流す → codex だけの HOME は通常・--deploy-only とも ~/.claude が無く、4 通りとも ~/.codex/AGENTS.md・agents の実ファイル・~/.agents/skills の 5 スキル（codex/skills を指す）がそろい、両方ある HOME の ~/.claude/skills/code-comments は skills/ を指す。plan-critic は T04 で足すので、この時点の役は 2 つ
 
 ## P2: grill（親の Codex と plan-critic の議論）
 
