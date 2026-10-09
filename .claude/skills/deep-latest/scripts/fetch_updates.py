@@ -2,10 +2,11 @@
 """Claude と Codex の公式アップデートを、日付付きのソースから前回の記録以降の分だけ集める。
 
   fetch_updates.py check [--days N] [--state PATH] > result.json
-  fetch_updates.py commit result.json [--state PATH]
+  fetch_updates.py commit result.json [--state PATH] [--hold SOURCE ...]
 
 check は記録を書き換えない。commit は check が見た最新の値だけを書く。check と commit の間に出た項目を
-見たことにしないためで、取得に失敗したソースの記録は進めない。記録が無いソースは直近 N 日（既定 7）を見る。
+見たことにしないためで、取得に失敗したソースと --hold で指定したソースの記録は進めない。
+記録が無いソースは直近 N 日（既定 7）を見る。日時を持たない Codex CLI のタグは、大きい順に 5 件を見る。
 """
 
 from __future__ import annotations
@@ -29,12 +30,11 @@ SOURCES = [
     ("codex", "rss", "https://learn.chatgpt.com/docs/changelog/rss.xml"),
     ("openai-news", "rss", "https://openai.com/news/rss.xml"),
     # CLI のリリースノートは上の changelog に載らない。GitHub の API は 1000 件より先を返さない（2026-09-27 に超えていた）ので
-    # タグを列挙し、cli.md の検証バージョンより新しい正式バージョンを毎回すべて出す。記録は持たない。
+    # タグを列挙し、見たタグの一覧（seen_tags）に無い正式タグを出す。タグは日時を持たない。
     ("codex-cli", "git-tags", "https://github.com/openai/codex"),
 ]
 RELEASE_TAG = re.compile(r"refs/tags/(rust-v(\d+)\.(\d+)\.(\d+))$")
-CODEX_CLI_MD = Path(__file__).resolve().parents[4] / "claude" / "skills" / "codex" / "references" / "cli.md"
-VERIFIED = re.compile(r"^検証: codex-cli (\d+)\.(\d+)\.(\d+)（", re.M)
+FIRST_RUN_TAGS = 5
 ATOM = "{http://www.w3.org/2005/Atom}"
 SITEMAP = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 
@@ -68,20 +68,6 @@ def release_tags(repo: str) -> list[tuple[list[int], str]]:
     if not tags:
         raise RuntimeError("正式バージョンのタグが 1 つも無い")
     return tags
-
-
-def verified_codex_version() -> list[int]:
-    match = VERIFIED.search(CODEX_CLI_MD.read_text())
-    if not match:
-        raise RuntimeError(f"{CODEX_CLI_MD} に「検証: codex-cli X.Y.Z（」の行が無い")
-    return [int(n) for n in match.groups()]
-
-
-def newer_tags(repo: str) -> tuple[list[int], list[dict]]:
-    """cli.md の検証バージョンより新しい正式タグ。ノートがまだ公開されていないタグもそのまま出す。"""
-    floor = verified_codex_version()
-    newer = sorted((pair for pair in release_tags(repo) if pair[0] > floor), reverse=True)
-    return floor, [{"title": tag, "date": None, "link": f"{repo}/releases/tag/{tag}"} for _, tag in newer]
 
 
 def items(kind: str, root: ET.Element) -> list[dict]:
@@ -137,7 +123,7 @@ def check(days: int, state_path: Path) -> dict:
     result = {"checked_at": datetime.now(timezone.utc).isoformat(), "sources": []}
     for name, kind, url in SOURCES:
         if kind == "git-tags":
-            result["sources"].append(tag_entry(name, url))
+            result["sources"].append(tag_entry(name, url, state))
             continue
         seen = load_seen(state, name)
         since, seen_links = seen if seen else (fallback, set())
@@ -166,27 +152,43 @@ def check(days: int, state_path: Path) -> dict:
     return result
 
 
-def tag_entry(name: str, url: str) -> dict:
-    """記録を持たないので newest は常に None。commit はこのソースを書かない。"""
-    entry = {"name": name, "url": url, "since": None, "since_from": "cli.md"}
+def load_seen_tags(state: dict, name: str) -> set[str] | None:
+    """記録の形が崩れていれば None を返し、呼び出し側は初回の見方に戻る。"""
+    record = state.get("sources", {}).get(name)
+    tags = record.get("seen_tags") if isinstance(record, dict) else None
+    return set(tags) if isinstance(tags, list) and all(isinstance(t, str) for t in tags) else None
+
+
+def tag_entry(name: str, url: str, state: dict) -> dict:
+    """正式タグを大きい順に並べ、記録に無いものを出す。記録が無ければ大きい順に FIRST_RUN_TAGS 件。"""
+    seen = load_seen_tags(state, name)
+    entry = {"name": name, "url": url, "since": None,
+             "since_from": "record" if seen is not None else f"記録なし（大きい順に {FIRST_RUN_TAGS} 件）"}
     try:
-        floor, new = newer_tags(url)
+        tags = [tag for _, tag in sorted(release_tags(url), reverse=True)]
     except Exception as error:
         entry.update(ok=False, error=f"{type(error).__name__}: {error}")
         return entry
+    new = [t for t in tags if t not in seen] if seen is not None else tags[:FIRST_RUN_TAGS]
     entry.update(
-        ok=True, since_from="cli.md codex-cli " + ".".join(map(str, floor)),
-        newest=None, links_at_newest=[], new_count=len(new), new_items=new,
+        ok=True, newest=None, links_at_newest=[], tags=tags, new_count=len(new),
+        new_items=[{"title": t, "date": None, "link": f"{url}/releases/tag/{t}"} for t in new],
     )
     return entry
 
 
-def commit(result_path: Path, state_path: Path) -> None:
+def commit(result_path: Path, state_path: Path, hold: list[str] | tuple[str, ...] = ()) -> None:
     result = json.loads(result_path.read_text())
     state = load_state(state_path) or {"sources": {}}
     sources = state["sources"]
     for source in result["sources"]:
-        if source["ok"] and source.get("newest"):
+        if not source["ok"] or source["name"] in hold:
+            continue
+        if "tags" in source:
+            # check が見た一覧と既読の和。commit の時点で取り直さず、消えて戻ったタグも既読のまま残す。
+            seen = load_seen_tags(state, source["name"]) or set()
+            sources[source["name"]] = {"seen_tags": sorted(seen | set(source["tags"]))}
+        elif source.get("newest"):
             sources[source["name"]] = {"newest": source["newest"], "links_at_newest": source["links_at_newest"]}
     state["checked_at"] = result["checked_at"]
     state_path.parent.mkdir(parents=True, exist_ok=True)
@@ -202,12 +204,13 @@ def main() -> int:
     m = sub.add_parser("commit")
     m.add_argument("result", type=Path)
     m.add_argument("--state", type=Path, default=STATE)
+    m.add_argument("--hold", action="append", default=[], help="記録を進めないソース（ノートを読み切れなかったときなど）")
     args = parser.parse_args()
     if args.command == "check":
         json.dump(check(args.days, args.state), sys.stdout, ensure_ascii=False, indent=2)
         print()
     else:
-        commit(args.result, args.state)
+        commit(args.result, args.state, args.hold)
     return 0
 
 

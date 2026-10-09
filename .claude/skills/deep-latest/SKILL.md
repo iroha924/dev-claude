@@ -8,7 +8,7 @@ argument-hint: "[--full] [--days N]"
 
 この設定が公式のアップデートから取り残されていないかを見る。前回の実行で最後に見た項目を
 `~/.claude/deep-latest-seen.json` に記録し、それより新しい項目だけを起点にする（PC ごとの記録。無ければ直近 N 日）。
-Codex CLI のタグ（`codex-cli`）だけは記録を持たず、`cli.md` の検証バージョンより新しいものを毎回出す（手順 1）。
+Codex CLI のタグ（`codex-cli`）も同じ記録に、見たタグの一覧として持つ（手順 1）。
 
 `deep-audit` との境界: あちらが見るのは**リポジトリの内部**（構造・整合性・死んだファイル）で、こちらは
 **公式の変化への追従**を見る。1 回でまとめて済ませようとしない。
@@ -32,10 +32,11 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" check [--days N] > <scrat
 sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュースの RSS、Codex CLI の正式バージョンのタグ）。出力の `sources[].ok` が
 `false` のソースは、取得に失敗している。**取得できなかったことを「更新なし」と読み替えない。**
 
-`codex-cli` だけは記録を持たない。`claude/skills/codex/references/cli.md` の「検証: codex-cli X.Y.Z」より新しい正式バージョン
-（`rust-vX.Y.Z` のタグ）を毎回すべて出す。CLI のリリースノートは changelog の RSS に載らないので、ここで拾う。
-項目があれば、各リンクのノートを読み、cli.md の「バージョン行を上げるとき」の手順で cli.md を確かめ直す。
-**cli.md を上げるまで同じ項目が毎回出るのは、確かめ直す作業が残っている合図である。**
+`codex-cli` は日時を持たないタグなので、見たタグの一覧（`seen_tags`）に無い正式タグ（`rust-vX.Y.Z`）を大きい順に出す。
+記録が無い初回は、大きい順に 5 件を出す。CLI のリリースノートは changelog の RSS に載らないので、ここで拾う。
+項目があれば、各リンクのノートを読み、cli.md の「新しいリリースが出たら」の手順で確かめ直す。
+**ノートがまだ公開されていないタグがあって読み切れなかった回は、手順 6 で `--hold codex-cli` を付けて、このソースの記録を進めない。**
+進めると、後でノートが公開されても二度と出てこない。
 
 - **`any_new` が `false`、`all_ok` が `true`、`--full` が無い**: 手順 6 で記録を進め、「前回から更新はありません」と、
   見たソースと各 `since` を報告して終わる
@@ -54,7 +55,7 @@ sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュ
 | Claude Code の設定・機構全般（`--full`） | <https://code.claude.com/docs/llms.txt> から該当ページを辿る |
 | Agent Skills のオーサリング（`--full`） | <https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices> |
 | Codex の仕様 | <https://learn.chatgpt.com/docs> |
-| Codex の CLI の挙動 | 手元の `codex --help` と `~/.codex/`。公式と食い違えば、インストール済みのバージョンを記録する |
+| Codex の CLI の挙動 | 手元の `codex --help` と `~/.codex/`。公式と食い違えば、実測した日付と食い違いを書く（バージョンの番号は書かない） |
 
 取得に失敗したソースはリトライ 1 回。それでも失敗ならその領域は判定せず、報告で名指しする。
 
@@ -104,10 +105,11 @@ sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュ
 報告の前に行う。最後の応答を出した後では実行できない。
 
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" commit <scratchpad>/updates.json
+python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" commit <scratchpad>/updates.json [--hold codex-cli]
 ```
 
-手順 1 で見た最新の値だけを記録する（取得に失敗したソースは進めない）。途中で止まった回は記録を進めない。
+手順 1 で見た最新の値だけを記録する（取得に失敗したソースと、`--hold` で指定したソースは進めない）。途中で止まった回は記録を進めない。
+Codex CLI のノートを読み切れなかった回は `--hold codex-cli` を付ける（手順 1）。
 次の回に同じ項目をもう一度見ることになるが、見落とすよりよい。
 
 ### 7. 報告

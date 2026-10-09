@@ -1,7 +1,5 @@
 # Codex の呼び方
 
-検証: codex-cli 0.157.1（2026-09-27）
-
 Claude から Codex（`codex exec`）を呼ぶコマンドは、このファイルにだけ置く。他のスキルはここを参照する
 （`tests/test_install.py` の `CodexCliTest` が、コードブロックの写しと付け忘れを落とす）。
 
@@ -43,8 +41,8 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
 ```
 
 - `--output-schema` は strict で送られる。スキーマの全 object に `additionalProperties: false`、全プロパティを `required`、
-  値が無いことがある欄は `["integer", "null"]` のように null との union で書く（openai/codex rust-v0.157.1 の
-  `codex-rs/exec/tests/suite/output_schema.rs`、https://developers.openai.com/api/docs/guides/structured-outputs）
+  値が無いことがある欄は `["integer", "null"]` のように null との union で書く（https://github.com/openai/codex/blob/36650394c5b38c2990ccf2a3457165ca3e9d9726/codex-rs/exec/tests/suite/output_schema.rs 、2026-09-27 に確認。
+  今の仕様は `main` の同じパス、https://developers.openai.com/api/docs/guides/structured-outputs）
 - strict は通常の完了でスキーマ適合を保証する（例外は拒否と出力の中断）。型と enum を受け取り側で検査し直さない
 - 途中の発言にもスキーマがかかるという報告がある（openai/codex#19816、この環境では未再現）。読むのは `-o` の最終回答だけ
 - 実測 2026-09-27: review の形のスキーマで 49 秒、正しい JSON が返り、`unverified` に「実行による再現はしていません」が入った
@@ -62,7 +60,7 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
 | 上に当たらない議論・タスクごとのレビュー・修正の差分の再レビュー、一次情報の調査、文章のレビュー | 既定（`medium`） | 渡さない |
 | `xhigh` 以上 | 使わない | `high` でも決着しない判断に限り、持ち主に聞いてから |
 
-- gpt-6.1-sol の既定は `low`（この PC の `~/.codex/models_cache.json` の `default_reasoning_level`、codex-cli 0.160.0、2026-10-02）。
+- gpt-6.1-sol の既定は `low`（この PC の `~/.codex/models_cache.json` の `default_reasoning_level`、2026-10-02 に確認）。
   API の既定は `medium`（https://developers.openai.com/api/docs/guides/latest-model 、2026-10-02 閲覧）で、両者は一致しない
 - 公式の案内: medium は直す前提の複雑な技術作業、high は hard reasoning・complex debugging・deep planning、xhigh は demanding review と
   deep research で評価が効果を示したとき（https://learn.chatgpt.com/codex/model-selection 、https://developers.openai.com/api/docs/guides/reasoning 、2026-10-02 閲覧）
@@ -94,11 +92,11 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
 - **終了コード 0 は、Codex の中で走ったコマンドの成功を意味しない**（openai/codex#15536。実測 2026-09-27: 中の `ls` が 1、`git add` が 128 で失敗しても `codex exec` は 0）。検査を流したと書かれていたら、自分で同じコマンドを流して確かめる
 - 読み終えた `<dir>` は消す
 
-## バージョン行を上げるとき
+## 新しいリリースが出たら
 
-1. 手元の `codex --version` と、上の「検証」の行のバージョンの間にある正式リリース（https://github.com/openai/codex/releases の `rust-vX.Y.Z`）のノートを先に読む。
-   一覧は deep-latest の `codex-cli` のソースが出す。**ノートがまだ公開されていないバージョンがあれば、そこを越えて上げない**
-   （上げると、後でノートが公開されても deep-latest が出さなくなる）
-2. このファイルの各項目のうち、変わり得るものを実測し直し、表の日付を直す
-   あわせて、Codex の役の TOML で子に効くキー（`tests/test_install.py` の `CODEX_ROLE_KEYS`、`codex-rs/core/src/agent/role.rs`）を、新しいバージョンのソースで確かめ直す
-3. 同じ変更の中で「検証」の行を上げる
+Claude も Codex も常に最新に追従するので、このファイルにバージョンは書かない。各項目には確かめた日付を書く。
+
+1. deep-latest が Codex CLI の新しい正式リリース（`codex-cli` のソース）を出したら、そのノートを読む
+2. このファイルの各項目と、Codex の役の TOML で子に効くキー（`tests/test_install.py` の `CODEX_ROLE_KEYS`、`codex-rs/core/src/agent/role.rs`）のうち、
+   ノートから変わりうるものを実測し直し、確かめた日付を直す
+3. ノートがまだ公開されていないなどで読み切れなかった回は、deep-latest の記録を進めない（deep-latest の手順 6 の `--hold codex-cli`）

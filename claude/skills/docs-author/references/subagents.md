@@ -35,7 +35,7 @@
 ### 背景実行で削られる
 
 サブエージェントは**既定で背景実行**される。背景で残る組み込みツールは限られていて、
-**一覧はバージョンで変わる**（2.1.280 で `LSP` が加わった）。写さずに、作るたびに公式の
+**一覧はバージョンで変わる**（以前は無かった `LSP` が加わっているのを 2026-09-23 に確かめた）。写さずに、作るたびに公式の
 [sub-agents](https://code.claude.com/docs/en/sub-agents) で確かめる。
 一覧に無いツールは、`tools`に書いても黙って取り上げられる。
 
@@ -139,7 +139,7 @@ expanded and loaded into context at launch」）。**`CLAUDE.md`が`@AGENTS.md`�
 | `skills`フィールドでプリロードしたskillの全文 | |
 
 **常に読み飛ばすのはExploreとPlanだけ。**この2つはCLAUDE.mdもgit statusも読まない。
-サブエージェントごとにこれを変える手段は無いが、CLAUDE.md階層は`omitClaudeMd: true`（v2.1.271以降）で外せる。
+サブエージェントごとにこれを変える手段は無いが、CLAUDE.md階層は`omitClaudeMd: true`（2026-09-19 に確認）で外せる。
 git statusはセッション全体の`includeGitInstructions: false`で消える。
 
 したがって:
@@ -147,7 +147,7 @@ git statusはセッション全体の`includeGitInstructions: false`で消える
 - **CLAUDE.mdに書いた規約は前提にしてよい。**同じ内容をagent本文へ写さない — 写すと内容がずれる
 - **`paths:`付きのrulesは、agent自身が該当ファイルをReadした時点でそのagentに載る。**
   起動時には載っていないので、最初の一手からそこに依存する判断をさせるなら、対象ファイルのパスを
-  渡して先に読ませるか本文に書く（実測: 2026-09-14、Claude Code 2.1.270。Read以外の触れ方は未検証）
+  渡して先に読ませるか本文に書く（実測: 2026-09-14。Read以外の触れ方は未検証）
 - **プラグインとして配るagentは自己完結にする。**プラグインのキャッシュには
   リポジトリ直下の`CLAUDE.md` / `AGENTS.md`が入らないので、**配布先の**規約は届くが、
   **作者側の**規約は届かない

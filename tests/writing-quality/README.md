@@ -27,7 +27,6 @@
 shasum -a 256 skills/writing-quality/SKILL.md ~/.agents/skills/writing-quality/SKILL.md ~/.claude/skills/writing-quality/SKILL.md
 shasum -a 256 codex/agents/prose-reviewer.toml ~/.codex/agents/prose-reviewer.toml
 shasum -a 256 claude/agents/prose-reviewer.md ~/.claude/agents/prose-reviewer.md
-codex --version
 ```
 
 違えば、このリポジトリで `python3 install.py --deploy-only` を流してから、もう一度確かめる。
@@ -59,7 +58,7 @@ writing-quality の SKILL.md にある基準と根拠の定義だけ（Codex の
 
 `results/<変更前|変更後>-<ID>.md` に次を書く。
 
-- 日付、ホスト、モデル、CLI のバージョン、session id
+- 日付、ホスト、モデル、session id（Claude と Codex は常に最新に追従するので、CLI のバージョンは書かない。日付で足りる）
 - 上の `shasum` の結果（SKILL.md と役の定義）
 - 渡した依頼文（preamble を含む）と、最終回答
 - セッションの記録で確かめたこと（スキルを読んだか、`tests/writing-quality/` を読んでいないか）
