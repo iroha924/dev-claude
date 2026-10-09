@@ -116,6 +116,29 @@ Codex 用の規範に grill と merge の前の `/review` が入り、バージ�
   - コミット: `docs(codex): 会社 PC の Codex が読む SETUP.md を足し、README を codex/skills の配布に合わせる`
   - 結果: `python3 tests/test_install.py` → OK（69 件）。実 HOME（hook でブランチの install.py が走った後）で `codex exec -s read-only --ignore-rules --ephemeral` に聞く → 規範の最初の見出しは「作業するときの規範」、定義済みの役は plan-critic / prose-reviewer / researcher（と組み込みの default / explorer / worker）、スキルに grill / code-comments / writing-quality / root-cause / review-triage / agent-config を含む（codex-cli 0.160.1）
 
+## P4: 最後の全差分のレビューの直し
+
+全差分のレビューで出た指摘（行末コメントのすり抜け、会社 PC の `~/.claude` と `CODEX_HOME` の事前確認）を直す。
+
+- [x] T10: ロール TOML の読み取りを文字単位にし、行末コメントの三重引用符と閉じていない文字列を扱う
+  - 種別: 修正
+  - 計画: S1
+  - 依存: T08（直す対象の読み取りが要る）
+  - 変更: `tests/test_install.py`
+  - red: `python3 tests/test_install.py -k CodexAgentKeys` → 閉じる三重引用符の後ろのコメント、値の後ろのコメントの三重引用符で `sandbox_mode` を見逃す 2 件と、閉じていない文字列で ValueError が出ない 1 件の計 3 件 FAIL
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(test): ロール TOML を文字単位で読み、コメントの引用符で効かないキーを見逃さない`
+  - 結果: red は上のとおり実測（全差分のレビュー F3 を再現）。直した後 `python3 tests/test_install.py -k CodexAgentKeys` → OK（8 件）、`python3 tests/test_install.py` → OK（72 件）
+
+- [ ] T11: 会社 PC の事前確認で、既存の `~/.claude` を止める条件に入れ、`CODEX_HOME` が未設定なら進む形にする
+  - 種別: 修正
+  - 計画: S7
+  - 依存: T07（直す対象の SETUP.md が要る）
+  - 変更: `codex/SETUP.md`
+  - red: 一時 HOME に会社の `~/.claude/CLAUDE.md` と 会社の rule ファイル（`company.md`） を置いて `python3 install.py --deploy-only` → `CLAUDE.md` が退避されずに上書きされ、会社の rule ファイル が「編集元から消えている」として消える
+  - 完了条件: `python3 tests/test_install.py` → OK。SETUP.md の事前確認に `~/.claude` の一覧と止める条件があり、`CODEX_HOME` が空なら進む
+  - コミット: `fix(codex): 会社 PC の事前確認で既存の ~/.claude を止め、CODEX_HOME が未設定なら進む`
+
 ## 記録
 
 - 2026-10-09 / T08 / T01 のコミットへの Codex のレビューで、キーの読み取りの抜け 2 件（F1 コメントの三重引用符、F2 引用符付きのキー）が再現した / review-triage で両方を採り、修正タスク T08 を T02 の前に足して直した。読めない形は ValueError で落とす形にした
@@ -123,3 +146,4 @@ Codex 用の規範に grill と merge の前の `/review` が入り、バージ�
 - 2026-10-09 / T04 / 完了条件を変えた。前: `git status --porcelain --untracked-files=all` が `.codex/plans/` の計画ファイル 1 件だけ。新: `.plans/` の計画ファイルがあって読め、差分がその 1 件だけで保存の確認の一時ファイルが残らない / `.codex/` は Codex の sandbox が書き込みを止める（実測。plan の変更履歴を参照）
 - 2026-10-09 / T03 / Codex のレビューは指摘なし。Codex が sandbox の都合で流せなかった全テストと 4 通りの実走は、こちらで流して確かめ済み
 - 2026-10-09 / T09 / T04 のコミットへの Codex のレビューで 2 件（F1 V2 の task_name の衝突、F2 V1 の close と Go 前の直しの食い違い）。F1 は再現、F2 は照合で成り立つので、review-triage で両方を採り、修正タスク T09 を P2 の末尾に足して直した
+- 2026-10-09 / T10, T11 / 削除のコミットの後の全差分のレビューで 3 件（F1 会社 PC の ~/.claude を事前確認で見ていない、F2 CODEX_HOME が未設定でも止まる、F3 行末コメントでキーの読み取りがすり抜ける）。review-triage で 3 件とも採り、削除のコミットを revert して P4 に修正タスクを足した

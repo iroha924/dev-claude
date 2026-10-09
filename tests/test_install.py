@@ -204,37 +204,69 @@ CODEX_ROLE_KEYS = {
 }
 
 
+TOML_TABLE = re.compile(r"\[\[?[ \t]*([A-Za-z0-9_-]+)[ \t]*\]\]?")
+TOML_KEY = re.compile(r"([A-Za-z0-9_-]+)[ \t]*=")
+
+
 def toml_top_level_keys(text: str) -> set[str]:
     """トップレベルのキーと表の名前。tomllib は 3.11 からで、macOS の python3 は 3.9 のため。
 
-    ロール TOML が使う形（裸のキー `key = ...`、ダブルクオート 3 つの複数行文字列、`[table]`、行頭の `#`）だけを読み、
-    それ以外の形（引用符付きのキー、ドット付きのキー、シングルクオート 3 つの文字列など）は ValueError で落とす。
-    読めない形を黙って飛ばすと、効かないキーが検査をすり抜ける。
+    文字単位で、文字列（ダブルクオート 1 つと 3 つ、シングルクオート 1 つ）とコメントを読み飛ばす。
+    行頭に来てよいのは、裸のキーの `key =`、`[table]`、コメント、空行だけで、それ以外
+    （引用符付きのキー、ドット付きのキー、複数行にまたがる配列、シングルクオート 3 つの文字列、
+    閉じていない文字列）は ValueError で落とす。読めない形を黙って飛ばすと、効かないキーが検査をすり抜ける。
     """
 
-    def opens_or_closes(fragment: str) -> bool:
-        return fragment.replace('\\\\', "").replace('\\"', "").count('"""') % 2 == 1
+    def closing(quote: str, start: int, multiline: bool) -> int:
+        pos = start
+        while True:
+            found = text.find(quote, pos)
+            newline = text.find("\n", pos)
+            if found == -1 or (not multiline and newline != -1 and newline < found):
+                raise ValueError(f"閉じていない文字列: {text[start - len(quote):start + 20]!r}")
+            backslashes = 0
+            while quote != "'" and found - backslashes - 1 >= start and text[found - backslashes - 1] == "\\":
+                backslashes += 1
+            if backslashes % 2 == 0:
+                return found + len(quote)
+            pos = found + 1
 
     keys: set[str] = set()
-    in_string = in_table = False
-    for i, line in enumerate(text.splitlines(), 1):
-        if in_string:
-            in_string = not opens_or_closes(line)
-            continue
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        table = re.fullmatch(r"\[\[?\s*([A-Za-z0-9_-]+)\s*\]\]?(\s*#.*)?", stripped)
-        key = re.fullmatch(r"([A-Za-z0-9_-]+)\s*=\s*(.*)", stripped)
-        if table:
-            keys.add(table.group(1))
-            in_table = True
-        elif key and "'''" not in key.group(2):
-            if not in_table:
-                keys.add(key.group(1))
-            in_string = opens_or_closes(key.group(2))
+    in_table = False
+    line_start = True
+    i = 0
+    while i < len(text):
+        c = text[i]
+        if c == "\n":
+            line_start = True
+            i += 1
+        elif c in " \t\r":
+            i += 1
+        elif c == "#":
+            newline = text.find("\n", i)
+            i = len(text) if newline == -1 else newline
+        elif line_start:
+            line_start = False
+            table = TOML_TABLE.match(text, i)
+            key = TOML_KEY.match(text, i)
+            if table:
+                keys.add(table.group(1))
+                in_table = True
+                i = table.end()
+            elif key:
+                if not in_table:
+                    keys.add(key.group(1))
+                i = key.end()
+            else:
+                raise ValueError(f"行頭が読めない形: {text[i:text.find(chr(10), i)]!r}")
+        elif text.startswith("'''", i):
+            raise ValueError("シングルクオート 3 つの文字列は読まない")
+        elif text.startswith('"""', i):
+            i = closing('"""', i + 3, multiline=True)
+        elif c in "\"'":
+            i = closing(c, i + 1, multiline=False)
         else:
-            raise ValueError(f"{i} 行目は読めない形: {stripped}")
+            i += 1
     return keys
 
 
@@ -255,6 +287,18 @@ class CodexAgentKeysTest(unittest.TestCase):
     def test_escaped_quotes_stay_inside_the_string(self) -> None:
         text = 'developer_instructions = """\n例: \\"""\nsandbox_mode = "no"\n"""\nname = "x"\n'
         self.assertEqual(toml_top_level_keys(text), {"developer_instructions", "name"})
+
+    def test_trailing_comment_after_closing_quotes_does_not_hide_keys(self) -> None:
+        text = 'developer_instructions = """\n本文\n""" # 例: """\nsandbox_mode = "read-only"\n'
+        self.assertEqual(toml_top_level_keys(text), {"developer_instructions", "sandbox_mode"})
+
+    def test_comment_after_value_does_not_open_a_string(self) -> None:
+        text = 'name = "x" # 例: """\nsandbox_mode = "read-only"\n'
+        self.assertEqual(toml_top_level_keys(text), {"name", "sandbox_mode"})
+
+    def test_unterminated_string_is_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            toml_top_level_keys('developer_instructions = """\nsandbox_mode = "read-only"\n')
 
     def test_unsupported_syntax_is_rejected(self) -> None:
         for text in ('"sandbox_mode" = "read-only"\n', "sandbox.mode = 1\n", "x = '''\n'''\n"):
