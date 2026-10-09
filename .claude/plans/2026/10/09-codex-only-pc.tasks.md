@@ -32,6 +32,16 @@ Codex のエージェント定義が効くキーだけになり、共有スキ�
   - コミット: `fix(codex): エージェント定義から子に効かない sandbox_mode と web_search を消し、効くキーの外を検査で落とす`
   - 結果: red 実測 `python3 tests/test_install.py -k CodexAgentKeys` → `prose-reviewer.toml: 子に効かないキー ['sandbox_mode']` で FAIL。直した後 `python3 tests/test_install.py` → OK（62 件）、`grep -nE 'sandbox_mode|web_search' codex/agents/*.toml` → 0 件。macOS の python3 が 3.9 で tomllib が無いため、キーの読み取りは標準の re で書いた
 
+- [x] T08: ロール TOML のキーの読み取りが、引用符付きのキーと、コメントの中の三重引用符の後ろのキーを見逃すのを直す
+  - 種別: 修正
+  - 計画: S1
+  - 依存: T01（直す対象の読み取りが要る）
+  - 変更: `tests/test_install.py`
+  - red: `python3 tests/test_install.py -k CodexAgentKeys` → コメントの三重引用符で `sandbox_mode` を見逃す、エスケープした引用符で文字列の中の行をキーと読む、引用符付きのキーで ValueError が出ない、の 3 件 FAIL
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(test): ロール TOML の読めない形を落とし、効かないキーのすり抜けを止める`
+  - 結果: red は上のとおり実測（T01 のコミットへの Codex のレビュー F1・F2 が再現したもの）。直した後 `python3 tests/test_install.py -k CodexAgentKeys` → OK（5 件）、`python3 tests/test_install.py` → OK（69 件）
+
 - [x] T02: 共有スキル 5 つを `codex/skills/` へ実ファイルで写し、双方向の一致の検査を足す
   - 種別: 追加
   - 計画: S2
@@ -93,3 +103,6 @@ Codex 用の規範に grill と merge の前の `/review` が入り、バージ�
   - コミット: `docs(codex): 会社 PC の Codex が読む SETUP.md を足し、README を codex/skills の配布に合わせる`
 
 ## 記録
+
+- 2026-10-09 / T08 / T01 のコミットへの Codex のレビューで、キーの読み取りの抜け 2 件（F1 コメントの三重引用符、F2 引用符付きのキー）が再現した / review-triage で両方を採り、修正タスク T08 を T02 の前に足して直した。読めない形は ValueError で落とす形にした
+- 2026-10-09 / T02 / 挙動を変えない写しと検査の追加なので、タスクごとのレビューは省いた（最後の全差分のレビューで見る）

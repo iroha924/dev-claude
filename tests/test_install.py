@@ -207,24 +207,34 @@ CODEX_ROLE_KEYS = {
 def toml_top_level_keys(text: str) -> set[str]:
     """トップレベルのキーと表の名前。tomllib は 3.11 からで、macOS の python3 は 3.9 のため。
 
-    ロール TOML が使う形（`key = ...`、`\"\"\"` の複数行文字列、`[table]`）だけを扱う。
+    ロール TOML が使う形（裸のキー `key = ...`、ダブルクオート 3 つの複数行文字列、`[table]`、行頭の `#`）だけを読み、
+    それ以外の形（引用符付きのキー、ドット付きのキー、シングルクオート 3 つの文字列など）は ValueError で落とす。
+    読めない形を黙って飛ばすと、効かないキーが検査をすり抜ける。
     """
+
+    def opens_or_closes(fragment: str) -> bool:
+        return fragment.replace('\\\\', "").replace('\\"', "").count('"""') % 2 == 1
+
     keys: set[str] = set()
     in_string = in_table = False
-    for line in text.splitlines():
+    for i, line in enumerate(text.splitlines(), 1):
         if in_string:
-            in_string = line.count('"""') % 2 == 0
+            in_string = not opens_or_closes(line)
             continue
         stripped = line.strip()
-        table = re.match(r"\[+\s*([A-Za-z0-9_-]+)", stripped)
+        if not stripped or stripped.startswith("#"):
+            continue
+        table = re.fullmatch(r"\[\[?\s*([A-Za-z0-9_-]+)\s*\]\]?(\s*#.*)?", stripped)
+        key = re.fullmatch(r"([A-Za-z0-9_-]+)\s*=\s*(.*)", stripped)
         if table:
             keys.add(table.group(1))
             in_table = True
-        else:
-            key = re.match(r"([A-Za-z0-9_-]+)\s*=", stripped)
-            if key and not in_table:
+        elif key and "'''" not in key.group(2):
+            if not in_table:
                 keys.add(key.group(1))
-        in_string = line.count('"""') % 2 == 1
+            in_string = opens_or_closes(key.group(2))
+        else:
+            raise ValueError(f"{i} 行目は読めない形: {stripped}")
     return keys
 
 
@@ -237,6 +247,19 @@ class CodexAgentKeysTest(unittest.TestCase):
     def test_reads_keys_outside_strings_and_tables(self) -> None:
         text = 'name = "x"\ndeveloper_instructions = """\nsandbox_mode = "no"\n"""\n[features]\nshell_tool = false\n'
         self.assertEqual(toml_top_level_keys(text), {"name", "developer_instructions", "features"})
+
+    def test_comment_with_triple_quotes_does_not_hide_keys(self) -> None:
+        text = 'name = "x"\n# 例: """\nsandbox_mode = "read-only"\n'
+        self.assertIn("sandbox_mode", toml_top_level_keys(text))
+
+    def test_escaped_quotes_stay_inside_the_string(self) -> None:
+        text = 'developer_instructions = """\n例: \\"""\nsandbox_mode = "no"\n"""\nname = "x"\n'
+        self.assertEqual(toml_top_level_keys(text), {"developer_instructions", "name"})
+
+    def test_unsupported_syntax_is_rejected(self) -> None:
+        for text in ('"sandbox_mode" = "read-only"\n', "sandbox.mode = 1\n", "x = '''\n'''\n"):
+            with self.assertRaises(ValueError, msg=text):
+                toml_top_level_keys(text)
 
 
 # codex/skills/ にだけあるスキル。それ以外は skills/ の写しで、Codex へはこちらから配る。
