@@ -773,7 +773,7 @@ class InvariantTest(unittest.TestCase):
     """
 
     def test_required_invariants_appear_once_per_host(self) -> None:
-        # rule は一致するファイルを読んだときにしか載らないので、Claude 側は CLAUDE.md だけを数える。
+        # rule は一致するファイルを読み書きしたときにしか載らないので、Claude 側は CLAUDE.md だけを数える。
         for name, payload in (("AGENTS.md", codex_payload()), ("CLAUDE.md", install.render_claude_md())):
             found = MARKER.findall(payload)
             for invariant in REQUIRED_INVARIANTS:

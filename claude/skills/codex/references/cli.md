@@ -78,7 +78,7 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
 | `--ignore-rules` を付ける | `~/.codex/rules/*.rules` の `prefix_rule(..., decision="allow")` に当たるコマンドは、`-s read-only` でも sandbox の外で走る。対話で「常に許可」した `git commit`・`git push`・`npm publish` などが溜まっている | 実測 2026-09-27: `git add` が通り index に書き込まれ、`--ignore-rules` を付けると `Operation not permitted` |
 | 新しい会話は `-s read-only`、resume は `-c 'sandbox_mode="read-only"'` | `exec resume` には `-s` が無く、渡さずに再開すると `workspace-write` になる | 実測 2026-09-23: 付けないと `touch` が通った |
 | 依頼文は `- < <dir>/prompt.md` で渡す | 引数で渡すと stdin を追加の文脈として読みに行き、stdin が閉じないと `Reading additional input from stdin...` で止まる。長文はクォートでも壊れる | 実測 2026-09-27 |
-| 再開は `--last` ではなく session id で | `--last` は cwd の直近の会話を選ぶので、並行の依頼と取り違える | https://learn.chatgpt.com/docs/non-interactive-mode |
+| 再開は `--last` ではなく session id で | `--last` は cwd の直近の会話を選ぶので、並行の依頼と取り違える | https://learn.chatgpt.com/docs/developer-commands?surface=cli の `codex exec resume`（2026-10-09 に確認） |
 | 同じ session id を並行で resume しない | 同じ会話への並行の turn の順序は保証が確認できない。並行で頼むなら会話を分ける | 未検証（保証が見つからない） |
 
 塞げる範囲: Claude が直接呼ぶ `codex exec` の shell コマンドについて、rules の allow による sandbox の回避だけ。

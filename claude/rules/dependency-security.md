@@ -28,8 +28,8 @@ paths:
 
 # 依存を足すときの確認
 
-**この rule は補助である。**`paths` 付きの rule は、Claude が一致するファイルを**読んだとき**にだけ載る
-（公式: "Path-scoped rules trigger when Claude reads files matching the pattern, not on every tool use"）。
+**この rule は補助である。**`paths` 付きの rule は、Claude が一致するファイルを**読み書きしたとき**にだけ載る
+（公式: "A path-scoped rule loads when Claude uses the Read, Write, or Edit tool on a matching file. It also loads when Claude views a matching file with a Bash command that counts as a read, such as `cat` or `head` on a single file."、2026-10-09 に確認）。
 `npm install foo` のようにコマンドだけで足す経路では載らず、Codex には `paths` の機構自体が無い。
 **両ホストでの被覆は常時規範の 1 項目が担い、ここはその手順を置く場所である。**
 
