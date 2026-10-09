@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # install.py が生成。設定の実ファイルを ~/.claude へ再デプロイする。
 set -euo pipefail
+[ "$(git rev-parse --path-format=absolute --git-dir)" = "$(git rev-parse --path-format=absolute --git-common-dir)" ] || exit 0
 [ "${3:-0}" = "1" ] || exit 0
 exec python3 "$(git rev-parse --show-toplevel)/install.py" --deploy-only

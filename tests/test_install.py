@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import atexit
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import ExitStack, contextmanager
 import xml.etree.ElementTree as install_et
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
@@ -15,6 +19,289 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import install
+
+# pre-commit から走ると、Git が渡した GIT_INDEX_FILE などを使い捨てのリポジトリの git まで引き継ぎ、
+# 元のリポジトリの index に書く（`git commit -a` では index.lock の絶対パスになり、commit が壊れる）。
+# 外のリポジトリを触る前に外すよう Git が求めている <https://git-scm.com/docs/githooks>。
+GIT_LOCAL_ENV_VARS = subprocess.run(
+    ["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True
+).stdout.split()
+for variable in GIT_LOCAL_ENV_VARS:
+    os.environ.pop(variable, None)
+
+
+# 実際の HOME へ退避しないための網。個々のテストは isolated_home で一時 HOME の下へ向け直す。
+install.BACKUP_ROOT = Path(tempfile.mkdtemp(prefix="hir4ta-test-backup-"))
+atexit.register(shutil.rmtree, install.BACKUP_ROOT, True)
+
+
+@contextmanager
+def isolated_home(home: Path):
+    """install の配る先と退避先を、一時ディレクトリの HOME の下へ向ける。"""
+    targets = {
+        "HOME": home,
+        "DST": home / ".claude",
+        "MANIFEST": home / ".claude" / ".hir4ta-manifest.json",
+        "CODEX_DST": home / ".codex",
+        "CODEX_AGENT_DST": home / ".codex" / "agents",
+        "CODEX_AGENT_MANIFEST": home / ".codex" / ".hir4ta-agents-manifest.json",
+        "CODEX_RULE_DST": home / ".codex" / "rules",
+        "CODEX_RULE_MANIFEST": home / ".codex" / ".hir4ta-rules-manifest.json",
+        "AGENTS_SKILL_DST": home / ".agents" / "skills",
+        "BACKUP_ROOT": home / ".hir4ta-backup",
+        "backup_run_dir": None,
+    }
+    with ExitStack() as stack:
+        for name, value in targets.items():
+            stack.enter_context(patch.object(install, name, value, create=True))
+        yield
+
+
+def links_to(root: Path, target: Path) -> list[Path]:
+    """root 以下で target を指す symlink。退避の場所を決め打ちせずに、リンクが残ったかを見る。"""
+    return [p for p in root.rglob("*") if p.is_symlink() and Path(os.readlink(p)) == target]
+
+
+def files_with(root: Path, text: str) -> list[Path]:
+    return [p for p in root.rglob("*") if p.is_file() and not p.is_symlink() and p.read_text() == text]
+
+
+class BackupTest(unittest.TestCase):
+    def test_external_symlink_is_kept_in_the_backup(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, isolated_home(Path(directory) / "home"):
+            root = Path(directory)
+            company = root / "company" / "settings.json"
+            company.parent.mkdir()
+            company.write_text("company\n")
+            source = root / "source.json"
+            source.write_text("ours\n")
+            destination = install.DST / "settings.json"
+            destination.parent.mkdir(parents=True)
+            destination.symlink_to(company)
+
+            install.link(source, destination)
+
+            self.assertEqual(destination.readlink(), source)
+            self.assertTrue(links_to(install.HOME, company), "外を指していたリンクが残っていない")
+            self.assertEqual(company.read_text(), "company\n")
+
+    def test_own_symlink_is_replaced_without_a_backup(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, isolated_home(Path(directory) / "home"):
+            source = Path(directory) / "source.json"
+            source.write_text("ours\n")
+            destination = install.DST / "settings.json"
+            destination.parent.mkdir(parents=True)
+            destination.symlink_to(install.REPO / "claude" / "old-settings.json")
+
+            install.link(source, destination)
+
+            self.assertEqual(destination.readlink(), source)
+            self.assertFalse(install.BACKUP_ROOT.exists())
+
+    def test_backups_in_the_same_second_keep_each_other(self) -> None:
+        fixed = datetime(2026, 10, 9, 12, 0, 0)
+        frozen = type("Frozen", (), {"now": staticmethod(lambda: fixed)})
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            isolated_home(Path(directory) / "home"),
+            patch.object(install, "datetime", frozen),
+        ):
+            source = Path(directory) / "source.json"
+            source.write_text("ours\n")
+            destination = install.DST / "settings.json"
+            destination.parent.mkdir(parents=True)
+            for text in ("one\n", "two\n"):
+                if destination.is_symlink():
+                    destination.unlink()
+                destination.write_text(text)
+                install.backup_run_dir = None
+                install.link(source, destination)
+
+            self.assertTrue(files_with(Path(directory), "one\n"), "1 回目の退避が消えた")
+            self.assertTrue(files_with(Path(directory), "two\n"), "2 回目の退避が無い")
+
+    def test_external_symlink_for_a_codex_agent_is_kept(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, isolated_home(Path(directory) / "home"):
+            root = Path(directory)
+            company = root / "company" / "reviewer.toml"
+            company.parent.mkdir()
+            company.write_text('name = "company"\n')
+            source_dir = root / "source"
+            source_dir.mkdir()
+            (source_dir / "reviewer.toml").write_text('name = "reviewer"\n')
+            install.CODEX_AGENT_DST.mkdir(parents=True)
+            destination = install.CODEX_AGENT_DST / "reviewer.toml"
+            destination.symlink_to(company)
+
+            with patch.object(install, "CODEX_AGENT_SRC", source_dir):
+                install.materialize_codex_agents(force=False)
+
+            self.assertFalse(destination.is_symlink())
+            self.assertEqual(destination.read_text(), 'name = "reviewer"\n')
+            self.assertTrue(links_to(install.HOME, company), "外を指していたリンクが残っていない")
+            self.assertEqual(company.read_text(), 'name = "company"\n')
+
+    def test_prune_keeps_a_broken_link_to_a_sibling_clone(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, isolated_home(Path(directory) / "home"):
+            skills = install.DST / "skills"
+            skills.mkdir(parents=True)
+            sibling = skills / "old"
+            sibling.symlink_to(Path(f"{install.REPO}-old") / "skills" / "old")
+            own = skills / "gone"
+            own.symlink_to(install.REPO / "skills" / "gone")
+
+            install.prune_broken_links()
+
+            self.assertTrue(sibling.is_symlink(), "別の clone を指すリンクを消した")
+            self.assertFalse(own.is_symlink(), "このリポジトリの壊れたリンクが残った")
+
+
+class ForeignClaudeTest(unittest.TestCase):
+    """~/.claude に元からある、このリポジトリが配っていない CLAUDE.md と rules を守る。"""
+
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name)
+        self.home = isolated_home(self.root / "home")
+        self.home.__enter__()
+        (install.DST / "rules").mkdir(parents=True)
+        self.shared_rule = sorted((install.SRC / "rules").glob("*.md"))[0].name
+
+    def tearDown(self) -> None:
+        self.home.__exit__(None, None, None)
+        self.directory.cleanup()
+
+    def test_unrecorded_claude_md_is_backed_up(self) -> None:
+        (install.DST / "CLAUDE.md").write_text("company\n")
+        install.materialize(force=False)
+        self.assertEqual((install.DST / "CLAUDE.md").read_text(), install.render_claude_md())
+        self.assertTrue(files_with(self.root, "company\n"), "元の CLAUDE.md が残っていない")
+
+    def test_unrecorded_claude_md_with_other_line_endings_is_backed_up(self) -> None:
+        crlf = install.render_claude_md().replace("\n", "\r\n")
+        (install.DST / "CLAUDE.md").write_bytes(crlf.encode())
+        install.materialize(force=False)
+        kept = [p for p in self.root.rglob("CLAUDE.md") if p.read_bytes() == crlf.encode()]
+        self.assertTrue(kept, "改行だけ違う元の CLAUDE.md が残っていない")
+
+    def test_rule_identical_to_a_crlf_source_is_not_backed_up(self) -> None:
+        source = self.root / "claude"
+        (source / "rules").mkdir(parents=True)
+        shutil.copyfile(install.SRC / "CLAUDE.md", source / "CLAUDE.md")
+        crlf = b"# rule\r\nbody\r\n"
+        (source / "rules" / "crlf.md").write_bytes(crlf)
+        (install.DST / "rules" / "crlf.md").write_bytes(crlf)
+        (install.DST / "rules" / "lf.md").write_bytes(b"# rule\nbody\n")
+        (source / "rules" / "lf.md").write_bytes(crlf)
+        with patch.object(install, "SRC", source):
+            install.materialize(force=False)
+        backed_up = sorted(p.name for p in install.BACKUP_ROOT.rglob("*.md"))
+        self.assertEqual(backed_up, ["lf.md"], "同じバイト列を退避したか、改行だけ違う rule を退避しなかった")
+
+    def test_unrecorded_rule_missing_from_source_stays(self) -> None:
+        company = install.DST / "rules" / "company.md"
+        company.write_text("company rule\n")
+        install.materialize(force=False)
+        self.assertEqual(company.read_text(), "company rule\n")
+
+    def test_unrecorded_rule_with_the_same_name_is_backed_up(self) -> None:
+        (install.DST / "rules" / self.shared_rule).write_text("company rule\n")
+        install.materialize(force=False)
+        self.assertTrue(files_with(self.root, "company rule\n"), "同名の元の rule が残っていない")
+
+    def test_external_rules_directory_is_kept(self) -> None:
+        company = self.root / "company-rules"
+        company.mkdir()
+        (company / "company.md").write_text("company rule\n")
+        (install.DST / "rules").rmdir()
+        (install.DST / "rules").symlink_to(company)
+        install.materialize(force=False)
+        self.assertFalse((install.DST / "rules").is_symlink())
+        self.assertTrue(links_to(install.HOME, company), "外の rules へのリンクが残っていない")
+        self.assertEqual((company / "company.md").read_text(), "company rule\n")
+        self.assertFalse((company / self.shared_rule).exists(), "外のディレクトリへ書いた")
+
+    def test_recorded_rule_replaced_by_an_external_link_stays(self) -> None:
+        company = self.root / "company.md"
+        company.write_text("company rule\n")
+        stale = install.DST / "rules" / "old.md"
+        stale.symlink_to(company)
+        install.MANIFEST.write_text(json.dumps({"deployed": {"rules/old.md": install.digest(company)}}))
+        install.materialize(force=False)
+        self.assertTrue(stale.is_symlink(), "外へのリンクを消した")
+        self.assertNotIn("rules/old.md", install.load_manifest())
+
+    def test_recorded_edit_still_stops(self) -> None:
+        install.materialize(force=False)
+        (install.DST / "CLAUDE.md").write_text("local edit\n")
+        with self.assertRaises(SystemExit):
+            install.materialize(force=False)
+        self.assertEqual((install.DST / "CLAUDE.md").read_text(), "local edit\n")
+
+
+@unittest.skipUnless((install.REPO / ".git").exists(), "git の履歴が無い（pre-commit が index を書き出した先）")
+class HookTest(unittest.TestCase):
+    """hook を入れた使い捨ての clone で、worktree と既存の core.hooksPath を見る。"""
+
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name)
+        self.repo = self.root / "repo"
+        # clone でも global の hook が走りうるので、一時 HOME を渡し、hook を外す。
+        clone_home = self.root / "clone-home"
+        clone_home.mkdir()
+        subprocess.run(
+            ["git", "-c", "core.hooksPath=/dev/null", "clone", "-q", str(install.REPO), str(self.repo)],
+            check=True, env={**os.environ, "HOME": str(clone_home)},
+        )
+        # 作業ツリーの install.py で試す。clone はコミット済みのものしか持たない。
+        shutil.copyfile(install.REPO / "install.py", self.repo / "install.py")
+
+    def tearDown(self) -> None:
+        self.directory.cleanup()
+
+    def run_in_repo(self, args: list[str], home: Path, **env: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            args, cwd=self.repo, capture_output=True, text=True,
+            env={**os.environ, "HOME": str(home), **env},
+        )
+
+    def test_worktree_of_an_old_commit_does_not_deploy(self) -> None:
+        setup_home, observed_home = self.root / "setup-home", self.root / "observed-home"
+        setup_home.mkdir()
+        observed_home.mkdir()
+        installed = self.run_in_repo([sys.executable, "install.py"], setup_home)
+        self.assertEqual(installed.returncode, 0, installed.stderr)
+
+        # a44bf22 は worktree の判定を持たない hook のコミット
+        added = self.run_in_repo(
+            ["git", "worktree", "add", "-q", "--detach", str(self.root / "wt"), "a44bf22"], observed_home
+        )
+
+        self.assertEqual(added.returncode, 0, added.stderr)
+        self.assertEqual(list(observed_home.iterdir()), [], "worktree の作成で配り直した")
+
+    def test_keeps_a_foreign_hooks_path(self) -> None:
+        home = self.root / "home"
+        home.mkdir()
+        global_config = self.root / "gitconfig"
+        global_config.write_text("[core]\n\thooksPath = /company/hooks\n")
+
+        installed = self.run_in_repo([sys.executable, "install.py"], home, GIT_CONFIG_GLOBAL=str(global_config))
+
+        self.assertEqual(installed.returncode, 0, installed.stderr)
+        local = subprocess.run(
+            ["git", "-C", str(self.repo), "config", "--local", "--get", "core.hooksPath"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(local.stdout.strip(), "", "既存の core.hooksPath を上書きした")
+        self.assertIn("/company/hooks", installed.stdout)
+
+
+class GitEnvironmentTest(unittest.TestCase):
+    def test_git_location_variables_are_cleared(self) -> None:
+        self.assertIn("GIT_INDEX_FILE", GIT_LOCAL_ENV_VARS)
+        self.assertFalse(set(GIT_LOCAL_ENV_VARS) & set(os.environ))
 
 
 class LinkTest(unittest.TestCase):

@@ -39,6 +39,11 @@ CODEX_RULE_SRC = REPO / "codex" / "rules"
 CODEX_RULE_DST = CODEX_DST / "rules"
 CODEX_RULE_MANIFEST = CODEX_DST / ".hir4ta-rules-manifest.json"
 AGENTS_SKILL_DST = HOME / ".agents" / "skills"
+# 配る先に元からあった、このリポジトリのものでないものの退避先。配る先と同じディレクトリに
+# 置くと、スキルのディレクトリとしてホストに読まれうるので分ける。
+BACKUP_ROOT = HOME / ".hir4ta-backup"
+# 1 回の実行で使う退避先。最初の退避で作る。
+backup_run_dir: Path | None = None
 
 # 実ファイルでデプロイするもの。Cowork が symlink を拒否する 2 つだけに絞る。
 # skills は公式に live reload を持つので symlink のままにする価値がある。
@@ -71,16 +76,53 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def ours(path: Path) -> bool:
+    """symlink の参照先がこのリポジトリの中か。文字列の包含で見ると、名前の始まりが同じ別の clone も当たる。"""
+    target = Path(os.readlink(path))
+    if not target.is_absolute():
+        target = path.parent / target
+    target = Path(os.path.normpath(target))
+    return target == REPO or REPO in target.parents
+
+
+def backup(path: Path) -> None:
+    """path を BACKUP_ROOT の下へ移す。symlink はリンクそのものを移し、参照先には触らない。"""
+    global backup_run_dir
+    if backup_run_dir is None:
+        stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
+        candidate, n = BACKUP_ROOT / stamp, 1
+        while True:
+            try:
+                candidate.mkdir(parents=True)
+                break
+            except FileExistsError:
+                n += 1
+                candidate = BACKUP_ROOT / f"{stamp}-{n}"
+        backup_run_dir = candidate
+    try:
+        relative = path.relative_to(HOME)
+    except ValueError:
+        relative = Path(*path.parts[1:])
+    destination, n = backup_run_dir / relative, 1
+    while destination.exists() or destination.is_symlink():
+        n += 1
+        destination = backup_run_dir / f"{relative}-{n}"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(path), str(destination))
+    print(f"  退避 : {rel(path)} -> {destination}")
+
+
 def link(src: Path, dst: Path) -> None:
-    """dst -> src の symlink を張る。既存の実ファイルは退避する。"""
+    """dst -> src の symlink を張る。このリポジトリを指す既存のリンクは張り直し、それ以外は退避する。"""
     if dst.is_symlink():
         if dst.readlink() == src:
             return
-        dst.unlink()
+        if ours(dst):
+            dst.unlink()
+        else:
+            backup(dst)
     elif dst.exists():
-        backup = dst.with_name(f"{dst.name}.bak-{datetime.now():%Y%m%d%H%M%S}")
-        shutil.move(str(dst), str(backup))
-        print(f"  退避 : {rel(dst)} -> {backup.name}")
+        backup(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.symlink_to(src)
     print(f"  link : {rel(dst)}")
@@ -118,7 +160,7 @@ def check_local_edits(manifest: dict[str, str]) -> list[str]:
     edited = []
     for name, recorded in manifest.items():
         current = DST / name
-        if not current.is_file():
+        if current.is_symlink() or not current.is_file():
             continue
         if digest(current) != recorded:
             edited.append(name)
@@ -143,31 +185,47 @@ def materialize(force: bool) -> dict[str, str]:
 
     new_manifest: dict[str, str] = {}
 
+    # 配る先に元からあった、このリポジトリのものでないもの（manifest に記録が無い実ファイル、
+    # 外を指す symlink）は、上書きの前に退避し、消さない。
+    def clear_for(path: Path, wanted: bytes) -> None:
+        if path.is_symlink():
+            if ours(path):
+                path.unlink()
+            else:
+                backup(path)
+        elif path.exists() and str(path.relative_to(DST)) not in manifest and path.read_bytes() != wanted:
+            backup(path)
+
     # CLAUDE.md: 実ファイルで置く。symlink だと Cowork が丸ごと落とす。
     claude_md = DST / "CLAUDE.md"
-    if claude_md.is_symlink():
-        claude_md.unlink()
-    claude_md.write_text(render_claude_md())
+    rendered = render_claude_md()
+    clear_for(claude_md, rendered.encode())
+    claude_md.write_bytes(rendered.encode())
     new_manifest["CLAUDE.md"] = digest(claude_md)
     print(f"  デプロイ : {rel(claude_md)}")
 
-    # rules/: ディレクトリごと実ファイルで置く。消えた rule をデプロイ先へ残さない。
+    # rules/: 実ディレクトリで置く。配布元から消えた rule は、自分が置いた（記録がある）実ファイルだけ消す。
     rules_dst = DST / "rules"
     if rules_dst.is_symlink():
-        rules_dst.unlink()
+        if ours(rules_dst):
+            rules_dst.unlink()
+        else:
+            backup(rules_dst)
     rules_dst.mkdir(parents=True, exist_ok=True)
 
-    wanted = {p.name for p in (SRC / "rules").glob("*.md")}
+    sources = {p.name: p for p in (SRC / "rules").glob("*.md")}
     for stale in rules_dst.glob("*.md"):
-        if stale.name not in wanted:
-            stale.unlink()
-            print(f"  削除 : {rel(stale)}（編集元から消えている）")
+        if stale.name in sources or stale.is_symlink() or f"rules/{stale.name}" not in manifest:
+            continue
+        stale.unlink()
+        print(f"  削除 : {rel(stale)}（編集元から消えている）")
 
-    for rule in sorted((SRC / "rules").glob("*.md")):
-        dest = rules_dst / rule.name
+    for name, rule in sorted(sources.items()):
+        dest = rules_dst / name
+        clear_for(dest, rule.read_bytes())
         shutil.copyfile(rule, dest)
-        new_manifest[f"rules/{rule.name}"] = digest(dest)
-    print(f"  デプロイ : {rel(rules_dst)}/ （{len(wanted)} 件）")
+        new_manifest[f"rules/{name}"] = digest(dest)
+    print(f"  デプロイ : {rel(rules_dst)}/ （{len(sources)} 件）")
 
     MANIFEST.write_text(json.dumps({"deployed": new_manifest}, ensure_ascii=False, indent=2) + "\n")
     return new_manifest
@@ -231,8 +289,12 @@ def materialize_codex(
         )
         raise SystemExit(1)
 
+    # 配布元から消えたものは、自分が置いた実ファイルか、このリポジトリを指すリンクだけ消す。
+    # 記録の後で外へのリンクに置き換わったものは残し、次の manifest から外す。
     for name in sorted(previous.keys() - sources.keys()):
         destination = destination_dir / name
+        if destination.is_symlink() and not ours(destination):
+            continue
         if destination.is_symlink() or destination.exists():
             destination.unlink()
             print(f"  削除 : {rel(destination)}（編集元から消えている）")
@@ -241,11 +303,12 @@ def materialize_codex(
     for name, source in sorted(sources.items()):
         destination = destination_dir / name
         if destination.is_symlink():
-            destination.unlink()
+            if ours(destination):
+                destination.unlink()
+            else:
+                backup(destination)
         elif destination.exists() and name not in previous and digest(destination) != digest(source):
-            backup = destination.with_name(f"{destination.name}.bak-{datetime.now():%Y%m%d%H%M%S}")
-            shutil.move(str(destination), str(backup))
-            print(f"  退避 : {rel(destination)} -> {backup.name}")
+            backup(destination)
         shutil.copyfile(source, destination)
         deployed[name] = digest(destination)
 
@@ -265,10 +328,23 @@ def install_git_hooks() -> None:
     不変条件が消えた規範をそのままデプロイしてしまう。止められる位置はここだけである。
     """
     hooks_dir = REPO / "githooks"
+    # 会社や他のツールが置いた core.hooksPath（global を含む）は変えない。変えると、その hook が止まる。
+    current = subprocess.run(
+        ["git", "-C", str(REPO), "config", "--get", "core.hooksPath"], capture_output=True, text=True
+    ).stdout.strip()
+    if current not in ("", "githooks", str(hooks_dir)):
+        print(f"  hooks: core.hooksPath が {current} なので入れない（pull/commit 後の再デプロイと commit 前の検査は走らない）")
+        return
     hooks_dir.mkdir(exist_ok=True)
 
     # post-checkout は第3引数が 1（branch 切替）のときだけ走らせる。
     # ファイル単位の checkout で毎回デプロイすると無駄が多い。
+    # linked worktree では配らない。bisect や Claude の worktree で、切り出したコミットの設定が
+    # 全体へ配られ、worktree を消すとリンクが壊れる。
+    in_main_worktree = (
+        '[ "$(git rev-parse --path-format=absolute --git-dir)" = '
+        '"$(git rev-parse --path-format=absolute --git-common-dir)" ] || exit 0\n'
+    )
     bodies = {
         "post-merge": "",
         "post-rewrite": "",
@@ -281,7 +357,7 @@ def install_git_hooks() -> None:
             "#!/usr/bin/env bash\n"
             "# install.py が生成。設定の実ファイルを ~/.claude へ再デプロイする。\n"
             "set -euo pipefail\n"
-            f"{guard}"
+            f"{in_main_worktree}{guard}"
             'exec python3 "$(git rev-parse --show-toplevel)/install.py" --deploy-only\n'
         )
         hook.chmod(0o755)
@@ -300,11 +376,13 @@ def install_git_hooks() -> None:
     )
     pre_commit.chmod(0o755)
 
+    # 絶対パスにする。相対だと linked worktree では切り出したコミットの githooks/ が走り、
+    # 上の判定を持たない過去の hook が配ってしまう。clone を動かしたら --unset して流し直す。
     subprocess.run(
-        ["git", "-C", str(REPO), "config", "core.hooksPath", "githooks"],
+        ["git", "-C", str(REPO), "config", "core.hooksPath", str(hooks_dir)],
         check=True,
     )
-    print("  hooks: core.hooksPath -> githooks（pull/checkout/commit 後に再デプロイ）")
+    print(f"  hooks: core.hooksPath -> {hooks_dir}（pull/checkout/commit 後に再デプロイ）")
 
 
 def deploy_claude_links() -> None:
@@ -387,7 +465,7 @@ def prune_broken_links() -> None:
         for entry in parent.iterdir():
             if not entry.is_symlink() or entry.exists():
                 continue
-            if str(REPO) in os.readlink(entry):
+            if ours(entry):
                 entry.unlink()
                 print(f"  削除 : {rel(entry)} (リンク先が存在しない)")
 
