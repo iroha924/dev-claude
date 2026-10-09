@@ -54,13 +54,14 @@ SKILL.md が作成・修正・レビューのみを分け、共通の基準・�
   - コミット: `feat(writing-quality): 作成・修正・レビューを分け、欠落を根拠付きで指摘し、形式別の手順を references に分ける`
   - 結果: `python3 tests/test_install.py` → OK（86 件）。`wc -l skills/writing-quality/SKILL.md` → 173 行。`python3 skills/writing-quality/evals/run.py` → 16 件中 0 件の不一致。SKILL.md と references の相対リンク 6 本がすべて開けることを手で確かめた
 
-- [ ] T04: Claude と Codex の prose-reviewer を、新しい根拠・判定・終え方にそろえる
+- [x] T04: Claude と Codex の prose-reviewer を、新しい根拠・判定・終え方にそろえる
   - 種別: 変更
   - 計画: S5
   - 依存: T03（参照する SKILL.md の根拠の定義と references/review.md が要る）
   - 変更: `claude/agents/prose-reviewer.md`, `codex/agents/prose-reviewer.toml`
   - 完了条件: `python3 tests/test_install.py` → OK。`grep -n "引用できない指摘は書くな" claude/agents/prose-reviewer.md codex/agents/prose-reviewer.toml skills/writing-quality/SKILL.md` → 0 件
   - コミット: `feat(prose-reviewer): 欠落・制約・構成の違反を根拠付きで返し、基準ごとに判定して終える`
+  - 結果: `python3 tests/test_install.py` → OK（86 件。Codex の役の効くキーの検査を含む）。`grep -n "引用できない指摘は書くな" ...` → 0 件
 
 ## P3: 変更後に流して確かめる
 
