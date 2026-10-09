@@ -22,7 +22,7 @@ git clone git@github.com:iroha924/hir4ta-developer.git ~/Projects/hir4ta-develop
 ~/Projects/hir4ta-developer/install.py
 ```
 
-`install.py` は `~/.claude`、`~/.codex`、`~/.agents` へ必要な設定をデプロイする。`~/.claude` が無い PC では Claude 分を、`~/.codex` が無い PC では Codex 分を飛ばすので、Claude Code と Codex は先に一度起動してディレクトリを作っておく。Codex の `config.toml` はデプロイしない。デプロイ先に既存の実ファイル・ディレクトリがある場合は `*.bak-<timestamp>` に退避する。
+`install.py` は `~/.claude`、`~/.codex`、`~/.agents` へ必要な設定をデプロイする。`~/.claude` が無い PC では Claude 分を、`~/.codex` が無い PC では Codex 分を飛ばすので、Claude Code と Codex は先に一度起動してディレクトリを作っておく。Codex の `config.toml` はデプロイしない。配る先に元からあった、このリポジトリのものでないものは消さず、`~/.hir4ta-backup/<日時>/` へ退避する（下の「配る先に元からあるもの」）。
 
 `CLAUDE.md`、`rules/`、Codex の agent 定義は symlink ではなく実ファイルでデプロイする。Cowork セッションは working directory の外を指す symlink の `~/.claude/CLAUDE.md` と `~/.claude/rules/` をエラーを出さずにスキップする（公式 memory ページの Warning）。`CLAUDE.md` には `@` の import を置かない — Cowork は user scope から作業ディレクトリ外へ解決する import も同様にスキップする。Codex 0.149.0 以降は symlink の agent 定義を拒否し、symlink の場合も起動時のエラーは `agent type is currently not available` となるため、`codex/agents/` を `~/.codex/agents/` へコピーする。
 
@@ -30,7 +30,30 @@ git clone git@github.com:iroha924/hir4ta-developer.git ~/Projects/hir4ta-develop
 
 デプロイした `CLAUDE.md`、`rules/`、Codex の agent 定義は生成物であって編集元ではない。デプロイ先に編集がある場合、次回のデプロイ時に `~/.claude/.hir4ta-manifest.json` と `~/.codex/.hir4ta-agents-manifest.json` の hash で検出して停止する（捨ててよいなら `--force`）。
 
-`git pull` のたびに手で叩かなくてよいように、`install.py` は `core.hooksPath` を `githooks/` へ向ける。`post-merge` / `post-rewrite` / `post-checkout` / `post-commit` が実ファイルのデプロイだけを再実行し、`pre-commit` が規範の検査を走らせる（**落ちると commit できない**）。**この 1 回の実行が bootstrap を兼ねている** — `.git/hooks` は git 管理外なので clone 直後には存在しない。
+`git pull` のたびに手で叩かなくてよいように、`install.py` は `core.hooksPath` をこの clone の `githooks/` の絶対パスへ向ける。`post-merge` / `post-rewrite` / `post-checkout` / `post-commit` が実ファイルのデプロイだけを再実行し、`pre-commit` が規範の検査を走らせる（**落ちると commit できない**）。**この 1 回の実行が bootstrap を兼ねている** — `.git/hooks` は git 管理外なので clone 直後には存在しない。
+
+### 配る先に元からあるもの
+
+`install.py` は、自分が配ったものだけを上書き・削除する。「自分のもの」は、`~/.claude/.hir4ta-manifest.json` と `~/.codex/.hir4ta-*-manifest.json` に記録した実ファイルと、このリポジトリの中を指す symlink である。
+
+- 記録の無い既存の `CLAUDE.md`・同名の rule・同名の Codex の定義、このリポジトリの外を指す symlink、実ファイル・ディレクトリは、置き換える前に `~/.hir4ta-backup/<日時>/<HOME からの相対パス>` へ移す。symlink はリンクそのものを移し、参照先には触らない。退避は溜まるので、要らなくなったら手で消す
+- 配布元に無い rule は、記録がある実ファイルだけを消す。会社や他のツールが置いた rule はその場に残る
+- **`~/.claude/rules` 自体が外のディレクトリへの symlink だった場合は、リンクごと退避し、実ディレクトリを作り直す。**その中の rule は以後読み込まれない。戻すなら、退避先のリンクの参照先から要る rule を `~/.claude/rules/` へ写す
+- 退避先を配る先と同じディレクトリに置かないのは、`~/.claude/skills/<名前>.bak-<日時>/SKILL.md` のような退避がスキルとして読まれうるため（2026-10-09 までの挙動）
+
+hook はメインの clone の中でだけ配る。
+
+- `core.hooksPath` を絶対パスにしているのは、相対だと linked worktree で切り出したコミットの `githooks/` が走るため。post-* の hook は、linked worktree の中では何もしない。bisect（`root-cause`）や Claude の worktree で、切り出したコミットの設定が全体へ配られ、worktree を消すとリンクが壊れるのを止める（2026-10-09 に実測）
+- **clone を別の場所へ移したら、`git config --unset core.hooksPath` で古い設定を外してから `install.py` を流し直す。**古い絶対パスが残っている間は、post-* の配布も pre-commit の検査も走らない
+- 会社や他のツールが `core.hooksPath`（global を含む）を置いている PC では、`install.py` はそれを変えず、hook を入れない。その PC では `git pull` の後に `install.py --deploy-only` を手で流す
+
+見送った穴（2026-10-09。起きる条件が今の使い方ではまれで、塞ぐ費用が大きい）:
+
+- `~/.codex/agents` のような親ディレクトリ自体が別の clone への symlink だと、その clone の編集元を消しうる（以前の配り方の名残。今の PC には無い）
+- 2 つの clone の両方に hook を入れると、最後に commit した方へ配布元が切り替わる
+- `install.py` は `githooks/` を毎回生成し直すので、そこに未コミットの編集があると上書きする
+- 途中で中止しても（ローカルの編集の検出など）、それまでに配った分は戻らない
+- ハードリンクと、manifest 自身が symlink の場合は見ていない
 
 ## 更新の流れ
 

@@ -72,13 +72,14 @@ pre-commit から走るテストが使い捨てのリポジトリだけを触り
 
 ## P4: 説明
 
-- [ ] T05: README の退避先・hook の場所・見送った穴を直す
+- [x] T05: README の退避先・hook の場所・見送った穴を直す
   - 種別: 変更
   - 計画: S6
   - 依存: T03（退避の挙動が要る）, T04（hook の挙動が要る）
   - 変更: `README.md`
   - 完了条件: `python3 tests/test_install.py` → OK（参照の検査が通る）
   - コミット: `docs(readme): 退避先と hook の場所、見送った穴を書く`
+  - 結果: `python3 tests/test_install.py` → OK（84 件）。セットアップの退避の説明と hook の場所を直し、「配る先に元からあるもの」の節（退避の範囲、外の rules ディレクトリの戻し方、worktree、clone を移したとき、既存の core.hooksPath、見送った穴 5 つ）を足した
 
 ## 記録
 - 2026-10-09 / T04 / pre-commit は index を `.git` の無い一時ディレクトリへ書き出して流すので、過去のコミットの履歴が要る HookTest は git clone できずエラーになった。`.git` が無いときは skipUnless で飛ばし、通常の実行で流す形にした（pre-commit では skipped=2 と出る）
