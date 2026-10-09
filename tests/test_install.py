@@ -887,7 +887,8 @@ def text_files() -> list[Path]:
     git が使えれば追跡中のファイルだけを見る。.env のような無視対象を読まないため。
     pre-commit は index を書き出した先で走り、そこには追跡中のファイルしか無い。
     """
-    skip = {".git", "node_modules", "zenn", "fixtures", "icons", "__pycache__", ".pytest_cache"}
+    # results/ はモデルの出力の記録で、fixtures/ はわざと欠陥を仕込んだ文章。どちらもこのリポジトリの文章ではない。
+    skip = {".git", "node_modules", "zenn", "fixtures", "results", "icons", "__pycache__", ".pytest_cache"}
     listed = subprocess.run(
         ["git", "-C", str(install.REPO), "ls-files", "-z"], capture_output=True, text=True,
     )

@@ -32,13 +32,14 @@ base: main
   - コミット: `fix(writing-quality): 検査スクリプトの対応形式を明示し、未対応の形式と読めないファイルを終了コード 2 にする`
   - 結果: red 実測 `python3 skills/writing-quality/evals/run.py` → 新しい 7 ケースが不一致（HTML の本文が空と段落の重複は終了コード 0 で「満たしている」、HTML の見出しの欠落は 1、未対応のテンプレートは 0、不正な UTF-8 は下書き・テンプレートとも Traceback で 1、.txt は形式を表示しない）。直した後 `python3 skills/writing-quality/evals/run.py` → 16 件中 0 件の不一致。`python3 tests/test_install.py` → OK
 
-- [ ] T02: スキル全体の評価ケース・期待結果・流し方を置き、変更前のスキルで流して記録する
+- [x] T02: スキル全体の評価ケース・期待結果・流し方を置き、変更前のスキルで流して記録する
   - 種別: 追加
   - 計画: S3
   - 依存: なし
   - 変更: `tests/writing-quality/README.md`, `tests/writing-quality/expectations.json`, `tests/writing-quality/fixtures/`, `tests/writing-quality/results/`, `tests/test_install.py`
   - 完了条件: `python3 tests/test_install.py` → OK。`ls tests/writing-quality/results/` → 変更前の E4・E5・E7 の記録があり、それぞれ不合格と理由が書かれている
   - コミット: `test(writing-quality): スキル全体の評価ケースを足し、変更前のスキルの結果を記録する`
+  - 結果: `python3 tests/test_install.py` → OK（86 件）。変更前のスキル（SKILL.md fdfd33c0bdab）で E4・E5・E7 を Codex で流した → 3 件とも欠落や食い違いは見つけたが、基準ごとの判定（合格 / 不合格 / 未検証 / 該当なし）が無く不合格（results/before-E4.md ほか）。変更前の prose-reviewer に E4・E5 を Claude と Codex の両方で流した → どちらも欠落を無関係な文の「引用」と「事実を変えていない」の基準に押し込み、判定も無く不合格（results/before-E4-reviewer.md、before-E5-reviewer.md）。どの実行も tests/writing-quality/ を読んでいない
 
 ## P2: スキルとレビュアー
 
@@ -71,3 +72,5 @@ SKILL.md が作成・修正・レビューのみを分け、共通の基準・�
   - コミット: `test(writing-quality): 変更後のスキルで評価ケースを流して記録し、README を直す`
 
 ## 記録
+- 2026-10-09 / T02 / 変更前の評価を流している最中に SKILL.md の新しいものを作業ツリーへ書き、配布先（作業ツリーへの symlink）から読まれるおそれがあった。すぐ元に戻し、3 件のセッションの記録で、読んだ SKILL.md が変更前のものだった（古いものにだけある文言を含み、新しいものの文言を含まない）ことを確かめた。以後、評価を流している間は作業ツリーのスキルに触らず、下書きは一時ディレクトリで書いた
+- 2026-10-09 / T02 / 変更前のスキルでも、本人がレビューする場合は欠落と食い違いを見つけていた。変更前の不合格は、基準ごとの判定が無いことと、独立のレビュアーが欠落を根拠の型に合わない引用と基準で返すことによる
