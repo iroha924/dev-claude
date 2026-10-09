@@ -187,20 +187,20 @@ def materialize(force: bool) -> dict[str, str]:
 
     # 配る先に元からあった、このリポジトリのものでないもの（manifest に記録が無い実ファイル、
     # 外を指す symlink）は、上書きの前に退避し、消さない。
-    def clear_for(path: Path, wanted: str) -> None:
+    def clear_for(path: Path, wanted: bytes) -> None:
         if path.is_symlink():
             if ours(path):
                 path.unlink()
             else:
                 backup(path)
-        elif path.exists() and str(path.relative_to(DST)) not in manifest and path.read_bytes() != wanted.encode():
+        elif path.exists() and str(path.relative_to(DST)) not in manifest and path.read_bytes() != wanted:
             backup(path)
 
     # CLAUDE.md: 実ファイルで置く。symlink だと Cowork が丸ごと落とす。
     claude_md = DST / "CLAUDE.md"
     rendered = render_claude_md()
-    clear_for(claude_md, rendered)
-    claude_md.write_text(rendered)
+    clear_for(claude_md, rendered.encode())
+    claude_md.write_bytes(rendered.encode())
     new_manifest["CLAUDE.md"] = digest(claude_md)
     print(f"  デプロイ : {rel(claude_md)}")
 
@@ -222,7 +222,7 @@ def materialize(force: bool) -> dict[str, str]:
 
     for name, rule in sorted(sources.items()):
         dest = rules_dst / name
-        clear_for(dest, rule.read_text())
+        clear_for(dest, rule.read_bytes())
         shutil.copyfile(rule, dest)
         new_manifest[f"rules/{name}"] = digest(dest)
     print(f"  デプロイ : {rel(rules_dst)}/ （{len(sources)} 件）")

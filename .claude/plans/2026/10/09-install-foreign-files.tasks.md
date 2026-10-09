@@ -93,6 +93,18 @@ pre-commit から走るテストが使い捨てのリポジトリだけを触り
   - コミット: `fix(install): 記録の無いファイルをバイト列で比べ、HookTest の clone を実際の HOME から切り離す`
   - 結果: red は上のとおり実測（全差分のレビュー F2 を再現）。直した後 `python3 tests/test_install.py` → OK（85 件）。F1（HookTest の最初の clone が実際の HOME と global の hook を引き継ぐ）は clone に一時 HOME と `core.hooksPath=/dev/null` を渡した。F3（相対パスのリンクを退避した後の戻し方）は README に足した
 
+- [x] T07: 記録の無い rule を、配布元から書き込むバイト列と比べる
+  - 種別: 修正
+  - 計画: S2
+  - 依存: T06（直す対象のバイト列の比べ方が要る）
+  - 変更: `install.py`, `tests/test_install.py`
+  - red: `python3 tests/test_install.py -k crlf_source` → 配布元が CRLF の rule と同じバイト列の既存を退避し、改行だけ違う既存を退避しないで FAIL
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(install): 記録の無い rule を、配布元から書き込むバイト列と比べる`
+  - 結果: red は上のとおり実測（T06 の再レビュー F1 を再現）。CLAUDE.md も書き込むバイト列で比べて書く形にそろえた。直した後 `python3 tests/test_install.py` → OK（86 件）
+
 ## 記録
 - 2026-10-09 / T04 / pre-commit は index を `.git` の無い一時ディレクトリへ書き出して流すので、過去のコミットの履歴が要る HookTest は git clone できずエラーになった。`.git` が無いときは skipUnless で飛ばし、通常の実行で流す形にした（pre-commit では skipped=2 と出る）
 - 2026-10-09 / T06 / 全差分のレビュー（main..4755e48、high）で 3 件（F1 HookTest の clone、F2 CRLF の上書き、F3 相対リンクの戻し方）。F2 は再現、F1・F3 は照合で成り立つので、review-triage で 3 件とも採り、修正タスク T06 を足した。タスクごとのレビューは省き、全差分のレビューで代えた
+
+- 2026-10-09 / T07 / T06 の再レビュー（4755e48..654a40c）で 1 件（rule の比較が配布元の改行を揃えた文字列のまま）。再現したので採り、修正タスク T07 を足した。F1・F3 は直っていると確認された

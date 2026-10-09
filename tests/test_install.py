@@ -184,6 +184,20 @@ class ForeignClaudeTest(unittest.TestCase):
         kept = [p for p in self.root.rglob("CLAUDE.md") if p.read_bytes() == crlf.encode()]
         self.assertTrue(kept, "改行だけ違う元の CLAUDE.md が残っていない")
 
+    def test_rule_identical_to_a_crlf_source_is_not_backed_up(self) -> None:
+        source = self.root / "claude"
+        (source / "rules").mkdir(parents=True)
+        shutil.copyfile(install.SRC / "CLAUDE.md", source / "CLAUDE.md")
+        crlf = b"# rule\r\nbody\r\n"
+        (source / "rules" / "crlf.md").write_bytes(crlf)
+        (install.DST / "rules" / "crlf.md").write_bytes(crlf)
+        (install.DST / "rules" / "lf.md").write_bytes(b"# rule\nbody\n")
+        (source / "rules" / "lf.md").write_bytes(crlf)
+        with patch.object(install, "SRC", source):
+            install.materialize(force=False)
+        backed_up = sorted(p.name for p in install.BACKUP_ROOT.rglob("*.md"))
+        self.assertEqual(backed_up, ["lf.md"], "同じバイト列を退避したか、改行だけ違う rule を退避しなかった")
+
     def test_unrecorded_rule_missing_from_source_stays(self) -> None:
         company = install.DST / "rules" / "company.md"
         company.write_text("company rule\n")
