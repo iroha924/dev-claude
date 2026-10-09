@@ -22,7 +22,7 @@ base: main
 
 pre-commit から走るテストが使い捨てのリポジトリだけを触り、`git commit -a` が通る。退避を試すテストが実際の HOME に触らない土台ができる。
 
-- [ ] T01: テストの起動時に Git の参照先の環境変数を外す
+- [x] T01: テストの起動時に Git の参照先の環境変数を外す
   - 種別: 修正
   - 計画: S5
   - 依存: なし
@@ -30,6 +30,7 @@ pre-commit から走るテストが使い捨てのリポジトリだけを触り
   - red: `GIT_INDEX_FILE=<外の絶対パス> python3 tests/test_install.py -k CheckPlanDone` → そのファイルが作られる（使い捨てのリポジトリの `git add` が外の index に書く）
   - 完了条件: `python3 tests/test_install.py` → OK。同じコマンドで外のファイルが作られない
   - コミット: `fix(test): テストの起動時に Git の参照先の環境変数を外し、元のリポジトリの index を触らない`
+  - 結果: red 実測 `GIT_INDEX_FILE=<scratchpad>/outside-index python3 tests/test_install.py -k CheckPlanDone` → OK のまま outside-index（607 bytes）が作られた。直した後、同じ変数で `python3 tests/test_install.py` → OK（71 件）で、ファイルは作られない。このコミット自体を `git commit -a` で作った
 
 ## P2: 配る先に元からあるものを守る
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -15,6 +16,21 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import install
+
+# pre-commit から走ると、Git が渡した GIT_INDEX_FILE などを使い捨てのリポジトリの git まで引き継ぎ、
+# 元のリポジトリの index に書く（`git commit -a` では index.lock の絶対パスになり、commit が壊れる）。
+# 外のリポジトリを触る前に外すよう Git が求めている <https://git-scm.com/docs/githooks>。
+GIT_LOCAL_ENV_VARS = subprocess.run(
+    ["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True
+).stdout.split()
+for variable in GIT_LOCAL_ENV_VARS:
+    os.environ.pop(variable, None)
+
+
+class GitEnvironmentTest(unittest.TestCase):
+    def test_git_location_variables_are_cleared(self) -> None:
+        self.assertIn("GIT_INDEX_FILE", GIT_LOCAL_ENV_VARS)
+        self.assertFalse(set(GIT_LOCAL_ENV_VARS) & set(os.environ))
 
 
 class LinkTest(unittest.TestCase):
