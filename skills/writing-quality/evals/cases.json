@@ -175,6 +175,19 @@
       "expect_not_in_output": [
         "Traceback"
       ]
+    },
+    {
+      "id": "unreadable-path",
+      "draft": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.md",
+      "template": null,
+      "planted_defect": "パスが長すぎて存在の確認で OS のエラーになる",
+      "expect_exit": 2,
+      "expect_in_output": [
+        "検査は走っていない"
+      ],
+      "expect_not_in_output": [
+        "Traceback"
+      ]
     }
   ]
 }

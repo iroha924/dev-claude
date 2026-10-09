@@ -72,7 +72,12 @@ def body_paragraphs(text: str) -> list[str]:
 
 def load(path: Path, role: str) -> tuple[str, str] | None:
     """(形式, 本文) を返す。読めなければ理由を出して None。呼び出し側は終了コード 2 で止める。"""
-    if not path.is_file():
+    try:
+        exists = path.is_file()
+    except OSError as e:
+        print(f"{role}が読めない: {path}（{type(e).__name__}）。検査は走っていない", file=sys.stderr)
+        return None
+    if not exists:
         print(f"{role}が無い: {path}。検査は走っていない", file=sys.stderr)
         return None
     kind = SUPPORTED.get(path.suffix.lower())

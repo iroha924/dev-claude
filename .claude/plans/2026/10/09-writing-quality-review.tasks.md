@@ -74,8 +74,21 @@ SKILL.md が作成・修正・レビューのみを分け、共通の基準・�
   - コミット: `test(writing-quality): 変更後のスキルで評価ケースを流して記録し、README を直す`
   - 結果: `python3 tests/test_install.py` → OK（86 件）。変更後のスキル（SKILL.md bffa3b40a51f）で E1〜E7 と T1〜T3 を Codex（gpt-6.1-sol、codex-cli 0.160.1）で流した → 全ケース合格（results/after-*.md）。T1・T2 は writing-quality を選び、T3 は選ばず code-comments を選んだ。E4・E5 は Claude と Codex の両方の prose-reviewer が、欠落を種類と根拠の型どおりに返し、基準ごとに判定した（Claude の E5 は不合格を ✗ と書いた）。どの実行も tests/writing-quality/ を読んでいない
 
+## P4: 全差分のレビューの直し
+
+- [x] T06: 検査スクリプトが存在確認の OS のエラーでも終了コード 2 にし、評価の記録と期待結果の抜けを直す
+  - 種別: 修正
+  - 計画: S2, S6
+  - 依存: T01（直す対象の検査スクリプトが要る）, T05（直す対象の記録が要る）
+  - 変更: `skills/writing-quality/scripts/check_draft_constraints.py`, `skills/writing-quality/evals/cases.json`, `tests/writing-quality/expectations.json`, `tests/writing-quality/results/`
+  - red: `python3 skills/writing-quality/evals/run.py` → 新しいケース unreadable-path（300 文字のファイル名）が終了コード 1 とトレースバックで不一致
+  - 完了条件: `python3 skills/writing-quality/evals/run.py` → 全件一致。`python3 tests/test_install.py` → OK
+  - コミット: `fix(writing-quality): 存在確認の OS のエラーも終了コード 2 にし、評価の記録と期待結果の抜けを直す`
+  - 結果: red は上のとおり実測（全差分のレビュー F1 を再現。`OSError: [Errno 63] File name too long`）。直した後 `python3 skills/writing-quality/evals/run.py` → 17 件中 0 件の不一致、`python3 tests/test_install.py` → OK。F2（Claude 側のレビュアーの記録が要点だけ）は 4 件を返答の全文にし、Claude Code のバージョンとモデルを足した。F3（レビューのみの E5〜E7 に「直した全文を返す」の禁止が無い）は期待結果に足し、記録を照らし直した（変更前の E5 は全文を返していて不合格の理由が増えた。変更後は 3 件とも全文を返していない）
+
 ## 記録
 - 2026-10-09 / T02 / 変更前の評価を流している最中に SKILL.md の新しいものを作業ツリーへ書き、配布先（作業ツリーへの symlink）から読まれるおそれがあった。すぐ元に戻し、3 件のセッションの記録で、読んだ SKILL.md が変更前のものだった（古いものにだけある文言を含み、新しいものの文言を含まない）ことを確かめた。以後、評価を流している間は作業ツリーのスキルに触らず、下書きは一時ディレクトリで書いた
 - 2026-10-09 / T02 / 変更前のスキルでも、本人がレビューする場合は欠落と食い違いを見つけていた。変更前の不合格は、基準ごとの判定が無いことと、独立のレビュアーが欠落を根拠の型に合わない引用と基準で返すことによる
 - 2026-10-09 / T05 / 変更欄を直した。前: `tests/writing-quality/results/`, `README.md`。新: それに `tests/writing-quality/fixtures/` を足した。理由: 材料を作った側の曜日の誤り 2 件（E3 の確認済みの事実「10 月 18 日（土）」は日曜日、E6 の正常な文章のつもりの下書き「11 月 10 日（月）と 11 日（火）」は火曜日と水曜日）を、変更後のスキルが指摘した。材料を直して E3・E6 を流し直した（直す前の実行も results に残した）
 - 2026-10-09 / T05 / E3 で、末尾の「ご不便をおかけしますが、よろしくお願いします。」を Q7（目的に寄与しない定型の挨拶）で不合格にした。基準の文面どおりだが、全社員向けのお知らせには厳しすぎる可能性がある。変更前の rubric にも「定型の前置き」の項目があり、今回足した振る舞いではない。持ち主に報告する
+- 2026-10-09 / T06 / 全差分のレビュー（main..af11062）で 3 件（F1 存在確認の OSError、F2 Claude の記録が要点だけ、F3 E5〜E7 の全文の禁止の抜け）。F1 は再現、F2・F3 は記録と照合して成り立つので、review-triage で 3 件とも採り、修正タスク T06 を足した
