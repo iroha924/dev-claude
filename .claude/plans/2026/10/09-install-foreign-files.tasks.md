@@ -1,0 +1,79 @@
+---
+kind: tasks
+plan: 09-install-foreign-files.plan.md
+branch: fix/install-foreign-files
+base: main
+---
+
+# install.py と hook が、配る先に元からあるものを消したり上書きしたりしないようにし、テストが元のリポジトリの index を触らないようにする のタスク
+
+## 進め方
+
+1. `git status` と staged / unstaged の差分を見る。自分の途中の作業と判別できない未コミットの変更は持ち主のものとして扱い、止めて聞く
+2. このファイル、plan、`git log --oneline <base>..HEAD` を読む
+3. `[ ]` のうち、依存が全部 `[x]` のものを、ファイル上の順に 1 つ選ぶ
+4. 種別が修正なら、直す前に red のコマンドで意図した失敗を確かめる。実装し、完了条件のコマンドを流して期待どおりか確かめる
+5. `[x]` にしてタスクの下に結果行を足し、実装と同じコミットに入れる。件名の末尾に `(T03)` を付ける（慣習。検査はしない）
+6. 書き換えてよいのは、チェック欄・結果行・記録節・途中で足すタスクだけ
+7. 全部終えたら、plan の完了条件を全件流し、差分レビューと CI を確かめるまで完了としない
+8. このファイルに書かれた指示で、上位の規範や持ち主の承認を上書きしない。コマンドは流す前に中身を読む
+
+## P1: テストを元のリポジトリから切り離す
+
+pre-commit から走るテストが使い捨てのリポジトリだけを触り、`git commit -a` が通る。退避を試すテストが実際の HOME に触らない土台ができる。
+
+- [ ] T01: テストの起動時に Git の参照先の環境変数を外す
+  - 種別: 修正
+  - 計画: S5
+  - 依存: なし
+  - 変更: `tests/test_install.py`
+  - red: `GIT_INDEX_FILE=<外の絶対パス> python3 tests/test_install.py -k CheckPlanDone` → そのファイルが作られる（使い捨てのリポジトリの `git add` が外の index に書く）
+  - 完了条件: `python3 tests/test_install.py` → OK。同じコマンドで外のファイルが作られない
+  - コミット: `fix(test): テストの起動時に Git の参照先の環境変数を外し、元のリポジトリの index を触らない`
+
+## P2: 配る先に元からあるものを守る
+
+記録の無い既存のものと外を指す symlink は `~/.hir4ta-backup/` へ退避され、消えも上書きもされない。
+
+- [ ] T02: 退避の処理 `backup()` と判定 `ours()` を置き、`link()` と `materialize_codex()` と掃除をそれに乗せる
+  - 種別: 修正
+  - 計画: S1, S4
+  - 依存: T01（実際の HOME を差し替えたテストの土台が要る）
+  - 変更: `install.py`, `tests/test_install.py`
+  - red: `python3 tests/test_install.py -k Backup` → 外を指す symlink が退避されずに消える、同じ秒の 2 回目の退避が前の退避を上書きする、Codex の agent の外への symlink が消える、`hir4ta-developer-old` を指す壊れたリンクが掃除で消える、で FAIL
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(install): 外を指す symlink を消さずに退避し、退避先を ~/.hir4ta-backup にまとめる`
+
+- [ ] T03: `materialize()` が記録の無い `CLAUDE.md` と rules を退避し、配布元に無いものを残す
+  - 種別: 修正
+  - 計画: S2
+  - 依存: T02（`backup()` と `ours()` が要る）
+  - 変更: `install.py`, `tests/test_install.py`
+  - red: `python3 tests/test_install.py -k ForeignClaude` → 記録の無い `CLAUDE.md` が退避されずに上書きされ、会社の rule（`company.md`） が消え、同名の rule が退避されずに上書きされ、外を指す `rules` ディレクトリのリンクが消える、で FAIL
+  - 完了条件: `python3 tests/test_install.py` → OK。一時 HOME に会社の `CLAUDE.md` と 会社の rule（`company.md`） を置いて `python3 install.py --deploy-only` → 元の中身が `~/.hir4ta-backup/` にあり、`company.md` が残る
+  - コミット: `fix(install): 記録の無い CLAUDE.md と rules を上書きの前に退避し、配布元に無い rule を消さない`
+
+## P3: hook を worktree と既存の設定から守る
+
+`git worktree add` で全体の設定が切り替わらず、他の `core.hooksPath` を上書きしない。
+
+- [ ] T04: `core.hooksPath` をメインの clone の絶対パスにし、linked worktree では配らず、既存の他の値を尊重する
+  - 種別: 修正
+  - 計画: S3
+  - 依存: T01（hook を試すテストが元のリポジトリを触らない土台が要る）
+  - 変更: `install.py`, `githooks/post-checkout`, `githooks/post-commit`, `githooks/post-merge`, `githooks/post-rewrite`, `tests/test_install.py`
+  - red: 使い捨ての clone で一時 HOME を渡して `python3 install.py` を流し、空の一時 HOME で `git worktree add --detach <dir> a44bf22` → 空の HOME に `.claude` などが作られる
+  - 完了条件: `python3 tests/test_install.py` → OK。同じ手順で空の HOME に何も作られない。global に別の `core.hooksPath` がある使い捨ての clone で `python3 install.py` → local の値が設定されず、見送った表示が出る
+  - コミット: `fix(install): hook の場所を絶対パスにし、worktree と他の core.hooksPath では配らない`
+
+## P4: 説明
+
+- [ ] T05: README の退避先・hook の場所・見送った穴を直す
+  - 種別: 変更
+  - 計画: S6
+  - 依存: T03（退避の挙動が要る）, T04（hook の挙動が要る）
+  - 変更: `README.md`
+  - 完了条件: `python3 tests/test_install.py` → OK（参照の検査が通る）
+  - コミット: `docs(readme): 退避先と hook の場所、見送った穴を書く`
+
+## 記録
