@@ -36,7 +36,7 @@ pre-commit から走るテストが使い捨てのリポジトリだけを触り
 
 記録の無い既存のものと外を指す symlink は `~/.hir4ta-backup/` へ退避され、消えも上書きもされない。
 
-- [ ] T02: 退避の処理 `backup()` と判定 `ours()` を置き、`link()` と `materialize_codex()` と掃除をそれに乗せる
+- [x] T02: 退避の処理 `backup()` と判定 `ours()` を置き、`link()` と `materialize_codex()` と掃除をそれに乗せる
   - 種別: 修正
   - 計画: S1, S4
   - 依存: T01（実際の HOME を差し替えたテストの土台が要る）
@@ -44,6 +44,7 @@ pre-commit から走るテストが使い捨てのリポジトリだけを触り
   - red: `python3 tests/test_install.py -k Backup` → 外を指す symlink が退避されずに消える、同じ秒の 2 回目の退避が前の退避を上書きする、Codex の agent の外への symlink が消える、`hir4ta-developer-old` を指す壊れたリンクが掃除で消える、で FAIL
   - 完了条件: `python3 tests/test_install.py` → OK
   - コミット: `fix(install): 外を指す symlink を消さずに退避し、退避先を ~/.hir4ta-backup にまとめる`
+  - 結果: red 実測 `python3 tests/test_install.py -k BackupTest` → 外を指すリンクが残らない（link と Codex の agent）、同じ秒の 1 回目の退避が消える、別の clone を指す壊れたリンクを掃除で消す、の 4 件 FAIL（このリポジトリを指すリンクを退避せずに張り直す 1 件は変更前から通る）。直した後 `python3 tests/test_install.py` → OK（76 件）。テストの後も実際の `~/.hir4ta-backup` は作られていない
 
 - [ ] T03: `materialize()` が記録の無い `CLAUDE.md` と rules を退避し、配布元に無いものを残す
   - 種別: 修正

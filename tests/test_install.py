@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import ExitStack, contextmanager
 import xml.etree.ElementTree as install_et
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
@@ -25,6 +26,131 @@ GIT_LOCAL_ENV_VARS = subprocess.run(
 ).stdout.split()
 for variable in GIT_LOCAL_ENV_VARS:
     os.environ.pop(variable, None)
+
+
+# 実際の HOME へ退避しないための網。個々のテストは isolated_home で一時 HOME の下へ向け直す。
+install.BACKUP_ROOT = Path(tempfile.mkdtemp(prefix="hir4ta-test-backup-"))
+
+
+@contextmanager
+def isolated_home(home: Path):
+    """install の配る先と退避先を、一時ディレクトリの HOME の下へ向ける。"""
+    targets = {
+        "HOME": home,
+        "DST": home / ".claude",
+        "MANIFEST": home / ".claude" / ".hir4ta-manifest.json",
+        "CODEX_DST": home / ".codex",
+        "CODEX_AGENT_DST": home / ".codex" / "agents",
+        "CODEX_AGENT_MANIFEST": home / ".codex" / ".hir4ta-agents-manifest.json",
+        "CODEX_RULE_DST": home / ".codex" / "rules",
+        "CODEX_RULE_MANIFEST": home / ".codex" / ".hir4ta-rules-manifest.json",
+        "AGENTS_SKILL_DST": home / ".agents" / "skills",
+        "BACKUP_ROOT": home / ".hir4ta-backup",
+        "backup_run_dir": None,
+    }
+    with ExitStack() as stack:
+        for name, value in targets.items():
+            stack.enter_context(patch.object(install, name, value, create=True))
+        yield
+
+
+def links_to(root: Path, target: Path) -> list[Path]:
+    """root 以下で target を指す symlink。退避の場所を決め打ちせずに、リンクが残ったかを見る。"""
+    return [p for p in root.rglob("*") if p.is_symlink() and Path(os.readlink(p)) == target]
+
+
+def files_with(root: Path, text: str) -> list[Path]:
+    return [p for p in root.rglob("*") if p.is_file() and not p.is_symlink() and p.read_text() == text]
+
+
+class BackupTest(unittest.TestCase):
+    def test_external_symlink_is_kept_in_the_backup(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, isolated_home(Path(directory) / "home"):
+            root = Path(directory)
+            company = root / "company" / "settings.json"
+            company.parent.mkdir()
+            company.write_text("company\n")
+            source = root / "source.json"
+            source.write_text("ours\n")
+            destination = install.DST / "settings.json"
+            destination.parent.mkdir(parents=True)
+            destination.symlink_to(company)
+
+            install.link(source, destination)
+
+            self.assertEqual(destination.readlink(), source)
+            self.assertTrue(links_to(install.HOME, company), "外を指していたリンクが残っていない")
+            self.assertEqual(company.read_text(), "company\n")
+
+    def test_own_symlink_is_replaced_without_a_backup(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, isolated_home(Path(directory) / "home"):
+            source = Path(directory) / "source.json"
+            source.write_text("ours\n")
+            destination = install.DST / "settings.json"
+            destination.parent.mkdir(parents=True)
+            destination.symlink_to(install.REPO / "claude" / "old-settings.json")
+
+            install.link(source, destination)
+
+            self.assertEqual(destination.readlink(), source)
+            self.assertFalse(install.BACKUP_ROOT.exists())
+
+    def test_backups_in_the_same_second_keep_each_other(self) -> None:
+        fixed = datetime(2026, 10, 9, 12, 0, 0)
+        frozen = type("Frozen", (), {"now": staticmethod(lambda: fixed)})
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            isolated_home(Path(directory) / "home"),
+            patch.object(install, "datetime", frozen),
+        ):
+            source = Path(directory) / "source.json"
+            source.write_text("ours\n")
+            destination = install.DST / "settings.json"
+            destination.parent.mkdir(parents=True)
+            for text in ("one\n", "two\n"):
+                if destination.is_symlink():
+                    destination.unlink()
+                destination.write_text(text)
+                install.backup_run_dir = None
+                install.link(source, destination)
+
+            self.assertTrue(files_with(Path(directory), "one\n"), "1 回目の退避が消えた")
+            self.assertTrue(files_with(Path(directory), "two\n"), "2 回目の退避が無い")
+
+    def test_external_symlink_for_a_codex_agent_is_kept(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, isolated_home(Path(directory) / "home"):
+            root = Path(directory)
+            company = root / "company" / "reviewer.toml"
+            company.parent.mkdir()
+            company.write_text('name = "company"\n')
+            source_dir = root / "source"
+            source_dir.mkdir()
+            (source_dir / "reviewer.toml").write_text('name = "reviewer"\n')
+            install.CODEX_AGENT_DST.mkdir(parents=True)
+            destination = install.CODEX_AGENT_DST / "reviewer.toml"
+            destination.symlink_to(company)
+
+            with patch.object(install, "CODEX_AGENT_SRC", source_dir):
+                install.materialize_codex_agents(force=False)
+
+            self.assertFalse(destination.is_symlink())
+            self.assertEqual(destination.read_text(), 'name = "reviewer"\n')
+            self.assertTrue(links_to(install.HOME, company), "外を指していたリンクが残っていない")
+            self.assertEqual(company.read_text(), 'name = "company"\n')
+
+    def test_prune_keeps_a_broken_link_to_a_sibling_clone(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, isolated_home(Path(directory) / "home"):
+            skills = install.DST / "skills"
+            skills.mkdir(parents=True)
+            sibling = skills / "old"
+            sibling.symlink_to(Path(f"{install.REPO}-old") / "skills" / "old")
+            own = skills / "gone"
+            own.symlink_to(install.REPO / "skills" / "gone")
+
+            install.prune_broken_links()
+
+            self.assertTrue(sibling.is_symlink(), "別の clone を指すリンクを消した")
+            self.assertFalse(own.is_symlink(), "このリポジトリの壊れたリンクが残った")
 
 
 class GitEnvironmentTest(unittest.TestCase):

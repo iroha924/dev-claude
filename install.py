@@ -39,6 +39,11 @@ CODEX_RULE_SRC = REPO / "codex" / "rules"
 CODEX_RULE_DST = CODEX_DST / "rules"
 CODEX_RULE_MANIFEST = CODEX_DST / ".hir4ta-rules-manifest.json"
 AGENTS_SKILL_DST = HOME / ".agents" / "skills"
+# 配る先に元からあった、このリポジトリのものでないものの退避先。配る先と同じディレクトリに
+# 置くと、スキルのディレクトリとしてホストに読まれうるので分ける。
+BACKUP_ROOT = HOME / ".hir4ta-backup"
+# 1 回の実行で使う退避先。最初の退避で作る。
+backup_run_dir: Path | None = None
 
 # 実ファイルでデプロイするもの。Cowork が symlink を拒否する 2 つだけに絞る。
 # skills は公式に live reload を持つので symlink のままにする価値がある。
@@ -71,16 +76,53 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def ours(path: Path) -> bool:
+    """symlink の参照先がこのリポジトリの中か。文字列の包含で見ると、名前の始まりが同じ別の clone も当たる。"""
+    target = Path(os.readlink(path))
+    if not target.is_absolute():
+        target = path.parent / target
+    target = Path(os.path.normpath(target))
+    return target == REPO or REPO in target.parents
+
+
+def backup(path: Path) -> None:
+    """path を BACKUP_ROOT の下へ移す。symlink はリンクそのものを移し、参照先には触らない。"""
+    global backup_run_dir
+    if backup_run_dir is None:
+        stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
+        candidate, n = BACKUP_ROOT / stamp, 1
+        while True:
+            try:
+                candidate.mkdir(parents=True)
+                break
+            except FileExistsError:
+                n += 1
+                candidate = BACKUP_ROOT / f"{stamp}-{n}"
+        backup_run_dir = candidate
+    try:
+        relative = path.relative_to(HOME)
+    except ValueError:
+        relative = Path(*path.parts[1:])
+    destination, n = backup_run_dir / relative, 1
+    while destination.exists() or destination.is_symlink():
+        n += 1
+        destination = backup_run_dir / f"{relative}-{n}"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(path), str(destination))
+    print(f"  退避 : {rel(path)} -> {destination}")
+
+
 def link(src: Path, dst: Path) -> None:
-    """dst -> src の symlink を張る。既存の実ファイルは退避する。"""
+    """dst -> src の symlink を張る。このリポジトリを指す既存のリンクは張り直し、それ以外は退避する。"""
     if dst.is_symlink():
         if dst.readlink() == src:
             return
-        dst.unlink()
+        if ours(dst):
+            dst.unlink()
+        else:
+            backup(dst)
     elif dst.exists():
-        backup = dst.with_name(f"{dst.name}.bak-{datetime.now():%Y%m%d%H%M%S}")
-        shutil.move(str(dst), str(backup))
-        print(f"  退避 : {rel(dst)} -> {backup.name}")
+        backup(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.symlink_to(src)
     print(f"  link : {rel(dst)}")
@@ -231,8 +273,12 @@ def materialize_codex(
         )
         raise SystemExit(1)
 
+    # 配布元から消えたものは、自分が置いた実ファイルか、このリポジトリを指すリンクだけ消す。
+    # 記録の後で外へのリンクに置き換わったものは残し、次の manifest から外す。
     for name in sorted(previous.keys() - sources.keys()):
         destination = destination_dir / name
+        if destination.is_symlink() and not ours(destination):
+            continue
         if destination.is_symlink() or destination.exists():
             destination.unlink()
             print(f"  削除 : {rel(destination)}（編集元から消えている）")
@@ -241,11 +287,12 @@ def materialize_codex(
     for name, source in sorted(sources.items()):
         destination = destination_dir / name
         if destination.is_symlink():
-            destination.unlink()
+            if ours(destination):
+                destination.unlink()
+            else:
+                backup(destination)
         elif destination.exists() and name not in previous and digest(destination) != digest(source):
-            backup = destination.with_name(f"{destination.name}.bak-{datetime.now():%Y%m%d%H%M%S}")
-            shutil.move(str(destination), str(backup))
-            print(f"  退避 : {rel(destination)} -> {backup.name}")
+            backup(destination)
         shutil.copyfile(source, destination)
         deployed[name] = digest(destination)
 
@@ -387,7 +434,7 @@ def prune_broken_links() -> None:
         for entry in parent.iterdir():
             if not entry.is_symlink() or entry.exists():
                 continue
-            if str(REPO) in os.readlink(entry):
+            if ours(entry):
                 entry.unlink()
                 print(f"  削除 : {rel(entry)} (リンク先が存在しない)")
 
