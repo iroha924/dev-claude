@@ -32,7 +32,7 @@ Codex のエージェント定義が効くキーだけになり、共有スキ�
   - コミット: `fix(codex): エージェント定義から子に効かない sandbox_mode と web_search を消し、効くキーの外を検査で落とす`
   - 結果: red 実測 `python3 tests/test_install.py -k CodexAgentKeys` → `prose-reviewer.toml: 子に効かないキー ['sandbox_mode']` で FAIL。直した後 `python3 tests/test_install.py` → OK（62 件）、`grep -nE 'sandbox_mode|web_search' codex/agents/*.toml` → 0 件。macOS の python3 が 3.9 で tomllib が無いため、キーの読み取りは標準の re で書いた
 
-- [ ] T02: 共有スキル 5 つを `codex/skills/` へ実ファイルで写し、双方向の一致の検査を足す
+- [x] T02: 共有スキル 5 つを `codex/skills/` へ実ファイルで写し、双方向の一致の検査を足す
   - 種別: 追加
   - 計画: S2
   - 依存: なし
@@ -40,6 +40,7 @@ Codex のエージェント定義が効くキーだけになり、共有スキ�
   - red: `python3 tests/test_install.py -k CodexSkillCopies` → 写しを置く前は 5 スキルとも「`codex/skills/<name>` が無い」で FAIL
   - 完了条件: `python3 tests/test_install.py` → OK。検査が落ちる 3 例（写しの 1 ファイルを書き換える、`skills/` に無い名前を `codex/skills/` に置く、写しを symlink にする）を一時的に作って流す → それぞれ FAIL し、戻すと OK
   - コミット: `feat(codex): 共有スキルの写しを codex/skills に置き、skills との一致を検査する`
+  - 結果: red 実測 `python3 tests/test_install.py -k CodexSkillCopies` → 5 スキルとも「codex/skills/<name> が無い」で FAIL。rsync で写した後 OK。3 例を一時的に作って流す → 写しの書き換えは「root-cause/SKILL.md が違う」、skills/ に無い名前は「codex/skills/stray は skills/ に無い」、symlink は「code-comments/SKILL.md が symlink」で FAIL し、戻すと OK。`python3 tests/test_install.py` → OK（64 件）
 
 - [ ] T03: `install.py` を、`~/.agents/skills/` を `codex/skills/` だけから張り、`~/.claude` が無ければ Claude 分を飛ばす形にする
   - 種別: 変更
