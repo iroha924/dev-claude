@@ -130,7 +130,7 @@ Codex 用の規範に grill と merge の前の `/review` が入り、バージ�
   - コミット: `fix(test): ロール TOML を文字単位で読み、コメントの引用符で効かないキーを見逃さない`
   - 結果: red は上のとおり実測（全差分のレビュー F3 を再現）。直した後 `python3 tests/test_install.py -k CodexAgentKeys` → OK（8 件）、`python3 tests/test_install.py` → OK（72 件）
 
-- [ ] T11: 会社 PC の事前確認で、既存の `~/.claude` を止める条件に入れ、`CODEX_HOME` が未設定なら進む形にする
+- [x] T11: 会社 PC の事前確認で、既存の `~/.claude` を止める条件に入れ、`CODEX_HOME` が未設定なら進む形にする
   - 種別: 修正
   - 計画: S7
   - 依存: T07（直す対象の SETUP.md が要る）
@@ -138,6 +138,7 @@ Codex 用の規範に grill と merge の前の `/review` が入り、バージ�
   - red: 一時 HOME に会社の `~/.claude/CLAUDE.md` と 会社の rule ファイル（`company.md`） を置いて `python3 install.py --deploy-only` → `CLAUDE.md` が退避されずに上書きされ、会社の rule ファイル が「編集元から消えている」として消える
   - 完了条件: `python3 tests/test_install.py` → OK。SETUP.md の事前確認に `~/.claude` の一覧と止める条件があり、`CODEX_HOME` が空なら進む
   - コミット: `fix(codex): 会社 PC の事前確認で既存の ~/.claude を止め、CODEX_HOME が未設定なら進む`
+  - 結果: red は上のとおり実測（全差分のレビュー F1。F2 の CODEX_HOME は公式の既定値 ~/.codex と照合）。直した後 `python3 tests/test_install.py` → OK（72 件）。`install.py` が manifest の無い `~/.claude` を区別できない点は今回の変更より前からある挙動なので、持ち主へ報告する
 
 ## 記録
 

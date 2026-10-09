@@ -36,19 +36,21 @@
 次を確かめ、結果を一覧にして持ち主に見せる。ここではまだ何も書き換えない。
 
 1. OS、`python3 --version`、`git --version`、`codex --version`（バージョンは報告のためで、特定のものは求めない）
-2. `echo $CODEX_HOME`。空か `~/.codex` 以外なら止める（`install.py` は `~/.codex` 固定）
+2. `echo $CODEX_HOME`。空なら既定の `~/.codex` を使っているので進む。`~/.codex` 以外が設定されていたら止める（`install.py` は `~/.codex` 固定）
 3. `~/.codex` があるか。無ければ、持ち主に一度 `codex` を起動してもらって作ってから進む（無いと `install.py` は Codex 分を飛ばす）
 4. 次のそれぞれについて、あるか、実ファイルか symlink か、symlink なら参照先を調べる
    - `~/.codex/AGENTS.md` と `~/.codex/AGENTS.override.md`
    - `~/.codex/agents/` の `prose-reviewer.toml` / `researcher.toml` / `plan-critic.toml`
    - `~/.agents/skills/` の上の表の 6 つ
 5. `~/Projects/hir4ta-developer` が既にあるか
+6. `~/.claude` があるか。あれば中身（`CLAUDE.md`、`rules/`、`skills/`、`agents/`、`settings.json`）を一覧にする
 
 止める条件:
 
 - `~/.codex/AGENTS.md` か `AGENTS.override.md` に、空でない会社の規範がある（`install.py` は `AGENTS.md` を退避して symlink に置き換える。`AGENTS.override.md` があると、こちらの `AGENTS.md` は読まれない）
 - 上の置き場所に、`~/Projects/hir4ta-developer` 以外を指す symlink がある（`install.py` はそれを退避せずに置き換える）
 - `~/Projects/hir4ta-developer` が既にある。未コミットの変更を保持したまま止め、どうするかを持ち主に聞く
+- `~/.claude` がある。`install.py` は `~/.claude` があると Claude 用の設定も配り、既存の `~/.claude/CLAUDE.md` を退避せずに上書きし、配布元に無い `~/.claude/rules/*.md` を消す。持ち主がこの PC で Claude 用の設定を入れてよいと決めるまで進めない
 
 `~/Projects/hir4ta-developer/skills/<name>` を指す symlink は、以前の配り方の名残で、`install.py` が `codex/skills/<name>` へ張り替える。止めなくてよい。
 
@@ -57,7 +59,7 @@
 導入の前に `install.py` と `githooks/` を読み、次のことを持ち主に説明して、進めてよいかを聞く。
 
 - `~/.codex/AGENTS.md`、`~/.codex/agents/`、`~/.codex/rules/`、`~/.agents/skills/` を書き換える。既存の実ファイルは `.bak-<日時>` に退避し、別の参照先の symlink は置き換える
-- `~/.claude` が無ければ、Claude 用の設定は作らない
+- `~/.claude` が無ければ、Claude 用の設定は作らない（あれば事前確認で止まっている）
 - clone したリポジトリの `core.hooksPath` を `githooks/` に向ける。以後、そのリポジトリで commit・merge・checkout をすると `install.py --deploy-only` が走り、commit の前にはテストが走る
 
 ## 3. 導入
