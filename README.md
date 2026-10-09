@@ -32,10 +32,6 @@ git clone git@github.com:iroha924/hir4ta-developer.git ~/Projects/hir4ta-develop
 
 `git pull` のたびに手で叩かなくてよいように、`install.py` は `core.hooksPath` を `githooks/` へ向ける。`post-merge` / `post-rewrite` / `post-checkout` / `post-commit` が実ファイルのデプロイだけを再実行し、`pre-commit` が規範の検査を走らせる（**落ちると commit できない**）。**この 1 回の実行が bootstrap を兼ねている** — `.git/hooks` は git 管理外なので clone 直後には存在しない。
 
-### Codex だけの PC で使う
-
-Claude Code が無く Codex だけが使える PC（会社の PC）では、Codex に [codex/SETUP.md](codex/SETUP.md) を読ませて導入させる。事前確認・導入・確かめ方・merge の前の `/review` の頼み方・更新の制約が、その 1 枚にある。`codex/` には Codex が使うもの（規範以外）が全部そろっている。共有スキルは `skills/` の写しで、理由と同期の手順は「更新の流れ」と「構成」にある。
-
 ## 更新の流れ
 
 **編集はリポジトリ側のパスで行う。**`~/.claude/` 側は symlink か生成物で、そちらを編集しても編集元は変わらず、次のデプロイで消えるか manifest の差分として止まる。symlink のものは**`/rewind` も効かなくなる**（理由は下記）。
@@ -47,8 +43,6 @@ git add -A && git commit -m "docs: ルールを更新" && git push
 ```
 
 `install.py` で git hook を導入済みの PC では、`git pull` により反映される。symlink は編集元を直接参照し、実ファイルでデプロイするファイルは hook が再生成する。hook 未導入の PC では `install.py` を実行する。
-
-**共有スキル（`skills/`）を編集・削除・改名したら、同じコミットで `codex/skills/` の写しもそろえる。**Codex へは写しから配るので、`skills/` だけを直しても Codex には届かない。写しは `rsync -a --delete --exclude __pycache__ --exclude .DS_Store skills/<name>/ codex/skills/<name>/` で取り、消したスキルは `codex/skills/` からも消す。`tests/test_install.py` の `CodexSkillCopiesTest` が名前の集合とファイルの中身を両方向で比べ、pre-commit で落ちるので、ずれたままではコミットできない。
 
 `~/.claude/CLAUDE.md` は `claude/CLAUDE.md` の**作業ツリー**から生成する。生成が走るのは上の 4 フックが動いたとき（commit / merge / rebase / branch 切り替え）なので、**編集しただけではデプロイしたものは変わらない**。このリポジトリで Claude を開いているあいだ、規範として載っているのは最後にフックが走った時点のバージョンである。
 
@@ -69,7 +63,7 @@ symlink で配る対象を `~/.claude/` 側のパスで編集すると、`/rewin
 
 ```
 AGENTS.md              Codex 用の規範（~/.codex/AGENTS.md の元）
-skills/                両ツール共有のスキルの編集元。Claude へはここから張り、Codex へは codex/skills/ の写しから張る
+skills/                両ツール共有のスキル（Claude と Codex の両方へ配る）
 .claude/
 ├── settings.json      このリポジトリ専用の設定。~/.claude/CLAUDE.md と二重になる claude/CLAUDE.md と、Codex 用の AGENTS.md が載るのを claudeMdExcludes で止める。配らない
 └── skills/            このリポジトリ専用のスキル（設定の監査 2 本）。配らない
@@ -83,9 +77,7 @@ claude/
 ├── rules/             `paths` で対象ファイルを絞ったルール
 └── skills/            Claude だけへ配るスキル（Claude 固有の機構が対象のもの）
 codex/
-├── SETUP.md           Codex だけの PC で、Codex に読ませて導入させる手順書
-├── agents/            Codex 側のサブエージェント定義（TOML）
-└── skills/            Codex へ配るスキル。Codex 専用の grill と、skills/ の写し
+└── agents/            Codex 側のサブエージェント定義（TOML）
 zenn/                  記事投稿のルールと実例（symlink しない）
 ```
 
@@ -98,7 +90,7 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 | `claude/rules/` | 実ファイルでコピー（`install.py` の冒頭を参照） |
 | `.claude/skills/` | 張らない。プロジェクトスキルなので、このリポジトリで `claude` を起動したときだけ見える |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>` として**スキル個別に** symlink |
-| `skills/<name>/` | `~/.claude/skills/<name>` として symlink（Codex へは `codex/skills/` の写しを張る） |
+| `skills/<name>/` | `~/.claude/skills/<name>` として symlink（Codex へも同じ実ファイルを張る） |
 
 `~/.codex` 側での対応:
 
@@ -107,11 +99,11 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 | `AGENTS.md`（リポジトリ直下） | `~/.codex/AGENTS.md` として symlink |
 | `codex/agents/<name>.toml` | `~/.codex/agents/<name>.toml` へ実ファイルでコピー。Codex が symlink の agent 定義を拒否するため |
 | `config.toml` | **配らない**。Codex 自身が marketplaces の `last_updated` などを書き換えるので、symlink にすると git が常に汚れる |
-| `codex/skills/<name>/` | **`~/.codex` ではなく `~/.agents/skills/<name>`**。Codex がユーザースコープで走査するのはそちらで、[公式に symlink を追うと明記されている](https://learn.chatgpt.com/docs/build-skills)。`skills/` からは張らない（同じ名前の写しと後勝ちになる） |
+| `skills/<name>/` | **`~/.codex` ではなく `~/.agents/skills/<name>`**。Codex がユーザースコープで走査するのはそちらで、[公式に symlink を追うと明記されている](https://learn.chatgpt.com/docs/build-skills) |
 
-**両ホストで使うスキルは `skills/` に置き、`codex/skills/` へ写す。**写しにしているのは、`codex/` を見れば Codex が使うものが全部そろう形にするため（2026-10-09、持ち主の判断。重複してよいと決めた）。判断は「Claude 固有の機構に依存するか」で行う。依存するなら `claude/skills/`（`AskUserQuestion` で聞く、`Agent` でレビュアーを起動する、`.claude/` 配下を検査対象にする、など）。
+**両ホストで使うスキルは `skills/` に置く。**判断は「Claude 固有の機構に依存するか」で行う。依存するなら `claude/skills/`（`AskUserQuestion` で聞く、`Agent` でレビュアーを起動する、`.claude/` 配下を検査対象にする、など）。
 
-配布は `install.py` が張るので置いて写すだけでよいが、**中身は両方で動くように書く必要がある**。Codex だけで使うスキルは `codex/skills/` にだけ置き、`tests/test_install.py` の `CODEX_ONLY_SKILLS` に名前を足す。
+配布は `install.py` が両方へ張るので置くだけでよいが、**中身は両方で動くように書く必要がある**。
 
 | 要素 | Claude | Codex |
 | --- | --- | --- |
@@ -222,7 +214,7 @@ git log -S'excludedCommands' -- README.md
 | 側 | 役 |
 | --- | --- |
 | Claude | researcher / prose-reviewer |
-| Codex | researcher / prose-reviewer / plan-critic（grill スキルだけが起動する） |
+| Codex | researcher / prose-reviewer |
 
 **Codex の役の TOML では、書き込みも Web 検索も制限できない。**子は親の sandbox・承認・設定を継ぎ、ロールで効くのは
 `developer_instructions`・モデルと effort まわり・`features` と `skills` の無効化だけである（codex-cli 0.160.1 の

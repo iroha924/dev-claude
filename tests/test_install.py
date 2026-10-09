@@ -306,59 +306,6 @@ class CodexAgentKeysTest(unittest.TestCase):
                 toml_top_level_keys(text)
 
 
-# codex/skills/ にだけあるスキル。それ以外は skills/ の写しで、Codex へはこちらから配る。
-CODEX_ONLY_SKILLS = {"grill"}
-SKILL_COPY_IGNORED = {"__pycache__", ".DS_Store"}
-
-
-def skill_tree(root: Path) -> dict[str, Path]:
-    """root 以下のファイルを相対パスで引く。symlink も含めて返し、検査側で落とす。"""
-    out: dict[str, Path] = {}
-    for path in sorted(root.rglob("*")):
-        rel = path.relative_to(root)
-        if set(rel.parts) & SKILL_COPY_IGNORED or path.suffix == ".pyc":
-            continue
-        if path.is_symlink() or path.is_file():
-            out[rel.as_posix()] = path
-    return out
-
-
-class CodexSkillCopiesTest(unittest.TestCase):
-    """codex/skills/ の写しが skills/ と一致すること。編集元は skills/。"""
-
-    SYNC = "rsync -a --delete --exclude __pycache__ --exclude .DS_Store skills/{0}/ codex/skills/{0}/"
-
-    def names(self, root: Path, *, ignore: set[str] = set()) -> set[str]:
-        if not root.is_dir():
-            return set()
-        return {p.name for p in root.iterdir() if p.is_dir() and p.name not in ignore | SKILL_COPY_IGNORED}
-
-    def test_every_shared_skill_has_a_copy_and_nothing_else(self) -> None:
-        shared = self.names(install.REPO / "skills")
-        copies = self.names(install.REPO / "codex" / "skills", ignore=CODEX_ONLY_SKILLS)
-        errors = [f"codex/skills/{n} が無い。`{self.SYNC.format(n)}` で写す" for n in sorted(shared - copies)]
-        errors += [
-            f"codex/skills/{n} は skills/ に無い。消したスキルなら codex/skills/{n} も消す"
-            for n in sorted(copies - shared)
-        ]
-        self.assertFalse(errors, "\n".join(errors))
-
-    def test_copies_match_byte_for_byte(self) -> None:
-        for name in sorted(self.names(install.REPO / "skills")):
-            src_root = install.REPO / "skills" / name
-            dst_root = install.REPO / "codex" / "skills" / name
-            if not dst_root.is_dir():
-                continue
-            for root in (src_root, dst_root):
-                self.assertFalse(root.is_symlink(), f"{root} が symlink。実ファイルで置く")
-            src, dst = skill_tree(src_root), skill_tree(dst_root)
-            sync = self.SYNC.format(name)
-            self.assertEqual(sorted(src), sorted(dst), f"{name}: ファイルの一覧が違う。`{sync}` で写す")
-            for rel, path in src.items():
-                self.assertFalse(path.is_symlink() or dst[rel].is_symlink(), f"{name}/{rel} が symlink。実ファイルで置く")
-                self.assertTrue(path.read_bytes() == dst[rel].read_bytes(), f"{name}/{rel} が違う。`{sync}` で写す")
-
-
 class CodexOnlyHomeTest(unittest.TestCase):
     """git hook が呼ぶ --deploy-only を一時 HOME で流す。通常の実行は hook を入れるので使い捨ての clone で見る。"""
 
@@ -378,7 +325,7 @@ class CodexOnlyHomeTest(unittest.TestCase):
         for role in install.CODEX_AGENT_SRC.glob("*.toml"):
             deployed = home / ".codex" / "agents" / role.name
             self.assertTrue(deployed.is_file() and not deployed.is_symlink(), deployed)
-        for skill in (p for p in install.CODEX_SKILL_SRC.iterdir() if p.is_dir()):
+        for skill in (p for p in (install.REPO / "skills").iterdir() if p.is_dir()):
             self.assertEqual((home / ".agents" / "skills" / skill.name).readlink(), skill)
 
     def test_codex_only_home_gets_no_claude_side(self) -> None:
@@ -389,14 +336,14 @@ class CodexOnlyHomeTest(unittest.TestCase):
             self.assertFalse((home / ".claude").exists(), "~/.claude が無い PC に作った")
             self.assert_codex_side(home)
 
-    def test_moves_old_links_to_codex_copies(self) -> None:
+    def test_replaces_links_left_by_an_old_layout(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
             (home / ".codex").mkdir()
             (home / ".claude").mkdir()
             agents_skills = home / ".agents" / "skills"
             agents_skills.mkdir(parents=True)
-            (agents_skills / "code-comments").symlink_to(install.REPO / "skills" / "code-comments")
+            (agents_skills / "code-comments").symlink_to(install.REPO / "codex" / "skills" / "code-comments")
             (agents_skills / "gone").symlink_to(install.REPO / "skills" / "gone")
             (agents_skills / "external").symlink_to("/nonexistent/external-skill")
 
