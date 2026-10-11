@@ -680,8 +680,10 @@ SHARED_INVARIANTS = (
 # 同じ日に硬い言葉や直訳調の言葉を置き換え（下の UNCOMMON_TERMS）、それを使わない規範を両側へ 2 行足した（持ち主の判断）。
 # 2026-09-24 に、挙動を変えない小さな変更は PR を作らず main へ直接 push すると「強度」へ足した。ブランチを切るかは
 # 最初の commit の前に決まるため（持ち主の判断。改名に PR を立てかけて「直接 main に push でよかった」と言われた）。
-CLAUDE_MAX_LINES = 96
-CLAUDE_MAX_BYTES = 10519
+# 2026-10-11 に、Codex を通す場面を戻しにくい領域の計画とレビューへ絞り、規模によらない調べものの並行を外した
+# （持ち主の判断。README「Codex を必ず通す場面を絞った（2026-10-11）」）。
+CLAUDE_MAX_LINES = 95
+CLAUDE_MAX_BYTES = 10264
 CODEX_MAX_LINES = 91
 CODEX_MAX_BYTES = 9909
 
