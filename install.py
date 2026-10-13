@@ -39,6 +39,9 @@ CODEX_RULE_SRC = REPO / "codex" / "rules"
 CODEX_RULE_DST = CODEX_DST / "rules"
 CODEX_RULE_MANIFEST = CODEX_DST / ".hir4ta-rules-manifest.json"
 AGENTS_SKILL_DST = HOME / ".agents" / "skills"
+MOD_SRC = REPO / "mods"
+# settings.json の CLAUDE_CODE_PLUGIN_DIRS がここを指す。clone の場所を設定へ書かないために、ここへ張る。
+MOD_DST = DST / "hir4ta-mods"
 # 配る先に元からあった、このリポジトリのものでないものの退避先。配る先と同じディレクトリに
 # 置くと、スキルのディレクトリとしてホストに読まれうるので分ける。
 BACKUP_ROOT = HOME / ".hir4ta-backup"
@@ -408,6 +411,12 @@ def deploy_claude_links() -> None:
         for skill in sorted(p for p in shared.iterdir() if p.is_dir()):
             link(skill, DST / "skills" / skill.name)
 
+    # mod も 1 つずつ張る。Claude Code は読んだ mod のディレクトリへ型定義を書き出すので、実体はリポジトリ側に置く。
+    if MOD_SRC.is_dir():
+        MOD_DST.mkdir(parents=True, exist_ok=True)
+        for mod in sorted(p for p in MOD_SRC.iterdir() if p.is_dir()):
+            link(mod, MOD_DST / mod.name)
+
     (SRC / "statusline.py").chmod(0o755)
 
 
@@ -455,6 +464,7 @@ def prune_broken_links() -> None:
         DST,
         DST / "agents",
         DST / "skills",
+        MOD_DST,
         AGENTS_SKILL_DST,
         CODEX_DST,
         CODEX_AGENT_DST,

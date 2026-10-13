@@ -110,7 +110,7 @@ claude/
 └── skills/            Claude だけへ配るスキル（Claude 固有の機構が対象のもの）
 codex/
 └── agents/            Codex 側のサブエージェント定義（TOML）
-mods/                  Claude Code の mod の試作。配らない。`claude --plugin-dir` で読む
+mods/                  Claude Code の mod。`~/.claude/hir4ta-mods/` へ張り、`settings.json` の `CLAUDE_CODE_PLUGIN_DIRS` で読む
 zenn/                  記事投稿のルールと実例（symlink しない）
 ```
 
@@ -124,6 +124,7 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 | `.claude/skills/` | 張らない。プロジェクトスキルなので、このリポジトリで `claude` を起動したときだけ見える |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>` として**スキル個別に** symlink |
 | `skills/<name>/` | `~/.claude/skills/<name>` として symlink（Codex へも同じ実ファイルを張る） |
+| `mods/<name>/` | `~/.claude/hir4ta-mods/<name>` として**mod 個別に** symlink。読み込むのは `claude/settings.json` の `CLAUDE_CODE_PLUGIN_DIRS` に書いたものだけ |
 
 `~/.codex` 側での対応:
 
@@ -188,13 +189,9 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 
 全プロジェクトで効いてほしい性質なので、プロジェクト側ではなくグローバルに置いている。nomophyl の `surface-path-rules.ts` と同じ形で、参照先がリポジトリ内のルールではなくナレッジ DB になっただけである。
 
-### CI の状態を出す mod を試作した（2026-10-13）
+### CI の状態を出す mod（2026-10-13）
 
-`mods/ci-watch/` は、push 済みの HEAD の CI を `gh run list --commit` で引き、プロンプトの上に 1 行で出す。「push したら CI を完了まで見届ける」は報告を書く本人の自己申告なので、報告と別の経路で人が見られるようにする。**試作で、どの PC にも配っていない。**使うセッションでだけ読む。
-
-```bash
-claude --plugin-dir ~/Projects/hir4ta-developer/mods/ci-watch
-```
+`mods/ci-watch/` は、push 済みの HEAD の CI を `gh run list --commit` で引き、プロンプトの上に 1 行で出す。「push したら CI を完了まで見届ける」は報告を書く本人の自己申告なので、報告と別の経路で人が見られるようにする。`install.py` が `~/.claude/hir4ta-mods/ci-watch` へ張り、`claude/settings.json` の `env` の `CLAUDE_CODE_PLUGIN_DIRS` がそこを指すので、どのセッションでも読み込まれる。表示が出るのは、ターミナルとデスクトップアプリの対話のセッションだけである。
 
 上の「置いてよい」に当てて採った。
 
@@ -210,8 +207,10 @@ claude --plugin-dir ~/Projects/hir4ta-developer/mods/ci-watch
 - 入れる前に見るもの（下の「mod は deny を上書きできる（2026-10-13）」）は、この mod では `hooks: session.start, turn.complete, ui.render{component=AbovePrompt}` と `calls: $.clock.after, $.clock.every, $.clock.now, $.process.run, $.ui.invalidate, $.ui.resolve` である
 - 直したら `mods/ci-watch/` で `claude plugin test` を流す。`pre-commit` は流さない（`claude` の CLI に依存させないため）
 - 採らなかった案: 危険なコマンドの前に止めて聞く mod（シェル構文の判定になり、`ask` を消したのと同じ確認の多さを生む）、コンテキストの残量を出す mod（`statusline.py` が既に出している）
-- **配り方は決めていない。**マーケットプレイスから入れるとバージョンごとにキャッシュされ、`git pull` だけでは反映されない。`CLAUDE_CODE_PLUGIN_DIRS` で読むと保存のたびに反映されるが、`settings.json` に絶対パスを書くことになる。使い続けると決めてから選ぶ
-- やめるときは `mods/ci-watch/` を消す。他から参照していない
+- 配り方は `CLAUDE_CODE_PLUGIN_DIRS` にした（2026-10-13、持ち主の判断）。symlink の先はリポジトリの実ファイルなので、`git pull` だけで反映される。この変数は `~` で始まるパスを展開し、パスが無い PC では警告を出して飛ばす（どちらも 2026-10-13 に実測）
+- 採らなかった配り方: マーケットプレイスから入れる（バージョンごとにキャッシュされ、`git pull` だけでは反映されない）、clone の場所を設定へ直接書く（別の場所や別名の clone で黙って読まれなくなる）
+- 設定に書けるのは `~/.claude/hir4ta-mods/<名前>` の形だけで、リポジトリに無い mod を指すと `tests/test_install.py` の `SettingsTest` が落とす
+- やめるときは、`claude/settings.json` の `CLAUDE_CODE_PLUGIN_DIRS` と `mods/ci-watch/` を消し、他の PC で `install.py` を流し直す（壊れたリンクを消すため）
 
 スキルやフックを削除した後は、他の PC で `install.py` を再実行する。`git pull` はリポジトリ側のファイルを消すだけで `~/.claude` の symlink は残るため、矢印だけがリンク切れとして居座る。`install.py` はリンク先が本リポジトリ配下の壊れた symlink だけを削除するので、外部インストールのスキルは巻き込まない。
 
