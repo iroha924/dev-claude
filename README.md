@@ -108,6 +108,7 @@ claude/
 └── skills/            Claude だけへ配るスキル（Claude 固有の機構が対象のもの）
 codex/
 └── agents/            Codex 側のサブエージェント定義（TOML）
+mods/                  Claude Code の mod の試作。配らない。`claude --plugin-dir` で読む
 zenn/                  記事投稿のルールと実例（symlink しない）
 ```
 
@@ -184,6 +185,31 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 | 決定的・短く・fail-open | 索引の完全一致 1 回。DB が落ちていればそのまま進む |
 
 全プロジェクトで効いてほしい性質なので、プロジェクト側ではなくグローバルに置いている。nomophyl の `surface-path-rules.ts` と同じ形で、参照先がリポジトリ内のルールではなくナレッジ DB になっただけである。
+
+### CI の状態を出す mod を試作した（2026-10-13）
+
+`mods/ci-watch/` は、push 済みの HEAD の CI を `gh run list --commit` で引き、プロンプトの上に 1 行で出す。「push したら CI を完了まで見届ける」は報告を書く本人の自己申告なので、報告と別の経路で人が見られるようにする。**試作で、どの PC にも配っていない。**使うセッションでだけ読む。
+
+```bash
+claude --plugin-dir ~/Projects/hir4ta-developer/mods/ci-watch
+```
+
+上の「置いてよい」に当てて採った。
+
+| 条件 | この mod |
+|---|---|
+| 判定対象が有限 | HEAD と上流の SHA の一致と、`gh` が返す run の `status` / `conclusion` だけ。コマンドの文字列は読まない |
+| 塞がずに情報を足すだけ | 扱うイベントは `session.start` / `turn.complete` / `ui.render` で、ツール呼び出しにもプロンプトにも触らない |
+| 過剰マッチが無害 | 出るのは 1 行で、判定を誤っても何も止まらない |
+| 過小マッチが現状維持 | `git` や `gh` が使えない、上流が無い、push していない、CI が無いときは何も出さない |
+| 決定的・短く・fail-open | 60 秒ごとと、ターンの終わりに引く。pass で確定したら HEAD が変わるまで引かない |
+
+- Claude 専用である。Codex に mod は無いので、規範を届ける用途には使わない
+- 入れる前に見るもの（下の「mod は deny を上書きできる（2026-10-13）」）は、この mod では `hooks: session.start, turn.complete, ui.render{component=AbovePrompt}` と `calls: $.clock.after, $.clock.every, $.clock.now, $.process.run, $.ui.invalidate, $.ui.resolve` である
+- 直したら `mods/ci-watch/` で `claude plugin test` を流す。`pre-commit` は流さない（`claude` の CLI に依存させないため）
+- 採らなかった案: 危険なコマンドの前に止めて聞く mod（シェル構文の判定になり、`ask` を消したのと同じ確認の多さを生む）、コンテキストの残量を出す mod（`statusline.py` が既に出している）
+- **配り方は決めていない。**マーケットプレイスから入れるとバージョンごとにキャッシュされ、`git pull` だけでは反映されない。`CLAUDE_CODE_PLUGIN_DIRS` で読むと保存のたびに反映されるが、`settings.json` に絶対パスを書くことになる。使い続けると決めてから選ぶ
+- やめるときは `mods/ci-watch/` を消す。他から参照していない
 
 スキルやフックを削除した後は、他の PC で `install.py` を再実行する。`git pull` はリポジトリ側のファイルを消すだけで `~/.claude` の symlink は残るため、矢印だけがリンク切れとして居座る。`install.py` はリンク先が本リポジトリ配下の壊れた symlink だけを削除するので、外部インストールのスキルは巻き込まない。
 
