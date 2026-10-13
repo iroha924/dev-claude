@@ -229,7 +229,8 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 
 - **規範の未デプロイ**（このリポジトリの中のセッションでだけ）。`claude/CLAUDE.md` と `claude/rules/` は、編集しただけではデプロイ先が変わらない（上の「更新の流れ」）。`install.py --check` が、デプロイ先といま配れば書く内容を比べ、違うファイルの名前を出して終了コード 1 で終わる。何も書かない。mod はこれを 120 秒ごとと、ターンの終わりに流す
 - **他に読み込まれる mod**（どのセッションでも）。`enabledPlugins` で有効なプラグインと `CLAUDE_CODE_PLUGIN_DIRS` のうち、`hooks/hooks.json` に `modules` を持つものを数え、ソースに `tool.check` があるものを「deny を上書きできる」として名指しする（下の「mod は deny を上書きできる（2026-10-13）」）。このリポジトリの mod は数えない。**他の mod が 1 つも無いときは何も出さない**
-- 見ていない経路がある。`--plugin-dir` で渡した mod、Claude がセッションの中で書いた mod（`~/.claude/dev-mods/`）、project scope の設定で有効にしたプラグインである。`deep-audit` の手順 2 と同じ範囲で、漏れなく数えるものではない
+- 見ていない経路がある。`--plugin-dir` で渡した mod と、Claude がセッションの中で書いた mod（`~/.claude/dev-mods/`）である。漏れなく数えるものではない。`enabledPlugins` は全部の設定ソースを重ねた結果を読むので、project scope で有効にしたプラグインは数える（型定義の説明による。実物では確かめていない）
+- 数え直すのは、セッションの開始時と 10 分ごとである。プラグインを有効にした直後には出ない
 - この mod だけが、設定とファイルを読む（`calls:` に `$.env.get`、`$.fs.read`、`$.settings.read`、`$.process.run`）。読むのは `HOME` と `CLAUDE_CODE_PLUGIN_DIRS`、`installed_plugins.json`、各プラグインの `hooks/` である
 
 スキルやフックを削除した後は、他の PC で `install.py` を再実行する。`git pull` はリポジトリ側のファイルを消すだけで `~/.claude` の symlink は残るため、矢印だけがリンク切れとして居座る。`install.py` はリンク先が本リポジトリ配下の壊れた symlink だけを削除するので、外部インストールのスキルは巻き込まない。
