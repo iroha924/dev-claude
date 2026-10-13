@@ -208,7 +208,7 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 - 直したら `mods/ci-watch/` で `claude plugin test` を流す。`pre-commit` は流さない（`claude` の CLI に依存させないため）
 - 採らなかった案: 危険なコマンドの前に止めて聞く mod（シェル構文の判定になり、`ask` を消したのと同じ確認の多さを生む）、コンテキストの残量を出す mod（`statusline.py` が既に出している）
 - 配り方は `CLAUDE_CODE_PLUGIN_DIRS` にした（2026-10-13、持ち主の判断）。symlink の先はリポジトリの実ファイルなので、`git pull` だけで反映される。この変数は `~` で始まるパスを展開し、パスが無い PC では警告を出して飛ばす（どちらも 2026-10-13 に実測）
-- 採らなかった配り方: マーケットプレイスから入れる（バージョンごとにキャッシュされ、`git pull` だけでは反映されない）、clone の場所を設定へ直接書く（別の場所や別名の clone で黙って読まれなくなる）
+- 採らなかった配り方: マーケットプレイスから入れる（バージョンごとにキャッシュされ、`git pull` だけでは反映されない）、clone の場所を設定へ直接書く（別の場所や別名の clone ではパスが無くなり、読み込まれない。警告はデバッグログに出る）
 - 設定に書けるのは `~/.claude/hir4ta-mods/<名前>` の形だけで、リポジトリに無い mod を指すと `tests/test_install.py` の `SettingsTest` が落とす
 - やめるときは、`claude/settings.json` の `CLAUDE_CODE_PLUGIN_DIRS` と `mods/ci-watch/` を消し、他の PC で `install.py` を流し直す（壊れたリンクを消すため）
 

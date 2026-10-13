@@ -884,7 +884,7 @@ class SettingsTest(unittest.TestCase):
             )
 
     def test_plugin_dirs_point_at_deployed_mods(self) -> None:
-        # clone の場所を書くと、別の場所や別名の clone で黙って読まれなくなる。install.py が張る先だけを指す。
+        # clone の場所を書くと、別の場所や別名の clone ではパスが無くなり、読み込まれない。install.py が張る先だけを指す。
         settings = json.loads((install.SRC / "settings.json").read_text())
         listed = settings.get("env", {}).get("CLAUDE_CODE_PLUGIN_DIRS", "")
         for entry in filter(None, listed.split(":")):
