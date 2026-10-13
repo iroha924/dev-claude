@@ -1,0 +1,4 @@
+{
+  "description": "sphica-watch の hooks module",
+  "modules": ["./register.js"]
+}

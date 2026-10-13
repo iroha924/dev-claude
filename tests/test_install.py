@@ -616,6 +616,41 @@ class ModDeploymentTest(unittest.TestCase):
             self.assertTrue((deployed / "external").is_symlink(), "このリポジトリのものでないリンクを消した")
 
 
+class DriftCheckTest(unittest.TestCase):
+    def run_install(self, home: Path, flag: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [sys.executable, str(install.REPO / "install.py"), flag],
+            env={"HOME": str(home), "PATH": "/usr/bin:/bin"}, capture_output=True, text=True,
+        )
+
+    def test_check_names_what_differs_and_writes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            (home / ".claude").mkdir()
+            self.assertEqual(self.run_install(home, "--deploy-only").returncode, 0)
+
+            same = self.run_install(home, "--check")
+            self.assertEqual((same.returncode, same.stdout), (0, ""), same.stderr)
+
+            # 編集元を書き換える代わりに、デプロイ先を古い内容にして、ずれた状態を作る
+            deployed = home / ".claude" / "CLAUDE.md"
+            deployed.write_text("old\n")
+            rule = sorted((home / ".claude" / "rules").glob("*.md"))[0]
+            rule.unlink()
+
+            differs = self.run_install(home, "--check")
+            self.assertEqual(differs.returncode, 1, differs.stderr)
+            self.assertEqual(differs.stdout.splitlines(), ["CLAUDE.md", f"rules/{rule.name}"])
+            self.assertEqual(deployed.read_text(), "old\n", "--check がデプロイ先を書き換えた")
+            self.assertFalse(rule.exists(), "--check がデプロイ先を書き換えた")
+
+    def test_check_without_a_claude_home_reports_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            result = self.run_install(Path(directory), "--check")
+            self.assertEqual((result.returncode, result.stdout), (0, ""), result.stderr)
+            self.assertFalse((Path(directory) / ".claude").exists())
+
+
 class CodexOnlyHomeTest(unittest.TestCase):
     """git hook が呼ぶ --deploy-only を一時 HOME で流す。通常の実行は hook を入れるので使い捨ての clone で見る。"""
 
