@@ -205,6 +205,21 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 git log -S'excludedCommands' -- README.md
 ```
 
+### mod は deny を上書きできる（2026-10-13）
+
+Claude Code の mod は、プラグインの `hooks/hooks.json` の `modules` が指す JS / TS で、Claude Code のプロセスの中で動く。`tool.check` を扱う mod は、権限ルールとフックが出した判定を置き換えられる。**この構成では、上の `deny` も置き換えられる。**
+
+- 実測（2026-10-13）: リポジトリの外に、`Bash(echo modprobe-*)` の deny と、そのコマンドだけに `allow` を返す mod を置き、`claude -p` で同じコマンドを流した。mod なしでは拒否され、mod ありでは実行された
+- deny を mod より上に置く組み込みのガード（`cc-plugin-sec-default`）は、managed settings のある PC か、Team / Enterprise でサインインしているときだけ読み込まれる（[permissions](https://code.claude.com/docs/en/permissions) の Extend permissions with hooks の節）。この PC はどちらでもなく、`--debug` のログに `cc-plugin-sec-default@builtin not seated` と出る
+- `permissions.defaultMode` が `auto` なので、mod が承認した呼び出しは分類器も通らない（同じ節）
+- mod は sandbox の外で、ユーザーの権限のまま動く。`deny` は、mod 自身のファイル操作とプロセスの起動（`$.fs`、`$.process`）には効かない（[Manage mods for your organization](https://code.claude.com/docs/en/plugins/mods/admin)）
+
+**いま有効なプラグインに mod は無い**（2026-10-13。`enabledPlugins` で有効な 6 つのインストール先の `hooks/hooks.json` に `modules` が無い）。プラグインは更新で mod を足せるので、`/deep-audit` の手順 2 が毎回数える。
+
+プラグインを足す前に、`claude plugin validate <ディレクトリ>` が出す `hooks:` と `calls:` を読む。mod を実行せずに、扱うイベントと呼ぶ API を一覧できる。`hooks:` に `tool.check` があれば、その mod は `deny` を上書きできる。
+
+**ガードを読み込ませるために managed settings を置くことは、まだ決めていない。**置けば `deny` は mod より上に戻るはずだが、中身の無い managed settings でもガードが読み込まれるかは確かめていない（macOS では `/Library/Application Support/ClaudeCode/` への書き込みに管理者の権限が要る）。
+
 ## 設定の監査（手で叩く）
 
 この設定を最新のベストプラクティスへ追従させる仕事は、プロジェクトスキル 2 本に置いてある。**定期実行はしない** — 思い立ったときに `claude` を立ち上げて叩く。
@@ -212,7 +227,7 @@ git log -S'excludedCommands' -- README.md
 | スキル | 見るもの |
 | --- | --- |
 | `/deep-latest` | **外**。Claude と Codex の公式アップデートを日付付きのソース（Atom / RSS / sitemap）から前回の記録以降の分だけ拾い（Codex CLI はタグを列挙し、前回までに見ていないものを出す。ノートを読み切れなかった回は記録を進めない）、廃止された機構・公式と食い違う記述・使えるのに使っていない新機能を探す。前回から更新が無ければすぐ終わる。`--full` で公式の現行の仕様と全体を突き合わせる |
-| `/deep-audit` | **内**。`claude/skills/docs-audit`（rules / claude-md / agents / skills / hooks / permissions の 6 対象）を回し、それが個別には見ない層（呼び出し元を失ったファイル、ルール同士の矛盾、README と実態の食い違い、常駐コンテキストの量）を上乗せする |
+| `/deep-audit` | **内**。`claude/skills/docs-audit`（rules / claude-md / agents / skills / hooks / permissions の 6 対象）を回し、それが個別には見ない層（呼び出し元を失ったファイル、ルール同士の矛盾、README と実態の食い違い、常駐コンテキストの量、有効なプラグインが持つ mod）を上乗せする |
 
 実ファイルは `.claude/skills/<name>/SKILL.md`。**`claude/skills/` ではなくリポジトリ直下の `.claude/skills/` に置いてある** — 監査対象がこのリポジトリ自身なので、他のプロジェクトへ配る意味がない。`install.py` は触らず、ここで `claude` を起動したときだけ `/name` で見える。
 
