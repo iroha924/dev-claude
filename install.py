@@ -358,7 +358,7 @@ def install_git_hooks() -> None:
         hook = hooks_dir / name
         hook.write_text(
             "#!/usr/bin/env bash\n"
-            "# install.py が生成。設定の実ファイルを ~/.claude へ再デプロイする。\n"
+            "# install.py が生成。設定を配り直す（実ファイルの再生成と、symlink の作成と片付け）。\n"
             "set -euo pipefail\n"
             f"{in_main_worktree}{guard}"
             'exec python3 "$(git rev-parse --show-toplevel)/install.py" --deploy-only\n'
@@ -485,7 +485,7 @@ def main() -> None:
     parser.add_argument(
         "--deploy-only",
         action="store_true",
-        help="実ファイルのデプロイだけ行う（git hook から呼ばれる）",
+        help="git hook の導入を除くデプロイを行う（git hook から呼ばれる）",
     )
     parser.add_argument(
         "--force",

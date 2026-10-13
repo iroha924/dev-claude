@@ -53,7 +53,7 @@ test('summarize は 実行中・失敗・pass を分ける', async () => {
 
   expect(summarize(SHA, [pass, going])).toEqual({ text: 'CI 実行中 1/2 · 0123456', color: 'yellow', isSettled: false })
   expect(summarize(SHA, [pass, fail])).toEqual({ text: 'CI ✗ 失敗 1/2: lint · 0123456', color: 'red', isSettled: false })
-  expect(summarize(SHA, [pass, pass])).toEqual({ text: 'CI ✓ 2 件 pass · 0123456', color: 'green', isSettled: true })
+  expect(summarize(SHA, [pass, pass])).toEqual({ text: 'CI ✓ 2 件 pass · 0123456', color: '#D97757', isSettled: true })
 })
 
 test('push 済みの HEAD の CI を帯に出し、pass で確定したら引くのをやめる', async ($, on) => {

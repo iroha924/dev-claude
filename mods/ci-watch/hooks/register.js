@@ -10,6 +10,8 @@ const EMPTY_MS_BEFORE_REST = 180_000
 // gh の失敗がこの回数続いたら、このセッションでは引くのをやめる（gh が無い、GitHub ではない、未ログイン）
 const FAILURES_BEFORE_REST = 3
 const PASSING = ['success', 'skipped', 'neutral']
+// pass の表示の色（テラコッタ）。色の名前か 16 進で書く
+const PASS_COLOR = '#D97757'
 
 // 対話のセッションでだけ動かす。claude -p では描画が出ないので、引いても見る人がいない
 let isWatching = false
@@ -32,7 +34,7 @@ export function summarize(sha, runs) {
     // 失敗は再実行で変わるので、確定にしない
     return { text: `CI ✗ 失敗 ${failed.length}/${runs.length}: ${names} · ${short}`, color: 'red', isSettled: false }
   }
-  return { text: `CI ✓ ${runs.length} 件 pass · ${short}`, color: 'green', isSettled: true }
+  return { text: `CI ✓ ${runs.length} 件 pass · ${short}`, color: PASS_COLOR, isSettled: true }
 }
 
 async function run($, argv) {

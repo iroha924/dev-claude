@@ -30,7 +30,7 @@ git clone git@github.com:iroha924/hir4ta-developer.git ~/Projects/hir4ta-develop
 
 デプロイした `CLAUDE.md`、`rules/`、Codex の agent 定義は生成物であって編集元ではない。デプロイ先に編集がある場合、次回のデプロイ時に `~/.claude/.hir4ta-manifest.json` と `~/.codex/.hir4ta-agents-manifest.json` の hash で検出して停止する（捨ててよいなら `--force`）。
 
-`git pull` のたびに手で叩かなくてよいように、`install.py` は `core.hooksPath` をこの clone の `githooks/` の絶対パスへ向ける。`post-merge` / `post-rewrite` / `post-checkout` / `post-commit` が実ファイルのデプロイだけを再実行し、`pre-commit` が規範の検査を走らせる（**落ちると commit できない**）。**この 1 回の実行が bootstrap を兼ねている** — `.git/hooks` は git 管理外なので clone 直後には存在しない。
+`git pull` のたびに手で叩かなくてよいように、`install.py` は `core.hooksPath` をこの clone の `githooks/` の絶対パスへ向ける。`post-merge` / `post-rewrite` / `post-checkout` / `post-commit` が `install.py --deploy-only` を流してデプロイをやり直し（実ファイルの再生成に加えて、symlink の作成と壊れたリンクの片付けもする。しないのは hook の導入だけ）、`pre-commit` が規範の検査を走らせる（**落ちると commit できない**）。**この 1 回の実行が bootstrap を兼ねている** — `.git/hooks` は git 管理外なので clone 直後には存在しない。
 
 ### 配る先に元からあるもの
 
@@ -65,7 +65,7 @@ $EDITOR claude/rules/ai-agent-security.md
 git add -A && git commit -m "docs: ルールを更新" && git push
 ```
 
-`install.py` で git hook を導入済みの PC では、`git pull` により反映される。symlink は編集元を直接参照し、実ファイルでデプロイするファイルは hook が再生成する。hook 未導入の PC では `install.py` を実行する。
+`install.py` で git hook を導入済みの PC では、`git pull` により反映される。symlink は編集元を直接参照し、実ファイルでデプロイするファイルは hook が再生成する。新しく足したスキルや mod のリンクも hook が張る。hook 未導入の PC では `install.py` を実行する。
 
 `~/.claude/CLAUDE.md` は `claude/CLAUDE.md` の**作業ツリー**から生成する。生成が走るのは上の 4 フックが動いたとき（commit / merge / rebase / branch 切り替え）なので、**編集しただけではデプロイしたものは変わらない**。このリポジトリで Claude を開いているあいだ、規範として載っているのは最後にフックが走った時点のバージョンである。
 
@@ -210,6 +210,8 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 - 配り方は `CLAUDE_CODE_PLUGIN_DIRS` にした（2026-10-13、持ち主の判断）。symlink の先はリポジトリの実ファイルなので、`git pull` だけで反映される。この変数は `~` で始まるパスを展開し、パスが無い PC では警告を出して飛ばす（どちらも 2026-10-13 に実測）
 - 採らなかった配り方: マーケットプレイスから入れる（バージョンごとにキャッシュされ、`git pull` だけでは反映されない）、clone の場所を設定へ直接書く（別の場所や別名の clone ではパスが無くなり、読み込まれない。警告はデバッグログに出る）
 - 設定に書けるのは `~/.claude/hir4ta-mods/<名前>` の形だけで、リポジトリに無い mod を指すと `tests/test_install.py` の `SettingsTest` が落とす
+- mod のファイルを保存すると、開いているセッションの mod が読み込み直される（symlink 越しでも効く。2026-10-13 に実測）
+- 読み込んでいる mod のディレクトリは保護対象のパスになり、`auto` モードでも Claude の Edit は自動では通らない（2026-10-13 に実測。`claude -p` では分類器が判定を返さず拒否された。対話のセッションで確認が出るかは見ていない）
 - やめるときは、`claude/settings.json` の `CLAUDE_CODE_PLUGIN_DIRS` と `mods/ci-watch/` を消し、他の PC で `install.py` を流し直す（壊れたリンクを消すため）
 
 スキルやフックを削除した後は、他の PC で `install.py` を再実行する。`git pull` はリポジトリ側のファイルを消すだけで `~/.claude` の symlink は残るため、矢印だけがリンク切れとして居座る。`install.py` はリンク先が本リポジトリ配下の壊れた symlink だけを削除するので、外部インストールのスキルは巻き込まない。
@@ -241,7 +243,7 @@ Claude Code の mod は、プラグインの `hooks/hooks.json` の `modules` �
 - `permissions.defaultMode` が `auto` なので、mod が承認した呼び出しは分類器も通らない（同じ節）
 - mod は sandbox の外で、ユーザーの権限のまま動く。`deny` は、mod 自身のファイル操作とプロセスの起動（`$.fs`、`$.process`）には効かない（[Manage mods for your organization](https://code.claude.com/docs/en/plugins/mods/admin)）
 
-**いま有効なプラグインに mod は無い**（2026-10-13。`enabledPlugins` で有効な 6 つのインストール先の `hooks/hooks.json` に `modules` が無い）。プラグインは更新で mod を足せるので、`/deep-audit` の手順 2 が毎回数える。
+**いま有効なプラグインに mod は無い**（2026-10-13。`enabledPlugins` で有効な 6 つのインストール先の `hooks/hooks.json` に `modules` が無い）。読み込んでいる mod は、このリポジトリの `mods/ci-watch` だけで、`tool.check` を扱わない（上の「CI の状態を出す mod（2026-10-13）」）。プラグインは更新で mod を足せるので、`/deep-audit` の手順 2 が毎回数える。
 
 プラグインを足す前に、`claude plugin validate <ディレクトリ>` が出す `hooks:` と `calls:` を読む。mod を実行せずに、扱うイベントと呼ぶ API を一覧できる。`hooks:` に `tool.check` があれば、その mod は `deny` を上書きできる。
 
