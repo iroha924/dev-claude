@@ -94,6 +94,8 @@ symlink で配る対象を `~/.claude/` 側のパスで編集すると、`/rewin
 ```
 AGENTS.md              Codex 用の規範（~/.codex/AGENTS.md の元）
 skills/                両ツール共有のスキル（Claude と Codex の両方へ配る）
+.github/
+└── workflows/test.yml push と PR で `tests/test_install.py` を流す CI。配らない
 .claude/
 ├── settings.json      このリポジトリ専用の設定。~/.claude/CLAUDE.md と二重になる claude/CLAUDE.md と、Codex 用の AGENTS.md が載るのを claudeMdExcludes で止める。配らない
 └── skills/            このリポジトリ専用のスキル（設定の監査 2 本）。配らない
@@ -275,6 +277,14 @@ Claude Code の mod は、プラグインの `hooks/hooks.json` の `modules` �
 - Claude に資格情報を渡さないための、推論する層と commit / push する層の分離
 
 人がその場にいるなら、どれも要らない。採否はその場で決まり、棄却の記憶は人が持つ。**戻したくなったら、この 4 つを全部作り直すことになる**ことを先に見積もる。
+
+### テストだけを CI で流す（2026-10-13）
+
+`.github/workflows/test.yml` は、`main` への push と PR で `python3 tests/test_install.py` を流す。`githooks/pre-commit` が commit の前に流すのと同じ検査で、hook を入れていない PC からの push と、PR の merge 前の確認を拾う。
+
+上の廃止とは別のものである。あちらは CI の中でエージェントを動かし、記録と資格情報の分離を抱えていた。こちらはエージェントを動かさず、権限は `contents: read` だけで、secret を渡さず、状態を持たない。使う Action は `actions/checkout` だけで、commit SHA で固定している。
+
+- `mods/` の `claude plugin test` は流さない。`claude` の CLI を CI に入れることになるため
 
 ## 委任の構成（素の claude で始める）
 
