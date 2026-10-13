@@ -69,6 +69,7 @@ test('push 済みの HEAD の CI を帯に出し、pass で確定したら引く
   const fake = fakeProcesses(on, world)
 
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
+  await clock.settle()
   expect(await drawn($, /^CI 実行中 1\/2 · 0123456$/)).toBeDefined()
   // 他の mod や Claude Code が帯に出すものは残す
   expect(await drawn($, /^drawn by Claude Code$/)).toBeDefined()
@@ -92,6 +93,7 @@ test('失敗は確定にせず、引き続ける', async ($, on) => {
   const fake = fakeProcesses(on, world)
 
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
+  await clock.settle()
   expect(await drawn($, /^CI ✗ 失敗 1\/1: test · 0123456$/)).toBeDefined()
 
   world.runs = [{ status: 'completed', conclusion: 'success', workflowName: 'test' }]
@@ -101,27 +103,30 @@ test('失敗は確定にせず、引き続ける', async ($, on) => {
 })
 
 test('push していない HEAD では gh を引かず、何も出さない', async ($, on) => {
-  mock.clock(on)
+  const clock = mock.clock(on)
   const fake = fakeProcesses(on, { head: SHA, upstream: OTHER, runs: [] })
 
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
+  await clock.settle()
   expect(fake.ghCalls()).toBe(0)
   expect(await drawn($, /^CI /)).toBeUndefined()
   expect(await drawn($, /^drawn by Claude Code$/)).toBeDefined()
 })
 
 test('ターンの終わりに、タイマーを待たずに引き直す', async ($, on) => {
-  mock.clock(on)
+  const clock = mock.clock(on)
   const world = { head: SHA, upstream: OTHER, runs: [] as Run[] }
   const fake = fakeProcesses(on, world)
 
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
+  await clock.settle()
   expect(fake.ghCalls()).toBe(0)
 
   // このターンの中で push された
   world.upstream = SHA
   world.runs = [{ status: 'queued', conclusion: null, workflowName: 'test' }]
   await $.turn.complete({ turnId: 't', answer: 'done', durationMs: 1, isAborted: false, reason: 'answer' })
+  await clock.settle()
   expect(await drawn($, /^CI 実行中 1\/1 · 0123456$/)).toBeDefined()
 })
 
@@ -130,6 +135,7 @@ test('CI の無いリポジトリでは、3 回空だったら引くのをやめ
   const fake = fakeProcesses(on, { head: SHA, upstream: SHA, runs: [] })
 
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
+  await clock.settle()
   await clock.advance(600_000)
   expect(fake.ghCalls()).toBe(3)
   expect(await drawn($, /^CI /)).toBeUndefined()
@@ -140,6 +146,7 @@ test('gh が 3 回続けて失敗したら、このセッションでは引く�
   const fake = fakeProcesses(on, { head: SHA, upstream: SHA, runs: null })
 
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
+  await clock.settle()
   await clock.advance(600_000)
   expect(fake.ghCalls()).toBe(3)
 })
@@ -151,5 +158,6 @@ test('対話でないセッションでは何も起動しない', async ($, on) 
   await $.session.start({ surface: null, isInteractive: false, cwd: '/work' })
   await clock.advance(600_000)
   await $.turn.complete({ turnId: 't', answer: 'done', durationMs: 1, isAborted: false, reason: 'answer' })
+  await clock.settle()
   expect(fake.calls).toEqual([])
 })

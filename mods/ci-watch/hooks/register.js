@@ -97,16 +97,16 @@ export function register(on) {
     isWatching = e.isInteractive
     if (isWatching) {
       $.clock.every(POLL_MS, () => refresh($))
-      await refresh($)
+      // gh の応答を待つあいだ、セッションの開始を止めない
+      $.clock.after(0, () => refresh($))
     }
     return next(e)
   })
 
   // ターンの終わりは「完了」の報告が出る位置なので、タイマーを待たずに引き直す
   on('turn.complete', async ($, e, next) => {
-    const result = await next(e)
-    await refresh($)
-    return result
+    if (isWatching) $.clock.after(0, () => refresh($))
+    return next(e)
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
