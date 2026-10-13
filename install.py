@@ -170,6 +170,19 @@ def check_local_edits(manifest: dict[str, str]) -> list[str]:
     return edited
 
 
+def drift() -> list[str]:
+    """デプロイ済みの CLAUDE.md と rules のうち、いま配れば書く内容と違うものの名前。読むだけで、何も書かない。"""
+    out: list[str] = []
+    claude_md = DST / "CLAUDE.md"
+    if not claude_md.is_file() or claude_md.read_bytes() != render_claude_md().encode():
+        out.append("CLAUDE.md")
+    for rule in sorted((SRC / "rules").glob("*.md")):
+        dest = DST / "rules" / rule.name
+        if not dest.is_file() or dest.read_bytes() != rule.read_bytes():
+            out.append(f"rules/{rule.name}")
+    return out
+
+
 def materialize(force: bool) -> dict[str, str]:
     """CLAUDE.md と rules/ を実ファイルとしてデプロイし、新しい manifest を返す。"""
     manifest = load_manifest()
@@ -488,11 +501,21 @@ def main() -> None:
         help="git hook の導入を除くデプロイを行う（git hook から呼ばれる）",
     )
     parser.add_argument(
+        "--check",
+        action="store_true",
+        help="デプロイ済みの CLAUDE.md と rules が編集元とずれていれば名前を出し、終了コード 1 で終わる。何も書かない",
+    )
+    parser.add_argument(
         "--force",
         action="store_true",
         help="デプロイ先のローカル編集を捨てて上書きする",
     )
     args = parser.parse_args()
+
+    if args.check:
+        names = drift() if DST.is_dir() else []
+        print("\n".join(names), end="\n" if names else "")
+        raise SystemExit(1 if names else 0)
 
     # symlink の作成と掃除は --deploy-only でもやる。実ファイルのデプロイだけだと、pull で
     # 入ってきた新規スキルのリンクが張られず、改名前の壊れたリンクも残る。
