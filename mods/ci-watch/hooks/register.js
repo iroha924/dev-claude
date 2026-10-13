@@ -4,8 +4,9 @@
 
 const POLL_MS = 60_000
 const PROCESS_TIMEOUT_MS = 10_000
-// push 済みなのに run が 1 件も無い状態がこの回数続いたら、CI の無いリポジトリとみなして引くのをやめる
-const EMPTY_POLLS_BEFORE_REST = 3
+// push 済みなのに run が 1 件も無い状態がこの時間続いたら、CI の無いリポジトリとみなして引くのをやめる。
+// 回数で数えると、push の直後に短いターンが続いただけで、GitHub が run を作る前に確定してしまう
+const EMPTY_MS_BEFORE_REST = 180_000
 // gh の失敗がこの回数続いたら、このセッションでは引くのをやめる（gh が無い、GitHub ではない、未ログイン）
 const FAILURES_BEFORE_REST = 3
 const PASSING = ['success', 'skipped', 'neutral']
@@ -15,7 +16,7 @@ let isWatching = false
 let isBusy = false
 let failures = 0
 // いま見ているコミット。isSettled なら、HEAD が変わるまで gh を引かない
-let watched = { sha: '', emptyPolls: 0, isSettled: false }
+let watched = { sha: '', emptySince: null, isSettled: false }
 // 帯に出す { text, color }。出すものが無ければ null
 let line = null
 
@@ -59,7 +60,7 @@ async function refresh($) {
       show($, null)
       return
     }
-    if (watched.sha !== head) watched = { sha: head, emptyPolls: 0, isSettled: false }
+    if (watched.sha !== head) watched = { sha: head, emptySince: null, isSettled: false }
     if (watched.isSettled || failures >= FAILURES_BEFORE_REST) return
 
     const listed = await run($, [
@@ -79,8 +80,9 @@ async function refresh($) {
     }
     failures = 0
     if (runs.length === 0) {
-      watched.emptyPolls += 1
-      watched.isSettled = watched.emptyPolls >= EMPTY_POLLS_BEFORE_REST
+      const now = await $.clock.now()
+      if (watched.emptySince === null) watched.emptySince = now
+      watched.isSettled = now - watched.emptySince >= EMPTY_MS_BEFORE_REST
       show($, null)
       return
     }

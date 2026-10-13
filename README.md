@@ -205,7 +205,7 @@ claude --plugin-dir ~/Projects/hir4ta-developer/mods/ci-watch
 | 決定的・短く・fail-open | 60 秒ごとと、ターンの終わりに引く。pass で確定したら HEAD が変わるまで引かない |
 
 - Claude 専用である。Codex に mod は無いので、規範を届ける用途には使わない
-- 入れる前に見るもの（下の「mod は deny を上書きできる（2026-10-13）」）は、この mod では `hooks: session.start, turn.complete, ui.render{component=AbovePrompt}` と `calls: $.clock.after, $.clock.every, $.process.run, $.ui.invalidate, $.ui.resolve` である
+- 入れる前に見るもの（下の「mod は deny を上書きできる（2026-10-13）」）は、この mod では `hooks: session.start, turn.complete, ui.render{component=AbovePrompt}` と `calls: $.clock.after, $.clock.every, $.clock.now, $.process.run, $.ui.invalidate, $.ui.resolve` である
 - 直したら `mods/ci-watch/` で `claude plugin test` を流す。`pre-commit` は流さない（`claude` の CLI に依存させないため）
 - 採らなかった案: 危険なコマンドの前に止めて聞く mod（シェル構文の判定になり、`ask` を消したのと同じ確認の多さを生む）、コンテキストの残量を出す mod（`statusline.py` が既に出している）
 - **配り方は決めていない。**マーケットプレイスから入れるとバージョンごとにキャッシュされ、`git pull` だけでは反映されない。`CLAUDE_CODE_PLUGIN_DIRS` で読むと保存のたびに反映されるが、`settings.json` に絶対パスを書くことになる。使い続けると決めてから選ぶ

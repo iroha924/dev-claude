@@ -130,14 +130,33 @@ test('ターンの終わりに、タイマーを待たずに引き直す', async
   expect(await drawn($, /^CI 実行中 1\/1 · 0123456$/)).toBeDefined()
 })
 
-test('CI の無いリポジトリでは、3 回空だったら引くのをやめる', async ($, on) => {
+test('push の直後に短いターンが続いても、後から出てきた run を出す', async ($, on) => {
+  const clock = mock.clock(on)
+  const world = { head: SHA, upstream: SHA, runs: [] as Run[] }
+  fakeProcesses(on, world)
+
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
+  await clock.settle()
+  // GitHub が run を作る前に、ターンが 3 回終わる
+  for (let i = 0; i < 3; i += 1) {
+    await $.turn.complete({ turnId: 't' + i, answer: 'done', durationMs: 1, isAborted: false, reason: 'answer' })
+    await clock.settle()
+  }
+
+  world.runs = [{ status: 'queued', conclusion: null, workflowName: 'test' }]
+  await clock.advance(60_000)
+  expect(await drawn($, /^CI 実行中 1\/1 · 0123456$/)).toBeDefined()
+})
+
+test('CI の無いリポジトリでは、3 分空だったら引くのをやめる', async ($, on) => {
   const clock = mock.clock(on)
   const fake = fakeProcesses(on, { head: SHA, upstream: SHA, runs: [] })
 
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
   await clock.settle()
   await clock.advance(600_000)
-  expect(fake.ghCalls()).toBe(3)
+  // 開始時と 60 秒・120 秒・180 秒の 4 回。180 秒の回で確定する
+  expect(fake.ghCalls()).toBe(4)
   expect(await drawn($, /^CI /)).toBeUndefined()
 })
 
