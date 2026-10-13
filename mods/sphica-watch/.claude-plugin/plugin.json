@@ -1,6 +1,0 @@
-{
-  "name": "sphica-watch",
-  "version": "0.1.0",
-  "description": "sphica がこのセッションで Claude に渡した過去の決定の数と、trace 待ちのセッションの数を、プロンプトの上に出す",
-  "author": { "name": "iroha924" }
-}

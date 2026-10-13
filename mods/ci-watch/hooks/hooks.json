@@ -1,4 +1,0 @@
-{
-  "description": "ci-watch の hooks module",
-  "modules": ["./register.js"]
-}

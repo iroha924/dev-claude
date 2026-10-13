@@ -39,7 +39,7 @@ description: このリポジトリ全体の構造監査。既存の監査スキ�
 - **ルール同士の矛盾と重複**: `claude/CLAUDE.md` と `claude/rules/` が同じ事項に別のことを書いていないか。`AGENTS.md` と Claude 側は意図して二重に書いてある（ホスト別）ので、**invariant の名前で結ばれていない重複と、結ばれているのに文意が食い違うもの**を指摘する。名前の一致は `tests/test_install.py` が見るが、文意は見ない
 - **実態との食い違い**: README の構成図と symlink 表が `install.py` の実際の挙動と合っているか。`claude/` にあるのに `install.py` が配っていないもの、逆に `install.py` が張ろうとして実ファイルが無いものはないか
 - **常駐コンテキストの量**: Claude に載るのは `claude/CLAUDE.md` の写しの `~/.claude/CLAUDE.md`、Codex に載るのは `AGENTS.md` なので、**それぞれの行数**と、`claude/rules/` のうち `paths` フロントマターを持たないファイルのワード数合計を報告する。公式の目安は 1 ファイル 200 行未満。**超過していても直す判断は人間が下す** — このスキルは記録を持たないので増減は測れない。増えていたら `paths` でスコープするか skills へ移す候補を挙げる
-- **有効なプラグインが持つ mod**: `claude/settings.json` の `enabledPlugins` で有効なプラグインのインストール先（`~/.claude/plugins/installed_plugins.json` の `installPath`）に、`modules` を持つ `hooks/hooks.json` があるか。`env` の `CLAUDE_CODE_PLUGIN_DIRS` で読むこのリポジトリの mod（`mods/`）も同じに数える。あれば `claude plugin validate <installPath>` の `hooks:` と `calls:` をレポートへ写す。`hooks:` に `tool.check` があるものは、この構成では `deny` を上書きできる（README「mod は deny を上書きできる（2026-10-13）」）。**直さず、持ち主への報告として挙げる** — 入れるかどうかは持ち主が決める。0 個のときも「0 個」と書く
+- **有効なプラグインが持つ mod**: `claude/settings.json` の `enabledPlugins` で有効なプラグインのインストール先（`~/.claude/plugins/installed_plugins.json` の `installPath`）に、`modules` を持つ `hooks/hooks.json` があるか。あれば `claude plugin validate <installPath>` の `hooks:` と `calls:` をレポートへ写す。`hooks:` に `tool.check` があるものは、この構成では `deny` を上書きできる（README「mod は deny を上書きできる（2026-10-13）」）。**直さず、持ち主への報告として挙げる** — 入れるかどうかは持ち主が決める。0 個のときも「0 個」と書く
 - **スキル一覧の可視性**: `~/.claude/skills/` には外部インストールのスキルが同居する。使っていないものが毎ターン description 分のコンテキストを食っていないか。畳みたいものがあれば、相手のファイルを編集せず `settings.json` の `skillOverrides` で制御する(取れる値は公式ドキュメントで確かめる)
 
 ### 3. 価値ゲート
