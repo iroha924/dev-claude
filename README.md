@@ -285,7 +285,6 @@ Claude Code の mod は、プラグインの `hooks/hooks.json` の `modules` �
 上の廃止とは別のものである。あちらは CI の中でエージェントを動かし、記録と資格情報の分離を抱えていた。こちらはエージェントを動かさず、権限は `contents: read` だけで、secret を渡さず、状態を持たない。使う Action は `actions/checkout` だけで、commit SHA で固定している。
 
 - `mods/` の `claude plugin test` は流さない。`claude` の CLI を CI に入れることになるため
-- `mods/ci-watch/` の表示を確かめる相手にもなる（CI のあるリポジトリでないと何も出ない）
 
 ## 委任の構成（素の claude で始める）
 

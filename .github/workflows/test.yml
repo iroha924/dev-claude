@@ -16,5 +16,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # HookTest が過去のコミットを worktree に切り出すので、履歴を全部取る
+          fetch-depth: 0
       # githooks/pre-commit が commit の前に流すのと同じ検査
       - run: python3 tests/test_install.py
