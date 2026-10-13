@@ -4,7 +4,8 @@
   "skillListingBudgetFraction": 0.02,
   "env": {
     "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1",
-    "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "8"
+    "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "8",
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/hir4ta-mods/ci-watch"
   },
   "attribution": {
     "commit": "",
