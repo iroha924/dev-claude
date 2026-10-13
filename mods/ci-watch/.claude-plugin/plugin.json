@@ -1,0 +1,6 @@
+{
+  "name": "ci-watch",
+  "version": "0.1.0",
+  "description": "push 済みの HEAD の CI の状態を、プロンプトの上に出す",
+  "author": { "name": "iroha924" }
+}
