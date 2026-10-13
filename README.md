@@ -65,7 +65,7 @@ $EDITOR claude/rules/ai-agent-security.md
 git add -A && git commit -m "docs: ルールを更新" && git push
 ```
 
-`install.py` で git hook を導入済みの PC では、`git pull` により反映される。symlink は編集元を直接参照し、実ファイルでデプロイするファイルは hook が再生成する。新しく足したスキルや mod のリンクも hook が張る。hook 未導入の PC では `install.py` を実行する。
+`install.py` で git hook を導入済みの PC では、`git pull` により反映される。symlink は編集元を直接参照し、実ファイルでデプロイするファイルは hook が再生成する。新しく足したスキルのリンクも hook が張る。hook 未導入の PC では `install.py` を実行する。
 
 `~/.claude/CLAUDE.md` は `claude/CLAUDE.md` の**作業ツリー**から生成する。生成が走るのは上の 4 フックが動いたとき（commit / merge / rebase / branch 切り替え）なので、**編集しただけではデプロイしたものは変わらない**。このリポジトリで Claude を開いているあいだ、規範として載っているのは最後にフックが走った時点のバージョンである。
 
@@ -110,7 +110,6 @@ claude/
 └── skills/            Claude だけへ配るスキル（Claude 固有の機構が対象のもの）
 codex/
 └── agents/            Codex 側のサブエージェント定義（TOML）
-mods/                  Claude Code の mod。`~/.claude/hir4ta-mods/` へ張り、`settings.json` の `CLAUDE_CODE_PLUGIN_DIRS` で読む
 zenn/                  記事投稿のルールと実例（symlink しない）
 ```
 
@@ -124,7 +123,6 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 | `.claude/skills/` | 張らない。プロジェクトスキルなので、このリポジトリで `claude` を起動したときだけ見える |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>` として**スキル個別に** symlink |
 | `skills/<name>/` | `~/.claude/skills/<name>` として symlink（Codex へも同じ実ファイルを張る） |
-| `mods/<name>/` | `~/.claude/hir4ta-mods/<name>` として**mod 個別に** symlink。読み込むのは `claude/settings.json` の `CLAUDE_CODE_PLUGIN_DIRS` に書いたものだけ |
 
 `~/.codex` 側での対応:
 
@@ -189,49 +187,19 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 
 全プロジェクトで効いてほしい性質なので、プロジェクト側ではなくグローバルに置いている。nomophyl の `surface-path-rules.ts` と同じ形で、参照先がリポジトリ内のルールではなくナレッジ DB になっただけである。
 
-### CI の状態を出す mod（2026-10-13）
+### mod での表示を試して、やめた（2026-10-13）
 
-`mods/ci-watch/` は、push 済みの HEAD の CI を `gh run list --commit` で、そのブランチの PR を `gh pr view` で引き、プロンプトの上に 1 行で出す。CI が失敗したときは run のページへのリンクを、PR があるときは PR へのリンクと状態（レビュー、merge の可否）を添える。「push したら CI を完了まで見届ける」は報告を書く本人の自己申告なので、報告と別の経路で人が見られるようにする。`install.py` が `~/.claude/hir4ta-mods/ci-watch` へ張り、`claude/settings.json` の `env` の `CLAUDE_CODE_PLUGIN_DIRS` がそこを指すので、どのセッションでも読み込まれる。表示が出るのは、ターミナルとデスクトップアプリの対話のセッションだけである。
+Claude Code の mod で、プロンプトの上に CI と PR の状態、sphica が渡した記録の数、規範の未デプロイ、他に読み込まれる mod を出す 3 つの mod（`ci-watch`、`sphica-watch`、`config-watch`）を作り、`CLAUDE_CODE_PLUGIN_DIRS` でどのセッションにも読み込ませた。同じ日に全部消した（持ち主の判断: 導入はまだ早かった）。
 
-上の「置いてよい」に当てて採った。
-
-| 条件 | この mod |
-|---|---|
-| 判定対象が有限 | HEAD と上流の SHA の一致と、`gh` が返す run の `status` / `conclusion` だけ。コマンドの文字列は読まない |
-| 塞がずに情報を足すだけ | 扱うイベントは `session.start` / `turn.complete` / `ui.render` で、ツール呼び出しにもプロンプトにも触らない |
-| 過剰マッチが無害 | 出るのは 1 行で、判定を誤っても何も止まらない |
-| 過小マッチが現状維持 | `git` や `gh` が使えない、上流が無い、push していない、CI が無いときは何も出さない |
-| 決定的・短く・fail-open | 60 秒ごとと、ターンの終わりに引く。CI は pass で確定したら HEAD が変わるまで引かない。PR は開いているあいだだけ 60 秒ごとに引き、無いブランチではターンの終わりにだけ探す |
-
-- Claude 専用である。Codex に mod は無いので、規範を届ける用途には使わない
-- 入れる前に見るもの（下の「mod は deny を上書きできる（2026-10-13）」）は、この mod では `hooks: session.start, turn.complete, ui.render{component=AbovePrompt}` と `calls: $.clock.after, $.clock.every, $.clock.now, $.process.run, $.ui.invalidate, $.ui.resolve` である
-- 直したら `mods/ci-watch/` で `claude plugin test` を流す。`pre-commit` は流さない（`claude` の CLI に依存させないため）
-- 採らなかった案: 危険なコマンドの前に止めて聞く mod（シェル構文の判定になり、`ask` を消したのと同じ確認の多さを生む）、コンテキストの残量を出す mod（`statusline.py` が既に出している）
-- 配り方は `CLAUDE_CODE_PLUGIN_DIRS` にした（2026-10-13、持ち主の判断）。symlink の先はリポジトリの実ファイルなので、`git pull` だけで反映される。この変数は `~` で始まるパスを展開し、パスが無い PC では警告を出して飛ばす（どちらも 2026-10-13 に実測）
-- 採らなかった配り方: マーケットプレイスから入れる（バージョンごとにキャッシュされ、`git pull` だけでは反映されない）、clone の場所を設定へ直接書く（別の場所や別名の clone ではパスが無くなり、読み込まれない。警告はデバッグログに出る）
-- 設定に書けるのは `~/.claude/hir4ta-mods/<名前>` の形だけで、リポジトリに無い mod を指すと `tests/test_install.py` の `SettingsTest` が落とす
-- mod のファイルを保存すると、開いているセッションの mod が読み込み直される（symlink 越しでも効く。2026-10-13 に実測）
-- 読み込んでいる mod のディレクトリは保護対象のパスになり、`auto` モードでも Claude の Edit は自動では通らない（2026-10-13 に実測。`claude -p` では分類器が判定を返さず拒否された。対話のセッションで確認が出るかは見ていない）
-- やめるときは、`claude/settings.json` の `CLAUDE_CODE_PLUGIN_DIRS` と `mods/ci-watch/` を消し、他の PC で `install.py` を流し直す（壊れたリンクを消すため）
-
-### sphica の配信を数える mod（2026-10-13）
-
-`mods/sphica-watch/` は、sphica のフックがこのセッションで Claude に渡した過去の決定の数と、trace 待ちのセッションの数を出す（`sphica: trace 待ち 1 · 過去の決定 5 件を配信`）。何が渡ったかを、人が Claude の応答と別に知るためである。sphica のリポジトリには手を入れない（sphica の側では、mod を持つ価値が無いと判断した。2026-10-13）。
-
-- `prompt.attachment` で、設定のフックが足した文面だけを読む。読むだけで文面は変えず、外へ出る呼び出しは 1 つも無い（`calls: $.ui.invalidate, $.ui.resolve`）
-- **数える目印は sphica の文面の形である**（`- trace:<セッション>/<名前> (decision): …` の行と、`- N sessions waiting to be traced` の行）。sphica が形を変えると、壊れはしないが何も出なくなる。出なくなったら `hooks/register.js` の 2 つの正規表現を見る
-- Claude Code は、フックの文面の先頭に `<イベント> hook additional context: ` を付ける（2026-10-13 に実測）。1 行目はその後ろから始まるので、行頭だけを見ると数え落とす
-- 採らなかった案: sphica の MCP ツール（`status`、`overview`）を mod から呼ぶ。返るのは Claude が読むための文章で、配信の一覧は直近のセッションの例しか含まない
-
-### 設定リポジトリを見る mod（2026-10-13）
-
-`mods/config-watch/` は 2 つのことを出す。
-
-- **規範の未デプロイ**（このリポジトリの中のセッションでだけ）。`claude/CLAUDE.md` と `claude/rules/` は、編集しただけではデプロイ先が変わらない（上の「更新の流れ」）。`install.py --check` が、デプロイ先といま配れば書く内容を比べ、違うファイルの名前を出して終了コード 1 で終わる。何も書かない。mod はこれを 120 秒ごとと、ターンの終わりに流す
-- **他に読み込まれる mod**（どのセッションでも）。`enabledPlugins` で有効なプラグインと `CLAUDE_CODE_PLUGIN_DIRS` のうち、`hooks/hooks.json` に `modules` を持つものを数え、ソースに `tool.check` があるものを「deny を上書きできる」として名指しする（下の「mod は deny を上書きできる（2026-10-13）」）。このリポジトリの mod は数えない。**他の mod が 1 つも無いときは何も出さない**
-- 見ていない経路がある。`--plugin-dir` で渡した mod と、Claude がセッションの中で書いた mod（`~/.claude/dev-mods/`）である。漏れなく数えるものではない。`enabledPlugins` は全部の設定ソースを重ねた結果を読むので、project scope で有効にしたプラグインは数える（型定義の説明による。実物では確かめていない）
-- 数え直すのは、セッションの開始時と 10 分ごとである。プラグインを有効にした直後には出ない
-- この mod だけが、設定とファイルを読む（`calls:` に `$.env.get`、`$.fs.read`、`$.settings.read`、`$.process.run`）。読むのは `HOME` と `CLAUDE_CODE_PLUGIN_DIRS`、`installed_plugins.json`、各プラグインの `hooks/` である
+- きっかけは sphica の行だった。`sphica: 過去の決定 10 件を配信` は、見ても次にやることが変わらない（持ち主の感想:「で、何？」）
+- コードは PR #62・#64・#65・#66 にある。戻すなら、そこから拾う
+- **もう一度入れるとしたら、困っている場面が先にあるとき。**出せるから出す、では入れない。見た人の次の行動が変わらない表示は、行を使う価値が無い
+- そのときの実測（どれも 2026-10-13）
+  - `CLAUDE_CODE_PLUGIN_DIRS` は `~` で始まるパスを展開し、`$HOME` という文字列は展開しない。パスが無いと警告を出して飛ばす
+  - mod のファイルを保存すると、開いているセッションの mod が読み込み直される（symlink 越しでも）
+  - 読み込んでいる mod のディレクトリは保護対象のパスになり、`auto` モードでも Claude の Edit は自動では通らない（`claude -p` では拒否された）
+  - Claude Code は、フックの文面の先頭に `<イベント> hook additional context: ` を付けてから、mod の `prompt.attachment` へ渡す
+  - 端末の見た目は、疑似端末で `claude` を起動して出力を記録すれば、人の目を借りずに確かめられる
 
 スキルやフックを削除した後は、他の PC で `install.py` を再実行する。`git pull` はリポジトリ側のファイルを消すだけで `~/.claude` の symlink は残るため、矢印だけがリンク切れとして居座る。`install.py` はリンク先が本リポジトリ配下の壊れた symlink だけを削除するので、外部インストールのスキルは巻き込まない。
 
@@ -262,7 +230,7 @@ Claude Code の mod は、プラグインの `hooks/hooks.json` の `modules` �
 - `permissions.defaultMode` が `auto` なので、mod が承認した呼び出しは分類器も通らない（同じ節）
 - mod は sandbox の外で、ユーザーの権限のまま動く。`deny` は、mod 自身のファイル操作とプロセスの起動（`$.fs`、`$.process`）には効かない（[Manage mods for your organization](https://code.claude.com/docs/en/plugins/mods/admin)）
 
-**いま有効なプラグインに mod は無い**（2026-10-13。`enabledPlugins` で有効な 6 つのインストール先の `hooks/hooks.json` に `modules` が無い）。読み込んでいる mod は、このリポジトリの `mods/` の 3 つ（`ci-watch`、`sphica-watch`、`config-watch`）だけで、どれも `tool.check` を扱わない（上の「CI の状態を出す mod（2026-10-13）」から 3 節）。プラグインは更新で mod を足せるので、`/deep-audit` の手順 2 が毎回数える。
+**いま有効なプラグインに mod は無い**（2026-10-13。`enabledPlugins` で有効な 6 つのインストール先の `hooks/hooks.json` に `modules` が無い）。プラグインは更新で mod を足せるので、`/deep-audit` の手順 2 が毎回数える。
 
 プラグインを足す前に、`claude plugin validate <ディレクトリ>` が出す `hooks:` と `calls:` を読む。mod を実行せずに、扱うイベントと呼ぶ API を一覧できる。`hooks:` に `tool.check` があれば、その mod は `deny` を上書きできる。
 
@@ -304,7 +272,6 @@ Claude Code の mod は、プラグインの `hooks/hooks.json` の `modules` �
 
 上の廃止とは別のものである。あちらは CI の中でエージェントを動かし、記録と資格情報の分離を抱えていた。こちらはエージェントを動かさず、権限は `contents: read` だけで、secret を渡さず、状態を持たない。使う Action は `actions/checkout` だけで、commit SHA で固定している。
 
-- `mods/` の `claude plugin test` は流さない。`claude` の CLI を CI に入れることになるため
 
 ## 委任の構成（素の claude で始める）
 

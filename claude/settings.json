@@ -4,8 +4,7 @@
   "skillListingBudgetFraction": 0.02,
   "env": {
     "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1",
-    "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "8",
-    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/hir4ta-mods/ci-watch:~/.claude/hir4ta-mods/sphica-watch:~/.claude/hir4ta-mods/config-watch"
+    "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "8"
   },
   "attribution": {
     "commit": "",

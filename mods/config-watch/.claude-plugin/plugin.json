@@ -1,6 +1,0 @@
-{
-  "name": "config-watch",
-  "version": "0.1.0",
-  "description": "設定リポジトリの規範がデプロイ先とずれていることと、他に読み込まれる mod を、プロンプトの上に出す",
-  "author": { "name": "iroha924" }
-}

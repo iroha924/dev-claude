@@ -12,10 +12,6 @@ node_modules/
 # Serena がプロジェクトを有効にしたときに作る。この設定リポジトリでは使わない
 .serena/
 
-# Claude Code が --plugin-dir で読んだ mod へ書き出す型定義と、それを読む設定
-mods/*/.claude-plugin/types/
-mods/*/tsconfig.json
-
 # pytest / import が作る
 __pycache__/
 *.pyc

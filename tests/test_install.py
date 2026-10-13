@@ -593,64 +593,6 @@ class CodexAgentKeysTest(unittest.TestCase):
                 toml_top_level_keys(text)
 
 
-class ModDeploymentTest(unittest.TestCase):
-    def test_links_each_mod_and_prunes_a_removed_one(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            home = Path(directory)
-            deployed = home / ".claude" / "hir4ta-mods"
-            deployed.mkdir(parents=True)
-            (deployed / "gone").symlink_to(install.MOD_SRC / "gone")
-            (deployed / "external").symlink_to("/nonexistent/external-mod")
-
-            result = subprocess.run(
-                [sys.executable, str(install.REPO / "install.py"), "--deploy-only"],
-                env={"HOME": str(home), "PATH": "/usr/bin:/bin"}, capture_output=True, text=True,
-            )
-
-            self.assertEqual(result.returncode, 0, result.stderr)
-            mods = [p for p in install.MOD_SRC.iterdir() if p.is_dir()]
-            self.assertTrue(mods)
-            for mod in mods:
-                self.assertEqual((deployed / mod.name).readlink(), mod)
-            self.assertFalse((deployed / "gone").is_symlink(), "消えた mod の壊れたリンクが残った")
-            self.assertTrue((deployed / "external").is_symlink(), "このリポジトリのものでないリンクを消した")
-
-
-class DriftCheckTest(unittest.TestCase):
-    def run_install(self, home: Path, flag: str) -> subprocess.CompletedProcess:
-        return subprocess.run(
-            [sys.executable, str(install.REPO / "install.py"), flag],
-            env={"HOME": str(home), "PATH": "/usr/bin:/bin"}, capture_output=True, text=True,
-        )
-
-    def test_check_names_what_differs_and_writes_nothing(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            home = Path(directory)
-            (home / ".claude").mkdir()
-            self.assertEqual(self.run_install(home, "--deploy-only").returncode, 0)
-
-            same = self.run_install(home, "--check")
-            self.assertEqual((same.returncode, same.stdout), (0, ""), same.stderr)
-
-            # 編集元を書き換える代わりに、デプロイ先を古い内容にして、ずれた状態を作る
-            deployed = home / ".claude" / "CLAUDE.md"
-            deployed.write_text("old\n")
-            rule = sorted((home / ".claude" / "rules").glob("*.md"))[0]
-            rule.unlink()
-
-            differs = self.run_install(home, "--check")
-            self.assertEqual(differs.returncode, 1, differs.stderr)
-            self.assertEqual(differs.stdout.splitlines(), ["CLAUDE.md", f"rules/{rule.name}"])
-            self.assertEqual(deployed.read_text(), "old\n", "--check がデプロイ先を書き換えた")
-            self.assertFalse(rule.exists(), "--check がデプロイ先を書き換えた")
-
-    def test_check_without_a_claude_home_reports_nothing(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            result = self.run_install(Path(directory), "--check")
-            self.assertEqual((result.returncode, result.stdout), (0, ""), result.stderr)
-            self.assertFalse((Path(directory) / ".claude").exists())
-
-
 class CodexOnlyHomeTest(unittest.TestCase):
     """git hook が呼ぶ --deploy-only を一時 HOME で流す。通常の実行は hook を入れるので使い捨ての clone で見る。"""
 
@@ -917,16 +859,6 @@ class SettingsTest(unittest.TestCase):
                 any(regex.fullmatch(f) for f in files),
                 f"除外のパターンがリポジトリの中のファイルに当たらない（外のディレクトリ名に依存していないか）: {pattern}",
             )
-
-    def test_plugin_dirs_point_at_deployed_mods(self) -> None:
-        # clone の場所を書くと、別の場所や別名の clone ではパスが無くなり、読み込まれない。install.py が張る先だけを指す。
-        settings = json.loads((install.SRC / "settings.json").read_text())
-        listed = settings.get("env", {}).get("CLAUDE_CODE_PLUGIN_DIRS", "")
-        for entry in filter(None, listed.split(":")):
-            prefix = "~/.claude/hir4ta-mods/"
-            self.assertTrue(entry.startswith(prefix), f"{prefix}<名前> の形で書く: {entry}")
-            manifest = install.MOD_SRC / entry[len(prefix):] / ".claude-plugin" / "plugin.json"
-            self.assertTrue(manifest.is_file(), f"リポジトリに無い mod を指している: {entry}")
 
     def test_auto_mode_uses_builtin_defaults(self) -> None:
         # `/auto-mode-setup` は ~/.claude/settings.json へ書き、そこは claude/settings.json への symlink。
