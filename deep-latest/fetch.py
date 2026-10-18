@@ -514,14 +514,14 @@ def candidate(source: dict, change: str, cur: dict | None, prev: dict | None, **
     return out
 
 
-def _recent(date: str | None, now: datetime) -> bool:
+def _recent(date: str | None, now: datetime, days: int = FIRST_RUN_DAYS) -> bool:
     if not date:
         return False
     for parse in (lambda d: datetime.fromisoformat(d.replace("Z", "+00:00")), parsedate_to_datetime):
         try:
             value = parse(date)
             value = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
-            return now - value <= timedelta(days=FIRST_RUN_DAYS)
+            return now - value <= timedelta(days=days)
         except (ValueError, TypeError):
             continue
     # 「October 12–16, 2026」のような範囲は、始まりの日で見る。
@@ -536,7 +536,7 @@ def _recent(date: str | None, now: datetime) -> bool:
             return False
     except ValueError:
         return False
-    return now - value.replace(tzinfo=timezone.utc) <= timedelta(days=FIRST_RUN_DAYS)
+    return now - value.replace(tzinfo=timezone.utc) <= timedelta(days=days)
 
 
 def compare(source: dict, result: dict, previous: dict | None, now: datetime, fetch_page=None, hosts: list[str] | None = None) -> tuple[list[dict], dict, dict]:

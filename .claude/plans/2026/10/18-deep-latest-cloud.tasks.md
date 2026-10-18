@@ -61,13 +61,15 @@ base: main
   - 結果: red: `python3 tests/test_install.py AuditFrontmatterEndTest` → FAILED (failures=1)、AssertionError: None is not true
   - 結果: `python3 tests/test_install.py` → Ran 224 tests OK
 
-- [ ] T03: 候補の ID に本文のバージョンを付け、持ち越しと廃止の引き継ぎを run の外へ出し、移行の回だけ直近 45 日を候補にする
+- [x] T03: 候補の ID に本文のバージョンを付け、持ち越しと廃止の引き継ぎを run の外へ出し、移行の回だけ直近 45 日を候補にする
   - 種別: 変更
   - 計画: S4
   - 依存: T02（直した fetch.py と持ち越しの処理の上に作る）
-  - 変更: `deep-latest/fetch.py`、`deep-latest/candidates.py`、`tests/test_install.py`
+  - 変更: `deep-latest/fetch.py`、`deep-latest/candidates.py`、`deep-latest/layer1-digest.md`、`tests/test_install.py`
   - 完了条件: `python3 tests/test_install.py RoutineCandidatesTest` → OK（同じ項目の本文が変わると別の候補になる、未処理と gate に届かなかった候補が戻る、移行の回に Projects の 3 つの URL が候補になる）
   - コミット: `feat(deep-latest): 候補に本文のバージョンを付け、移行の回に直近 45 日を補う`
+  - 結果: `python3 tests/test_install.py RoutineCandidatesTest` → Ran 5 tests OK
+  - 結果: `python3 tests/test_install.py` → Ran 229 tests OK
 
 ## P3: 制御の骨組みを作る
 
@@ -152,3 +154,4 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 2026-10-18 / T01 / 拒否のメッセージに、セッションの途中でリポジトリを付け足す add_repo（access:"push" で資格情報つき）があると書かれていた。Claude GitHub App が All repositories だと、Web 由来の文章に誘導されたセッションが dev-claude などを付け足しうる / 持ち主が App の入れ先を deep-latest-exchange だけに絞ると決めた（/web-setup は流していない）。絞った後の add_repo の拒否を cloud-probe.md の 2 で確かめる
 2026-10-18 / T01 / 変更欄の cloud-probe.sh を足した（前: 無し）/ 実測のスクリプトをリポジトリに残すため
 2026-10-18 / T12 / T02 add1e60 への Codex のレビュー（F1、P1、再現あり）を採った。閉じの区切りの有無を捨てていたので、区切りを消す・足す変更が通った / 修正タスク T12 を足した
+2026-10-18 / T03 / 補完の前提が実データと違った。anthropic.com/news/projects の lastmod は 2024-09-10（2024 年の初代の Projects と同じ URL）、claude.com の記事の一覧とドキュメントの一覧には日付が無く、claude.com の 412 ページ・anthropic.com の 182 ページ・ヘルプの 241 ページは本文をまだ取っていない / 補完の対象に「本文をまだ取っていない追跡のページ」を足し、45 日の判定は層 1 が本文の日付で行う。変更欄に layer1-digest.md を足した（前: 無し）

@@ -2905,6 +2905,65 @@ class AuditFrontmatterEndTest(unittest.TestCase):
         self.assertIsNone(self.violation("---\ndescription: a\n---\nbody\n", "---\ndescription: b\n---\nbody 2\n"))
 
 
+
+class RoutineCandidatesTest(unittest.TestCase):
+    """候補のバージョン、持ち越し、廃止の引き継ぎ、移行の回の補完。ネットワークには出ない。"""
+
+    def setUp(self) -> None:
+        from datetime import timezone as tz
+        self.c = load_routine_module("candidates")
+        self.fetch = self.c.fetch
+        self.now = datetime(2026, 10, 19, tzinfo=tz.utc)
+
+    def test_a_changed_body_is_a_new_candidate(self) -> None:
+        one = self.c.versioned({"id": "s::a", "body": "v1"})
+        two = self.c.versioned({"id": "s::a", "body": "v2"})
+        self.assertNotEqual(one["id"], two["id"])
+        self.assertEqual(self.c.versioned(one)["id"], one["id"], "バージョンを二度足した")
+
+    def test_unprocessed_and_unpublished_runs_come_back(self) -> None:
+        current = [self.c.versioned({"id": "s::a", "body": "new"})]
+        unprocessed = [{"id": "s::b", "body": "b"}]
+        stalled = [{"id": "s::c", "body": "c"}, {"id": "s::b", "body": "b"}]
+        got = self.c.carry(current, unprocessed, stalled)
+        self.assertEqual(len(got), 3)
+        self.assertTrue(all(c.get("carried") for c in got[:2]))
+        self.assertEqual(len({c["id"] for c in got}), 3)
+
+    def test_upcoming_deprecations_are_carried_per_surface(self) -> None:
+        old = {"deprecations": [{"title": "旧モデル", "surface": "openai-dev", "deadline": "2027-01-14"},
+                                {"title": "過ぎた", "surface": "codex", "deadline": "2026-10-01"}]}
+        prev = self.c.previous_deprecations(old, "2026-10-26")
+        self.assertEqual([d["title"] for d in prev], ["旧モデル"])
+        merged = self.c.add_carried_deprecations([{"title": "旧モデル", "surface": "claude-api"}], prev)
+        self.assertEqual(len(merged), 2)
+
+    def test_migration_backfills_unread_pages_like_the_projects_article(self) -> None:
+        source = {"id": "claude-com-articles", "surface": "claude-apps", "kind": "url-set", "track": "^https://claude\\.com/resources/"}
+        urls = ["https://claude.com/resources/articles/projects-redesigned", "https://claude.com/resources/articles/old-and-read"]
+        snapshot = {"items": {u: {"id": u, "title": u, "url": u, "date": None, "body": ""} for u in urls},
+                    "pages": {urls[1]: {"hash": "h", "body": "old body"}}}
+        fetched = []
+
+        def page(url, hosts):
+            fetched.append(url)
+            return "September 17, 2026 — Projects, redesigned. " * 10
+
+        got = self.c.backfill(source, snapshot, self.now, page, ["claude.com"])
+        self.assertEqual([c["url"] for c in got], [urls[0]], "本文を取っていない Projects の記事を補完しなかった")
+        self.assertIn("Projects", got[0]["body"])
+        self.assertIsNotNone(snapshot["pages"][urls[0]]["hash"], "取った本文を基準に入れていない")
+        self.assertEqual(fetched, [urls[0]])
+
+    def test_migration_backfills_recent_dated_items_only(self) -> None:
+        source = {"id": "rn", "surface": "claude-apps", "kind": "md-dated"}
+        snapshot = {"items": {"a": {"id": "a", "title": "a", "url": "u", "date": "2026-10-14", "body": "recent"},
+                              "b": {"id": "b", "title": "b", "url": "u", "date": "2026-07-01", "body": "old"}}}
+        got = self.c.backfill(source, snapshot, self.now, None, [])
+        self.assertEqual([c["item_id"] for c in got], ["a"])
+        self.assertEqual(got[0]["change"], "backfill")
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"
