@@ -108,6 +108,17 @@ SKILL.md が dev-claude を前提にせず、README が新しい置き場所と�
   - 結果: red: `grep -c -- '--hold <ソース名>' claude/skills/deep-latest/SKILL.md` → 0
   - 結果: `python3 tests/test_install.py` → Ran 94 tests OK。`grep -c -- '--hold <ソース名>' claude/skills/deep-latest/SKILL.md` → 2
 
+- [x] T10: 全差分のレビューの指摘（RSS でない応答、壊れた日付、記録の巻き戻り、Git の環境変数、ファイル名の CR、確かめ直しの手順のコマンド、`--hold` の書き方）を塞ぐ
+  - 種別: 修正
+  - 計画: S2, S3
+  - 依存: T08（直す対象の `find_repo_root` と確かめ直しの手順が要る）, T09（直す対象の `--hold` の書き方が要る）
+  - 変更: `claude/skills/deep-latest/scripts/fetch_updates.py`、`claude/skills/deep-latest/SKILL.md`、`tests/test_install.py`
+  - red: `python3 tests/test_install.py FetchUpdatesTest RepoStateTest TargetsTest` → 足した 5 つのテストが落ちる（壊れた日付で ValueError、RSS でない応答が ok、古い一覧で記録が戻る、GIT_DIR で別のリポジトリ、CR が LF になる）
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(deep-latest): フィードでない応答と壊れた日付をソースの失敗にし、記録を巻き戻さず、Git の環境変数で相手を変えない`
+  - 結果: red: `python3 tests/test_install.py FetchUpdatesTest RepoStateTest TargetsTest` → failures=6, errors=1（RSS でない応答の 3 種、古い一覧、GIT_DIR、CR、壊れた日付の ValueError）
+  - 結果: `python3 tests/test_install.py` → Ran 99 tests OK
+
 - [x] T05: README と deep-audit の境界の書き方を直す
   - 種別: 変更
   - 計画: S4
@@ -125,3 +136,4 @@ SKILL.md が dev-claude を前提にせず、README が新しい置き場所と�
 2026-10-18 / T07 / T03 ae78863 と T06 52d4a12 への Codex のレビュー。採用: 両ホストに当たる置き場所を Claude に決める（T03-F2）、hard link と大文字小文字の別名で記録を上書きできる（T06-F1）、名前の末尾の改行を削る（T06-F2）。棄却: settings*.json と *.toml を広く拾う（T03-F1。無関係なファイルを拾いすぎないよう 2 往復目で絞ると合意した形。plan の書き方を実装に合わせて直した）/ 修正タスク T07 を足した
 2026-10-18 / T08 / T04 be6b56c と T07 db5bb8c への Codex のレビュー。採用: 取得に失敗した回の早期終了が全体の突き合わせを飛ばす（T04-F1）、Codex CLI の確かめ直しが dev-claude の cli.md を前提にしている（T04-F2）、名前の末尾の CR を text=True が落とす（T07-F2）。棄却: まだ無い記録先の大文字小文字の別名（T07-F1。記録がまだ無いので失うものが無く、次の commit が正しい形で書き直す）/ 修正タスク T08 を足した
 2026-10-18 / T09 / dev-codex の T01 2d63670 への Codex のレビューの F1（RSS の項目の本文を取れなくても記録が進む）が、元にしたこの Claude 用にも当たる / 修正タスク T09 を足した。T08 の修正は個別のレビューに出さず、PR 前の全差分のレビューで見る（スクリプトへの 3 回目のレビューで、指摘が端のケースに移っていたため）
+2026-10-18 / T10 / 3 つのリポジトリの全差分のレビュー（high）の指摘を全部採った。スクリプトに共通のもの: RSS でない応答を更新なしにする、壊れた日付で全ソースが止まる、古い一覧で記録が巻き戻る、GIT_DIR などで別のリポジトリを読む、targets がファイル名の CR を LF にする。SKILL.md: 確かめ直しの手順のコマンドが承認を経ない、`--hold` の書き方が CLI と合わない / 修正タスク T10 を足した。dev-codex と dev-com には写し直す

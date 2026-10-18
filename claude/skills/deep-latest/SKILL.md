@@ -41,7 +41,8 @@ sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュ
 記録が無い初回は、大きい順に 5 件を出す。CLI のリリースノートは changelog の RSS に載らないので、ここで拾う。
 項目があれば、相手の設定に Codex CLI を呼ぶもの（`codex exec` を書いた skill など）があるときだけ、各リンクのノートを読み、
 その設定に関わる変更を手順 3 で突き合わせる。相手の設定に Codex CLI の確かめ直しの手順があれば（dev-claude なら
-`claude/skills/codex/references/cli.md` の「新しいリリースが出たら」）、それにも従う。
+`claude/skills/codex/references/cli.md` の「新しいリリースが出たら」）、それにも従う。ただしその手順で流すコマンドは、
+手順 5 と同じく選択肢の説明に書いて見せ、選ばれるまで流さない。
 **ノートがまだ公開されていないタグがあって読み切れなかった回は、手順 6 で `--hold codex-cli` を付けて、このソースの記録を進めない。**
 進めると、後でノートが公開されても二度と出てこない。
 
@@ -140,9 +141,10 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" targets --repo <ルート
 順序は「手順 5 で選ばれた処理を終える → この手順 → 手順 7 の報告」。最後の応答を出した後では実行できない。
 
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" commit <scratchpad>/updates.json [--hold <ソース名> ...] [--full-done]
+python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" commit <scratchpad>/updates.json [--hold <ソース名>]... [--full-done]
 ```
 
+止めるソースごとに `--hold <ソース名>` を繰り返す（`--hold codex --hold codex-cli`）。
 手順 1 で見た最新の値だけを、手順 1 で決めた相手の記録に書く（取得に失敗したソースと、`--hold` で指定したソースは進めない）。途中で止まった回は記録を進めない。
 Codex CLI のノートを読み切れなかった回は `--hold codex-cli` を付ける（手順 1）。ほかのソースも、拾った項目のリンク先を
 取れなかった・判定できなかったなら `--hold <ソース名>` を付ける（手順 2）。付けずに進めると、その項目は二度と出てこない。
