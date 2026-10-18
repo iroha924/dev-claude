@@ -1,0 +1,3477 @@
+{
+ "date": "2026-10-18",
+ "highlights": [
+  "**フックの挙動変更: onFailure: \"block\"、UserPromptSubmit の実行順、updatedInput の検証、prompt/agent フックの同時実行上限**（Claude Code・正式提供）[詳しく](#claude-code-3-2)",
+  "**MCP: 許可ルールの照合が厳密化、プロトコル 2026-07-28 を既定でネゴシエート、説明文の上限緩和**（Claude Code・正式提供）[詳しく](#claude-code-3-3)",
+  "**Claude Haiku 5.5（claude-haiku-5-5）が登場。1M コンテキスト・最大出力 128k**（Claude API・正式提供）[詳しく](#claude-api-4-1)",
+  "**Haiku 4.5 のコードを Haiku 5.5 に移すと 400 エラーになる変更点**（Claude API・正式提供）[詳しく](#claude-api-4-2)",
+  "**Codex CLI 0.163.0: 検索できる /config、実行中の steer、/keymap のリーダーキー、/daemon 再起動**（Codex・正式提供）[詳しく](#codex-5-1)",
+  "**GPT-5.5 が ChatGPT サインインの Codex で退役（10/14）。GPT-6.1 Sol へ移行**（Codex・廃止）[詳しく](#codex-5-2)",
+  "**GPT-6 と Intelligent UI が ChatGPT に展開**（ChatGPT・正式提供）[詳しく](#chatgpt-6-4)",
+  "**GPT-4o / GPT-4o mini / GPT-4.1 / GPT-4.1 mini を 2027-01-14 に API から削除**（OpenAI の開発者向け・廃止）[詳しく](#openai-dev-7-9)",
+  "**Max / Team プランに毎月の API クレジットが付く**（claude.ai のアプリ・正式提供）[詳しく](#claude-apps-2-2)",
+  "**アイドル時の自動コンパクション（idle compaction）が入り、/config で切り替え可能に**（Claude Code・正式提供）[詳しく](#claude-code-3-1)"
+ ],
+ "features": [
+  {
+   "id": "anthropic-news-1-1",
+   "surface": "anthropic-news",
+   "title": "Claude Code チームのコードレビュー運用を紹介するブログ",
+   "state": "発表",
+   "importance": 2,
+   "audience": "Claude Code を使う開発者・チーム",
+   "what": "Claude Code チームが、エージェントが大量に書くコードをどうレビューしているかを紹介するブログ記事です。レビューのカバレッジと深さを確保したうえで、リバートやインシデントを増やさない範囲で人間のレビュー時間を最小にする方向で最適化した、と書かれています。入力に載っていたのは冒頭の要約だけで、具体的な手順や設定は確認できていません。",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://claude.dev/blog/solving-code-review-at-anthropic/",
+     "title": "How the Claude Code team does code review",
+     "quote": "we started optimizing for the minimum amount of human review time that doesn't raise reverts or incidents"
+    }
+   ],
+   "candidates": [
+    "claude-dev-blog::https://claude.dev/blog/solving-code-review-at-anthropic/"
+   ]
+  },
+  {
+   "id": "anthropic-news-1-2",
+   "surface": "anthropic-news",
+   "title": "エージェント自動化の参照実装と典型的な失敗パターンを解説するブログ",
+   "state": "発表",
+   "importance": 2,
+   "audience": "エージェントによる自動化を組む開発者",
+   "what": "エージェント自動化の参照実装を順に説明し、よくある失敗パターンをまとめた記事です。入力には副題の一行しかなく、中身の詳細は未確認です。",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://claude.dev/blog/building-effective-agent-automations/",
+     "title": "Building effective agent automations",
+     "quote": "A reference implementation walkthrough with common failure modes"
+    }
+   ],
+   "candidates": [
+    "claude-dev-blog::https://claude.dev/blog/building-effective-agent-automations/"
+   ]
+  },
+  {
+   "id": "anthropic-news-1-3",
+   "surface": "anthropic-news",
+   "title": "Claude Code のクラウドセッションの活用ガイド",
+   "state": "発表",
+   "importance": 3,
+   "audience": "Claude Code ユーザー（クラウドセッション）",
+   "what": "クラウドセッションはタスクごとに新しい VM で Claude Code を動かします。記事では実際のセッション 4 例、向いているワークフロー 7 種、GitHub 連携でつまずかないための手順を紹介しています。入力は要約のみで、詳細な手順は未確認です。",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://claude.dev/blog/claude-code-in-the-cloud/",
+     "title": "Claude Code in the cloud: a field guide to cloud sessions",
+     "quote": "Cloud sessions run Claude Code on a fresh VM for each task."
+    }
+   ],
+   "candidates": [
+    "claude-dev-blog::https://claude.dev/blog/claude-code-in-the-cloud/"
+   ]
+  },
+  {
+   "id": "claude-apps-2-1",
+   "surface": "claude-apps",
+   "title": "Claude Haiku 5.5 が登場（最安・最速の小型モデル）",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "Claude の利用者全般、API 利用者（大量・低コスト処理向け）",
+   "what": "Anthropic が Claude Haiku 5.5 を公開しました。リリースノートでは「これまでで最も安く、速く、高性能な小型モデル」で、大量処理やコストを抑えたいタスク向けと説明されています。詳細は公式ブログにあります。",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://support.claude.com/en/articles/12138966-release-notes",
+     "title": "Release notes (October 7, 2026)",
+     "quote": "We just launched Claude Haiku 5.5, the cheapest, fastest, and most capable small model we’ve released, designed for high-volume, cost-sensitive tasks."
+    }
+   ],
+   "candidates": [
+    "claude-apps-release-notes::October 7, 2026"
+   ]
+  },
+  {
+   "id": "claude-apps-2-2",
+   "surface": "claude-apps",
+   "title": "Max / Team プランに毎月の API クレジットが付く",
+   "state": "正式提供",
+   "importance": 4,
+   "audience": "Max プラン・Team プランの利用者（Claude Platform で自作アプリやエージェントを動かす人）",
+   "what": "Max と Team の各プランに、Claude Platform 上で自分のアプリやエージェントを動かすための月次 API クレジットが含まれるようになりました。提供は数日かけて順次ロールアウトされます。",
+   "conditions": "Claude Console の組織をリンクして受け取ります。\n\n- Max: Settings > Billing\n- Team: Organization settings > Billing",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://support.claude.com/en/articles/12138966-release-notes",
+     "title": "Release notes (October 7, 2026)",
+     "quote": "Max and Team plans now include monthly API credits for running your own apps and agents on the Claude Platform."
+    }
+   ],
+   "candidates": [
+    "claude-apps-release-notes::October 7, 2026"
+   ]
+  },
+  {
+   "id": "claude-code-3-1",
+   "surface": "claude-code",
+   "title": "アイドル時の自動コンパクション（idle compaction）が入り、/config で切り替え可能に",
+   "state": "正式提供",
+   "importance": 4,
+   "audience": "Claude Code（ターミナル）、長い会話を放置しがちな全プラン",
+   "what": "200K トークン以上の会話を約 54 分放置すると、1 時間のプロンプトキャッシュが切れる前に自動でコンパクトされます。次のメッセージで会話全体を再処理せずに済みます（v2.1.299）。\n\nv2.1.302 では `/config` に「Idle compaction」の行が増え、オフ／オンを切り替えられます。コンパクト後の通知にも止め方が表示されます。",
+   "conditions": "ターミナル版。`idleCompaction` と `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` の設定は v2.1.290 以降が必要。\n\n- オフにする: `settings.json` に `\"idleCompaction\": false`、または `/config` の Idle compaction\n- 最小トークン数（既定 200K）の変更: 環境変数 `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "```json\n{\n  \"idleCompaction\": false\n}\n```\n\n```bash\nCLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS=300000 claude\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+     "title": "Claude Code v2.1.299",
+     "quote": "Added idle compaction in the terminal: a 200K+ token conversation left idle for about 54 minutes is compacted before its one-hour prompt cache expires"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.302",
+     "title": "Claude Code v2.1.302",
+     "quote": "Added an Idle compaction row to /config for turning idle compaction off or back on"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.302"
+   ]
+  },
+  {
+   "id": "claude-code-3-2",
+   "surface": "claude-code",
+   "title": "フックの挙動変更: onFailure: \"block\"、UserPromptSubmit の実行順、updatedInput の検証、prompt/agent フックの同時実行上限",
+   "state": "正式提供",
+   "importance": 5,
+   "audience": "Claude Code（フックを使う人、組織の管理者）",
+   "what": "フックまわりで設定の書き方や挙動が変わる変更がまとまって入りました。\n\n- **`onFailure: \"block\"`（v2.1.295）**: command / HTTP フックが起動できない・タイムアウト・想定外の終了コードのとき、通すのではなく操作をブロックします\n- **updatedInput の検証（v2.1.300）**: PreToolUse / PermissionRequest フックが返す `updatedInput` は Claude 自身の入力と同様に検証され、未知のキーは捨てられ、ツールが拒否する入力は呼び出しが拒否されます\n- **UserPromptSubmit の順序（v2.1.299）**: スキルやカスタムスラッシュコマンドが展開される前に実行されます。ブロックすれば埋め込みのシェルコマンドも止まります。スキル自身の frontmatter の UserPromptSubmit フックは、呼び出した次のプロンプトから初めて動きます\n- **同時実行上限（v2.1.302）**: prompt / agent フックは同じイベントで同時に最大 12 個まで\n- **Windows（v2.1.299）**: シェル未指定の PreToolUse / PermissionRequest フックは Git for Windows が無いときに素通しせず、ブロックします\n- **修正**: 「〜をブロックして」のような指示文の prompt / agent フックが許可してしまう問題（v2.1.294）、agent フックの `model` が無視される問題（v2.1.300）、`--debug` でフックの実行時間などをログ出力（v2.1.296）",
+   "conditions": "いずれも該当バージョン以降の Claude Code で有効。`onFailure` はフック定義に書き足して使います。",
+   "examples": [
+    {
+     "kind": "推測",
+     "body": "`onFailure` はフックのエントリに指定するフィールド。フックの定義位置は公式のフックのドキュメントで確認してください。\n\n```json\n{\n  \"type\": \"command\",\n  \"command\": \"./scripts/guard.sh\",\n  \"onFailure\": \"block\"\n}\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.295",
+     "title": "Claude Code v2.1.295",
+     "quote": "Added onFailure: \"block\" for command and HTTP hooks: a hook that can't start, times out, or exits with an unexpected code blocks the action instead of letting it through"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.300",
+     "title": "Claude Code v2.1.300",
+     "quote": "updatedInput from PreToolUse and PermissionRequest hooks is now validated like Claude's own input"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+     "title": "Claude Code v2.1.299",
+     "quote": "Changed UserPromptSubmit hooks to run before a skill or custom slash command expands"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.302",
+     "title": "Claude Code v2.1.302",
+     "quote": "Changed prompt and agent hooks so that at most 12 of one event run at a time"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.294",
+     "title": "Claude Code v2.1.294",
+     "quote": "Fixed prompt and agent hooks written as instructions (such as \"Block commands that...\") allowing what they should block"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.295",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.300",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.302",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.294"
+   ]
+  },
+  {
+   "id": "claude-code-3-3",
+   "surface": "claude-code",
+   "title": "MCP: 許可ルールの照合が厳密化、プロトコル 2026-07-28 を既定でネゴシエート、説明文の上限緩和",
+   "state": "正式提供",
+   "importance": 5,
+   "audience": "Claude Code（MCP を使う人、許可ルールを書く人）",
+   "what": "- **許可ルールの変更（v2.1.299）**: `mcp__a` は、`a__b` や `a_` という名前のサーバーを許可しなくなりました。サーバー名の正規化後の全体を使い `mcp__<server>__*` と書きます。サブエージェントの `tools:` リストも、名前が指すサーバーのツールだけを取ります。名前に `__` を含むサーバーは `mcp__<whole name>__*` で指定します\n- **MCP プロトコル 2026-07-28**: ローカル（stdio）接続は全インストールで既定でネゴシエート（v2.1.292）。claude.ai コネクタ（v2.1.295）とクラウド／Remote Control のコネクタ（v2.1.299）もフラグ未取得の環境で既定になります。戻すには `MCP_PROTOCOL_NEGOTIATION=legacy`。サーバーが `resultType` / `ttlMs` / `cacheScope` を省いてもツールが出るよう修正（v2.1.302）\n- **説明文の上限**: 先頭で送るツール説明とサーバー指示の既定上限が 2,048 → 4,096 文字（v2.1.296）。ツール検索で読む説明は 16,384 文字まで（v2.1.295）。Anthropic の公式 MCP サーバー（api.anthropic.com）は全文が届く（v2.1.299）\n- **その他**: 名前が 128 文字を超えるツールは除外されエラーに名前が出る（v2.1.292）。ポリシーでブロックされたサーバーは接続せずに failed 扱い（v2.1.299）。MCP OAuth が `headers` / `headersHelper` を送るようになった（v2.1.299）",
+   "conditions": "許可ルールの書き換えが必要なのは、`mcp__<prefix>` の前方一致に頼っていた設定だけです。",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "```json\n{\n  \"permissions\": {\n    \"allow\": [\"mcp__my_server__*\"]\n  }\n}\n```\n\n旧プロトコルに戻す:\n\n```bash\nMCP_PROTOCOL_NEGOTIATION=legacy claude\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+     "title": "Claude Code v2.1.299",
+     "quote": "MCP allow rules to reach only the server they name: mcp__a no longer allows a server named a__b or a_; write mcp__<server>__* with the server's whole normalized name"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.292",
+     "title": "Claude Code v2.1.292",
+     "quote": "Changed local (stdio) MCP server connections to negotiate protocol version 2026-07-28 by default on every install"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.296",
+     "title": "Claude Code v2.1.296",
+     "quote": "Changed the default limit on MCP tool descriptions sent up front and on MCP server instructions from 2,048 to 4,096 characters"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.292",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.295",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.296",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.302"
+   ]
+  },
+  {
+   "id": "claude-code-3-4",
+   "surface": "claude-code",
+   "title": "Claude Haiku 5.5 が Haiku の既定に、Sonnet 5.5 のキャッシュ読み取り単価が半額に、fable エイリアスのフォールバック",
+   "state": "正式提供",
+   "importance": 4,
+   "audience": "Claude Code / API の利用者",
+   "what": "- **Claude Haiku 5.5**（`claude-haiku-5-5`）が Anthropic API の既定の Haiku に（v2.1.293）。1M コンテキスト、$0.10 / $0.50 per Mtok（100K 超のプロンプトは $0.50 / $2.50）。claude-api スキルも Haiku 5.5 を現行の Haiku として更新\n- **コスト表示（v2.1.296）**: `/cost`、ステータスライン、`--max-budget-usd`、SDK のコスト値が Sonnet 5.5 のキャッシュ読み取りを $0.10 / Mtok（従来 $0.20）で計算。Haiku 5.5 のように適応的思考のみのモデルのトークン数え方も修正\n- **fable / best エイリアス（v2.1.301）**: 最新の Fable が組織で使えないとき、1 つ前の Fable で一度だけ再試行",
+   "conditions": "Anthropic API。ゲートウェイや Bedrock / Vertex では提供状況が異なる可能性があります。",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "```bash\nclaude --model claude-haiku-5-5\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.293",
+     "title": "Claude Code v2.1.293",
+     "quote": "Added Claude Haiku 5.5 (claude-haiku-5-5), now the default Haiku model on the Anthropic API — 1M context, $0.10/$0.50 per Mtok"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.296",
+     "title": "Claude Code v2.1.296",
+     "quote": "price Sonnet 5.5 cache reads at $0.10 per million tokens (was $0.20)"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.301",
+     "title": "Claude Code v2.1.301",
+     "quote": "Claude Code now retries once on the previous Fable model"
+    },
+    {
+     "url": "https://github.com/anthropics/skills/commit/9d630808e4add0a7146de4af9384155d5dee350a",
+     "title": "Update claude-api skill: Claude Haiku 5.5 as the current Haiku",
+     "quote": "Update claude-api skill: Claude Haiku 5.5 as the current Haiku, Managed Agents and preserved-thinking fixes"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.293",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.296",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.301",
+    "anthropic-skills::tag:github.com,2008:Grit::Commit/9d630808e4add0a7146de4af9384155d5dee350a"
+   ]
+  },
+  {
+   "id": "claude-code-3-5",
+   "surface": "claude-code",
+   "title": "サブエージェント: Agent ツールの effort、autoCompactWindow、fork が既定オン、バックグラウンド実行の統一",
+   "state": "正式提供",
+   "importance": 4,
+   "audience": "Claude Code、Agent SDK、デスクトップアプリ、VS Code",
+   "what": "- **effort 指定（v2.1.292）**: Agent ツールに `effort` パラメータが付き、サブエージェントを指定した努力レベルで走らせられます\n- **autoCompactWindow（v2.1.296）**: サブエージェントの frontmatter と `--agents` 定義に追加。メイン会話より早くコンパクトできます\n- **fork サブエージェント（v2.1.302）**: `subagent_type: \"fork\"` が `claude -p`、Agent SDK、デスクトップアプリ、VS Code でも既定オン（ターミナルは元から）。止めるには `CLAUDE_CODE_FORK_SUBAGENT=0`。`claude mcp serve` は提供しません\n- **実行モード（v2.1.302）**: デスクトップアプリと VS Code はメイン会話のサブエージェントを常にバックグラウンドで実行。サブエージェント自身の Agent 呼び出しは `claude -p`、SDK、デスクトップ、VS Code では既定でフォアグラウンド\n- **ワークフロー用モデル（v2.1.296）**: `CLAUDE_CODE_WORKFLOW_SUBAGENT_MODEL` でワークフローのエージェントだけ 1 つのモデルに固定\n- **スキルのプリロード（v2.1.295）**: `skills` フィールドからの先読みは最大 32 個、各 1 回",
+   "conditions": "該当バージョン以降。",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "サブエージェント定義の frontmatter（値は一例）:\n\n```markdown\n---\nname: reviewer\ndescription: コードレビュー用\nautoCompactWindow: 100000\n---\n```\n\nfork を止める:\n\n```bash\nCLAUDE_CODE_FORK_SUBAGENT=0 claude -p \"...\"\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.292",
+     "title": "Claude Code v2.1.292",
+     "quote": "Added an effort parameter to the Agent tool, so Claude runs a sub-agent at the effort level you ask for"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.296",
+     "title": "Claude Code v2.1.296",
+     "quote": "Added autoCompactWindow to subagent frontmatter and --agents definitions"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.302",
+     "title": "Claude Code v2.1.302",
+     "quote": "Changed fork subagents (subagent_type: \"fork\") to be on by default in claude -p, the Agent SDK, the desktop app and VS Code"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.295",
+     "title": "Claude Code v2.1.295",
+     "quote": "Changed subagents to preload at most 32 skills from the skills field"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.292",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.296",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.302",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.295"
+   ]
+  },
+  {
+   "id": "claude-code-3-6",
+   "surface": "claude-code",
+   "title": "auto モード: 分類器モデルの指定、長い会話の自動コンパクト、OpenTelemetry に分類結果",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "Claude Code（auto モードを使う人）",
+   "what": "- `CLAUDE_CODE_AUTO_MODE_MODEL` でクライアント側の auto モード分類器が使うモデルを選べます。サーバー側の auto モードのモデルは変わりません（v2.1.302）\n- サーバー側分類器では、安全確認に長すぎる会話をコンパクトして続行します。従来は確認対象のツール呼び出しがすべて拒否されていました（v2.1.302）\n- OpenTelemetry の `tool_decision` に `classifier_verdict`、`permission_mode`（v2.1.301）、`classifier_category`（`OTEL_LOG_TOOL_DETAILS=1` のとき、v2.1.301 / 欠落の修正は v2.1.302）が付き、分類器の判断と許可ルールを区別できます",
+   "conditions": "",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "```bash\nCLAUDE_CODE_AUTO_MODE_MODEL=<モデル名> claude --permission-mode auto\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.302",
+     "title": "Claude Code v2.1.302",
+     "quote": "Added CLAUDE_CODE_AUTO_MODE_MODEL to choose the model the client-side auto mode classifier uses"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.301",
+     "title": "Claude Code v2.1.301",
+     "quote": "Added classifier_verdict and permission_mode to OpenTelemetry tool_decision events"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.302",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.301"
+   ]
+  },
+  {
+   "id": "claude-code-3-7",
+   "surface": "claude-code",
+   "title": "mod（プラグインのフック API）の拡張が続く",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "Claude Code のプラグイン／mod を作る人",
+   "what": "今週も mod 向けの API が多数追加・変更されました。主なもの:\n\n- 追加: `prompt.change` フック、`$.ui.view({ agentId })`、プロンプト装飾の `virtualText`、`$.ui.notify`、`prompt.autocomplete`、`$.model.complete` のプロンプトキャッシュ、`isDeferred`（`$.tool.register`）、`$.prompt.media` / `$.session.identity()`（管理設定の mod 用）、Text の `size` / `weight` / `mono` / `tabular`（`bold` は非推奨で `weight` へ）、Input の `rows`、Button の `children`、Text の `dir`\n- `agent.spawn` フック: ワークフローのエージェントの prompt / model を書き換え可能に（v2.1.300）。再開されたサブエージェントにも発火し `resume` を持つ（v2.1.299）\n- `turn.start` はサブエージェント／チームメイトの turn でも発火。`e.agentId` で区別（v2.1.299）\n- 変更: フックの `.catch` はフックが throw / タイムアウトしたときだけ実行（v2.1.301）。`$.env.set` は `{}` か `{ deny }` で解決（v2.1.301）。`claude plugin test` の `ui.render` ツリーのルートに `part: { plugin }` が付く（v2.1.299）\n- 管理設定側の防御強化: ユーザーが入れた mod が組織のガードを回避できないように（v2.1.290〜299）",
+   "conditions": "mod の開発環境（`claude plugin test` / `claude plugin validate`）が必要。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.300",
+     "title": "Claude Code v2.1.300",
+     "quote": "Added the prompt.change mod hook, raised when the prompt box's text changes without a typed edit"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+     "title": "Claude Code v2.1.299",
+     "quote": "Added size, weight, mono and tabular to a mod's Text and named spacing steps (xs to xl) to its Box; bold is deprecated in favor of weight"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.301",
+     "title": "Claude Code v2.1.301",
+     "quote": "Changed a mod hook's .catch handler to run only when the hook throws or times out"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.301",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.300",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.295",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.293",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.292",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.290"
+   ]
+  },
+  {
+   "id": "claude-code-3-8",
+   "surface": "claude-code",
+   "title": "Claude apps gateway: code ポリシー、models 絞り込み、ユーザー設定でのゲートウェイログイン",
+   "state": "正式提供",
+   "importance": 2,
+   "audience": "Claude apps gateway を運用する管理者、ゲートウェイ経由で使う人",
+   "what": "- `managed.policies[]` に `code` キー（`cli` と同じ設定が Claude Desktop の Code タブにも適用）。desktop と併用するとデスクトップのゲートウェイモードが有効（v2.1.296）\n- 各アップストリームに任意の `models` リスト（リスト外モデルは送らない。`*` はワイルドカード）、`timeouts.upstream_ttfb_ms`（Bedrock / Vertex / Foundry など）、`upstream_request_id` の監査イベント、`request-id` ヘッダー（v2.1.295）\n- 管理設定のない端末でも、ユーザー設定の `forceLoginMethod: \"gateway\"` と `forceLoginGatewayUrl` で `/login` がゲートウェイを開く（v2.1.295）\n- Desktop の Code タブの帰属ブロックは、ゲートウェイの code ポリシーの env に `CLAUDE_CODE_ATTRIBUTION_HEADER=0` で無効化（v2.1.299）\n- Bedrock 経由のトークン数は CountTokens API を使う。`bedrock:CountTokens` 権限が必要（v2.1.295）",
+   "conditions": "管理者向け。ゲートウェイの設定ファイルで指定します。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.296",
+     "title": "Claude Code v2.1.296",
+     "quote": "Added a code key to the Claude apps gateway's managed.policies[]"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.295",
+     "title": "Claude Code v2.1.295",
+     "quote": "Added an optional models list to every Claude apps gateway upstream"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.296",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.295",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.300"
+   ]
+  },
+  {
+   "id": "claude-code-3-9",
+   "surface": "claude-code",
+   "title": "agents ビューとバックグラウンド化（←）の改善",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "Claude Code（バックグラウンドセッションを使う人）",
+   "what": "- agents ビューで `/effort`・`/fast` が使え、新規セッションの初期値を設定。引数なしの `/model` / `/effort` / `/fast` はピッカーを開く（v2.1.299）\n- `claude attach <name>` / `claude logs <name>` はセッション名の一部で指定可能（v2.1.290）\n- `/model`・`/effort`・`/rename` は忙しいバックグラウンドセッションに即時反映（v2.1.290）\n- `←` でのバックグラウンド化まわりの修正多数（キューされたメッセージの喪失、10 秒後の移動、Esc の挙動、v2.1.293〜295）。バックグラウンド化の最中に始めたターンは停止される（v2.1.296）\n- `/loop` のウェイクアップがある背景セッションは更新や低メモリ時にも維持（v2.1.290）\n- `claude agents` を止めると、サービスなしの環境では実行中セッションが約 1 分で停止（v2.1.295）",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+     "title": "Claude Code v2.1.299",
+     "quote": "Added /effort and /fast in agent view to set what new sessions start with; a bare /model, /effort or /fast there now opens a picker"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.290",
+     "title": "Claude Code v2.1.290",
+     "quote": "Added claude attach <name> and claude logs <name>: part of a session name works in place of the id"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.295",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.293",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.290"
+   ]
+  },
+  {
+   "id": "claude-code-3-10",
+   "surface": "claude-code",
+   "title": "新しい環境変数: リトライ待ちの上限、@ メンション無効化、gzip、WebSearch の補充など",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "Claude Code（CI・無人実行・ゲートウェイ利用者）",
+   "what": "- `CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS`（429/529 待ちの上限、v2.1.295）、`CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS`（リセットが遠い使用上限で待たずに終了、v2.1.301）。どちらも無人リトライモード `CLAUDE_CODE_RETRY_WATCHDOG` 用\n- `CLAUDE_CODE_OVERLOADED_RETRY_BASE_DELAY_MS`（v2.1.292）、`CLAUDE_CODE_OVERLOADED_RETRY_MAX_DELAY_MS`（v2.1.296）: 529 のバックオフ調整\n- `CLAUDE_CODE_DISABLE_FILE_MENTIONS`: `@` ファイルメンションで内容ではなくパスだけ渡す（v2.1.299）\n- `CLAUDE_CODE_GZIP_REQUEST_BODIES=0`: api.anthropic.com への大きなリクエストは、テレメトリ無効でも gzip になった。これで無効化（v2.1.300）\n- `CLAUDE_CODE_WEB_SEARCH_REFILLS_PER_HOUR`: WebSearch の上限が 200 回で終了から、1 時間 100 回の補充式に（v2.1.290）\n- `CLAUDE_CODE_STRICT_INLINE_SHELL_RM_PROMPT=1`（v2.1.299）、`CLAUDE_CODE_ATTRIBUTION_HEADER=0`（v2.1.299）",
+   "conditions": "",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "```bash\nCLAUDE_CODE_RETRY_WATCHDOG=1 CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS=600000 claude -p \"...\"\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.301",
+     "title": "Claude Code v2.1.301",
+     "quote": "Added CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS so unattended retry mode (CLAUDE_CODE_RETRY_WATCHDOG) ends a request at a usage limit that resets too far away instead of waiting"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+     "title": "Claude Code v2.1.299",
+     "quote": "Added CLAUDE_CODE_DISABLE_FILE_MENTIONS environment variable"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.300",
+     "title": "Claude Code v2.1.300",
+     "quote": "set CLAUDE_CODE_GZIP_REQUEST_BODIES=0 to turn it off"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.301",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.300",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.296",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.295",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.292"
+   ]
+  },
+  {
+   "id": "claude-code-3-11",
+   "surface": "claude-code",
+   "title": "ファイル系ツールの変更: Read の allow_large、文字コードの扱い、画像上限、WebFetch の offset",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "Claude Code",
+   "what": "- Read ツールに `allow_large` オプション。大きなテキストファイルを 1 回で全部読める（v2.1.296）\n- Write / Edit / NotebookEdit は UTF-8 でないファイル（Windows-1252、Shift-JIS、GBK、UTF-16BE）を黙って UTF-8 に変換せず拒否（v2.1.296, v2.1.299）。UTF-16LE の BOM 付きも正しく読める\n- Read は画像ソース 128 MB 超を拒否（v2.1.302）。.xlsm / .parquet / .epub / .heic などのバイナリをテキストとして読まない（v2.1.301）\n- WebFetch は 100,000 文字を超えた分を黙って捨てず、未読量を伝え `offset` で続きを読める（v2.1.290）\n- `@` メンションの 256KB 超テキストは、サイズを伝えて分割読みを促す（v2.1.292）\n- Grep は `file_path` を `path` として受け付け、`-l`/`-c`/`-r` 付きも実行（v2.1.292, v2.1.295）。検索プログラムが失敗したときは「該当なし」ではなくエラー（v2.1.301）",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.296",
+     "title": "Claude Code v2.1.296",
+     "quote": "Added an allow_large option to the Read tool"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+     "title": "Claude Code v2.1.299",
+     "quote": "Write dropping byte-order marks or silently converting Windows-1252, Shift-JIS, GBK or UTF-16BE files to UTF-8 (now refused)"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.290",
+     "title": "Claude Code v2.1.290",
+     "quote": "Fixed WebFetch silently dropping page text past 100,000 characters; it now says how much was unread and takes an offset to read on"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.302",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.301",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.296",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.295",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.292",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.290"
+   ]
+  },
+  {
+   "id": "claude-code-3-12",
+   "surface": "claude-code",
+   "title": "権限・サンドボックスまわりのセキュリティ修正",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "Claude Code 全員（特に権限ルール・サンドボックス利用者）",
+   "what": "- UNC パス（ネットワーク）のファイル読み取りが PreToolUse の承認や auto モードで確認を飛ばしていた問題（v2.1.292）\n- Bash の権限チェックが自動承認していたケースを、確認が出る側に変更: `BASH_ARGV0` の代入（v2.1.296）、ワイルドカード展開される rg / git grep の引数、zsh と bash で変数名の解釈が違うコマンド、`ps` の一部形式、pyright（v2.1.290）、for ループ内の glob（v2.1.295）\n- macOS のサンドボックスで、シンボリックリンク経由の拒否パスが実体パスで読み書きできた問題、`allowRead` / `allowWrite` の glob がディレクトリのリンク置換後に再チェックされなかった問題（v2.1.299）\n- サンドボックス内コマンドが `--plugin-dir` に書き込める問題（v2.1.299）\n- 読み取りの途中でリンクを差し替えて承認外のファイルを読ませる手口（画像・ノートブック・PDF・@ メンション）の遮断（v2.1.290, v2.1.292）\n- 終了時に表示する resume コマンドはセッション名ではなく ID を使う（貼り付け時に名前中のコードが走らないように、v2.1.299）",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.292",
+     "title": "Claude Code v2.1.292",
+     "quote": "Security: Fixed PreToolUse hook approvals and auto mode bypassing the permission prompt for file reads from network (UNC) paths"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+     "title": "Claude Code v2.1.299",
+     "quote": "Fixed sandboxed commands on macOS being able to read or write a denied path by its real location when the denied path passes through a symlink"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.296",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.292",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.290"
+   ]
+  },
+  {
+   "id": "claude-code-3-13",
+   "surface": "claude-code",
+   "title": "スタンドアロンの Claude Design（claude.ai/design）が 2026-12-14 に終了",
+   "state": "廃止",
+   "importance": 3,
+   "audience": "/design-sync、/design-login を使う人",
+   "what": "`/design-sync` と `/design-login` に、スタンドアロンの Claude Design（claude.ai/design）が 2026 年 12 月 14 日までに終了するという通知が出るようになりました（v2.1.302）。移行先はリリースノートには書かれていません。",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.302",
+     "title": "Claude Code v2.1.302",
+     "quote": "Added a notice to /design-sync and /design-login that standalone Claude Design (claude.ai/design) closes by December 14, 2026"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.302"
+   ]
+  },
+  {
+   "id": "claude-code-3-14",
+   "surface": "claude-code",
+   "title": "claude-api スキルの更新（Managed Agents の onboard、動的ワークフロー、OTel ガイド）",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "Claude Code で claude-api スキルを使う開発者",
+   "what": "- `/claude-api managed-agents-onboard <url>` で、ページが説明する Managed Agents のパターンを `ant apply` のファイルとして構築。`<quickstart-name>`（例: `deep-researcher`）なら Console のクイックスタートを `ant` CLI で構築（v2.1.290）\n- Managed Agents の動的ワークフローのガイドと、4 つのワークフロー・クイックスタートのテンプレート、限定ネットワークでの web ツールの規則（skills リポジトリのコミット）\n- OpenTelemetry のトレース設定ガイド（`ant` CLI で送り先を設定、v2.1.301）\n- Managed Agents のセッションは、アーカイブ／削除を頼まない限り残す（v2.1.300）。Managed Agents の例は必要なとき以外 web ツールをオフにし、auto 権限ポリシーを使う（v2.1.290）\n- Haiku 5.5 を現行の Haiku として更新。CMEK 外部キーの説明を修正（v2.1.301）",
+   "conditions": "Claude Code 同梱の claude-api スキル。",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "```\n/claude-api managed-agents-onboard deep-researcher\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.290",
+     "title": "Claude Code v2.1.290",
+     "quote": "Added /claude-api managed-agents-onboard <quickstart-name> to build a Console quickstart template, such as deep-researcher, with the ant CLI"
+    },
+    {
+     "url": "https://github.com/anthropics/skills/commit/dbd4588f9e1033efb41dad4bef2f7947c8993d44",
+     "title": "Update claude-api skill: dynamic workflows and the four workflow quickstarts",
+     "quote": "the Managed Agents dynamic workflows guidance, the four dynamic-workflow quickstart templates, and the limited-networking web-tool rules"
+    },
+    {
+     "url": "https://github.com/anthropics/skills/commit/683bc88e56f3e09ba94f7055977f3d3aa499f202",
+     "title": "Update claude-api skill: managed-agents-onboard",
+     "quote": "managed-agents-onboard from a quickstart name or a URL"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.301",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.300",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.290",
+    "anthropic-skills::tag:github.com,2008:Grit::Commit/dbd4588f9e1033efb41dad4bef2f7947c8993d44",
+    "anthropic-skills::tag:github.com,2008:Grit::Commit/9d630808e4add0a7146de4af9384155d5dee350a",
+    "anthropic-skills::tag:github.com,2008:Grit::Commit/683bc88e56f3e09ba94f7055977f3d3aa499f202"
+   ]
+  },
+  {
+   "id": "claude-code-3-15",
+   "surface": "claude-code",
+   "title": "VS Code 拡張の更新（LaTeX 表示、attachSelection、ファイル行、Chrome の確認ほか）",
+   "state": "正式提供",
+   "importance": 2,
+   "audience": "Claude Code for VS Code",
+   "what": "- Claude の回答で LaTeX 数式を表示（`$$`、`\\[ … \\]`、`$…$`、`\\(…\\)`、v2.1.301）\n- 設定 `claudeCode.attachSelection`: エディタで選択中のテキストをメッセージに自動添付しない（v2.1.300）\n- Claude が送るファイルをチャット行からエディタで開ける（v2.1.295）\n- Claude in Chrome は `@browser` 接続でも毎回ブラウザ操作の前に確認（ターミナルと同じ、v2.1.296）\n- メッセージのタイムスタンプが既定で表示（`Claude Code: Show Message Timestamps` で無効化、v2.1.290）\n- 使用上限バナーに Pro / Max 向けの「Get more usage」リンク（VS Code と JetBrains、v2.1.301）\n- 設定 `claudeCode.spinnerVerbs` の補完・検証に対応（v2.1.296）\n- 多数の不具合修正（ドラッグ＆ドロップ、フォーカス、ストリーミング表示など）",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.301",
+     "title": "Claude Code v2.1.301",
+     "quote": "[VSCode] Added LaTeX math rendering in Claude's responses"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.300",
+     "title": "Claude Code v2.1.300",
+     "quote": "[VSCode] Added the claudeCode.attachSelection setting to stop text selected in the editor from being added to your messages"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.302",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.301",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.300",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.296",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.295",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.293",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.292",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.290"
+   ]
+  },
+  {
+   "id": "claude-code-3-16",
+   "surface": "claude-code",
+   "title": "クラウドセッション／Remote Control／Claude Tag／Code Review の更新",
+   "state": "正式提供",
+   "importance": 2,
+   "audience": "クラウドセッション、Remote Control、Slack の Claude Tag、Code Review を使うチーム",
+   "what": "- **Claude Tag（Slack）**: Slack Connect チャンネル対応（既定オフ、Owner / Claude Tag admin が許可、v2.1.300）、コネクタ操作の承認用 Allow once / Deny カード、Slack ボイスクリップの文字起こし対応（v2.1.300）、`!fast` で fast モード（v2.1.290）、管理画面が Bundles / Connectors / Skills and plugins / Channels の 4 タブに（v2.1.302）、チャンネルルール上限 20 → 50（v2.1.293）\n- **ルーティン（cloud sessions）**: 直近の実行が始まらなかった理由のバナー（v2.1.302）。自己ホスト環境の削除でルーティンを即停止（v2.1.299）。途中で失敗した定期実行が 1 時間以上後にやり直される問題を修正（v2.1.302）\n- **Code Review**: PRs reviewed チャートに期間合計と前期比、リポジトリ別内訳（v2.1.292）。ベースブランチ側の CLAUDE.md のルールで審査（v2.1.292）\n- **Remote Control**: 到達できない PC への送信が送ったように見える問題を修正（v2.1.299）、`--sandbox` / `--no-sandbox` を削除（エラー終了。`sandbox.enabled` を設定、v2.1.300）\n- **自己ホスト runner**: `--shutdown-drain-sec`（v2.1.299）、`CLAUDE_RUNNER_FETCH_SERVER_PROGRESS_CAP_MS`（v2.1.295）ほか",
+   "conditions": "Team / Enterprise 向けの機能が多い。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.300",
+     "title": "Claude Code v2.1.300",
+     "quote": "[Claude Tag] Added support for Slack Connect channels"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.302",
+     "title": "Claude Code v2.1.302",
+     "quote": "[Cloud sessions] Added a banner on a routine's page that says why its last run didn't start"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.302",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.300",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.296",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.295",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.293",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.292",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.290"
+   ]
+  },
+  {
+   "id": "claude-code-3-17",
+   "surface": "claude-code",
+   "title": "OpenTelemetry の追加属性（キャッシュ書き込みの寿命別、GenAI 属性、tool_decision）",
+   "state": "正式提供",
+   "importance": 2,
+   "audience": "OpenTelemetry で Claude Code を監視する人",
+   "what": "- `api_request` イベントに `cache_creation_5m_tokens` / `cache_creation_1h_tokens`（キャッシュ書き込みを寿命別に分割、v2.1.300）\n- トレースのスパンに GenAI セマンティック規約の属性（`gen_ai.provider.name`、`gen_ai.conversation.id`、`gen_ai.tool.name`、`error.type` など、v2.1.300）\n- `tool_decision` に `classifier_verdict`、`permission_mode`、`classifier_category`（v2.1.301）。`OTEL_LOGRECORD_ATTRIBUTE_COUNT_LIMIT` が低いと `tool_use_id` などが押し出される問題を修正（v2.1.302）",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.300",
+     "title": "Claude Code v2.1.300",
+     "quote": "Added cache_creation_5m_tokens and cache_creation_1h_tokens to the OpenTelemetry api_request event"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.302",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.301",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.300"
+   ]
+  },
+  {
+   "id": "claude-code-3-18",
+   "surface": "claude-code",
+   "title": "プラグイン CLI の追加: plugin install --marketplace、plugin eval --disallow-tools ほか",
+   "state": "正式提供",
+   "importance": 2,
+   "audience": "Claude Code のプラグイン利用者・開発者",
+   "what": "- `claude plugin install --marketplace <source>`: 必要ならマーケットプレイスを追加（`marketplace add` と同じポリシー検査）してからインストール（v2.1.292）\n- `claude plugin eval --disallow-tools` と、ケースの `disallowed_tools` フィールドで Agent などの組み込みツールを評価から除外（v2.1.299）。API に拒否された実行は 0 点で終了コード 1\n- `/plugin` と `claude plugin validate` が、組織管理下でスキップされる mod のフックを表示（v2.1.299）\n- `claude plugin validate` は README にインストール行が無いときに助言を出す（終了コードは変えない、v2.1.295）\n- `claude plugin install/enable/disable` と `marketplace add` は、書き込み先の設定ファイルが読み込まれない場合に警告（v2.1.295）\n- 同名の別プラグインのフックが除外された場合の `/plugin` の注記（v2.1.296）",
+   "conditions": "",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "```bash\nclaude plugin install my-plugin --marketplace owner/repo\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.292",
+     "title": "Claude Code v2.1.292",
+     "quote": "Added --marketplace <source> to claude plugin install: adds the marketplace if needed, under the same policy checks as claude plugin marketplace add, then installs the plugin from it"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+     "title": "Claude Code v2.1.299",
+     "quote": "Added --disallow-tools and a disallowed_tools case field to claude plugin eval"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.300",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.295",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.292",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.290"
+   ]
+  },
+  {
+   "id": "claude-code-3-19",
+   "surface": "claude-code",
+   "title": "Claude Code v2.1.290〜v2.1.302 の細かい修正",
+   "state": "正式提供",
+   "importance": 2,
+   "audience": "Claude Code 全員",
+   "what": "不具合修正と小さな改善のまとめです。目立つもの:\n\n- 回帰修正: v2.1.290 のクラウドセッションで権限プロンプトの回答が落ちる問題、v2.1.288 で終了時に最後のメッセージが失われる問題（v2.1.291）\n- reftable 形式の git リポジトリでの `--worktree`、`/diff`、プラグインマーケットプレイスの不具合を複数修正\n- コンパクト関連: 中断時の \"Prompt is too long\"、ゲートウェイがモデル名を返すとき繰り返しコンパクトされる問題、小さいコンテキストのモデルへ切り替える際に旧モデルで要約する（v2.1.301）\n- プロンプトキャッシュ: ツール検索で後から読み込んだツール、Claude in Chrome の指示位置の調整で共有キャッシュにヒット（v2.1.302）\n- vim モード: `%` モーション、INSERT のまま残る問題など\n- 起動速度: プラグインが多い環境でのファイル呼び出し削減（v2.1.302）\n- `claude -p` と SDK で権限モード未指定のとき、サードパーティプロバイダ／テレメトリ無効／新規インストールでは default モードで開始（`--permission-mode auto` なら auto のまま、v2.1.302）\n- `/usage` に max effort・ワークフロー・常時コンテキスト・大きなツール結果の警告（v2.1.299）\n- ターミナルの描画（CJK・絵文字・テーブル・ハイパーリンク）やクラッシュの修正多数",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.302",
+     "title": "Claude Code v2.1.302",
+     "quote": "Changed claude -p and Agent SDK sessions with no permission mode to start in default mode on third-party providers, with telemetry off or on a fresh install"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.291",
+     "title": "Claude Code v2.1.291",
+     "quote": "Fixed a regression in 2.1.290 where cloud sessions could drop answers to permission prompts"
+    }
+   ],
+   "candidates": [
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.302",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.301",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.300",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.296",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.295",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.293",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.292",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.291",
+    "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.290"
+   ]
+  },
+  {
+   "id": "claude-api-4-1",
+   "surface": "claude-api",
+   "title": "Claude Haiku 5.5（claude-haiku-5-5）が登場。1M コンテキスト・最大出力 128k",
+   "state": "正式提供",
+   "importance": 5,
+   "audience": "Claude API 全般（Claude API、Amazon Bedrock、Claude Platform on AWS、Google Cloud、Microsoft Foundry）",
+   "what": "大量処理・低レイテンシ向けに調整された、Haiku 系で最も高性能なモデルです。\n\n- 1M トークンのコンテキストウィンドウ、最大出力 128k トークン\n- adaptive thinking と effort パラメータに対応\n- Python / TypeScript SDK にも `claude-haiku-5-5` と、型付きの computer / browser ツールセット呼び出しが入りました（Python 1.12.0 / TypeScript 0.132.0）",
+   "conditions": "モデル ID は `claude-haiku-5-5`。Haiku 4.5 からの移行では 400 エラーになる変更があります（別項「Haiku 5.5 への移行で壊れる点」参照）。",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "```python\nimport anthropic\n\nclient = anthropic.Anthropic()\nmsg = client.messages.create(\n    model=\"claude-haiku-5-5\",\n    max_tokens=1024,\n    messages=[{\"role\": \"user\", \"content\": \"こんにちは\"}],\n)\nprint(msg.content)\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://platform.claude.com/docs/en/release-notes/overview.md",
+     "title": "Claude API release notes (October 7, 2026)",
+     "quote": "We've launched Claude Haiku 5.5 (claude-haiku-5-5), our most capable model tuned for high-volume and latency-sensitive work."
+    },
+    {
+     "url": "https://github.com/anthropics/anthropic-sdk-python/releases/tag/v1.12.0",
+     "title": "anthropic-sdk-python v1.12.0",
+     "quote": "add claude-haiku-5-5 and typed computer and browser toolset tool calls"
+    }
+   ],
+   "candidates": [
+    "claude-api-release-notes::October 7, 2026",
+    "anthropic-sdk-python::v1.12.0",
+    "anthropic-sdk-typescript::sdk-v0.132.0"
+   ]
+  },
+  {
+   "id": "claude-api-4-2",
+   "surface": "claude-api",
+   "title": "Haiku 4.5 のコードを Haiku 5.5 に移すと 400 エラーになる変更点",
+   "state": "正式提供",
+   "importance": 5,
+   "audience": "Haiku 4.5 を使っている Claude API 開発者",
+   "what": "Haiku 5.5 では次のものが 400 エラーを返すことがあります。\n\n- 手動の extended thinking（`budget_tokens`）\n- サンプリングパラメータ `temperature` / `top_p` / `top_k`\n- assistant メッセージの prefill\n- `computer_20250124`（Claude API と Google Cloud では `computer_toolset_20260801`、Amazon Bedrock では `computer_20251124` を使う）\n- `system`・`tools`・過去のターンを変えたあとに thinking ブロックを送り返すリクエスト\n\nそのほかの挙動の変化:\n\n- Amazon Bedrock では structured outputs が使えません\n- adaptive thinking が既定でオンなので、レスポンスの先頭が `thinking` ブロックになることがあります。テキストは `thinking.display` を `\"summarized\"` にしないと省略され、そのテキストは多めのトークンとして数えられます",
+   "conditions": "詳細は移行ガイドを参照。",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "thinking の要約テキストを受け取りたいとき:\n\n```json\n{\"thinking\": {\"type\": \"adaptive\", \"display\": \"summarized\"}}\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://platform.claude.com/docs/en/release-notes/overview.md",
+     "title": "Claude API release notes (October 7, 2026)",
+     "quote": "Code written for Claude Haiku 4.5 can break on Claude Haiku 5.5."
+    }
+   ],
+   "candidates": [
+    "claude-api-release-notes::October 7, 2026"
+   ]
+  },
+  {
+   "id": "claude-api-4-3",
+   "surface": "claude-api",
+   "title": "Sonnet 5.5 のプロンプトキャッシュ読み取りが半額に（$0.20 → $0.10 / MTok）",
+   "state": "正式提供",
+   "importance": 4,
+   "audience": "Claude Sonnet 5.5 を API で使う開発者",
+   "what": "Sonnet 5.5 のキャッシュ読み取り価格が、100 万トークンあたり $0.20 から $0.10 に下がりました（基本入力価格の 0.1 倍から 0.05 倍）。キャッシュ書き込みとほかの価格は変わりません。",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://platform.claude.com/docs/en/release-notes/overview.md",
+     "title": "Claude API release notes (October 7, 2026)",
+     "quote": "We've lowered the price of prompt cache reads on Claude Sonnet 5.5 from $0.20 USD to $0.10 USD per million tokens"
+    }
+   ],
+   "candidates": [
+    "claude-api-release-notes::October 7, 2026"
+   ]
+  },
+  {
+   "id": "claude-api-4-4",
+   "surface": "claude-api",
+   "title": "Opus 5.5 の fast mode がリサーチプレビューを卒業。Foundry でも利用可能",
+   "state": "正式提供",
+   "importance": 4,
+   "audience": "Claude Opus 5.5 を API で使う開発者",
+   "what": "Opus 5.5 の fast mode は、アクセス申請が不要になりました。\n\n- `fast-mode-2026-02-01` ベータヘッダーは不要（送り続けても動く）\n- Start / Build / Scale の各 usage tier に、既定の fast mode レート制限が付きました\n- Microsoft Foundry（Azure ホスト）の Opus 5.5 でも fast mode が使えます\n- Opus 5 と Opus 4.8 の fast mode はまだリサーチプレビューで、ベータヘッダーが必要です\n\nSDK（Python 1.15.0 / TypeScript 0.135.0）には Messages の `speed` パラメータと `usage.speed` が追加されました。一部のモデルでは `speed` の利用にベータヘッダーが要ると docs に注記されています。",
+   "conditions": "Opus 5.5 のみヘッダー不要。Opus 5 / 4.8 は `fast-mode-2026-02-01` を送り続けること。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://platform.claude.com/docs/en/release-notes/overview.md",
+     "title": "Claude API release notes (October 15, 2026)",
+     "quote": "Fast mode is out of research preview for Claude Opus 5.5, and you no longer need to request access."
+    },
+    {
+     "url": "https://github.com/anthropics/anthropic-sdk-python/releases/tag/v1.15.0",
+     "title": "anthropic-sdk-python v1.15.0",
+     "quote": "add the speed parameter and usage.speed to Messages"
+    }
+   ],
+   "candidates": [
+    "claude-api-release-notes::October 15, 2026",
+    "anthropic-sdk-python::v1.15.0",
+    "anthropic-sdk-typescript::sdk-v0.135.0"
+   ]
+  },
+  {
+   "id": "claude-api-4-5",
+   "surface": "claude-api",
+   "title": "OpenTelemetry export（ベータ）。SDK がネイティブにスパンを出力",
+   "state": "プレビュー",
+   "importance": 4,
+   "audience": "Claude API / Managed Agents を使い、オブザーバビリティ基盤を持つ開発者",
+   "what": "Messages API のリクエストと Claude Managed Agents のセッションを、自前のオブザーバビリティ基盤でトレースできます。\n\n- SDK は Python / TypeScript / C# / Go / Java / PHP / Ruby でスパンを出力\n- API 側のスパンは Claude Console で OpenTelemetry destination を追加して取得\n- Python 1.14.0 / TypeScript 0.134.0 などで SDK のネイティブ対応が入りました。アプリがグローバルな tracer provider を登録していると、アップグレード後に SDK が自動でスパンを作り、グローバル propagator の trace context ヘッダーもリクエストに付きます\n- Admin API に telemetry destinations と、その接続テスト用エンドポイントも追加\n- Managed Agents の agents に `execution_identity` が追加（各 SDK で同時に入った）\n\n既存アプリで意図せずスパンが増えるので注意してください。",
+   "conditions": "無効化: Python は `open_telemetry=False` かクライアント引数、TypeScript は `openTelemetry: false`、または環境変数 `ANTHROPIC_OPEN_TELEMETRY=false`。",
+   "examples": [
+    {
+     "kind": "公式の例の引用",
+     "body": "```bash\nexport ANTHROPIC_OPEN_TELEMETRY=false\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://platform.claude.com/docs/en/release-notes/overview.md",
+     "title": "Claude API release notes (October 14, 2026)",
+     "quote": "We've launched OpenTelemetry export in beta, so you can trace Messages API requests and Claude Managed Agents sessions in your observability backend."
+    },
+    {
+     "url": "https://github.com/anthropics/anthropic-sdk-python/releases/tag/v1.14.0",
+     "title": "anthropic-sdk-python v1.14.0",
+     "quote": "If your app registers a global tracer provider, the SDK will create spans with it after upgrading"
+    }
+   ],
+   "candidates": [
+    "claude-api-release-notes::October 14, 2026",
+    "anthropic-sdk-python::v1.14.0",
+    "anthropic-sdk-typescript::sdk-v0.134.0",
+    "anthropic-sdk-typescript::vertex-sdk-v0.21.0",
+    "anthropic-sdk-typescript::google-cloud-sdk-v0.1.0",
+    "anthropic-sdk-typescript::foundry-sdk-v0.6.0",
+    "anthropic-sdk-typescript::bedrock-sdk-v0.35.0",
+    "anthropic-sdk-typescript::aws-sdk-v0.8.0"
+   ]
+  },
+  {
+   "id": "claude-api-4-6",
+   "surface": "claude-api",
+   "title": "Managed Agents の動的ワークフロー（ベータ）",
+   "state": "プレビュー",
+   "importance": 4,
+   "audience": "Claude Managed Agents を使う開発者",
+   "what": "数百件のドキュメントのレビューのように作業が多い場合、エージェントが自分でワークフローを書けるようになりました。ワークフローは、多数のエージェントをフェーズごとに動かして結果をまとめるプログラムで、サーバーがバックグラウンドで「workflow run」として実行します。進捗はセッションのイベントストリームの `workflow_run.*` イベントで追えます。いつ run を始めるかは、エージェントのシステムプロンプトで指示します。SDK にも workflows / multiagent 設定とスレッドのステータスフィルタが入りました（Python 1.13.0 / TypeScript 0.133.0）。",
+   "conditions": "ベータヘッダー `managed-agents-2026-04-01` が必要。エージェントの `multiagent` フィールドで有効化します。",
+   "examples": [
+    {
+     "kind": "公式の例の引用",
+     "body": "```json\n{\"multiagent\": {\"type\": \"multiagent_20261001\", \"workflows\": {\"type\": \"enabled\"}}}\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://platform.claude.com/docs/en/release-notes/overview.md",
+     "title": "Claude API release notes (October 9, 2026)",
+     "quote": "set the agent's `multiagent` field to {\"type\": \"multiagent_20261001\", \"workflows\": {\"type\": \"enabled\"}}"
+    }
+   ],
+   "candidates": [
+    "claude-api-release-notes::October 9, 2026",
+    "anthropic-sdk-python::v1.13.0",
+    "anthropic-sdk-typescript::sdk-v0.133.0"
+   ]
+  },
+  {
+   "id": "claude-api-4-7",
+   "surface": "claude-api",
+   "title": "Managed Agents の web_search / web_fetch に制限が追加（allowed_hosts 適用・既出 URL のみ fetch）",
+   "state": "正式提供",
+   "importance": 4,
+   "audience": "Claude Managed Agents を使う開発者",
+   "what": "挙動が変わるので、既存のエージェントが影響を受ける可能性があります。\n\n- `limited` ネットワークの環境では `allowed_hosts` が `web_search` / `web_fetch` にも適用されます。一致しないホストへの `web_fetch` は `url_not_allowed`、`web_search` はそのホストの結果を省きます。`allowed_hosts` が空なら両方とも何も返しません\n- `limited` のとき、有効な web ツールの `allowed_domains` に `allowed_hosts` の範囲外の項目があると、セッション作成（と更新）が 400 エラーになります。`allowed_hosts` は `*.` で始まらない限り完全一致です（`docs.example.com` は `[\"example.com\"]` に含まれない）\n- `web_fetch` は、セッション内にすでに現れた URL（ユーザーメッセージ本文、`web_search` の結果、先に fetch したページ）だけを取得します。Claude 自身の出力、システムプロンプト、添付ドキュメント、`bash` / `read` / MCP ツールの出力にしかない URL は `url_not_in_prior_context` になります。データ流出リスクを下げる変更です\n- SDK に `web_fetch` ツール設定の `url_sources` が追加",
+   "conditions": "`unrestricted` ネットワークと self-hosted 環境は `allowed_hosts` の制限を受けません。fetch させたい URL は `user.message` イベントのテキストで送ってください。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://platform.claude.com/docs/en/release-notes/overview.md",
+     "title": "Claude API release notes (October 7, 2026)",
+     "quote": "the web_fetch tool now fetches only URLs that have already appeared in the session"
+    }
+   ],
+   "candidates": [
+    "claude-api-release-notes::October 7, 2026",
+    "anthropic-sdk-python::v1.12.0",
+    "anthropic-sdk-typescript::sdk-v0.132.0"
+   ]
+  },
+  {
+   "id": "claude-api-4-8",
+   "surface": "claude-api",
+   "title": "Python / TypeScript SDK にブラウザ・コンピュータ操作ツールのクラス（ベータ）",
+   "state": "プレビュー",
+   "importance": 3,
+   "audience": "computer use / browser use ツールを使う API 開発者（Python / TypeScript SDK）",
+   "what": "browser use ツールと computer use ツール用のクラスが SDK に入りました。クラスを継承して、自前のブラウザやデスクトップ自動化に対するツールごとのメソッドを 1 つずつ書くと、SDK がツールループ、ブラウザ向けの URL / ファイルのポリシー、承認コールバックを実行します。",
+   "conditions": "ベータ。詳細は「Browser and computer use with the SDK toolsets」を参照。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://platform.claude.com/docs/en/release-notes/overview.md",
+     "title": "Claude API release notes (October 7, 2026)",
+     "quote": "You subclass one and write one method per tool against your own browser or desktop automation."
+    }
+   ],
+   "candidates": [
+    "claude-api-release-notes::October 7, 2026",
+    "anthropic-sdk-python::v1.12.0",
+    "anthropic-sdk-typescript::sdk-v0.132.0"
+   ]
+  },
+  {
+   "id": "claude-api-4-9",
+   "surface": "claude-api",
+   "title": "Models API の capabilities が拡張（thinking の disabled / between_tools、server_tools）",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "モデル一覧を API で扱う開発者",
+   "what": "`GET /v1/models` と `GET /v1/models/{model_id}` が次を返すようになりました。\n\n- `capabilities.thinking.types.disabled`: `thinking: {type: \"disabled\"}` を受け付けるか（10/5）\n- `capabilities.server_tools`: web search と code execution ツールに対応するか。code execution は `capabilities.server_tools.code_execution` を読む。トップレベルの `capabilities.code_execution` は「コードがリクエストの他のツールを呼べるか」を表す（10/6）\n- SDK には `between_tools` が thinking types に追加（Python 1.15.0 / TypeScript 0.135.0）。モデルの `line` やライフサイクル段階のフィールドとフィルタも追加（1.12.0 / 0.132.0）",
+   "conditions": "",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "```bash\ncurl https://api.anthropic.com/v1/models/claude-haiku-5-5 \\\n  -H \"x-api-key: $ANTHROPIC_API_KEY\" \\\n  -H \"anthropic-version: 2023-06-01\"\n```\nレスポンスの `capabilities.server_tools.code_execution` を読みます。"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://platform.claude.com/docs/en/release-notes/overview.md",
+     "title": "Claude API release notes (October 6, 2026)",
+     "quote": "now report whether each model accepts the web search and code execution tools"
+    },
+    {
+     "url": "https://platform.claude.com/docs/en/release-notes/overview.md",
+     "title": "Claude API release notes (October 5, 2026)",
+     "quote": "report whether each model accepts `thinking: {type: \"disabled\"}`"
+    }
+   ],
+   "candidates": [
+    "claude-api-release-notes::October 6, 2026",
+    "claude-api-release-notes::October 5, 2026",
+    "anthropic-sdk-python::v1.15.0",
+    "anthropic-sdk-python::v1.12.0",
+    "anthropic-sdk-typescript::sdk-v0.135.0",
+    "anthropic-sdk-typescript::sdk-v0.132.0"
+   ]
+  },
+  {
+   "id": "claude-api-4-10",
+   "surface": "claude-api",
+   "title": "Claude Max / Team プランに毎月の API クレジットが付与",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "Claude Max・Team プランの契約者",
+   "what": "Max と Team プランに、毎月の API クレジットが含まれるようになりました。受け取り方は「API credits for Max and Team plans」のページに書かれています。",
+   "conditions": "Max / Team プラン。請求手順は公式ページ参照。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://platform.claude.com/docs/en/release-notes/overview.md",
+     "title": "Claude API release notes (October 7, 2026)",
+     "quote": "Claude Max and Team plans now include monthly API credits."
+    }
+   ],
+   "candidates": [
+    "claude-api-release-notes::October 7, 2026"
+   ]
+  },
+  {
+   "id": "claude-api-4-11",
+   "surface": "claude-api",
+   "title": "Compliance API（ベータ）: ユーザー設定の取得、統合 Claude のチャット、Docs の Word ダウンロード",
+   "state": "プレビュー",
+   "importance": 2,
+   "audience": "Claude Enterprise の管理者",
+   "what": "- 10/15: 各メンバーが claude.ai の「Instructions for Claude」と Cowork の「Global instructions」に保存した文章を返す `GET /v1/compliance/organizations/{org_uuid}/user_preferences` が追加\n- 10/8: チャット系エンドポイントが統合された Claude 体験のチャットも返すように\n- 10/8: Claude Docs のドキュメントを Word ファイルとしてダウンロード可能に",
+   "conditions": "Claude Enterprise 組織向けのベータ。既存の Compliance Access Key を使い、ユーザー設定の取得には `read:compliance_user_data` スコープが必要。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://platform.claude.com/docs/en/release-notes/overview.md",
+     "title": "Claude API release notes (October 15, 2026)",
+     "quote": "Call `GET /v1/compliance/organizations/{org_uuid}/user_preferences` with your existing Compliance Access Key and the `read:compliance_user_data` scope."
+    },
+    {
+     "url": "https://platform.claude.com/docs/en/release-notes/overview.md",
+     "title": "Claude API release notes (October 8, 2026)",
+     "quote": "The Compliance API can now download Claude Docs documents as Word files, in beta."
+    }
+   ],
+   "candidates": [
+    "claude-api-release-notes::October 15, 2026",
+    "claude-api-release-notes::October 8, 2026"
+   ]
+  },
+  {
+   "id": "claude-api-4-12",
+   "surface": "claude-api",
+   "title": "Managed Agents の scheduled deployments が Claude Platform on AWS で利用可能に",
+   "state": "正式提供",
+   "importance": 2,
+   "audience": "Claude Platform on AWS で Managed Agents を使う開発者",
+   "what": "Claude Managed Agents の scheduled deployments が Claude Platform on AWS で使えるようになりました。",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://platform.claude.com/docs/en/release-notes/overview.md",
+     "title": "Claude API release notes (October 14, 2026)",
+     "quote": "Claude Managed Agents scheduled deployments are now available on Claude Platform on AWS."
+    }
+   ],
+   "candidates": [
+    "claude-api-release-notes::October 14, 2026"
+   ]
+  },
+  {
+   "id": "claude-api-4-13",
+   "surface": "claude-api",
+   "title": "Claude Agent SDK (TypeScript) 0.3.290〜0.3.302 の変更まとめ",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "Claude Agent SDK (TypeScript) の利用者",
+   "what": "主な変更です（いずれも Claude Code の同番号版に追従）。\n\n- **0.3.302**: fork subagent（`subagent_type: \"fork\"`）が SDK セッションでも既定オン（`CLAUDE_CODE_FORK_SUBAGENT=0` で無効化）。サードパーティプロバイダーで `permissionMode` を省略すると `default` で始まる（auto を保つには `permissionMode: 'auto'`）。API が拒否したレスポンスを `structured_output` として返さなくなった\n- **0.3.301**: sdk 型 MCP サーバー設定に、ツールごとの `permission_policy`（`always_ask` / `always_deny`）。`BUILTIN_TOOL_NAMES` と `LEGACY_TOOL_NAME_ALIASES` を export。`Query.reloadPlugins()` に `addPlugins`。使用上限中でも `setModel()` が効く\n- **0.3.300**: `thinking: { type: 'disabled' }` と `maxThinkingTokens: 0` は、thinking を切れないモデルでは adaptive thinking で動く。PreToolUse / PermissionRequest フックの `updatedInput` が検証され、未知のキーは捨てられる。ブラウザ SDK バンドルが約 40% 小さく\n- **0.3.299**: CronCreate / CronList の出力に `nextFireAt`。elicitation に `property_order`。予約された MCP サーバー名（`__proto__` など）を拒否\n- **0.3.296**: `AgentDefinition` に `autoCompactWindow`。`initialize` 応答に `claude_code_version`。MCP ツール説明の既定上限が 2,048 → 4,096 文字\n- **0.3.295**: `SDKRateLimitInfo` に `overageEnabled`。tool search 経由の MCP ツール説明の上限が 16,384 文字に。そのほか `tool_use_result` の各種サイズ上限\n- **0.3.293 / 0.3.292**: subagent 関連のフィールド追加（`subagent_type`、`agent_id`、`parent_task_id`、`run_id` など）\n- **0.3.290**: WebFetch 入力に `offset`。deny / ask ルールのワイルドカード漏れ修正",
+   "conditions": "`npm install @anthropic-ai/claude-agent-sdk@0.3.302` など。",
+   "examples": [
+    {
+     "kind": "公式の例の引用",
+     "body": "```sh\nnpm install @anthropic-ai/claude-agent-sdk@0.3.302\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-agent-sdk-typescript/releases/tag/v0.3.302",
+     "title": "claude-agent-sdk-typescript v0.3.302",
+     "quote": "Changed fork subagents (`subagent_type: \"fork\"`) to be on by default in SDK sessions, as in the terminal"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-agent-sdk-typescript/releases/tag/v0.3.301",
+     "title": "claude-agent-sdk-typescript v0.3.301",
+     "quote": "Added per-tool permission policies to sdk-type MCP server configs"
+    },
+    {
+     "url": "https://github.com/anthropics/claude-agent-sdk-typescript/releases/tag/v0.3.300",
+     "title": "claude-agent-sdk-typescript v0.3.300",
+     "quote": "Changed `thinking: { type: 'disabled' }` and `maxThinkingTokens: 0` to run as adaptive thinking on models that can't turn thinking off"
+    }
+   ],
+   "candidates": [
+    "claude-agent-sdk-typescript::v0.3.302",
+    "claude-agent-sdk-typescript::v0.3.301",
+    "claude-agent-sdk-typescript::v0.3.300",
+    "claude-agent-sdk-typescript::v0.3.299",
+    "claude-agent-sdk-typescript::v0.3.296",
+    "claude-agent-sdk-typescript::v0.3.295",
+    "claude-agent-sdk-typescript::v0.3.293",
+    "claude-agent-sdk-typescript::v0.3.292",
+    "claude-agent-sdk-typescript::v0.3.290"
+   ]
+  },
+  {
+   "id": "claude-api-4-14",
+   "surface": "claude-api",
+   "title": "Claude Agent SDK (Python) 0.2.164〜0.2.168: フック出力の型、SystemInitData など",
+   "state": "正式提供",
+   "importance": 2,
+   "audience": "Claude Agent SDK (Python) の利用者",
+   "what": "- 0.2.166: フック用の出力型クラスと不足していた入力フィールドを追加。init システムメッセージの payload が `SystemInitData` TypedDict で型付けされ（`cast(SystemInitData, msg.data)` で使う）、`FastModeState` などの literal も追加\n- 0.2.166: `SandboxSettings.ignoreViolations` の型を `dict[str, list[str]]`（コマンドパターン → 違反テキストの部分文字列）に修正。従来の型だと `{\"*\": [...]}` を strict な型チェッカーが拒否していた\n- 0.2.164〜0.2.168: 同梱の Claude CLI を 2.1.292 → 2.1.301 に更新",
+   "conditions": "`pip install claude-agent-sdk==0.2.168`",
+   "examples": [
+    {
+     "kind": "公式の例の引用",
+     "body": "```bash\npip install claude-agent-sdk==0.2.168\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-agent-sdk-python/releases/tag/v0.2.166",
+     "title": "claude-agent-sdk-python v0.2.166",
+     "quote": "The init system message payload is now fully typed via `SystemInitData`"
+    }
+   ],
+   "candidates": [
+    "claude-agent-sdk-python::v0.2.168",
+    "claude-agent-sdk-python::v0.2.167",
+    "claude-agent-sdk-python::v0.2.166",
+    "claude-agent-sdk-python::v0.2.165",
+    "claude-agent-sdk-python::v0.2.164"
+   ]
+  },
+  {
+   "id": "claude-api-4-15",
+   "surface": "claude-api",
+   "title": "Anthropic SDK（Python / TypeScript）の細かい追加と修正",
+   "state": "正式提供",
+   "importance": 2,
+   "audience": "Anthropic SDK の利用者、Console / Admin API の管理者",
+   "what": "- Admin API / Console 関連: RBAC ロールに `display_name` を追加し `name` は非推奨に。ワークスペース一覧に `include_default`。Console 組織の usage-tier 上限を読み取り専用の spend limit として返す。spend limit 一覧に `organization_type_not_supported` エラー。Chat / Cowork の統合アナリティクス指標の型\n- ストリーミング修正: 未知のイベント型を message stream ヘルパーが通す。`message_start` より前のイベントで \"Unexpected event order\" を出さない。読み切らずに捨てたストリームを閉じる\n- TypeScript: 空のパスパラメータでは送信前に例外を投げる。`proxy-authorization` を機密ヘッダー扱い。トークンリクエストでリダイレクトを追わない。JSONL ストリームを 2 回 iterate すると例外\n- Text Completions API を SDK 上で deprecated と明記（TypeScript 0.132.0）。期限は入力に記載なし\n- Python: 空文字列を query / multipart で送れるように修正",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/anthropic-sdk-typescript/releases/tag/sdk-v0.132.0",
+     "title": "anthropic-sdk-typescript sdk-v0.132.0",
+     "quote": "mark the Text Completions API as deprecated"
+    },
+    {
+     "url": "https://github.com/anthropics/anthropic-sdk-python/releases/tag/v1.12.0",
+     "title": "anthropic-sdk-python v1.12.0",
+     "quote": "add display_name to RBAC roles and deprecate name"
+    }
+   ],
+   "candidates": [
+    "anthropic-sdk-python::v1.15.0",
+    "anthropic-sdk-python::v1.14.0",
+    "anthropic-sdk-python::v1.12.0",
+    "anthropic-sdk-typescript::sdk-v0.135.0",
+    "anthropic-sdk-typescript::sdk-v0.134.0",
+    "anthropic-sdk-typescript::sdk-v0.132.1",
+    "anthropic-sdk-typescript::sdk-v0.132.0"
+   ]
+  },
+  {
+   "id": "codex-5-1",
+   "surface": "codex",
+   "title": "Codex CLI 0.163.0: 検索できる /config、実行中の steer、/keymap のリーダーキー、/daemon 再起動",
+   "state": "正式提供",
+   "importance": 5,
+   "audience": "Codex CLI（TUI）",
+   "what": "10/15 にリリースされた 0.163.0 の主な変更です。\n\n- **`/config`**: 設定を分類をまたいで検索でき、対応する項目はその場で反映されます。再起動が要る変更かどうかも表示されます\n- **実行中の steer**: Codex が応答している最中にフォローアップを送ると、すぐに方向を変えられます（instant interrupts が既定で有効）。ターンを中断すると、動いている Code Mode のセルと、その中のツール呼び出しも止まります\n- **`/keymap` のリーダーキー**: 既定は `Ctrl+X`。ショートカットのヒントは選ぶかキャンセルするまで開いたままになり、音声のミュートは `F9` に移りました\n- **`/daemon`**: 管理されたバックグラウンドサーバーを再起動できます。中断されうる作業を警告し、再起動後に自動で再接続します\n- **読み取り専用ツールの並列実行**: skill・memory・会話履歴の参照など、互いに独立なものを並列に走らせます\n- **`/side`**: スレッドを切り替えたあとも既存のサイド会話に戻れます。保留中の質問への返答は、質問したスレッドに戻ります\n- **スレッド再開**: 保存済みスレッドを再開すると、権限とネットワーク承認も復元されます（明示的な上書きと現在の管理ポリシーが優先）\n- **ネットワークプロキシ**: DNS 参照の前に許可を確認し、重複した `Host` ヘッダーを拒否し、認証情報のエイリアスによる検査フックの迂回を防ぎます\n- **Windows / WSL**: Windows で `Ctrl+V` と `Shift+Insert` が画像だけでなくテキストも貼り付けます。WSL はクリップボードの読み取りを使い回し、コピーがタイムアウトするようになりました\n- `codex exec` が、無関係なコマンドのあとに同じファイル diff を再表示しなくなりました\n- パッチされた `zsh` の同梱をやめ、標準のシェル実行に統一されました。廃止されたシェル関連フラグを使う設定には移行の案内が出ます",
+   "conditions": "Codex CLI を 0.163.0 以上に更新します。`/config` の変更のうち再起動が要るものは、画面上で区別されます。",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "TUI で次のスラッシュコマンドを使います。\n\n```\n/config    # 設定を検索して即時に変更\n/keymap    # リーダーキー（既定 Ctrl+X）などを設定\n/daemon    # バックグラウンドサーバーを再起動\n/side      # 既存のサイド会話に戻る\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://developers.openai.com/codex/changelog/#github-release-414286110",
+     "title": "Codex CLI Release: 0.163.0",
+     "quote": "Open `/config` to search preferences across categories, change supported settings immediately, and see which changes require a restart."
+    },
+    {
+     "url": "https://developers.openai.com/codex/changelog/#github-release-414286110",
+     "title": "Codex CLI Release: 0.163.0",
+     "quote": "Send a follow-up while Codex is responding to steer it immediately."
+    },
+    {
+     "url": "https://github.com/openai/codex/releases/tag/rust-v0.163.0",
+     "title": "0.163.0",
+     "quote": "Configure a leader key in `/keymap`. The default is `Ctrl+X`"
+    }
+   ],
+   "candidates": [
+    "codex-changelog::https://developers.openai.com/codex/changelog/#github-release-414286110",
+    "codex-releases::rust-v0.163.0"
+   ]
+  },
+  {
+   "id": "codex-5-2",
+   "surface": "codex",
+   "title": "GPT-5.5 が ChatGPT サインインの Codex で退役（10/14）。GPT-6.1 Sol へ移行",
+   "state": "廃止",
+   "importance": 5,
+   "audience": "Codex（ChatGPT でサインインして使うユーザー・管理者）。API キーでの利用は対象外",
+   "what": "2026-10-14 の正午 PDT（19:00 UTC）に、ChatGPT でサインインしている Codex から GPT-5.5 が退役しました。OpenAI API と、API キーで認証した Codex セッションは影響を受けません。\n\n代わりに **GPT-6.1 Sol**（`gpt-6.1-sol`）を使います（プランとクライアントで使える場合）。`gpt-5.5` を選んでいるワークスペースの既定、保存済みのモデル設定、管理された設定、カスタムエージェント、スケジュールタスク、スクリプトは更新が必要です。",
+   "conditions": "プランごとの置き換え先は公式の GPT-5.5 retirement の節、管理者向けの手順は workspace model availability のページにあります。",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "`config.toml` などで古いモデルを固定している場合は、モデル名を差し替えます。\n\n```toml\n# 変更前\nmodel = \"gpt-5.5\"\n# 変更後\nmodel = \"gpt-6.1-sol\"\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://developers.openai.com/codex/changelog/#codex-2026-10-14-gpt-55-retirement",
+     "title": "GPT-5.5 retirement in Codex",
+     "quote": "Effective October 14, 2026, at noon PDT (19:00 UTC), GPT-5.5 retires from Codex for users signed in with ChatGPT."
+    }
+   ],
+   "candidates": [
+    "codex-changelog::https://developers.openai.com/codex/changelog/#codex-2026-10-14-gpt-55-retirement"
+   ]
+  },
+  {
+   "id": "codex-5-3",
+   "surface": "codex",
+   "title": "GPT-6.1 Sol の Ultrafast モード（Codex と ChatGPT Work）",
+   "state": "正式提供",
+   "importance": 4,
+   "audience": "Codex / ChatGPT Work。Pro $500 と対象の Enterprise・Edu プラン",
+   "what": "Ultrafast モードで、GPT-6.1 Sol のトークン生成が速くなります。GPT-6.1 Sol Ultrafast は米国と欧州（EEA + スイス）の推論リージョン指定に対応します。Bedrock の GPT-6.1 Sol 向けにも Ultrafast を案内する変更が 0.163.0 に入っています。",
+   "conditions": "Pro $500 と、対象の Enterprise・Edu プランで使えます。Enterprise ではすでに既定でオフで、ワークスペースのオーナーが有効にする必要があります。使用量とクレジットの料金は Pricing のページを参照してください。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://developers.openai.com/codex/changelog/#codex-2026-10-08-gpt-61-sol-ultrafast",
+     "title": "GPT-6.1 Sol Ultrafast in Codex and ChatGPT Work",
+     "quote": "Enterprise access is off by default; workspace owners must enable it."
+    },
+    {
+     "url": "https://learn.chatgpt.com/docs/whats-new.md",
+     "title": "October 5–9, 2026",
+     "quote": "Ultrafast is available on Pro $500 and eligible Enterprise and Edu plans."
+    }
+   ],
+   "candidates": [
+    "codex-changelog::https://developers.openai.com/codex/changelog/#codex-2026-10-08-gpt-61-sol-ultrafast",
+    "codex-whats-new::October 5–9, 2026"
+   ]
+  },
+  {
+   "id": "codex-5-4",
+   "surface": "codex",
+   "title": "Codex アプリの Composer predictions（次のメッセージの予測、ベータ）",
+   "state": "プレビュー",
+   "importance": 3,
+   "audience": "Codex デスクトップアプリ。18 歳以上の個人 ChatGPT Pro ユーザー（対応地域）",
+   "what": "Codex が応答したあと、会話の内容から次に送るメッセージの候補を入力欄に出します。**Tab** で編集可能な下書きとして取り込め、自分で打ってもかまいません。取り込んだだけでは送信されません。",
+   "conditions": "ベータ。対象は 18 歳以上の個人 ChatGPT Pro プランで、対応地域のローカルスレッドと SSH スレッド、モデルは GPT-6 Astra と GPT-6.1 Sol です。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://developers.openai.com/codex/changelog/#codex-2026-10-09-composer-predictions",
+     "title": "Composer predictions in Codex",
+     "quote": "Press Tab to accept the suggestion as an editable draft, or type your own message. Accepting a prediction doesn't send it for you."
+    }
+   ],
+   "candidates": [
+    "codex-changelog::https://developers.openai.com/codex/changelog/#codex-2026-10-09-composer-predictions"
+   ]
+  },
+  {
+   "id": "codex-5-5",
+   "surface": "codex",
+   "title": "Codex CLI 0.162.0: ワークツリーツール、タスクのピン留め、/copy、クリック可能な URL",
+   "state": "正式提供",
+   "importance": 4,
+   "audience": "Codex CLI（TUI）",
+   "what": "10/8 にリリースされた 0.162.0 の主な変更です。\n\n- **管理された Git worktree**: worktrees 機能を有効にすると、信頼済みのローカルプロジェクトで worktree の作成・一覧のツールが使えます\n- **Command Center**: タスクを `p` でピン留めでき、サーバーが対応していれば共有の Pinned グループに入ります\n- **コピー操作**: `/copy` でトランスクリプトのブロックを辿ってコピー、`Ctrl+Insert` で選択範囲をコピー。マウスホイールの速度は `tui.mouse_scroll_speed` で調整できます\n- **クリック可能な URL**: 承認ヘッダー、質問、MCP プロンプト、警告、バナー、認証プロンプトで、折り返されても URL を開けます\n- **カスタムプロバイダー**: Responses 互換のモデルプロバイダーに、ライブ Web アクセスとリモート compaction の対応可否を設定できます\n- **Code Mode**: Promise の結果を完了順にストリームするヘルパーと、オプトインのランク付きツール検索\n- **修正**: 新規スレッドでサーバーのモデル・推論サマリーの既定を尊重（明示した起動オプションが優先）、`apply_patch` が既存の CRLF 改行を維持、Linux サンドボックスの複数拒否ファイル時の起動不具合、ripgrep 設定による deny-glob の弱体化、Windows 10 のドライブレター、`Retry-After` の尊重、PowerShell インストーラーのチェックサム検証。Windows リリースには署名付き PowerShell インストーラーが付きます",
+   "conditions": "Codex CLI 0.162.0 以上。worktree ツールは worktrees 機能が有効なときのみです。",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "マウスホイールのスクロール速度を `config.toml` で調整します（値は例です）。\n\n```toml\n[tui]\nmouse_scroll_speed = 3\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://developers.openai.com/codex/changelog/#github-release-407151970",
+     "title": "Codex CLI Release: 0.162.0",
+     "quote": "Pin tasks in the agent Command Center with `p` and keep them in a shared Pinned group when supported by the server."
+    },
+    {
+     "url": "https://github.com/openai/codex/releases/tag/rust-v0.162.0",
+     "title": "0.162.0",
+     "quote": "Preserve existing CRLF line endings in `apply_patch` updates without requiring an opt-in."
+    }
+   ],
+   "candidates": [
+    "codex-changelog::https://developers.openai.com/codex/changelog/#github-release-407151970",
+    "codex-releases::rust-v0.162.0"
+   ]
+  },
+  {
+   "id": "codex-5-6",
+   "surface": "codex",
+   "title": "Codex CLI 0.161.0: GPT-6.1 Sol が既定モデルに、/mcp login、音声デバイス選択",
+   "state": "正式提供",
+   "importance": 4,
+   "audience": "Codex CLI（TUI）、Amazon Bedrock 利用者",
+   "what": "10/7 にリリースされた 0.161.0 の主な変更です。\n\n- **GPT-6.1 Sol** が同梱カタログと Amazon Bedrock カタログの既定モデルになりました\n- **Amazon Bedrock**: 対応モデルで multi-agent V2 と Ultra 推論が使え、Bedrock Mantle は AWS GovCloud リージョンも受け付けます\n- **`/mcp login <name>`**: 動作中の端末セッションから MCP サーバーにサインインできます\n- **音声**: マイク、スピーカー、マイク入力チャンネルを選べ、設定はローカルに保存されます\n- **権限**: 承認されたファイルシステムのエスカレーションで、拒否された読み取りとネットワーク制限を保ったまま広い書き込みを許可できます。バックグラウンドタスクは起点のターンの権限を保ちます。明示した起動時の権限は再接続や新規セッションでも維持され、暗黙のクライアント設定がサーバー側・保存済みスレッドの Web 検索設定を上書きしなくなりました\n- **安定性**: スレッド再開が最新のコミット済み履歴を含み、SQLite の破損を起動時に早く検知して、壊れた DB をバックアップとして残します。Enter が貼り付け検知の期限後に正しく送信されます（Vim の insert モード含む）。Responses の再試行と WebSocket から HTTP へのフォールバックがサーバーの再試行指示に従います\n- 認証の案内が、資格情報が常に `auth.json` にあるとは限らない（キーリング保存）ことを反映しました",
+   "conditions": "Codex CLI 0.161.0 以上。",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "```\n/mcp login <name>\n```\n`<name>` には設定済みの MCP サーバー名を入れます。"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://developers.openai.com/codex/changelog/#github-release-405921402",
+     "title": "Codex CLI Release: 0.161.0",
+     "quote": "GPT-6.1 Sol is now the default model in the bundled and Amazon Bedrock catalogs."
+    },
+    {
+     "url": "https://github.com/openai/codex/releases/tag/rust-v0.161.0",
+     "title": "0.161.0",
+     "quote": "Sign in to MCP servers from an active terminal session with `/mcp login <name>`."
+    }
+   ],
+   "candidates": [
+    "codex-changelog::https://developers.openai.com/codex/changelog/#github-release-405921402",
+    "codex-releases::rust-v0.161.0"
+   ]
+  },
+  {
+   "id": "codex-5-7",
+   "surface": "codex",
+   "title": "Daybreak / Cyber access program: 0.161 でオプトインに、0.163 で対象アカウントは既定で有効",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "Codex CLI / codex exec / TypeScript SDK",
+   "what": "0.161.0 で Daybreak は `--enable cli_daybreak` または `features.cli_daybreak=true` のオプトイン制になりました（`daybreak=true` だけでは足りません）。既定では UI の表示が隠れ、`/daybreak` も使えず、自動の Cyber ルーティングも省かれます（保存済みの Daybreak スレッドでも）。保存済みの設定自体は残ります。同じ版で `codex exec --cyber-access-program` と TypeScript SDK の `cyberAccessProgram` オプションにより、ターンごとに Cyber access program を選べるようになりました（`cli_daybreak` が無効でも使え、保存済みの選択は変わりません）。\n\nその後 0.163.0 で、**対象アカウントでは Daybreak が既定で有効**になり、`codex exec` は OpenAI API キーでも、サーバーがアクセスを提供していれば選択できます。Cyber access program も API キーのセッションで既定で有効です。",
+   "conditions": "オプトインのルーティングには、対象の ChatGPT サインイン、OpenAI プロバイダー、モデルと program の対応の通知が要ります（0.161.0 の記述）。0.163.0 以降は対象アカウントで既定有効です。",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "0.161.0 の時点でオプトインするとき:\n\n```\ncodex --enable cli_daybreak\n```\n\nまたは設定ファイルで:\n\n```toml\n[features]\ncli_daybreak = true\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://developers.openai.com/codex/changelog/#github-release-405921402",
+     "title": "Codex CLI Release: 0.161.0",
+     "quote": "Daybreak is opt-in through `--enable cli_daybreak` or `features.cli_daybreak=true`; `daybreak=true` alone is insufficient."
+    },
+    {
+     "url": "https://developers.openai.com/codex/changelog/#github-release-414286110",
+     "title": "Codex CLI Release: 0.163.0",
+     "quote": "Daybreak is enabled by default for eligible accounts."
+    }
+   ],
+   "candidates": [
+    "codex-changelog::https://developers.openai.com/codex/changelog/#github-release-414286110",
+    "codex-releases::rust-v0.163.0",
+    "codex-changelog::https://developers.openai.com/codex/changelog/#github-release-405921402",
+    "codex-releases::rust-v0.161.0"
+   ]
+  },
+  {
+   "id": "codex-5-8",
+   "surface": "codex",
+   "title": "Codex アプリと ChatGPT iOS の今週の改善・修正",
+   "state": "正式提供",
+   "importance": 2,
+   "audience": "Codex アプリ、ChatGPT for iOS",
+   "what": "**Codex アプリ（10/8）**\n\n- キュー済みメッセージが Sending のまま止まる不具合を修正し、別ウィンドウで **Steer** を復活\n- Changes パネルのスクロールとファイル間移動を改善\n- ツール呼び出しに承認が必要なのに、チャットの権限が承認要求を妨げている場合の復旧案内を追加（可能なら権限へのリンク付き）\n\n**Codex アプリ（10/7）**\n\n- アプリ更新後の Windows サンドボックス更新の失敗を修正\n- Windows ディレクトリと衝突する WSL リポジトリのパスで、worktree 作成とチャットのフォークを修正\n- 最近のチャットの節が、チャットの切り替えで開かないように修正\n- **Remove from section** がピン留めせずにセクションから外すように修正\n\n**ChatGPT for iOS（10/7）**\n\n- 応答内にページのプレビューを表示、Codex タスクのリンクを iOS で直接開けるように\n- 承認ピッカーを再設計、composer のプラスメニューに Plugins の入口を統合\n- 長いスレッドのストリーミングの高速化、worktree 対応の改善、接続中・オフライン中も選んだコンピューターを保持、など",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://developers.openai.com/codex/changelog/#codex-2026-10-08-app",
+     "title": "Codex app",
+     "quote": "Fixed queued messages getting stuck on Sending and restored Steer in secondary app windows."
+    },
+    {
+     "url": "https://developers.openai.com/codex/changelog/#codex-2026-10-07-app",
+     "title": "Codex app",
+     "quote": "Fixed worktree creation and chat forking for WSL repositories whose paths conflicted with Windows directories."
+    },
+    {
+     "url": "https://developers.openai.com/codex/changelog/#codex-2026-10-07-mobile",
+     "title": "ChatGPT for iOS",
+     "quote": "Added support for opening Codex task links directly on iOS."
+    }
+   ],
+   "candidates": [
+    "codex-changelog::https://developers.openai.com/codex/changelog/#codex-2026-10-08-app",
+    "codex-changelog::https://developers.openai.com/codex/changelog/#codex-2026-10-07-app",
+    "codex-changelog::https://developers.openai.com/codex/changelog/#codex-2026-10-07-mobile"
+   ]
+  },
+  {
+   "id": "codex-5-9",
+   "surface": "codex",
+   "title": "Codex CLI のパッチ版 0.162.1 / 0.160.1 の修正",
+   "state": "正式提供",
+   "importance": 2,
+   "audience": "Codex CLI",
+   "what": "- **0.162.1**: 複数行の非同期質問で TUI がクラッシュする問題を修正（改行とリンク先の URL を保持）。実行中のバックグラウンドサーバーの機能設定と CLI の既定がずれて起動に失敗する問題を修正し、互換性チェックは明示したコマンドライン上の機能オーバーライドにだけ適用されます\n- **0.160.1**: 明示的にリモート環境変数を設定してリモートの stdio MCP サーバーを起動するとき、`SYSTEMROOT`・`TEMP`・`TMP` を保持するようにしました（Unix ホストが Windows エグゼキューターの起動環境を保てます）",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://developers.openai.com/codex/changelog/#github-release-408271623",
+     "title": "Codex CLI Release: 0.162.1",
+     "quote": "Compatibility checks now apply only to explicit command-line feature overrides."
+    },
+    {
+     "url": "https://developers.openai.com/codex/changelog/#github-release-404001397",
+     "title": "Codex CLI Release: 0.160.1",
+     "quote": "Preserve `SYSTEMROOT`, `TEMP`, and `TMP` when launching remote stdio MCP servers"
+    }
+   ],
+   "candidates": [
+    "codex-changelog::https://developers.openai.com/codex/changelog/#github-release-408271623",
+    "codex-releases::rust-v0.162.1",
+    "codex-changelog::https://developers.openai.com/codex/changelog/#github-release-404001397",
+    "codex-releases::rust-v0.160.1"
+   ]
+  },
+  {
+   "id": "codex-5-10",
+   "surface": "codex",
+   "title": "codex-action（GitHub Action）: Linux の sudo 落とし処理の変更と TMPDIR の修正",
+   "state": "先行資料",
+   "importance": 3,
+   "audience": "GitHub Actions で openai/codex-action を使う人（Linux ランナー）",
+   "what": "リポジトリのコミットから確認できる変更です（リリースノートでの告知はこの入力に無いため、先行資料として扱います）。\n\n- **drop-sudo のサービスソケット保護（#183）**: Linux の `drop-sudo` が共有のサービスソケットのモードを全ユーザーに対して変えてしまい、サービスの再接続やランナーの DNS が壊れる問題を修正。`/run` 配下の root 所有の既存ソケットに、ランナー UID への deny ACL を適用し、他ユーザーのアクセスと既存の ACL マスクは保ちます。Codex 起動前に、元の資格情報と起動時の資格情報の両方で拒否を検証します。**Linux では `setfacl` と `/run` の ACL サポートが必須**になり、未対応の構成は失敗側に倒れます\n- **ログのドレインに上限（#183）**: 直接の `codex exec` 子プロセスの終了後、stdout/stderr の読み出しを 5 秒で打ち切ります。期限後に届いた出力は失われることがあります\n- **TMPDIR の保持（#186）**: `sudo` が `TMPDIR` を消してしまい、Codex がランナーと別の一時ディレクトリを使う問題を修正。元の値を渡して特権を落とした後に復元します（未設定は未設定のまま、空文字は空のまま）\n- v1.13 向けの changelog 更新（#185）",
+   "conditions": "Linux ランナーで `drop-sudo` を使う場合、`setfacl` と `/run` の ACL サポートが前提になります。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://github.com/openai/codex-action/commit/66a81490a2326ee818531f7021d77e6398ae7062",
+     "title": "fix: preserve service access and bound log draining (#183)",
+     "quote": "Linux now requires `setfacl` and ACL support on `/run`; unsupported configurations fail closed."
+    },
+    {
+     "url": "https://github.com/openai/codex-action/commit/a8d8be6ee028bea4525bc722d16f36687b408c81",
+     "title": "Preserve TMPDIR when dropping sudo on Linux (#186)",
+     "quote": "On Linux, `sudo` can remove `TMPDIR` before the action launches Codex"
+    },
+    {
+     "url": "https://github.com/openai/codex-action/commit/bdf19a4a223ec2549a3e2274a0cf61556bc07675",
+     "title": "docs: update changelog for v1.13 (#185)",
+     "quote": "docs: update changelog for v1.13 (#185)"
+    }
+   ],
+   "candidates": [
+    "codex-action::tag:github.com,2008:Grit::Commit/66a81490a2326ee818531f7021d77e6398ae7062",
+    "codex-action::tag:github.com,2008:Grit::Commit/a8d8be6ee028bea4525bc722d16f36687b408c81",
+    "codex-action::tag:github.com,2008:Grit::Commit/bdf19a4a223ec2549a3e2274a0cf61556bc07675"
+   ]
+  },
+  {
+   "id": "codex-5-11",
+   "surface": "codex",
+   "title": "Codex Security プラグインが API キー向けカタログで 0.1.32 に更新",
+   "state": "先行資料",
+   "importance": 2,
+   "audience": "API キーで Codex Security プラグインを使う人",
+   "what": "API キー環境に配られていた Codex Security が 0.1.24 から 0.1.32 になり、Deep Scan の完了と復旧の動作が最新になります。クライアントは通常のカタログ更新で受け取ります。\n\n注意点（コミットの記述）:\n\n- カスタムの `CODEX_SECURITY_SCAN_ROOT` が対象リポジトリの祖先にあると、永続的な成果物の置き場がリポジトリ内に入ることがある既知の問題が、そのまま含まれます（修正は今後のリリース）\n- 置き換えられた security-guidance ヘルパーは、以前の Python ヘルパーが受け付けた省略形のオプション名を拒否します。完全なオプション名を使ってください",
+   "conditions": "API キー環境のカタログ経由で配布されます。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://github.com/openai/plugins/commit/0722921d5542fc593105c27bd52630babd8b8c2a",
+     "title": "fix(codex-security): update API catalog to 0.1.32 (#396)",
+     "quote": "API-key installations currently receive Codex Security 0.1.24 from this catalog."
+    }
+   ],
+   "candidates": [
+    "openai-plugins::tag:github.com,2008:Grit::Commit/0722921d5542fc593105c27bd52630babd8b8c2a"
+   ]
+  },
+  {
+   "id": "codex-5-12",
+   "surface": "codex",
+   "title": "DevDay 2026 の発表まとめと、iOS ウィジェット／ショートカットから開く dot",
+   "state": "発表",
+   "importance": 3,
+   "audience": "ChatGPT / Codex / API 利用者・Enterprise 管理者",
+   "what": "learn.chatgpt.com の What's new に載った週次のまとめです。提供時期や対象は項目ごとに異なります。\n\n- **Dots**: 会話の合間にも進行する、継続的な責任を持つエージェント。対象アカウントに段階的に展開中。モバイルアプリで作成・名前付け・外観・プラグイン接続ができます\n- **Work の端末間同期**: デスクトップで始めた同期 Work タスクを Web やモバイルで続けられます\n- **Reusable cloud environments**: 開発環境を一度用意して、隔離されたクラウドで再利用\n- **Codex Security Cloud**（research preview）: リポジトリのスキャン、検出事項のレビュー、パッチの準備\n- **Sign in with ChatGPT**: アプリに ChatGPT サインインと対象プランの利用を組み込めます。商用は選ばれたパートナーとの限定トライアル\n- **Plugin Extensions / MCP Events / Website annotations / Sites with connected data**: プラグイン・MCP まわりの拡張\n- **GPT-6.1 Sol**（API と Codex）と **Astra Ultrafast**（Responses API、Codex、Work）\n- Enterprise 向け: ChatGPT in Slack and Teams、Team Tasks、Workspace connections、Agent Security など\n- **10/12–16**: dot を開く iOS の Home Screen ウィジェット（メッセージ・通話ボタン付き）と Apple Shortcuts の **Open your dot**（Messaging / Dictation / Call モード）。対応機種では Action ボタンに割り当て可能。ChatGPT for iOS 1.2026.279 で展開中で、dot アクセスが必要です",
+   "conditions": "dot の機能は dot アクセスが必要で、ウィジェットとショートカットは ChatGPT for iOS 1.2026.279 で展開中です。その他の項目は各リンク先の提供条件を確認してください。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://learn.chatgpt.com/docs/whats-new.md",
+     "title": "October 5–9, 2026",
+     "quote": "Give your dot ongoing responsibility. Dots keep making progress between conversations and are rolling out gradually to eligible accounts."
+    },
+    {
+     "url": "https://learn.chatgpt.com/docs/whats-new.md",
+     "title": "October 12–16, 2026",
+     "quote": "These features are rolling out with ChatGPT for iOS 1.2026.279 and require dot access."
+    }
+   ],
+   "candidates": [
+    "codex-whats-new::October 5–9, 2026",
+    "codex-whats-new::October 12–16, 2026"
+   ]
+  },
+  {
+   "id": "chatgpt-6-1",
+   "surface": "chatgpt",
+   "title": "GPT-Live-1.1 が ChatGPT・Codex・dots に展開（新しい声 13 種、非英語の精度向上）",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "ChatGPT Voice / Codex / dots の全ユーザー（API は近日対応予定）",
+   "what": "音声モデルが GPT-Live-1.1 に更新されました。\n\n- 新しい声が 13 種類増えました。フランス語・ドイツ語・ヒンディー語・日本語・韓国語・メキシコ系スペイン語の声と、英語の Bubbie が加わります\n- フランス語、ドイツ語、ヒンディー語、メキシコ系スペイン語、韓国語、日本語などの非英語で、アクセントが自然になりました\n- 検索中を示す「checking…」系の短いフレーズが増えました\n- 作業の委任（delegation）が自然になり、steerability（指示への追従）も改善しました\n- 小型版の GPT-Live-1.1 Quip も ChatGPT Voice に展開されています\n\nAPI 向けには、GPT-Live 用のカスタム音声を text prompt から作るガイドが公開されています。",
+   "conditions": "全ユーザーに展開中。声は Settings > Voice で選びます。API 版は「coming soon」です。",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "ChatGPT の `Settings > Voice` を開き、日本語の新しい声を選んで Voice を使う。"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://community.openai.com/t/gpt-live-1-1-is-rolling-out-with-new-voices-and-better-accents/1406704",
+     "title": "GPT-Live-1.1 is rolling out with new voices and better accents",
+     "quote": "introducing 13 new voices and considerably better performance in French, German, Hindi, Mexican Spanish, Korean, Japanese"
+    },
+    {
+     "url": "https://releases.sh/openai/chatgpt.md",
+     "title": "chatgpt-release-notes October 15, 2026",
+     "quote": "selectable under Settings > Voice"
+    }
+   ],
+   "candidates": [
+    "openai-community-announcements::community.openai.com-topic-1406704",
+    "releases-sh-chatgpt::chatgpt-release-notes October 15, 2026"
+   ]
+  },
+  {
+   "id": "chatgpt-6-2",
+   "surface": "chatgpt",
+   "title": "dots の更新: モバイルアプリで作成、Codex への委任",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "dots を使う ChatGPT ユーザー（iOS / Android アプリ、Codex、ChatGPT Work）",
+   "what": "- ChatGPT の iOS / Android アプリから dot を作れるようになりました\n- dot が Codex で作業を始めたり、既存のスレッドの続きを進めたりできます。ChatGPT の会話、Codex のスレッド、automation を文脈として使います。スレッドを続けるか新規にするかの判断も改善しました\n- ChatGPT Work の Scheduled Tasks を dot から確認・編集できます\n- 細かい改善: ブラウジングの高速化、不要な通知の削減、コードブロックと添付の表示、Outlook の設定の簡単化、プランの表示と再試行の改善、Enterprise の web / voice でのアクセスの安定化",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://community.openai.com/t/fresh-dots-updates-create-in-the-mobile-app-delegate-to-codex/1404834",
+     "title": "Fresh dots updates: Create in the mobile app, delegate to Codex",
+     "quote": "Your dot can now start work in Codex and follow up on existing threads"
+    }
+   ],
+   "candidates": [
+    "openai-community-announcements::community.openai.com-topic-1404834"
+   ]
+  },
+  {
+   "id": "chatgpt-6-3",
+   "surface": "chatgpt",
+   "title": "GPT-6.1 Sol の Ultrafast モード（API・Codex・ChatGPT Work）",
+   "state": "正式提供",
+   "importance": 4,
+   "audience": "API 開発者、Codex / ChatGPT Work の Pro 500、対象の Enterprise・Edu",
+   "what": "GPT-6.1 Sol の Ultrafast モードは、Sol Standard より最大 8 倍速く、「Astra に近い知能」とされています。デバッグ、アプリを操作するエージェント、リアルタイム体験向けです。\n\nAPI の価格は入力 $12 / 100 万トークン、出力 $60 / 100 万トークンで、Astra の 1.2 倍です。あわせて GPT-6.1 Sol Fast と GPT-6 Luna Fast の EU データレジデンシーにも対応しました。",
+   "conditions": "Codex と ChatGPT Work では Pro 500、利用量課金の対象 Enterprise、クレジット制の Edu プランで使えます。Enterprise は管理者の有効化が必要です。対応リージョン全域で、US / EU のデータレジデンシーにも対応します。API は WebSocket 経由で使い、HTTP の代替もあります（Ultrafast mode ガイド参照）。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://community.openai.com/t/ultrafast-is-rolling-out-today-for-gpt-6-1-sol-in-the-api-codex-and-chatgpt-work/1404475",
+     "title": "Ultrafast is rolling out today for GPT-6.1 Sol",
+     "quote": "up to 8x faster speeds than Sol Standard"
+    }
+   ],
+   "candidates": [
+    "openai-community-announcements::community.openai.com-topic-1404475"
+   ]
+  },
+  {
+   "id": "chatgpt-6-4",
+   "surface": "chatgpt",
+   "title": "GPT-6 と Intelligent UI が ChatGPT に展開",
+   "state": "正式提供",
+   "importance": 5,
+   "audience": "ChatGPT の全プラン（Plus / Pro / Business / Enterprise は GPT-6 Sol、Free / Go は GPT-6 Luna）",
+   "what": "GPT-6 が、テキスト・図やグラフ・ボタンやフォームなどの操作要素を、質問に応じて自動で組み合わせて回答します（計算機や割り勘ツールなど）。単純なテキストが適切なときはテキストで答えます。\n\nGPT-6 は考えながら回答を始められ、ツール使用中にも結果を追記します。Intelligent UI は生成中に少しずつ表示されます。OpenAI の報告では、Web 検索が必要な質問で GPT-6 Instant の回答開始は GPT-5.6 Instant より平均 44% 早く、これは開始までの時間で完了までではありません。",
+   "conditions": "ロールアウトは Plus / Pro / Business / Enterprise が 2026-10-07 から（GPT-6 Sol）、Free / Go が 2026-10-08 から（GPT-6 Luna）。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://community.openai.com/t/gpt-6-and-intelligent-ui-in-chatgpt/1404139",
+     "title": "GPT-6 and Intelligent UI in ChatGPT",
+     "quote": "GPT-6 can now compose responses using text, visuals, and interactive elements"
+    },
+    {
+     "url": "https://releases.sh/openai/chatgpt.md",
+     "title": "chatgpt-release-notes October 7, 2026",
+     "quote": "GPT-6 can also begin answering while still thinking or using tools"
+    }
+   ],
+   "candidates": [
+    "openai-community-announcements::community.openai.com-topic-1404139",
+    "releases-sh-chatgpt::chatgpt-release-notes October 7, 2026"
+   ]
+  },
+  {
+   "id": "chatgpt-6-5",
+   "surface": "chatgpt",
+   "title": "Decisions API がパブリックベータに",
+   "state": "プレビュー",
+   "importance": 3,
+   "audience": "API 開発者（全員）",
+   "what": "アプリが「モデル・ツール・アクションの選択」をほぼリアルタイムで行うための API です。GPT-6 Luna を使い、Responses API 経由の GPT-6 Luna より最大 10 倍速く判断します。テキストと画像を入力でき、出力は 3 種類です。\n\n- Predicates: 文が真である確率を推定\n- Choices: 事前に決めた選択肢から信頼度つきで選ぶ\n- Scores: 数値の範囲で入力を評価\n\n料金は `gpt-6-luna` で入力 100 万トークンあたり $0.10。入力トークンだけが課金対象で、キャッシュの読み書きや出力の課金はありません。",
+   "conditions": "全開発者がパブリックベータで利用可能。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://community.openai.com/t/decisions-api-is-now-available-in-public-beta/1403877",
+     "title": "Decisions API is now available in Public Beta",
+     "quote": "supports 3 kinds of outputs: Predicates, Choices, Scores"
+    }
+   ],
+   "candidates": [
+    "openai-community-announcements::community.openai.com-topic-1403877"
+   ]
+  },
+  {
+   "id": "chatgpt-6-6",
+   "surface": "chatgpt",
+   "title": "API のレート制限ティアが 5 段階から 3 段階に簡素化",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "API の有料ティアの組織",
+   "what": "有料の利用ティアが 5 つから Build・Launch・Grow の 3 つになりました。最上位の Grow は累計 $500 の API 支払いで到達でき、従来の最上位（$1,000）から下がりました。",
+   "conditions": "有料ティアの組織は自動で新ティアに移行します。操作は不要です。詳細は platform の organization limits 画面で確認できます。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://community.openai.com/t/update-to-openai-api-rate-limits/1403852",
+     "title": "Update to OpenAI API Rate Limits",
+     "quote": "Five paid usage tiers become three: Build, Launch, and Grow."
+    }
+   ],
+   "candidates": [
+    "openai-community-announcements::community.openai.com-topic-1403852"
+   ]
+  },
+  {
+   "id": "chatgpt-6-7",
+   "surface": "chatgpt",
+   "title": "「28 days of Quality of Life improvements」: Codex / ChatGPT Work の毎日の改善とリセット",
+   "state": "正式提供",
+   "importance": 4,
+   "audience": "Codex / ChatGPT Work のユーザー",
+   "what": "DevDay の後、毎日 1 つの改善か、改善が無い日は利用制限の全体リセットが行われる企画です。13 日目時点の一覧は次のとおりです。\n\n- Day 1: GPT-6-Astra と GPT-6.1-Sol の性能向上\n- Day 2: Auto-Review が無料に、API レート制限の簡素化、Meetings プラグイン（ノート取り）、Decisions API のベータ、全員のレート制限リセット\n- Day 3: GPT-6 と Intelligent UI、全有料アカウントに banked reset（Codex / Work の利用者 4,000 万人の記念）\n- Day 4: Ultrafast、会話のほぼ即時の steering\n- Day 5: dots の更新、Codex の composer predictions（Pro）\n- Day 7: GPT-6.1 Sol の既定コンテキスト長が 500k トークンに\n- Day 9: Codex Desktop のストレージ最適化\n- Day 11: 計算資源の増強、中断の減少\n- Day 12: GPT-6 Astra Pro の更新、Codex と ChatGPT Work の実効利用量の増加\n- Day 6・8・10・13: リセット\n\n個別の項目は X の投稿にあるものが多く、このトピック自体は一覧です。",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://community.openai.com/t/reset-day-13-of-28-days-of-quality-of-life-improvements-and-or-a-full-reset/1403525",
+     "title": "Reset: Day 13 of 28 days of Quality of Life improvements",
+     "quote": "Day 7: Default context length for GPT 6.1-Sol is now 500k tokens"
+    }
+   ],
+   "candidates": [
+    "openai-community-announcements::community.openai.com-topic-1403525"
+   ]
+  },
+  {
+   "id": "chatgpt-6-8",
+   "surface": "chatgpt",
+   "title": "EU AI Act 対応のテキスト透かし（textGrain）",
+   "state": "プレビュー",
+   "importance": 2,
+   "audience": "API 利用者、EU 内の ChatGPT / Codex 利用者",
+   "what": "2026-10-05 から、API 利用者は世界中で対象モデルのテキスト透かしにオプトインできます。数週間かけて、EU で生成される対象の ChatGPT / Codex のテキストにも不可視の透かしが入ります。API では既定でオフのままで、ローンチ時に世界の既定にはなりません。\n\ntextGrain は単語選択に統計的な信号を入れる方式です。短い文章や後からの編集では検出の信頼性が下がるため、検出器は当面、承認された研究者と専門組織に限られます。透かしは OpenAI のシステムが生成・処理したことを示せますが、誰が使ったか、人の寄与の大きさ、権利、内容の正確さは示せません。検出されなくても人が書いた証明にはなりません。",
+   "conditions": "API はオプトイン。EU 内の ChatGPT / Codex は順次自動で付与。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://community.openai.com/t/openais-approach-to-eu-text-provenance-rules/1403521",
+     "title": "OpenAI's approach to EU text provenance rules",
+     "quote": "API customers worldwide can opt in to text watermarking for select models"
+    }
+   ],
+   "candidates": [
+    "openai-community-announcements::community.openai.com-topic-1403521"
+   ]
+  },
+  {
+   "id": "chatgpt-6-9",
+   "surface": "chatgpt",
+   "title": "ChatGPT Slides: 会話からスライド作成・共同編集",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "ChatGPT ユーザー（web とデスクトップアプリ）",
+   "what": "会話・ファイル・アウトラインからプレゼンを作れます。テキスト・画像・図形・グラフは直接編集でも ChatGPT への依頼でも直せます。同じデッキをチームでリアルタイムに編集でき、共有コメントも付けられます。ChatGPT から発表でき、web では PowerPoint・PDF・Google Slides、デスクトップアプリでは PowerPoint・Keynote に書き出せます。",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://releases.sh/openai/chatgpt.md",
+     "title": "chatgpt-release-notes October 16, 2026",
+     "quote": "ChatGPT Slides lets users create presentations from a conversation, files, or an outline"
+    }
+   ],
+   "candidates": [
+    "releases-sh-chatgpt::chatgpt-release-notes October 16, 2026"
+   ]
+  },
+  {
+   "id": "chatgpt-6-10",
+   "surface": "chatgpt",
+   "title": "GPT-6 Pro がマルチエージェントで並列作業",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "対象の ChatGPT Pro ユーザー（チャットタブ）",
+   "what": "チャットタブの GPT-6 Pro が、タスクの異なる部分を複数のエージェントで並列に進めます。進捗は会話内に表示され、完了したタスクを開くと各エージェントの作業を確認できます。応答も速くなり、プラグインとツールの使用が改善されました。",
+   "conditions": "対象の Pro ユーザーに順次展開。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://releases.sh/openai/chatgpt.md",
+     "title": "chatgpt-release-notes October 16, 2026 #2",
+     "quote": "now runs multiple agents that can work on different parts of a task in parallel"
+    }
+   ],
+   "candidates": [
+    "releases-sh-chatgpt::chatgpt-release-notes October 16, 2026 #2"
+   ]
+  },
+  {
+   "id": "chatgpt-6-11",
+   "surface": "chatgpt",
+   "title": "Codex の composer predictions（次のメッセージの提案、ベータ）",
+   "state": "プレビュー",
+   "importance": 3,
+   "audience": "Codex デスクトップアプリの個人 ChatGPT Pro ユーザー（18 歳以上）",
+   "what": "現在のスレッドをもとに次に送るメッセージを提案します。Tab で採用し、送信前に確認・編集できます。自動送信はされません。提案の生成は利用上限やクレジットに数えられず、送信したメッセージは通常どおり課金されます。",
+   "conditions": "最新の Codex デスクトップアプリ。既定でオンで、General 設定の Composer セクションの「Show predictions」でオフにできます。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://releases.sh/openai/chatgpt.md",
+     "title": "chatgpt-release-notes October 9, 2026",
+     "quote": "press Tab to accept and review or edit before sending, and predictions do not auto-send"
+    }
+   ],
+   "candidates": [
+    "releases-sh-chatgpt::chatgpt-release-notes October 9, 2026"
+   ]
+  },
+  {
+   "id": "chatgpt-6-12",
+   "surface": "chatgpt",
+   "title": "Codex の steering が高速化（Follow-up behavior 設定）",
+   "state": "正式提供",
+   "importance": 4,
+   "audience": "ChatGPT デスクトップアプリの Codex ユーザー",
+   "what": "タスク実行中に送る、方針の修正・情報の追加・方向転換のフォローアップが、より早く取り込まれるようになりました。Settings → General → Follow-up behavior で、メッセージを現在の実行を steer するか、次の実行まで待たせるかを選べます。",
+   "conditions": "ChatGPT デスクトップアプリ。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://releases.sh/openai/chatgpt.md",
+     "title": "chatgpt-release-notes October 8, 2026",
+     "quote": "Settings → General → Follow-up behavior controls whether messages steer the current run or wait for the next one."
+    }
+   ],
+   "candidates": [
+    "releases-sh-chatgpt::chatgpt-release-notes October 8, 2026"
+   ]
+  },
+  {
+   "id": "chatgpt-6-13",
+   "surface": "chatgpt",
+   "title": "ChatGPT の細かい更新: Sites の作成数上限の撤廃、Rosalind Academic Plan の募集",
+   "state": "正式提供",
+   "importance": 2,
+   "audience": "Plus / Pro ユーザー（Sites）、米国大学の生命科学ラボ（Rosalind）",
+   "what": "- Sites（Plus / Pro）: 作成できる数の固定上限がなくなりました。利用量とストレージの上限は残ります\n- Rosalind Academic Plan: 米国大学の生命科学ラボの申請を受付中です。承認されたラボは ChatGPT Business Standard を最大 30 席、最長 12 か月無償で使え、GPT-Rosalind は trusted-access の承認が条件です。申請は PI かラボ責任者が行い、OpenAI Enterprise 契約下のラボは大学の手続きを使います",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://releases.sh/openai/chatgpt.md",
+     "title": "chatgpt-release-notes October 15, 2026 #2",
+     "quote": "There is no longer a fixed limit on the number of Sites you can create"
+    },
+    {
+     "url": "https://releases.sh/openai/chatgpt.md",
+     "title": "chatgpt-release-notes October 15, 2026 #3",
+     "quote": "up to 30 ChatGPT Business Standard seats at no cost for up to 12 months"
+    }
+   ],
+   "candidates": [
+    "releases-sh-chatgpt::chatgpt-release-notes October 15, 2026 #2",
+    "releases-sh-chatgpt::chatgpt-release-notes October 15, 2026 #3"
+   ]
+  },
+  {
+   "id": "openai-dev-7-1",
+   "surface": "openai-dev",
+   "title": "GPT-6.1 Sol の Ultrafast モード（service_tier: \"ultrafast\"）",
+   "state": "正式提供",
+   "importance": 4,
+   "audience": "API（Responses API）。全 API ユーザー",
+   "what": "Responses API で `gpt-6.1-sol` に `service_tier: \"ultrafast\"` を指定すると、出力トークンが生成される間隔が短くなります（生成が速くなる）。Python SDK 3.35.0 では Agents 向けにも ultrafast の service tier が型として追加されました。",
+   "conditions": "全 API ユーザーが利用可能（レート制限あり）。グローバル処理、米国・EU のデータレジデンシーに対応。料金は Ultrafast 専用の料金表を参照。",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "```python\nfrom openai import OpenAI\n\nclient = OpenAI()\nresp = client.responses.create(\n    model=\"gpt-6.1-sol\",\n    service_tier=\"ultrafast\",\n    input=\"...\",\n)\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://developers.openai.com/api/docs/changelog.md",
+     "title": "API changelog: October 8, 2026",
+     "quote": "Use `gpt-6.1-sol` with `service_tier: \"ultrafast\"` to reduce the time between generated output tokens."
+    },
+    {
+     "url": "https://github.com/openai/openai-python/releases/tag/v3.35.0",
+     "title": "openai-python v3.35.0",
+     "quote": "add ultrafast service tier for Agents"
+    }
+   ],
+   "candidates": [
+    "openai-api-changelog::October 8, 2026",
+    "openai-python::v3.35.0"
+   ]
+  },
+  {
+   "id": "openai-dev-7-2",
+   "surface": "openai-dev",
+   "title": "Decisions API（ベータ）: テキストと画像を型付きの答えに変換",
+   "state": "プレビュー",
+   "importance": 4,
+   "audience": "API。`gpt-6-luna` を使う開発者",
+   "what": "`v1/decisions` で、テキストや画像を型付きの答えに変換する新しい API がベータで出ました。公式の説明では Responses API より 10 倍速いとされています。Python SDK 3.26.0 / Node SDK 7.30.0 が standalone の Decisions に対応しています。",
+   "conditions": "ベータ。モデルは `gpt-6-luna`。詳細は Decisions のガイドを参照。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://developers.openai.com/api/docs/changelog.md",
+     "title": "API changelog: October 6, 2026",
+     "quote": "Released the Decisions API in beta with `gpt-6-luna`. Turn text and images into typed answers 10x faster than the Responses API."
+    },
+    {
+     "url": "https://github.com/openai/openai-python/releases/tag/v3.26.0",
+     "title": "openai-python v3.26.0",
+     "quote": "add standalone Decisions support"
+    }
+   ],
+   "candidates": [
+    "openai-api-changelog::October 6, 2026",
+    "openai-python::v3.26.0",
+    "openai-node::v7.30.0"
+   ]
+  },
+  {
+   "id": "openai-dev-7-3",
+   "surface": "openai-dev",
+   "title": "GPT-Live に Decisions を統合",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "API（`v1/live/sessions`、`gpt-live-1` と `gpt-6-luna`）",
+   "what": "ユーザーが話している最中にアプリ側で処理したり、Live の発話に反応したりできます。Live から Decisions を直接呼ぶ native delegation と、入力・出力の transcript delta が届くたびに decision を起動する方法があります。Python 3.32.0 / Node 7.35.0 の SDK が対応しています。",
+   "conditions": "詳細は decisions-voice のガイドを参照。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://developers.openai.com/api/docs/changelog.md",
+     "title": "API changelog: October 15, 2026",
+     "quote": "Let Live call Decisions directly through native delegation, or trigger decisions as input or output transcript deltas arrive."
+    },
+    {
+     "url": "https://github.com/openai/openai-python/releases/tag/v3.32.0",
+     "title": "openai-python v3.32.0",
+     "quote": "support Decisions in Live sessions"
+    }
+   ],
+   "candidates": [
+    "openai-api-changelog::October 15, 2026",
+    "openai-python::v3.32.0",
+    "openai-node::v7.35.0"
+   ]
+  },
+  {
+   "id": "openai-dev-7-4",
+   "surface": "openai-dev",
+   "title": "prompt-to-voice と GPT-Live の自然な声 9 種を追加",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "API（`v1/audio/voices`、GPT-Live セッション）。全 API ユーザー",
+   "what": "テキストの説明から独自の声を作る prompt-to-voice が全 API ユーザーに公開されました。API か voice Playground で作り、GPT-Live セッションで使い回せます。あわせて GPT-Live の自然な声が 9 種増えました: Nuri・Juni・Flitz（ドイツ語）、Brise・Sillage（フランス語）、Nira（ヒンディー語）、Harema・Shida（日本語）、Noeul（韓国語）。",
+   "conditions": "声の作成は無料。音声生成は通常の GPT-Live セッションの料金。Python 3.32.0 / Node 7.35.0 の SDK が対応。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://developers.openai.com/api/docs/changelog.md",
+     "title": "API changelog: October 16, 2026",
+     "quote": "Create a custom voice from a text description through the API or voice Playground, then reuse it in GPT-Live sessions."
+    },
+    {
+     "url": "https://github.com/openai/openai-python/releases/tag/v3.32.0",
+     "title": "openai-python v3.32.0",
+     "quote": "add prompt-based voice creation"
+    }
+   ],
+   "candidates": [
+    "openai-api-changelog::October 16, 2026",
+    "openai-python::v3.32.0",
+    "openai-node::v7.35.0"
+   ]
+  },
+  {
+   "id": "openai-dev-7-5",
+   "surface": "openai-dev",
+   "title": "API の利用ティアが 5 段階から 3 段階（Build / Launch / Grow）に",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "API 組織の管理者",
+   "what": "API の usage tier が 5 つから Build・Launch・Grow の 3 つに簡素化されました。クレジット購入の合計がティアの下限に達すると自動で上がります。",
+   "conditions": "月間の上限や各モデルのレート制限の見方は usage tiers のドキュメントを参照。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://developers.openai.com/api/docs/changelog.md",
+     "title": "API changelog: October 6, 2026",
+     "quote": "Simplified API usage tiers from five to three: Build, Launch, and Grow."
+    }
+   ],
+   "candidates": [
+    "openai-api-changelog::October 6, 2026 #2"
+   ]
+  },
+  {
+   "id": "openai-dev-7-6",
+   "surface": "openai-dev",
+   "title": "API 組織設定から HIPAA コンプライアンス支援を有効化",
+   "state": "正式提供",
+   "importance": 2,
+   "audience": "対象の API 組織の管理者",
+   "what": "Organization settings > General に、標準の Business Associate Agreement (BAA) を承認して HIPAA コンプライアンス支援を有効にする画面が追加されました。",
+   "conditions": "対象組織の管理者のみ。対象範囲・必要な設定は Help Center を参照。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://developers.openai.com/api/docs/changelog.md",
+     "title": "API changelog: October 5, 2026",
+     "quote": "Admins of eligible organizations can now accept the standard Business Associate Agreement (BAA) and enable HIPAA compliance support"
+    }
+   ],
+   "candidates": [
+    "openai-api-changelog::October 5, 2026"
+   ]
+  },
+  {
+   "id": "openai-dev-7-7",
+   "surface": "openai-dev",
+   "title": "chat-latest スナップショットを更新",
+   "state": "正式提供",
+   "importance": 2,
+   "audience": "API。ChatGPT の最新モデルを試したい開発者",
+   "what": "`chat-latest` は ChatGPT（Plus・Pro・Business・Enterprise）の最新モデルを指すエイリアスで、スナップショットが更新されました。本番利用には GPT-6 モデルファミリーを推奨しています。中身のスナップショットは今後も定期的に変わります。",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://developers.openai.com/api/docs/changelog.md",
+     "title": "API changelog: October 7, 2026",
+     "quote": "We recommend leveraging the GPT-6 model family for production API usage"
+    }
+   ],
+   "candidates": [
+    "openai-api-changelog::October 7, 2026"
+   ]
+  },
+  {
+   "id": "openai-dev-7-8",
+   "surface": "openai-dev",
+   "title": "GPT-6 と Intelligent UI が ChatGPT で全員に展開",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "ChatGPT",
+   "what": "GPT-6 が ChatGPT で世界的に展開され、Intelligent UI（ビジュアルや操作できる画面つきの、より速い応答）が使えるようになります。本文は概要のみで、プランごとの詳細は入力からは確認できません。",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://openai.com/index/gpt-6-for-everyone",
+     "title": "GPT-6 and Intelligent UI for everyone",
+     "quote": "GPT‑6 is rolling out globally in ChatGPT with Intelligent UI"
+    }
+   ],
+   "candidates": [
+    "openai-news::https://openai.com/index/gpt-6-for-everyone"
+   ]
+  },
+  {
+   "id": "openai-dev-7-9",
+   "surface": "openai-dev",
+   "title": "GPT-4o / GPT-4o mini / GPT-4.1 / GPT-4.1 mini を 2027-01-14 に API から削除",
+   "state": "廃止",
+   "importance": 5,
+   "audience": "API。これらのモデル（ファインチューン版を含む）を使っている開発者",
+   "what": "2026-10-14 に対象の開発者へ通知済み。2027 年 1 月 14 日に次のモデルが API から削除され、移行先の推奨は `gpt-6-luna` です。\n\n- GPT-4o（`gpt-4o-2024-08-06`, `gpt-4o-2024-11-20`）\n- GPT-4o mini（`gpt-4o-mini-2024-07-18`）\n- GPT-4.1（`gpt-4.1-2025-04-14`）\n- GPT-4.1 mini（`gpt-4.1-mini-2025-04-14`）\n\nファインチューン版も基本モデルと同じ日程です。Node SDK 7.37.0 でも GPT-4 系エイリアスの shutdown notice が追加されました。",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://developers.openai.com/api/docs/deprecations",
+     "title": "Deprecations: 2026-10-14 GPT-4 series model deprecations",
+     "quote": "we notified developers using certain GPT-4 series models of their deprecation and removal from the API on January 14, 2027"
+    }
+   ],
+   "candidates": [
+    "openai-api-deprecations::2026-10-14: GPT-4 series model deprecations",
+    "openai-node::v7.37.0"
+   ]
+  },
+  {
+   "id": "openai-dev-7-10",
+   "surface": "openai-dev",
+   "title": "Python / Node SDK の今週の API 対応追加（Live・Realtime Translation・リージョン処理ほか）",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "openai-python 3.25〜3.35 / openai-node 7.28〜7.38 を使う開発者",
+   "what": "SDK のリリースに現れた主な追加です。API の告知が別にあるもの（Ultrafast、Decisions、prompt-to-voice）は各節を参照してください。\n\n- Live の型付き sideband イベント、Live セッションでの音声 fixture 再生\n- Realtime Translation の WebSocket セッション（Python 3.34.0）\n- リージョン処理（processing residency）のオプション\n- ブラウザ・コンピューター用の toolset（1/4。Python 3.31.0 / Node 7.33.0）\n- ベータのセッション支出上限、project API キーの有効期限・スコープ更新\n- エージェントの環境の suspend / expire、prewarmed hosted environments\n- Decisions のキャッシュ設定、組織の Decisions 利用量レポート\n- 画像リクエスト・レスポンスの safety identifiers、レスポンスのエラー診断とモデル通知\n- tool search（`defer_loading=true`）の型付き function ヘルパー対応、外部ストレージ（OCI、degraded 状態）、vault の更新とメタデータフィルタ\n\n多くはスキーマや型の追加で、公式の使い方の説明は入力にありません。",
+   "conditions": "対応する SDK バージョンに上げる。",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://github.com/openai/openai-python/releases/tag/v3.32.0",
+     "title": "openai-python v3.32.0",
+     "quote": "add regional processing residency options"
+    },
+    {
+     "url": "https://github.com/openai/openai-python/releases/tag/v3.34.0",
+     "title": "openai-python v3.34.0",
+     "quote": "add Realtime Translation WebSocket sessions"
+    },
+    {
+     "url": "https://github.com/openai/openai-node/releases/tag/v7.33.0",
+     "title": "openai-node v7.33.0",
+     "quote": "add beta session spending limits"
+    }
+   ],
+   "candidates": [
+    "openai-python::v3.35.0",
+    "openai-python::v3.34.0",
+    "openai-python::v3.33.0",
+    "openai-python::v3.32.0",
+    "openai-python::v3.31.0",
+    "openai-python::v3.30.0",
+    "openai-python::v3.29.0",
+    "openai-python::v3.28.0",
+    "openai-python::v3.27.0",
+    "openai-python::v3.25.0",
+    "openai-node::v7.38.0",
+    "openai-node::v7.37.0",
+    "openai-node::v7.36.0",
+    "openai-node::v7.35.0",
+    "openai-node::v7.34.0",
+    "openai-node::v7.33.0",
+    "openai-node::v7.32.0",
+    "openai-node::v7.31.0",
+    "openai-node::v7.29.0",
+    "openai-node::v7.28.0"
+   ]
+  },
+  {
+   "id": "openai-dev-7-11",
+   "surface": "openai-dev",
+   "title": "SDK の細かい修正（Realtime の byte 受信、カスタム音声パラメータほか）",
+   "state": "正式提供",
+   "importance": 1,
+   "audience": "openai-python / openai-node",
+   "what": "- Python 3.35.1: websockets 13 でベータ Realtime の byte 読み取りを維持\n- Python 3.26.1 / Node 7.30.1: カスタム音声作成のパラメータを修正\n- Node 7.30.1: structured text のパースを最終メッセージフェーズだけにする修正、URL から推測したファイル名の安全なデコードほか",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://github.com/openai/openai-python/releases/tag/v3.35.1",
+     "title": "openai-python v3.35.1",
+     "quote": "preserve beta Realtime byte reads on websockets 13"
+    }
+   ],
+   "candidates": [
+    "openai-python::v3.35.1",
+    "openai-python::v3.26.1",
+    "openai-node::v7.30.1"
+   ]
+  },
+  {
+   "id": "openai-dev-7-12",
+   "surface": "openai-dev",
+   "title": "openai-agents-python 0.24.0: run 全体のツール例外フォーマットと MCP annotations",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "OpenAI Agents SDK (Python) 利用者",
+   "what": "- `RunConfig.tool_error_formatter` に新しい種類 `kind=\"tool_exception\"`（と任意の `error`）が追加。既存のフォーマッタが「rejection 以外は tool 欠落」と扱っていると、クラッシュしたツールに誤解を招くメッセージが返るので、`tool_exception` を明示的に扱うか `None` を返す。ツール個別のハンドラが優先\n- 変換された MCP ツールに `mcp_annotations`（コピーされた任意のメタデータ）。承認の代わりにはならない\n- RunState のスキーマが 1.21 に。同名の非ルートエージェントを含む古いグラフの一部は読めなくなる。新規の durable run はエージェント名を一意に。古い SDK は 1.21 を読めない\n- 完了済みツール出力の保持、承認待ち中の自動 compaction の延期、Redis の履歴置換のアトミック化、macOS のローカル sandbox で Launch Services を拒否、tracing opt-out の維持など多数の修正\n- Decisions のサンプルを追加（OpenAI >=3.26.0 が必要）",
+   "conditions": "`pip` で 0.24.0 へ。保存済み RunState がある場合は上の注意を確認。",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "フォーマッタが `kind` で分岐する場合は、新しい種類を扱う（または `None` を返してデフォルトに任せる）。\n\n```python\ndef formatter(args):\n    if args.kind == \"tool_exception\":\n        return None  # デフォルトのメッセージを使う\n    ...\n```"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://github.com/openai/openai-agents-python/releases/tag/v0.24.0",
+     "title": "openai-agents-python v0.24.0",
+     "quote": "`ToolErrorFormatterArgs.kind` adds `\"tool_exception\"`; the optional `error` field is appended."
+    }
+   ],
+   "candidates": [
+    "openai-agents-python::v0.24.0"
+   ]
+  },
+  {
+   "id": "openai-dev-7-13",
+   "surface": "openai-dev",
+   "title": "openai-agents-js 0.19 / 0.20: 承認・MCP・トレースまわりの修正（挙動が変わるもの多数）",
+   "state": "正式提供",
+   "importance": 3,
+   "audience": "OpenAI Agents SDK (TypeScript) 利用者",
+   "what": "挙動が変わる主なもの（minor 扱い）:\n\n- 0.20.0: 自動 MCP ツール探索がデフォルトで 64 ページまで。大きい一覧は `maxListPages` を明示\n- 0.20.0: 承認再開後のモデル呼び出しも `maxTurns` に数えるようになった。上限ぎりぎりの実行は `maxTurns` を増やす\n- 0.20.0: UnixLocal のファイル操作は信頼できる Python 3 が必須、`runAs` を尊重、更新時は親ディレクトリが書き込み可能である必要\n- 0.19.0: エージェントツールのストリーミング callback が既定で 1024 イベントまでに（`onStreamMaxPendingEvents` で調整、`null` で無制限）\n- 0.19.0: 条件付き承認を正規化された実行入力に結び付け、MCP の再開は元の宛先に束縛。承認パースの失敗の既定出力をマスク\n- 0.19.0: Daytona SDK ^0.201.0 が必要。空の `CODEX_API_KEY` は未設定として `OPENAI_API_KEY` を使う\n\n追加: MCP ツール一覧のページ上限（opt-in）、phase-two memory consolidation のターン設定、sandbox エージェントのドキュメントからベータ表記を削除。",
+   "conditions": "",
+   "examples": [],
+   "sources": [
+    {
+     "url": "https://github.com/openai/openai-agents-js/releases/tag/%40openai/agents-core%400.20.0",
+     "title": "@openai/agents-core@0.20.0",
+     "quote": "fix: count model calls after approval resumes toward maxTurns; callers needing a follow-up model response at the limit must increase maxTurns."
+    },
+    {
+     "url": "https://github.com/openai/openai-agents-js/releases/tag/%40openai/agents-core%400.19.0",
+     "title": "@openai/agents-core@0.19.0",
+     "quote": "bound agent tool streaming callbacks to 1024 pending events by default"
+    }
+   ],
+   "candidates": [
+    "openai-agents-js::@openai/agents@0.20.0",
+    "openai-agents-js::@openai/agents-realtime@0.20.0",
+    "openai-agents-js::@openai/agents-openai@0.20.0",
+    "openai-agents-js::@openai/agents-extensions@0.20.0",
+    "openai-agents-js::@openai/agents-core@0.20.0",
+    "openai-agents-js::@openai/agents@0.19.0",
+    "openai-agents-js::@openai/agents-realtime@0.19.0",
+    "openai-agents-js::@openai/agents-openai@0.19.0",
+    "openai-agents-js::@openai/agents-extensions@0.19.0",
+    "openai-agents-js::@openai/agents-core@0.19.0"
+   ]
+  },
+  {
+   "id": "sdk-and-specs-8-1",
+   "surface": "sdk-and-specs",
+   "title": "MCP TypeScript SDK 2.3.1: server-legacy の requireBearerAuth に expectedResource を追加",
+   "state": "正式提供",
+   "importance": 2,
+   "audience": "MCP サーバーを TypeScript SDK で作る開発者（特に @modelcontextprotocol/server-legacy を使っている人）",
+   "what": "`@modelcontextprotocol/server-legacy` の `requireBearerAuth` が、任意のオプション `expectedResource` を受け取れるようになりました。`@modelcontextprotocol/server` 2.3.0 と `@modelcontextprotocol/sdk` 1.32.0 で先に入ったオプションと同じ挙動にそろえる変更です。\n\n- `expectedResource` は、トークンが発行された対象のリソース（audience）で、通常はサーバーの URL です\n- 設定すると、検証器が `AuthInfo.resource` で同じ値を返したトークンだけを受け付けます。比較は文字列として、フラグメントと末尾のスラッシュ 1 つを無視して行います\n- 別の値、または値なしで報告されたトークンには、通常の `WWW-Authenticate` チャレンジ付きで `401 invalid_token` を返します\n- 設定しなければ挙動は変わりません\n\nほかに、`@modelcontextprotocol/server` と `@modelcontextprotocol/client` の npm ページの冒頭に、ドキュメント・移行ガイド・issue フォームへのリンクをまとめた案内が付きました。client / server / core / codemod は依存関係の更新のみのパッチリリースです。",
+   "conditions": "`expectedResource` は指定したときだけ有効です（既定はオフ）。`@modelcontextprotocol/server-legacy` を 2.3.1 に上げて使います。",
+   "examples": [
+    {
+     "kind": "公式の仕様から組み立てた例",
+     "body": "```ts\nimport { requireBearerAuth } from '@modelcontextprotocol/server-legacy';\n\napp.use(\n  requireBearerAuth({\n    verifier,\n    expectedResource: 'https://mcp.example.com/'\n  })\n);\n```\n\n`verifier` はお手元のトークン検証器で、`AuthInfo.resource` に audience を入れて返す前提です。他のオプションの書き方は公式のドキュメントで確認してください。"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/releases/tag/v2.3.1",
+     "title": "2.3.1",
+     "quote": "it accepts only tokens issued for this server (the token's audience). Off unless you set it."
+    },
+    {
+     "url": "https://github.com/modelcontextprotocol/typescript-sdk/releases/tag/%40modelcontextprotocol/server-legacy%402.3.1",
+     "title": "@modelcontextprotocol/server-legacy@2.3.1",
+     "quote": "A token reported for another value, or for none, is answered `401 invalid_token` with the usual `WWW-Authenticate` challenge."
+    }
+   ],
+   "candidates": [
+    "mcp-typescript-sdk::v2.3.1",
+    "mcp-typescript-sdk::@modelcontextprotocol/server-legacy@2.3.1",
+    "mcp-typescript-sdk::@modelcontextprotocol/server@2.3.1",
+    "mcp-typescript-sdk::@modelcontextprotocol/core@2.3.1",
+    "mcp-typescript-sdk::@modelcontextprotocol/codemod@2.3.1",
+    "mcp-typescript-sdk::@modelcontextprotocol/client@2.3.1"
+   ]
+  }
+ ],
+ "deprecations": [
+  {
+   "title": "スタンドアロンの Claude Design（claude.ai/design）の終了",
+   "surface": "claude-code",
+   "deadline": "2026-12-14",
+   "detail": "`/design-sync` と `/design-login` に終了の通知が出るようになりました。リリースノートに移行先の記載はありません。",
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.302",
+     "title": "Claude Code v2.1.302"
+    }
+   ]
+  },
+  {
+   "title": "mod の Text の `bold` が非推奨（`weight` へ）",
+   "surface": "claude-code",
+   "deadline": "",
+   "detail": "mod の `Text` では `bold` の代わりに `weight` を使います。期限は書かれていません。",
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.299",
+     "title": "Claude Code v2.1.299"
+    }
+   ]
+  },
+  {
+   "title": "claude remote-control の `--sandbox` / `--no-sandbox` を削除",
+   "surface": "claude-code",
+   "deadline": "",
+   "detail": "もともと効果が無く、指定するとエラーで終了します。サンドボックスは設定の `sandbox.enabled` で有効にします（v2.1.300）。",
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.300",
+     "title": "Claude Code v2.1.300"
+    }
+   ]
+  },
+  {
+   "title": "Text Completions API が SDK 上で deprecated 表示に",
+   "surface": "claude-api",
+   "deadline": "",
+   "detail": "TypeScript SDK 0.132.0 で Text Completions API に deprecated の印が付きました。移行先は Messages API。期限は入力に記載なし。",
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/anthropic-sdk-typescript/releases/tag/sdk-v0.132.0",
+     "title": "anthropic-sdk-typescript sdk-v0.132.0"
+    }
+   ]
+  },
+  {
+   "title": "RBAC ロールの `name` フィールドが非推奨（`display_name` を使う）",
+   "surface": "claude-api",
+   "deadline": "",
+   "detail": "Python 1.12.0 / TypeScript 0.132.0 で `display_name` が追加され、`name` は非推奨になりました。期限は入力に記載なし。",
+   "sources": [
+    {
+     "url": "https://github.com/anthropics/anthropic-sdk-python/releases/tag/v1.12.0",
+     "title": "anthropic-sdk-python v1.12.0"
+    }
+   ]
+  },
+  {
+   "title": "GPT-5.5 が ChatGPT サインインの Codex から退役",
+   "surface": "codex",
+   "deadline": "2026-10-14",
+   "detail": "ChatGPT でサインインした Codex が対象で、OpenAI API と API キー認証の Codex セッションは影響を受けません。移行先は **GPT-6.1 Sol**（`gpt-6.1-sol`）です。ワークスペースの既定、保存済みモデル設定、管理された設定、カスタムエージェント、スケジュールタスク、スクリプトの `gpt-5.5` 指定を更新してください。",
+   "sources": [
+    {
+     "url": "https://developers.openai.com/codex/changelog/#codex-2026-10-14-gpt-55-retirement",
+     "title": "GPT-5.5 retirement in Codex"
+    }
+   ]
+  },
+  {
+   "title": "GPT-4o / GPT-4o mini / GPT-4.1 / GPT-4.1 mini の API 削除",
+   "surface": "openai-dev",
+   "deadline": "2027-01-14",
+   "detail": "対象: `gpt-4o-2024-08-06`, `gpt-4o-2024-11-20`, `gpt-4o-mini-2024-07-18`, `gpt-4.1-2025-04-14`, `gpt-4.1-mini-2025-04-14`。推奨の移行先は `gpt-6-luna`。ファインチューン版も同じ日程。",
+   "sources": [
+    {
+     "url": "https://developers.openai.com/api/docs/deprecations",
+     "title": "Deprecations"
+    }
+   ]
+  }
+ ],
+ "new_channels": [],
+ "dispositions": {
+  "claude-dev-blog::https://claude.dev/blog/solving-code-review-at-anthropic/": {
+   "as": "feature",
+   "feature": "anthropic-news-1-1"
+  },
+  "claude-dev-blog::https://claude.dev/blog/building-effective-agent-automations/": {
+   "as": "feature",
+   "feature": "anthropic-news-1-2"
+  },
+  "claude-dev-blog::https://claude.dev/blog/claude-code-in-the-cloud/": {
+   "as": "feature",
+   "feature": "anthropic-news-1-3"
+  },
+  "claude-apps-release-notes::October 7, 2026": {
+   "as": "feature",
+   "feature": [
+    "claude-apps-2-1",
+    "claude-apps-2-2"
+   ]
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/33eeda1e8fd856455b05479d13a0f85b5f803744": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/f71eba08580d5d6d10c4d91f88f21e4c986decb8": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/74e80ed6b58e07874beb507d16936667606de9d6": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/3739b6568fc298c4dab0e7dc70468888156ee570": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/e6e486c1445856b6809641b18257bd77919c95be": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/661e1d8fbc30a0b5809023e0837a29c537bd6a63": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/d10a86efd6ee9f4bccd64d3c93b5cc47fb178a08": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/551c41ea50394c331cfe5455496ac1d136bf4174": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/54885eecc0f31486328b52d3fe29d21f4b0c5832": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/57d18a8e841cf18318abd0b565791dac45613d08": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/996327e3d75108bff302c5cb3ee928c685cf227c": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/c6402a0e0cb3f1b0f5cb41f2a1fcd04523f046de": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/f7907f29baf549bc21e22e67d144711d6646ee3f": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/91c58abeaa375cb8b4a01eb8c13506e582cd1b09": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/130dd3bc0fbb34ab31f5c8da780b8c080a84586d": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/60a185a5d648abceec2856149b45f06d93a61099": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/7bfcd77c71f82b76c375e62394fc0370c67fceb0": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/48cac13192b9429912cd4a2fe0b2c09f0dc3daed": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/a14b81e9b2089efc991644a9a63c3d18630a34ca": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "knowledge-work-plugins::tag:github.com,2008:Grit::Commit/8087b87da8d0b608537533d1ad73c680758afca5": {
+   "as": "excluded",
+   "reason": "プラグインのコミット ID を更新するだけで、機能の中身が本文から分からない"
+  },
+  "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.302": {
+   "as": "feature",
+   "feature": [
+    "claude-code-3-1",
+    "claude-code-3-2",
+    "claude-code-3-3",
+    "claude-code-3-5",
+    "claude-code-3-6",
+    "claude-code-3-11",
+    "claude-code-3-13",
+    "claude-code-3-15",
+    "claude-code-3-16",
+    "claude-code-3-17",
+    "claude-code-3-19"
+   ]
+  },
+  "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.301": {
+   "as": "feature",
+   "feature": [
+    "claude-code-3-4",
+    "claude-code-3-6",
+    "claude-code-3-7",
+    "claude-code-3-10",
+    "claude-code-3-11",
+    "claude-code-3-14",
+    "claude-code-3-15",
+    "claude-code-3-17",
+    "claude-code-3-19"
+   ]
+  },
+  "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.300": {
+   "as": "feature",
+   "feature": [
+    "claude-code-3-2",
+    "claude-code-3-7",
+    "claude-code-3-8",
+    "claude-code-3-10",
+    "claude-code-3-14",
+    "claude-code-3-15",
+    "claude-code-3-16",
+    "claude-code-3-17",
+    "claude-code-3-18",
+    "claude-code-3-19"
+   ]
+  },
+  "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.299": {
+   "as": "feature",
+   "feature": [
+    "claude-code-3-1",
+    "claude-code-3-2",
+    "claude-code-3-3",
+    "claude-code-3-7",
+    "claude-code-3-8",
+    "claude-code-3-9",
+    "claude-code-3-10",
+    "claude-code-3-11",
+    "claude-code-3-12",
+    "claude-code-3-15",
+    "claude-code-3-16",
+    "claude-code-3-18",
+    "claude-code-3-19"
+   ]
+  },
+  "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.296": {
+   "as": "feature",
+   "feature": [
+    "claude-code-3-3",
+    "claude-code-3-4",
+    "claude-code-3-5",
+    "claude-code-3-8",
+    "claude-code-3-10",
+    "claude-code-3-11",
+    "claude-code-3-12",
+    "claude-code-3-15",
+    "claude-code-3-16",
+    "claude-code-3-19"
+   ]
+  },
+  "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.295": {
+   "as": "feature",
+   "feature": [
+    "claude-code-3-2",
+    "claude-code-3-3",
+    "claude-code-3-5",
+    "claude-code-3-7",
+    "claude-code-3-8",
+    "claude-code-3-9",
+    "claude-code-3-10",
+    "claude-code-3-11",
+    "claude-code-3-15",
+    "claude-code-3-16",
+    "claude-code-3-18",
+    "claude-code-3-19"
+   ]
+  },
+  "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.294": {
+   "as": "feature",
+   "feature": "claude-code-3-2"
+  },
+  "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.293": {
+   "as": "feature",
+   "feature": [
+    "claude-code-3-4",
+    "claude-code-3-7",
+    "claude-code-3-9",
+    "claude-code-3-15",
+    "claude-code-3-16",
+    "claude-code-3-19"
+   ]
+  },
+  "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.292": {
+   "as": "feature",
+   "feature": [
+    "claude-code-3-3",
+    "claude-code-3-5",
+    "claude-code-3-7",
+    "claude-code-3-10",
+    "claude-code-3-11",
+    "claude-code-3-12",
+    "claude-code-3-15",
+    "claude-code-3-16",
+    "claude-code-3-18",
+    "claude-code-3-19"
+   ]
+  },
+  "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.291": {
+   "as": "feature",
+   "feature": "claude-code-3-19"
+  },
+  "claude-code-releases::https://github.com/anthropics/claude-code/releases/tag/v2.1.290": {
+   "as": "feature",
+   "feature": [
+    "claude-code-3-7",
+    "claude-code-3-9",
+    "claude-code-3-11",
+    "claude-code-3-12",
+    "claude-code-3-14",
+    "claude-code-3-15",
+    "claude-code-3-16",
+    "claude-code-3-18",
+    "claude-code-3-19"
+   ]
+  },
+  "anthropic-skills::tag:github.com,2008:Grit::Commit/dbd4588f9e1033efb41dad4bef2f7947c8993d44": {
+   "as": "feature",
+   "feature": "claude-code-3-14"
+  },
+  "anthropic-skills::tag:github.com,2008:Grit::Commit/9d630808e4add0a7146de4af9384155d5dee350a": {
+   "as": "feature",
+   "feature": [
+    "claude-code-3-4",
+    "claude-code-3-14"
+   ]
+  },
+  "anthropic-skills::tag:github.com,2008:Grit::Commit/683bc88e56f3e09ba94f7055977f3d3aa499f202": {
+   "as": "feature",
+   "feature": "claude-code-3-14"
+  },
+  "claude-code-action::v1.0.252": {
+   "as": "excluded",
+   "reason": "本文は Full Changelog のリンクのみで、変更内容が読み取れない"
+  },
+  "claude-code-action::v1.0.251": {
+   "as": "excluded",
+   "reason": "本文は Full Changelog のリンクのみで、変更内容が読み取れない"
+  },
+  "claude-code-action::v1.0.250": {
+   "as": "excluded",
+   "reason": "本文は Full Changelog のリンクのみで、変更内容が読み取れない"
+  },
+  "claude-code-action::v1.0.249": {
+   "as": "excluded",
+   "reason": "本文は Full Changelog のリンクのみで、変更内容が読み取れない"
+  },
+  "claude-code-action::v1.0.248": {
+   "as": "excluded",
+   "reason": "本文は Full Changelog のリンクのみで、変更内容が読み取れない"
+  },
+  "claude-code-action::v1.0.247": {
+   "as": "excluded",
+   "reason": "本文は Full Changelog のリンクのみで、変更内容が読み取れない"
+  },
+  "claude-code-action::v1.0.246": {
+   "as": "excluded",
+   "reason": "本文は Full Changelog のリンクのみで、変更内容が読み取れない"
+  },
+  "claude-code-action::v1.0.245": {
+   "as": "excluded",
+   "reason": "本文は Full Changelog のリンクのみで、変更内容が読み取れない"
+  },
+  "claude-code-action::v1.0.244": {
+   "as": "excluded",
+   "reason": "本文は Full Changelog のリンクのみで、変更内容が読み取れない"
+  },
+  "claude-code-action::v1.0.243": {
+   "as": "excluded",
+   "reason": "本文は Full Changelog のリンクのみで、変更内容が読み取れない"
+  },
+  "claude-code-action::v1.0.242": {
+   "as": "excluded",
+   "reason": "本文は Full Changelog のリンクのみで、変更内容が読み取れない"
+  },
+  "claude-api-release-notes::October 15, 2026": {
+   "as": "feature",
+   "feature": [
+    "claude-api-4-4",
+    "claude-api-4-11"
+   ]
+  },
+  "claude-api-release-notes::October 14, 2026": {
+   "as": "feature",
+   "feature": [
+    "claude-api-4-5",
+    "claude-api-4-12"
+   ]
+  },
+  "claude-api-release-notes::October 9, 2026": {
+   "as": "feature",
+   "feature": "claude-api-4-6"
+  },
+  "claude-api-release-notes::October 8, 2026": {
+   "as": "feature",
+   "feature": "claude-api-4-11"
+  },
+  "claude-api-release-notes::October 7, 2026": {
+   "as": "feature",
+   "feature": [
+    "claude-api-4-1",
+    "claude-api-4-2",
+    "claude-api-4-3",
+    "claude-api-4-7",
+    "claude-api-4-8",
+    "claude-api-4-10"
+   ]
+  },
+  "claude-api-release-notes::October 6, 2026": {
+   "as": "feature",
+   "feature": "claude-api-4-9"
+  },
+  "claude-api-release-notes::October 5, 2026": {
+   "as": "feature",
+   "feature": "claude-api-4-9"
+  },
+  "anthropic-sdk-python::v1.15.0": {
+   "as": "merged",
+   "feature": [
+    "claude-api-4-4",
+    "claude-api-4-9",
+    "claude-api-4-15"
+   ]
+  },
+  "anthropic-sdk-python::v1.14.0": {
+   "as": "merged",
+   "feature": [
+    "claude-api-4-5",
+    "claude-api-4-15"
+   ]
+  },
+  "anthropic-sdk-python::v1.13.0": {
+   "as": "merged",
+   "feature": "claude-api-4-6"
+  },
+  "anthropic-sdk-python::v1.12.1": {
+   "as": "excluded",
+   "reason": "CI・docs・内部の chore のみ"
+  },
+  "anthropic-sdk-python::v1.12.0": {
+   "as": "merged",
+   "feature": [
+    "claude-api-4-1",
+    "claude-api-4-7",
+    "claude-api-4-8",
+    "claude-api-4-9",
+    "claude-api-4-15"
+   ]
+  },
+  "anthropic-sdk-typescript::sdk-v0.135.0": {
+   "as": "merged",
+   "feature": [
+    "claude-api-4-4",
+    "claude-api-4-9",
+    "claude-api-4-15"
+   ]
+  },
+  "anthropic-sdk-typescript::vertex-sdk-v0.21.0": {
+   "as": "merged",
+   "feature": "claude-api-4-5"
+  },
+  "anthropic-sdk-typescript::sdk-v0.134.0": {
+   "as": "merged",
+   "feature": [
+    "claude-api-4-5",
+    "claude-api-4-15"
+   ]
+  },
+  "anthropic-sdk-typescript::google-cloud-sdk-v0.1.0": {
+   "as": "merged",
+   "feature": "claude-api-4-5"
+  },
+  "anthropic-sdk-typescript::foundry-sdk-v0.6.0": {
+   "as": "merged",
+   "feature": "claude-api-4-5"
+  },
+  "anthropic-sdk-typescript::bedrock-sdk-v0.35.0": {
+   "as": "merged",
+   "feature": "claude-api-4-5"
+  },
+  "anthropic-sdk-typescript::aws-sdk-v0.8.0": {
+   "as": "merged",
+   "feature": "claude-api-4-5"
+  },
+  "anthropic-sdk-typescript::sdk-v0.133.0": {
+   "as": "merged",
+   "feature": "claude-api-4-6"
+  },
+  "anthropic-sdk-typescript::vertex-sdk-v0.20.4": {
+   "as": "excluded",
+   "reason": "CI の chore のみ"
+  },
+  "anthropic-sdk-typescript::sdk-v0.132.1": {
+   "as": "merged",
+   "feature": "claude-api-4-15"
+  },
+  "anthropic-sdk-typescript::google-cloud-sdk-v0.0.19": {
+   "as": "excluded",
+   "reason": "CI の chore のみ"
+  },
+  "anthropic-sdk-typescript::foundry-sdk-v0.5.4": {
+   "as": "excluded",
+   "reason": "CI の chore のみ"
+  },
+  "anthropic-sdk-typescript::bedrock-sdk-v0.34.4": {
+   "as": "excluded",
+   "reason": "CI の chore のみ"
+  },
+  "anthropic-sdk-typescript::aws-sdk-v0.7.9": {
+   "as": "excluded",
+   "reason": "CI の chore のみ"
+  },
+  "anthropic-sdk-typescript::vertex-sdk-v0.20.3": {
+   "as": "excluded",
+   "reason": "バージョン更新のみで変更内容なし"
+  },
+  "anthropic-sdk-typescript::sdk-v0.132.0": {
+   "as": "merged",
+   "feature": [
+    "claude-api-4-1",
+    "claude-api-4-7",
+    "claude-api-4-8",
+    "claude-api-4-9",
+    "claude-api-4-15"
+   ]
+  },
+  "anthropic-sdk-typescript::google-cloud-sdk-v0.0.18": {
+   "as": "excluded",
+   "reason": "バージョン更新のみで変更内容なし"
+  },
+  "anthropic-sdk-typescript::foundry-sdk-v0.5.3": {
+   "as": "excluded",
+   "reason": "バージョン更新のみで変更内容なし"
+  },
+  "anthropic-sdk-typescript::bedrock-sdk-v0.34.3": {
+   "as": "excluded",
+   "reason": "バージョン更新のみで変更内容なし"
+  },
+  "anthropic-sdk-typescript::aws-sdk-v0.7.8": {
+   "as": "excluded",
+   "reason": "バージョン更新のみで変更内容なし"
+  },
+  "claude-agent-sdk-python::v0.2.168": {
+   "as": "feature",
+   "feature": "claude-api-4-14"
+  },
+  "claude-agent-sdk-python::v0.2.167": {
+   "as": "merged",
+   "feature": "claude-api-4-14"
+  },
+  "claude-agent-sdk-python::v0.2.166": {
+   "as": "merged",
+   "feature": "claude-api-4-14"
+  },
+  "claude-agent-sdk-python::v0.2.165": {
+   "as": "merged",
+   "feature": "claude-api-4-14"
+  },
+  "claude-agent-sdk-python::v0.2.164": {
+   "as": "merged",
+   "feature": "claude-api-4-14"
+  },
+  "claude-agent-sdk-typescript::v0.3.302": {
+   "as": "feature",
+   "feature": "claude-api-4-13"
+  },
+  "claude-agent-sdk-typescript::v0.3.301": {
+   "as": "merged",
+   "feature": "claude-api-4-13"
+  },
+  "claude-agent-sdk-typescript::v0.3.300": {
+   "as": "merged",
+   "feature": "claude-api-4-13"
+  },
+  "claude-agent-sdk-typescript::v0.3.299": {
+   "as": "merged",
+   "feature": "claude-api-4-13"
+  },
+  "claude-agent-sdk-typescript::v0.3.296": {
+   "as": "merged",
+   "feature": "claude-api-4-13"
+  },
+  "claude-agent-sdk-typescript::v0.3.295": {
+   "as": "merged",
+   "feature": "claude-api-4-13"
+  },
+  "claude-agent-sdk-typescript::v0.3.294": {
+   "as": "excluded",
+   "reason": "Claude Code 2.1.294 への追従のみで変更内容なし"
+  },
+  "claude-agent-sdk-typescript::v0.3.293": {
+   "as": "merged",
+   "feature": "claude-api-4-13"
+  },
+  "claude-agent-sdk-typescript::v0.3.292": {
+   "as": "merged",
+   "feature": "claude-api-4-13"
+  },
+  "claude-agent-sdk-typescript::v0.3.291": {
+   "as": "excluded",
+   "reason": "Claude Code 2.1.291 への追従のみで変更内容なし"
+  },
+  "claude-agent-sdk-typescript::v0.3.290": {
+   "as": "merged",
+   "feature": "claude-api-4-13"
+  },
+  "codex-changelog::https://developers.openai.com/codex/changelog/#github-release-414286110": {
+   "as": "feature",
+   "feature": [
+    "codex-5-1",
+    "codex-5-7"
+   ]
+  },
+  "codex-changelog::https://developers.openai.com/codex/changelog/#codex-2026-10-14-gpt-55-retirement": {
+   "as": "feature",
+   "feature": "codex-5-2"
+  },
+  "codex-changelog::https://developers.openai.com/codex/changelog/#codex-2026-10-09-composer-predictions": {
+   "as": "feature",
+   "feature": "codex-5-4"
+  },
+  "codex-changelog::https://developers.openai.com/codex/changelog/#github-release-408271623": {
+   "as": "feature",
+   "feature": "codex-5-9"
+  },
+  "codex-changelog::https://developers.openai.com/codex/changelog/#codex-2026-10-08-app": {
+   "as": "feature",
+   "feature": "codex-5-8"
+  },
+  "codex-changelog::https://developers.openai.com/codex/changelog/#codex-2026-10-08-gpt-61-sol-ultrafast": {
+   "as": "feature",
+   "feature": "codex-5-3"
+  },
+  "codex-changelog::https://developers.openai.com/codex/changelog/#github-release-407151970": {
+   "as": "feature",
+   "feature": "codex-5-5"
+  },
+  "codex-changelog::https://developers.openai.com/codex/changelog/#codex-2026-10-07-app": {
+   "as": "feature",
+   "feature": "codex-5-8"
+  },
+  "codex-changelog::https://developers.openai.com/codex/changelog/#codex-2026-10-07-mobile": {
+   "as": "feature",
+   "feature": "codex-5-8"
+  },
+  "codex-changelog::https://developers.openai.com/codex/changelog/#github-release-405921402": {
+   "as": "feature",
+   "feature": [
+    "codex-5-6",
+    "codex-5-7"
+   ]
+  },
+  "codex-changelog::https://developers.openai.com/codex/changelog/#github-release-404001397": {
+   "as": "feature",
+   "feature": "codex-5-9"
+  },
+  "codex-whats-new::October 12–16, 2026": {
+   "as": "feature",
+   "feature": "codex-5-12"
+  },
+  "codex-whats-new::October 5–9, 2026": {
+   "as": "feature",
+   "feature": [
+    "codex-5-3",
+    "codex-5-12"
+   ]
+  },
+  "codex-releases::rust-v0.163.0": {
+   "as": "merged",
+   "feature": [
+    "codex-5-1",
+    "codex-5-7"
+   ]
+  },
+  "codex-releases::rust-v0.162.1": {
+   "as": "merged",
+   "feature": "codex-5-9"
+  },
+  "codex-releases::rust-v0.162.0": {
+   "as": "merged",
+   "feature": "codex-5-5"
+  },
+  "codex-releases::rust-v0.161.0": {
+   "as": "merged",
+   "feature": [
+    "codex-5-6",
+    "codex-5-7"
+   ]
+  },
+  "codex-releases::rust-v0.160.1": {
+   "as": "merged",
+   "feature": "codex-5-9"
+  },
+  "codex-releases::rust-v0.164.0-alpha.3": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.164.0-alpha.2": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.164.0-alpha.1": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.163.0-alpha.10.2": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.163.0-alpha.11": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.163.0-alpha.10.1": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.163.0-alpha.9": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.163.0-alpha.8": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.163.0-alpha.10": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.163.0-alpha.5": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.163.0-alpha.4": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.163.0-alpha.2": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.163.0-alpha.1": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.162.0-alpha.20": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.162.0-alpha.18.1": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.162.0-alpha.17.2": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.162.0-alpha.18": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.162.0-alpha.17.1": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.162.0-alpha.17": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.161.0-alpha.13.1": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.162.0-alpha.16": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.162.0-alpha.15": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.162.0-alpha.14": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-releases::rust-v0.162.0-alpha.13": {
+   "as": "excluded",
+   "reason": "本文が無いプレリリース（alpha）のタグ"
+  },
+  "codex-action::tag:github.com,2008:Grit::Commit/a8d8be6ee028bea4525bc722d16f36687b408c81": {
+   "as": "feature",
+   "feature": "codex-5-10"
+  },
+  "codex-action::tag:github.com,2008:Grit::Commit/bdf19a4a223ec2549a3e2274a0cf61556bc07675": {
+   "as": "feature",
+   "feature": "codex-5-10"
+  },
+  "codex-action::tag:github.com,2008:Grit::Commit/66a81490a2326ee818531f7021d77e6398ae7062": {
+   "as": "feature",
+   "feature": "codex-5-10"
+  },
+  "openai-plugins::tag:github.com,2008:Grit::Commit/0722921d5542fc593105c27bd52630babd8b8c2a": {
+   "as": "feature",
+   "feature": "codex-5-11"
+  },
+  "openai-community-announcements::community.openai.com-topic-1406704": {
+   "as": "feature",
+   "feature": "chatgpt-6-1"
+  },
+  "openai-community-announcements::community.openai.com-topic-1404834": {
+   "as": "feature",
+   "feature": "chatgpt-6-2"
+  },
+  "openai-community-announcements::community.openai.com-topic-1404475": {
+   "as": "feature",
+   "feature": "chatgpt-6-3"
+  },
+  "openai-community-announcements::community.openai.com-topic-1404139": {
+   "as": "feature",
+   "feature": "chatgpt-6-4"
+  },
+  "openai-community-announcements::community.openai.com-topic-1403877": {
+   "as": "feature",
+   "feature": "chatgpt-6-5"
+  },
+  "openai-community-announcements::community.openai.com-topic-1403852": {
+   "as": "feature",
+   "feature": "chatgpt-6-6"
+  },
+  "openai-community-announcements::community.openai.com-topic-1403525": {
+   "as": "feature",
+   "feature": "chatgpt-6-7"
+  },
+  "openai-community-announcements::community.openai.com-topic-1403521": {
+   "as": "feature",
+   "feature": "chatgpt-6-8"
+  },
+  "releases-sh-chatgpt::chatgpt-ios 1.2026.279 October 16, 2026": {
+   "as": "excluded",
+   "reason": "「Bug fixes and small improvements」のみで内容が無い"
+  },
+  "releases-sh-chatgpt::chatgpt-release-notes October 16, 2026": {
+   "as": "feature",
+   "feature": "chatgpt-6-9"
+  },
+  "releases-sh-chatgpt::chatgpt-release-notes October 16, 2026 #2": {
+   "as": "feature",
+   "feature": "chatgpt-6-10"
+  },
+  "releases-sh-chatgpt::chatgpt-release-notes October 15, 2026": {
+   "as": "merged",
+   "feature": "chatgpt-6-1"
+  },
+  "releases-sh-chatgpt::chatgpt-release-notes October 15, 2026 #2": {
+   "as": "feature",
+   "feature": "chatgpt-6-13"
+  },
+  "releases-sh-chatgpt::chatgpt-release-notes October 15, 2026 #3": {
+   "as": "feature",
+   "feature": "chatgpt-6-13"
+  },
+  "releases-sh-chatgpt::chatgpt-release-notes October 9, 2026": {
+   "as": "feature",
+   "feature": "chatgpt-6-11"
+  },
+  "releases-sh-chatgpt::chatgpt-release-notes October 8, 2026": {
+   "as": "feature",
+   "feature": "chatgpt-6-12"
+  },
+  "releases-sh-chatgpt::chatgpt-release-notes October 7, 2026": {
+   "as": "merged",
+   "feature": "chatgpt-6-4"
+  },
+  "releases-sh-chatgpt::chatgpt-ios 1.2026.272 October 6, 2026": {
+   "as": "excluded",
+   "reason": "「Bug fixes and small improvements」のみで内容が無い"
+  },
+  "openai-api-changelog::October 16, 2026": {
+   "as": "feature",
+   "feature": "openai-dev-7-4"
+  },
+  "openai-api-changelog::October 15, 2026": {
+   "as": "feature",
+   "feature": "openai-dev-7-3"
+  },
+  "openai-api-changelog::October 8, 2026": {
+   "as": "feature",
+   "feature": "openai-dev-7-1"
+  },
+  "openai-api-changelog::October 7, 2026": {
+   "as": "feature",
+   "feature": "openai-dev-7-7"
+  },
+  "openai-api-changelog::October 6, 2026": {
+   "as": "feature",
+   "feature": "openai-dev-7-2"
+  },
+  "openai-api-changelog::October 6, 2026 #2": {
+   "as": "feature",
+   "feature": "openai-dev-7-5"
+  },
+  "openai-api-changelog::October 5, 2026": {
+   "as": "feature",
+   "feature": "openai-dev-7-6"
+  },
+  "openai-api-deprecations::2026-10-14: GPT-4 series model deprecations": {
+   "as": "feature",
+   "feature": "openai-dev-7-9"
+  },
+  "openai-python::v3.35.1": {
+   "as": "feature",
+   "feature": "openai-dev-7-11"
+  },
+  "openai-python::v3.35.0": {
+   "as": "feature",
+   "feature": [
+    "openai-dev-7-1",
+    "openai-dev-7-10"
+   ]
+  },
+  "openai-python::v3.34.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-10"
+  },
+  "openai-python::v3.33.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-10"
+  },
+  "openai-python::v3.32.0": {
+   "as": "feature",
+   "feature": [
+    "openai-dev-7-3",
+    "openai-dev-7-4",
+    "openai-dev-7-10"
+   ]
+  },
+  "openai-python::v3.31.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-10"
+  },
+  "openai-python::v3.30.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-10"
+  },
+  "openai-python::v3.29.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-10"
+  },
+  "openai-python::v3.28.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-10"
+  },
+  "openai-python::v3.27.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-10"
+  },
+  "openai-python::v3.26.1": {
+   "as": "feature",
+   "feature": "openai-dev-7-11"
+  },
+  "openai-python::v3.26.0": {
+   "as": "feature",
+   "feature": "openai-dev-7-2"
+  },
+  "openai-python::v3.25.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-10"
+  },
+  "openai-node::v7.38.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-10"
+  },
+  "openai-node::v7.37.0": {
+   "as": "feature",
+   "feature": [
+    "openai-dev-7-9",
+    "openai-dev-7-10"
+   ]
+  },
+  "openai-node::v7.36.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-10"
+  },
+  "openai-node::v7.35.0": {
+   "as": "feature",
+   "feature": [
+    "openai-dev-7-3",
+    "openai-dev-7-4",
+    "openai-dev-7-10"
+   ]
+  },
+  "openai-node::v7.34.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-10"
+  },
+  "openai-node::v7.33.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-10"
+  },
+  "openai-node::v7.32.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-10"
+  },
+  "openai-node::v7.31.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-10"
+  },
+  "openai-node::v7.30.1": {
+   "as": "feature",
+   "feature": "openai-dev-7-11"
+  },
+  "openai-node::v7.30.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-2"
+  },
+  "openai-node::v7.29.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-10"
+  },
+  "openai-node::v7.28.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-10"
+  },
+  "openai-agents-python::v0.24.0": {
+   "as": "feature",
+   "feature": "openai-dev-7-12"
+  },
+  "openai-agents-js::@openai/agents@0.20.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-13"
+  },
+  "openai-agents-js::@openai/agents-realtime@0.20.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-13"
+  },
+  "openai-agents-js::@openai/agents-openai@0.20.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-13"
+  },
+  "openai-agents-js::@openai/agents-extensions@0.20.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-13"
+  },
+  "openai-agents-js::@openai/agents-core@0.20.0": {
+   "as": "feature",
+   "feature": "openai-dev-7-13"
+  },
+  "openai-agents-js::@openai/agents@0.19.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-13"
+  },
+  "openai-agents-js::@openai/agents-realtime@0.19.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-13"
+  },
+  "openai-agents-js::@openai/agents-openai@0.19.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-13"
+  },
+  "openai-agents-js::@openai/agents-extensions@0.19.0": {
+   "as": "merged",
+   "feature": "openai-dev-7-13"
+  },
+  "openai-agents-js::@openai/agents-core@0.19.0": {
+   "as": "feature",
+   "feature": "openai-dev-7-13"
+  },
+  "openai-news::https://openai.com/index/gpt-6-for-everyone": {
+   "as": "feature",
+   "feature": "openai-dev-7-8"
+  },
+  "openai-news::https://openai.com/index/itau-generative-ai": {
+   "as": "excluded",
+   "reason": "顧客事例"
+  },
+  "openai-news::https://openai.com/index/benefit-street-partners": {
+   "as": "excluded",
+   "reason": "顧客事例"
+  },
+  "openai-news::https://openai.com/index/stack-overflow-chatgpt-plugin": {
+   "as": "excluded",
+   "reason": "顧客事例"
+  },
+  "openai-news::https://openai.com/index/introducing-the-rosalind-academic-plan": {
+   "as": "excluded",
+   "reason": "学術機関向けのプログラムで、開発者向けの機能変更ではない"
+  },
+  "openai-news::https://openai.com/index/teaching-students-to-think-and-learn-through-questions": {
+   "as": "excluded",
+   "reason": "教育向けの啓発記事"
+  },
+  "openai-news::https://openai.com/index/sullivan-cromwell": {
+   "as": "excluded",
+   "reason": "顧客事例"
+  },
+  "openai-news::https://openai.com/index/amp-beyond-coding": {
+   "as": "excluded",
+   "reason": "顧客事例"
+  },
+  "openai-news::https://openai.com/index/sentinelone": {
+   "as": "excluded",
+   "reason": "顧客事例"
+  },
+  "openai-news::https://openai.com/index/third-moment-research": {
+   "as": "excluded",
+   "reason": "顧客事例"
+  },
+  "openai-news::https://openai.com/index/block-ai-powered-security": {
+   "as": "excluded",
+   "reason": "顧客事例"
+  },
+  "openai-news::https://openai.com/index/the-eus-next-chapter-in-ai-is-agentic": {
+   "as": "excluded",
+   "reason": "市場分析レポートで、機能の変更ではない"
+  },
+  "openai-news::https://openai.com/index/higgsfield-longer-videos-voice": {
+   "as": "excluded",
+   "reason": "顧客事例"
+  },
+  "openai-news::https://openai.com/index/asana-browser-agent": {
+   "as": "excluded",
+   "reason": "顧客事例"
+  },
+  "openai-news::https://openai.com/index/sophos": {
+   "as": "excluded",
+   "reason": "顧客事例"
+  },
+  "openai-news::https://openai.com/index/oracle": {
+   "as": "excluded",
+   "reason": "顧客事例"
+  },
+  "openai-news::https://openai.com/index/pollo-ai": {
+   "as": "excluded",
+   "reason": "顧客事例"
+  },
+  "openai-news::https://openai.com/index/legalon-halves-codex-costs": {
+   "as": "excluded",
+   "reason": "顧客事例"
+  },
+  "openai-news::https://openai.com/index/disrupting-ai-enabled-false-front-operations": {
+   "as": "excluded",
+   "reason": "脅威インテリジェンスの報告で、機能の変更ではない"
+  },
+  "openai-news::https://openai.com/index/teens-learn-and-plan": {
+   "as": "excluded",
+   "reason": "ティーン向けの ChatGPT 機能で、開発者向けではない"
+  },
+  "openai-news::https://openai.com/index/radisson": {
+   "as": "excluded",
+   "reason": "顧客事例"
+  },
+  "openai-news::https://openai.com/index/jump-trading": {
+   "as": "excluded",
+   "reason": "顧客事例"
+  },
+  "openai-news::https://openai.com/index/sharing-ai-progress-in-mathematics": {
+   "as": "excluded",
+   "reason": "研究成果の公開で、機能の変更ではない"
+  },
+  "openai-news::https://openai.com/index/advancing-computer-use-with-ironclad": {
+   "as": "excluded",
+   "reason": "顧客との共同研究事例"
+  },
+  "openai-news::https://openai.com/index/atlassian-partnership": {
+   "as": "excluded",
+   "reason": "パートナーシップの発表で、機能の変更ではない"
+  },
+  "openai-news::https://openai.com/index/eu-text-provenance": {
+   "as": "excluded",
+   "reason": "EU 規制への対応方針の説明で、機能の提供ではない"
+  },
+  "openai-news::https://openai.com/index/new-chatgpt-ads-format-and-measurement": {
+   "as": "excluded",
+   "reason": "広告主向けの発表で、開発者向けではない"
+  },
+  "mcp-typescript-sdk::v2.3.1": {
+   "as": "feature",
+   "feature": "sdk-and-specs-8-1"
+  },
+  "mcp-typescript-sdk::1.32.1": {
+   "as": "excluded",
+   "reason": "v1.x の README と CLAUDE.md のドキュメント修正、バージョン番号の更新のみで、機能の変更なし"
+  },
+  "mcp-typescript-sdk::@modelcontextprotocol/server@2.3.1": {
+   "as": "merged",
+   "feature": "sdk-and-specs-8-1"
+  },
+  "mcp-typescript-sdk::@modelcontextprotocol/server-legacy@2.3.1": {
+   "as": "feature",
+   "feature": "sdk-and-specs-8-1"
+  },
+  "mcp-typescript-sdk::@modelcontextprotocol/core@2.3.1": {
+   "as": "merged",
+   "feature": "sdk-and-specs-8-1"
+  },
+  "mcp-typescript-sdk::@modelcontextprotocol/codemod@2.3.1": {
+   "as": "merged",
+   "feature": "sdk-and-specs-8-1"
+  },
+  "mcp-typescript-sdk::@modelcontextprotocol/client@2.3.1": {
+   "as": "merged",
+   "feature": "sdk-and-specs-8-1"
+  }
+ }
+}
