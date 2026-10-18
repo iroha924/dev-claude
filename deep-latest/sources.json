@@ -22,7 +22,10 @@
      "include": "^https://support\\.claude\\.com/en/articles/", "track": "^https://support\\.claude\\.com/en/articles/",
      "coverage_note": "新しいヘルプ記事と、順番に回す一部の既存の記事の本文"},
 
-    {"id": "claude-code-changelog", "surface": "claude-code", "kind": "content", "split": "heading:2", "url": "https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md"},
+    {"id": "claude-code-releases", "surface": "claude-code", "kind": "atom", "url": "https://raw.githubusercontent.com/anthropics/claude-code/main/feed.xml",
+     "coverage_note": "CHANGELOG.md と同じ内容で日付がある。初回の直近の候補と、新しいバージョンの検出に使う"},
+    {"id": "claude-code-changelog", "surface": "claude-code", "kind": "content", "split": "heading:2", "url": "https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md",
+     "coverage_note": "バージョンの見出しに日付が無い。既出のバージョンの本文の書き換えをここで拾う"},
     {"id": "claude-code-docs", "surface": "claude-code", "kind": "content", "split": "llms-full:source-line", "url": "https://code.claude.com/docs/llms-full.txt",
      "include": "/docs/en/"},
     {"id": "claude-code-docs-index", "surface": "claude-code", "kind": "url-set", "format": "llms", "url": "https://code.claude.com/docs/llms.txt", "include": "/docs/en/"},

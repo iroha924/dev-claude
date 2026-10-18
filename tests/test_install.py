@@ -2055,6 +2055,111 @@ class RoutineReviewRound2Test(unittest.TestCase):
         self.assertIn('/^https:\\/\\//.test', text, "リンクにする前に https か確かめていない")
 
 
+
+class RoutineRunDigestTest(unittest.TestCase):
+    """run-digest の各段が、候補を分けて層 1 に渡し、資料の追加に応え、検査に落ちたら公開せず、読み切れない候補を持ち越すこと。"""
+
+    def setUp(self) -> None:
+        self.routine = load_routine_module("routine")
+        self.dir = tempfile.TemporaryDirectory()
+        self.tmp = Path(self.dir.name)
+        self.state = self.routine.RunState("2026-10-19-digest", self.tmp / "runs")
+
+    def tearDown(self) -> None:
+        self.dir.cleanup()
+
+    def cand(self, cid: str, surface: str = "claude-code", size: int = 10) -> dict:
+        return {"id": cid, "source": cid.split("::")[0], "surface": surface, "change": "new", "title": cid, "url": "https://code.claude.com/x", "body": "x" * size}
+
+    def test_chunks_split_by_surface_and_size(self) -> None:
+        with patch.object(self.routine, "CHUNK_BYTES", 500):
+            parts = self.routine.chunks([self.cand("a::1", size=300), self.cand("a::2", size=300), self.cand("b::1", "codex")])
+        self.assertEqual([(p, [c["id"] for c in cs]) for p, cs in parts], [("claude-code-1", ["a::1"]), ("claude-code-2", ["a::2"]), ("codex-3", ["b::1"])])
+
+    def test_merge_builds_highlights_from_importance(self) -> None:
+        part = {"features": [{"id": "claude-code-1-1", "title": "大きい", "surface": "claude-code", "state": "正式提供", "importance": 5},
+                             {"id": "claude-code-1-2", "title": "小さい", "surface": "claude-code", "state": "正式提供", "importance": 1}],
+                "dispositions": {"a::1": {"as": "feature", "feature": "claude-code-1-1"}}}
+        merged = self.routine.merge([part, {"dispositions": {"b::1": {"as": "excluded", "reason": "r"}}}], "2026-10-19")
+        self.assertEqual(len(merged["highlights"]), 1)
+        self.assertIn("大きい", merged["highlights"][0])
+        self.assertEqual(set(merged["dispositions"]), {"a::1", "b::1"})
+
+    def test_layer1_gets_requested_docs_and_only_known_ones(self) -> None:
+        calls = []
+
+        def fake(template, work, input_dir, argv, timeout=0):
+            calls.append(sorted(p.name for p in (input_dir / "docs").glob("*.json")) if (input_dir / "docs").is_dir() else [])
+            if len(calls) == 1:
+                (work / "need.json").write_text(json.dumps({"docs": ["d::1", "evil::x"]}), encoding="utf-8")
+            (work / "digest.json").write_text(json.dumps({"features": [], "dispositions": {"a::1": {"as": "excluded", "reason": "r"}}}), encoding="utf-8")
+            return subprocess.CompletedProcess(argv, 0, b"", b"")
+
+        docs = {"d::1": {"id": "d::1", "title": "Doc", "url": "https://code.claude.com/d", "body": "body"}}
+        with patch.object(self.routine, "run_isolated", fake):
+            self.routine.layer1_digest_chunk(self.state, "claude-code-1", [self.cand("a::1")], docs, "2026-10-19")
+        self.assertEqual(calls, [[], ["doc-1.json", "index.json"]], "頼んだ資料を渡していないか、知らない資料まで渡した")
+
+    def test_chunk_with_violations_gets_one_repair_round(self) -> None:
+        prompts = []
+
+        def fake(template, work, input_dir, argv, timeout=0):
+            prompts.append(argv[2])
+            good = len(prompts) > 1
+            (work / "digest.json").write_text(json.dumps({"features": [], "dispositions": {"a::1": {"as": "excluded", "reason": "r"}} if good else {}}), encoding="utf-8")
+            return subprocess.CompletedProcess(argv, 0, b"", b"")
+
+        with patch.object(self.routine, "run_isolated", fake):
+            got = self.routine.layer1_digest_chunk(self.state, "claude-code-1", [self.cand("a::1")], {}, "2026-10-19")
+        self.assertEqual(len(prompts), 2)
+        self.assertIn("前回の出力の違反", prompts[1])
+        self.assertIn("a::1", got["dispositions"])
+
+    def test_failed_chunk_is_carried_over_not_dropped(self) -> None:
+        (self.state.dir).mkdir(parents=True)
+        (self.state.dir / "candidates.json").write_text(json.dumps([self.cand("a::1")]), encoding="utf-8")
+        (self.state.dir / "docs.json").write_text("[]", encoding="utf-8")
+
+        def broken(*a, **k):
+            raise self.routine.digest.DigestError("no output")
+
+        with patch.object(self.routine, "layer1_digest_chunk", broken), patch.object(self.routine, "log", lambda m: None):
+            self.routine.write_stage(self.state, "2026-10-19")
+        merged = json.loads((self.state.dir / "digest.json").read_text(encoding="utf-8"))
+        self.assertEqual(merged["dispositions"]["a::1"]["as"], "unprocessed")
+
+    def test_check_failure_stops_before_publishing(self) -> None:
+        self.state.dir.mkdir(parents=True)
+        (self.state.dir / "candidates.json").write_text(json.dumps([self.cand("a::1")]), encoding="utf-8")
+        (self.state.dir / "digest.json").write_text(json.dumps({"date": "2026-10-19", "highlights": [], "features": [], "deprecations": [],
+                                                               "new_channels": [], "dispositions": {}}), encoding="utf-8")
+        errors = self.routine.check_stage(self.state, "2026-10-19")
+        self.assertTrue(errors)
+        self.assertFalse(self.state.done("checked"))
+        self.assertTrue(self.state.done("check_failed"))
+        with patch.object(self.routine, "RUNS", self.tmp / "runs"), patch("sys.stdout"):
+            self.assertEqual(self.routine.check_only("2026-10-19-digest"), 3)
+
+    def test_unprocessed_candidates_are_saved_and_come_back_next_week(self) -> None:
+        self.state.dir.mkdir(parents=True)
+        cands = [self.cand("a::1"), self.cand("a::2")]
+        (self.state.dir / "candidates.json").write_text(json.dumps(cands), encoding="utf-8")
+        (self.state.dir / "stats.json").write_text("[]", encoding="utf-8")
+        feature = {"id": "F1", "surface": "claude-code", "title": "t", "state": "正式提供", "audience": "a", "conditions": "", "what": "w",
+                   "examples": [], "sources": [{"url": "https://code.claude.com/x", "title": "x"}], "candidates": ["a::1"]}
+        (self.state.dir / "digest.json").write_text(json.dumps({"date": "2026-10-19", "highlights": [], "features": [feature], "deprecations": [],
+                                                               "new_channels": [], "dispositions": {"a::1": {"as": "feature", "feature": "F1"},
+                                                                                                    "a::2": {"as": "unprocessed", "reason": "上限"}}}), encoding="utf-8")
+        self.assertEqual(self.routine.check_stage(self.state, "2026-10-19"), [])
+        saved = json.loads((self.state.dir / "unprocessed.json").read_text(encoding="utf-8"))
+        self.assertEqual([c["id"] for c in saved], ["a::2"])
+        clone = self.tmp / "clone"
+        (clone / "runs" / "2026-10-19-digest").mkdir(parents=True)
+        (clone / "runs" / "2026-10-19-digest" / "unprocessed.json").write_text(json.dumps(saved), encoding="utf-8")
+        (clone / "index.jsonl").write_text(json.dumps({"run_id": "2026-10-19-digest"}) + "\n", encoding="utf-8")
+        self.assertEqual([c["id"] for c in self.routine.previous_unprocessed(clone)], ["a::2"], "持ち越した候補が次の週に戻らない")
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"

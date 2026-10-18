@@ -557,7 +557,9 @@ def compare(source: dict, result: dict, previous: dict | None, now: datetime, fe
     if previous is None:
         stats["state"] = "baseline"
         # 初回は全部が「新しい」になるので、日付のある項目の直近だけを候補にし、残りは基準にする。
-        candidates = [candidate(source, "new", cur, None) for cur in cur_items.values() if _recent(cur.get("date"), now)]
+        # URL の一覧（sitemap）の更新日は公開日ではない（古いページもまとめて更新される）ので、初回の候補にしない。
+        if source.get("kind") != "url-set":
+            candidates = [candidate(source, "new", cur, None) for cur in cur_items.values() if _recent(cur.get("date"), now)]
     else:
         for item_id, cur in cur_items.items():
             prev = prev_items.get(item_id)
@@ -573,6 +575,8 @@ def compare(source: dict, result: dict, previous: dict | None, now: datetime, fe
     if source.get("kind") == "url-set" and source.get("track") and fetch_page:
         candidates = _track_pages(source, cur_items, previous, snapshot, fetch_page, hosts or [], candidates)
         stats["pages_without_baseline"] = pages_without_baseline(snapshot)
+    if source.get("kind") == "url-set" and fetch_page:
+        candidates = _attach_new_page_bodies(candidates, fetch_page, hosts or [])
     stats["candidates"] = len(candidates)
     return candidates, snapshot, stats
 
@@ -621,6 +625,28 @@ def _track_pages(source: dict, cur_items: dict, previous: dict | None, snapshot:
     for url in set(known) - set(tracked):
         known.pop(url)
     return out
+
+
+NEW_PAGE_LIMIT = 60
+
+
+def _attach_new_page_bodies(candidates: list[dict], fetch_page, hosts: list[str]) -> list[dict]:
+    """URL の一覧で新しく出たページに、本文を添える（追跡の対象でないページも）。本文の無い候補は層 1 が読めない。"""
+    fetched = 0
+    for c in candidates:
+        if c["change"] != "new" or c.get("body") or fetched >= NEW_PAGE_LIMIT:
+            continue
+        url = c.get("url") or ""
+        if hosts and not allowed_host(url, hosts):
+            continue
+        try:
+            body = fetch_page(url, hosts)
+        except FetchError as error:
+            c["body_error"] = str(error)
+            continue
+        fetched += 1
+        c["body"] = body
+    return candidates
 
 
 def pages_without_baseline(snapshot: dict) -> int:

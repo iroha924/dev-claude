@@ -261,7 +261,8 @@ function sourcesView() {
 }
 const ui = { tab: "summary" };
 function tabs() {
-  const surfaceTabs = Object.keys(D.meta.surfaces).filter((k) => bySurface(k).length).map((k) => [k, D.meta.surfaces[k], bySurface(k).length]);
+  // 埋め込みの JSON はキーを並べ替えるので、面の順は surface_order で決める。
+  const surfaceTabs = D.meta.surface_order.filter((k) => bySurface(k).length).map((k) => [k, D.meta.surfaces[k], bySurface(k).length]);
   return [["summary", "要点", D.highlights.length], ...surfaceTabs, ["sources", "取得", D.meta.sources_total]];
 }
 function render() {
@@ -279,6 +280,11 @@ const hit = D.features.find((f) => f.id === target);
 if (hit) ui.tab = hit.surface; else if (D.meta.surfaces[target] || target === "sources") ui.tab = target;
 render();
 if (hit) document.getElementById(hit.id).scrollIntoView();
+// 要点の「詳しく」のリンク（#F の ID）で、その機能の面へ切り替える。
+window.addEventListener("hashchange", () => {
+  const f = D.features.find((x) => x.id === decodeURIComponent(location.hash.slice(1)));
+  if (f) { ui.tab = f.surface; render(); document.getElementById(f.id).scrollIntoView(); }
+});
 (() => {
   const root = document.documentElement;
   const dark = () => (root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);

@@ -88,13 +88,16 @@ base: main
   - 結果: `Google Chrome --headless=new --screenshot sample-digest.html#F1` → dev-com と同じ見た目（ヘッダーの線、四角いタブ、横線の見出し、アクセントの色）で、本文の `<script>` が文字のまま出ることを画像で確かめた
   - 結果: `npm view markdown-it@14.3.2 dist.integrity` と tarball の sha512、`cmp package/dist/markdown-it.min.js vendor/markdown-it.min.js` → 一致（DOMPurify 3.4.16 も同じ。dev-com の vendor/ から写した）
 
-- [ ] T05: digest の層 1（`layer1-digest.md`、資料 ID による追加の取得、`digest.json` の出力）と層 2 の検査（形、候補の 4 つの扱い、サイズ）、HTML の描画（dev-com と同じデザイン）、`run-digest` を作る
+- [x] T05: digest の層 1（`layer1-digest.md`、資料 ID による追加の取得、`digest.json` の出力）と層 2 の検査（形、候補の 4 つの扱い、サイズ）、HTML の描画（dev-com と同じデザイン）、`run-digest` を作る
   - 種別: 追加
   - 計画: S4
   - 依存: T01（層 1 を囲む設定が要る）, T04（公開と既読の仕組みが要る）, T12（digest の検査と描画が要る）
-  - 変更: `deep-latest/layer1-digest.md`、`deep-latest/routine.py`、`tests/test_install.py`
+  - 変更: `deep-latest/layer1-digest.md`、`deep-latest/routine.py`、`deep-latest/fetch.py`、`deep-latest/digest.py`、`deep-latest/digest_template.html`、`deep-latest/sources.json`、`tests/test_install.py`
   - 完了条件: `python3 tests/test_install.py` → OK（候補の扱いの欠け・形の崩れ・サイズの超過で公開しないこと、追加の取得が登録済みの URL だけで 2 回までのテスト）。`python3 deep-latest/routine.py check-only <テスト用の実行 ID>` → 候補の扱いが欠けた出力で終了コード 3
   - コミット: `feat(deep-latest): 候補を読んで週次の digest を書き、検査して PR にする run-digest を足す`
+  - 結果: `python3 tests/test_install.py` → Ran 174 tests OK（RoutineRunDigestTest 7 件: 面と大きさでの分割、要点の組み立て、資料の追加は知っている資料だけ、直しの 1 往復、終わらない塊の持ち越し、検査で止まって公開しない、持ち越した候補が次の週に戻る）
+  - 結果: `python3 deep-latest/routine.py check-only test-check-only` → 候補の扱いが欠けた digest で「✗ 扱いの無い候補が 1 件」、終了コード 3
+  - 結果: 本物の取得と層 1 で公開の手前まで（取得 → 書く → 検査 → HTML）を通した: `python3 dry/run.py dry/runs` → 候補 239 件、機能 76 件（Claude Code 16）、検査の違反 0 件、持ち越し 0 件、取得 292 秒・書く 686 秒
 
 ## P3: プロジェクトの監査と定期実行
 
@@ -164,3 +167,4 @@ base: main
 2026-10-18 / T05, T12 / T05 から、隔離（T01）に依存しない digest の検査と HTML の描画を T12 として切り出した。T05 の依存に T12 を足し、変更欄から digest_template.html と vendor/ を外した（前: T05 が全部、後: T12 が検査と描画、T05 が層 1 と run-digest）/ T01 がトークン待ちの間に進めるため
 2026-10-18 / T01 / 層 1 は専用の CLAUDE_CONFIG_DIR と、キーチェーンの setup-token のトークン（CLAUDE_CODE_OAUTH_TOKEN）で動かす。sandbox runtime は package-lock.json でバージョンを固定し npm ci --ignore-scripts で入れる。推移的な依存の @pondwader/socks5-server は 2022 年からあり週 41 万ダウンロード、Anthropic の package.json が宣言している / 変更欄に package.json と package-lock.json を足した（前: routine.py・srt-*.json・テスト、後: それに 2 つを足す）
 2026-10-18 / T13 / T04 1d67318（3 件）・T06 ee1d45c（4 件）・T11 ef3cfbe（4 件）・T12 b0decde（5 件）への Codex のレビューの指摘を全部採った。初回の追跡するページは上限ずつ何回かに分けて埋め、本文の基準が無いページの数を集計に出す（基準ができるまでの追記は拾えないと集計で分かる）/ 修正タスク T13 を足した
+2026-10-18 / T05 / 本物の層 1 で公開の手前まで通した。見つけて直したこと: 検査の型の違反が後ろの機能へ連鎖していた、1 つの候補（リリースノートの 1 日分）が複数の機能の根拠になるのを許していなかった、初回に CHANGELOG（日付なし）から Claude Code の今週のリリースを 1 件も拾えなかった（feed.xml を足した）、初回に sitemap の更新日で本文の無い候補を作っていた、タブの並びが ABC 順だった。面ごとの出力をその場で検査し、違反があれば 1 回だけ直させる往復を足した / 変更欄に fetch.py・digest.py・digest_template.html・sources.json を足した（前: layer1-digest.md・routine.py・テスト）

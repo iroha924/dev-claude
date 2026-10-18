@@ -57,18 +57,19 @@ def validate(digest: dict, candidate_ids: list[str], hosts: list[str]) -> list[s
         if not str(channel.get("url", "")).startswith("https://") or not isinstance(channel.get("reason"), str):
             errors.append(f"new_channels[{n}] の url は https、reason は文字列")
     feature_ids = set()
-    listed: dict[str, str] = {}
+    # 1 つの候補（リリースノートの 1 日分の節など）が複数の機能の根拠になってよい。候補 → 機能の集合。
+    listed: dict[str, set] = {}
     for n, feature in enumerate(digest["features"]):
         where = f"features[{n}]"
-        for key, kind in (("title", str), ("what", str), ("conditions", str), ("audience", str), ("examples", list), ("sources", list), ("candidates", list)):
-            if not isinstance(feature.get(key), kind):
-                errors.append(f"{where} の {key} が {kind.__name__} でない")
-        if errors:
+        wrong = [key for key, kind in (("title", str), ("what", str), ("conditions", str), ("audience", str), ("examples", list),
+                                        ("sources", list), ("candidates", list)) if not isinstance(feature.get(key), kind)]
+        errors.extend(f"{where} の {key} の型が違う" for key in wrong)
+        if wrong:
+            # この機能だけを飛ばす。ほかの機能の検査と、候補の対応の検査は続ける（違反を連鎖させない）。
+            feature_ids.add(feature.get("id"))
             continue
         for cid in feature["candidates"]:
-            if cid in listed:
-                errors.append(f"候補 {cid} が {listed[cid]} と {feature.get('id')} の両方にある")
-            listed[cid] = feature.get("id")
+            listed.setdefault(cid, set()).add(feature.get("id"))
         for key in ("id", "surface", "title", "state", "audience", "conditions", "what", "examples", "sources", "candidates"):
             if not feature.get(key) and key not in ("examples", "conditions"):
                 errors.append(f"{where} の {key} が空")
@@ -104,14 +105,16 @@ def validate(digest: dict, candidate_ids: list[str], hosts: list[str]) -> list[s
             errors.append(f"候補に無い ID の扱い: {cid}")
             continue
         kind = disposition.get("as")
+        pointed = disposition.get("feature")
+        pointed = set(pointed) if isinstance(pointed, list) else {pointed} if isinstance(pointed, str) else set()
         if kind not in DISPOSITIONS:
             errors.append(f"{cid} の扱いが知らない値: {kind}")
-        elif kind in ("feature", "merged") and disposition.get("feature") not in feature_ids:
-            errors.append(f"{cid} が指す機能が無い: {disposition.get('feature')}")
-        elif kind in ("feature", "merged") and listed.get(cid) != disposition.get("feature"):
-            errors.append(f"{cid} は {disposition.get('feature')} に入るとしているのに、その機能の candidates に無い")
+        elif kind in ("feature", "merged") and (not pointed or not pointed <= feature_ids):
+            errors.append(f"{cid} が指す機能が無い: {sorted(pointed - feature_ids) or '空'}")
+        elif kind in ("feature", "merged") and listed.get(cid, set()) != pointed:
+            errors.append(f"{cid} が指す機能 {sorted(pointed)} と、{cid} を candidates に持つ機能 {sorted(listed.get(cid, set()))} が合わない")
         elif kind in ("excluded", "unprocessed") and cid in listed:
-            errors.append(f"{cid} は {kind} なのに {listed[cid]} の candidates にある")
+            errors.append(f"{cid} は {kind} なのに {sorted(listed[cid])} の candidates にある")
         elif kind in ("excluded", "unprocessed") and not disposition.get("reason"):
             errors.append(f"{cid} の {kind} に理由が無い")
     if len(json.dumps(digest, ensure_ascii=False).encode("utf-8")) > MAX_BYTES:
@@ -128,7 +131,7 @@ def view(digest: dict, stats: list[dict], run_id: str, coverage_notes: dict) -> 
     """テンプレートに渡すデータ。取得の表と件数は層 1 の申告ではなく、取得の記録から作る。"""
     counts = {kind: sum(1 for d in digest["dispositions"].values() if d.get("as") == kind) for kind in DISPOSITIONS}
     return {
-        "meta": {"date": digest["date"], "run_id": run_id, "surfaces": SURFACES, "states": list(STATES), "counts": counts,
+        "meta": {"date": digest["date"], "run_id": run_id, "surfaces": SURFACES, "surface_order": list(SURFACES), "states": list(STATES), "counts": counts,
                  "sources_total": len(stats), "sources_failed": sum(1 for s in stats if not s.get("ok"))},
         "highlights": digest["highlights"],
         "features": digest["features"],

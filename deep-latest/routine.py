@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """deep-latest を無人で回す。週次の digest を作り、登録したプロジェクトを監査して PR を作る。
 
+  routine.py run-digest [--date YYYY-MM-DD]
+  routine.py check-only <実行 ID>
   routine.py register <repo>
   routine.py verify-isolation
   routine.py status
@@ -25,6 +27,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import digest  # noqa: E402
+import fetch  # noqa: E402
 import result  # noqa: E402
 import store  # noqa: E402
 
@@ -149,15 +153,23 @@ def verify_isolation(template: Path = HERE / "srt-digest.json") -> list[str]:
             failures.append("ホームに書けてしまった")
             escaped.unlink()
     return failures
-DIGEST_STAGES = ("fetched", "written", "checked", "digest_published", "sources_published")
+DIGEST_STAGES = ("fetched", "written", "checked", "digest_published", "sources_published", "ci")
+LOGS = Path.home() / "Library" / "Logs" / "deep-latest"
+DEV_CLAUDE = "iroha924/dev-claude"
+DIGEST_DIR = "docs/deep-latest/digest"
+CHUNK_BYTES = 300_000
+NEED_ROUNDS = 2
+NEED_LIMIT = 30
+HIGHLIGHT_LIMIT = 10
+CI_TIMEOUT = 30 * 60
 
 
 class RunState:
     """1 回の実行の段階と、段階ごとの出力。ファイルが消えたら最初からやり直す（公開は冪等にしてある）。"""
 
-    def __init__(self, run_id: str, root: Path = RUNS) -> None:
+    def __init__(self, run_id: str, root: Path | None = None) -> None:
         self.run_id = run_id
-        self.dir = root / run_id
+        self.dir = (root or RUNS) / run_id
         self.path = self.dir / "state.json"
         self.data = json.loads(self.path.read_text(encoding="utf-8")) if self.path.is_file() else {"run_id": run_id, "done": {}}
 
@@ -200,6 +212,304 @@ def publish_digest(state: RunState, clone: Path, open_pr, remote: str = store.RE
         commit = store.publish(clone, state.run_id, snapshots, manifest, fixed["digest_files"], row, remote=remote)
         state.mark("sources_published", {"commit": commit})
     return {"pr": pr, "sources": state.output("sources_published")}
+
+
+def log(message: str) -> None:
+    LOGS.mkdir(parents=True, exist_ok=True)
+    with (LOGS / "routine.log").open("a", encoding="utf-8") as out:
+        out.write(f"{datetime.now(timezone.utc).isoformat()} {message}\n")
+
+
+def notify(title: str, message: str) -> None:
+    """macOS の通知。載せるのは実行 ID・段階・確認先だけで、エージェントの出力は載せない。"""
+    log(f"{title}: {message}")
+    script = f"display notification {json.dumps(message)} with title {json.dumps('deep-latest: ' + title)}"
+    subprocess.run(["osascript", "-e", script], capture_output=True, timeout=30)
+
+
+def write_json(path: Path, value) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+
+
+def read_json(path: Path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+# ---- digest の取得
+
+
+def previous_unprocessed(clone: Path) -> list[dict]:
+    """前の実行で読み切れなかった候補。既読はもう進んでいるので、ここから戻さないと二度と出ない。"""
+    rows = store.load_index(clone)
+    if not rows:
+        return []
+    path = clone / "runs" / rows[-1]["run_id"] / "unprocessed.json"
+    return read_json(path) if path.is_file() else []
+
+
+def fetch_stage(state: RunState, clone: Path) -> None:
+    config = fetch.load_sources()
+    hosts = config["hosts"]
+    store.sync(clone)
+    previous = store.load_snapshots(clone)
+    now = datetime.now(timezone.utc)
+    candidates, snapshots, stats, docs = [], {}, [], []
+    for source in config["sources"]:
+        got = fetch.fetch_source(source, hosts)
+        found, snapshot, stat = fetch.compare(source, got, previous.get(source["id"]), now, fetch.fetch_page_text, hosts)
+        candidates.extend(found)
+        stats.append(stat)
+        if snapshot:
+            snapshots[source["id"]] = snapshot
+        if got["ok"] and source["kind"] in ("content", "md-dated"):
+            docs.extend({"id": f"{source['id']}::{i['id']}", "title": i["title"], "url": i["url"], "body": i["body"]} for i in got["items"])
+    carried = [dict(c, carried=True) for c in previous_unprocessed(clone) if c["id"] not in {x["id"] for x in candidates}]
+    candidates = carried + candidates
+    write_json(state.dir / "candidates.json", candidates)
+    write_json(state.dir / "snapshots.json", snapshots)
+    write_json(state.dir / "stats.json", stats)
+    write_json(state.dir / "docs.json", docs)
+    state.mark("fetched", {"candidates": len(candidates), "carried": len(carried),
+                           "failed_sources": [s["source"] for s in stats if not s["ok"]]})
+
+
+# ---- digest の層 1
+
+
+def chunks(candidates: list[dict]) -> list[tuple[str, list[dict]]]:
+    """面ごとに分け、1 回の呼び出しに収まる大きさ（CHUNK_BYTES）で区切る。戻り値は (機能の ID の頭, 候補)。"""
+    out = []
+    for surface in digest.SURFACES:
+        group = [c for c in candidates if c["surface"] == surface]
+        part: list[dict] = []
+        size = 0
+        for c in group:
+            n = len(json.dumps(c, ensure_ascii=False).encode("utf-8"))
+            if part and size + n > CHUNK_BYTES:
+                out.append((f"{surface}-{len(out) + 1}", part))
+                part, size = [], 0
+            part.append(c)
+            size += n
+        if part:
+            out.append((f"{surface}-{len(out) + 1}", part))
+    return out
+
+
+LAYER1_FLAGS = ["--permission-mode", "dontAsk", "--allowedTools", "Read,Write,Edit,Glob,Grep",
+                "--disallowedTools", "Bash,WebFetch,WebSearch,Task", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
+                "--setting-sources", "project"]
+
+
+def layer1_digest_chunk(state: RunState, prefix: str, part: list[dict], docs: dict, date_text: str) -> dict:
+    base = state.dir / "layer1" / prefix
+    work, input_dir = base / "work", base / "input"
+    work.mkdir(parents=True, exist_ok=True)
+    write_json(input_dir / "task.json", {"surface": part[0]["surface"], "feature_prefix": prefix, "date": date_text,
+                                         "candidates_file": "candidates_1.json"})
+    write_json(input_dir / "candidates_1.json", part)
+    write_json(input_dir / "doc_index.json", [{"id": k, "title": v["title"], "url": v["url"]} for k, v in docs.items()])
+    prompt = (HERE / "layer1-digest.md").read_text(encoding="utf-8") + f"\n\nINPUT={input_dir}\n作業ディレクトリ={work}\n"
+    for round_no in range(NEED_ROUNDS + 1):
+        if (work / "need.json").exists():
+            (work / "need.json").unlink()
+        done = run_isolated(HERE / "srt-digest.json", work, input_dir, ["claude", "-p", prompt, *LAYER1_FLAGS])
+        (base / f"stdout-{round_no}.txt").write_bytes(done.stdout[-200_000:])
+        need = work / "need.json"
+        if not need.is_file() or round_no == NEED_ROUNDS:
+            break
+        try:
+            wanted = [d for d in read_json(need).get("docs", []) if d in docs][:NEED_LIMIT]
+        except (ValueError, AttributeError):
+            break
+        if not wanted:
+            break
+        write_json(input_dir / "docs" / "index.json", [{"id": d, "title": docs[d]["title"], "url": docs[d]["url"]} for d in wanted])
+        for n, d in enumerate(wanted):
+            write_json(input_dir / "docs" / f"doc-{n + 1}.json", docs[d])
+    out = work / "digest.json"
+    errors = chunk_errors(out, part)
+    if errors:
+        # 1 回だけ、違反の一覧を添えて直させる。直らなければ検査の段で止まる（公開しない）。
+        fix = prompt + "\n\n## 前回の出力の違反（作業ディレクトリの digest.json を直して書き直す）\n\n" + "\n".join(f"- {e}" for e in errors[:50]) + "\n"
+        done = run_isolated(HERE / "srt-digest.json", work, input_dir, ["claude", "-p", fix, *LAYER1_FLAGS])
+        (base / "stdout-fix.txt").write_bytes(done.stdout[-200_000:])
+    if not out.is_file():
+        raise digest.DigestError(f"{prefix}: 層 1 が digest.json を書かなかった")
+    try:
+        return read_json(out)
+    except ValueError as error:
+        raise digest.DigestError(f"{prefix}: 層 1 の digest.json が読めない: {error}") from error
+
+
+def chunk_errors(out: Path, part: list[dict]) -> list[str]:
+    """1 つの塊の出力を、その塊の候補だけで検査する。"""
+    if not out.is_file():
+        return ["digest.json が無い"]
+    try:
+        got = read_json(out)
+    except ValueError as error:
+        return [f"JSON として読めない: {error}"]
+    if not isinstance(got, dict):
+        return ["digest.json がオブジェクトでない"]
+    shaped = {"date": "x", "highlights": [], "features": got.get("features", []), "deprecations": got.get("deprecations", []),
+              "new_channels": got.get("new_channels", []), "dispositions": got.get("dispositions", {})}
+    return digest.validate(shaped, [c["id"] for c in part], fetch.load_sources()["hosts"])
+
+
+def merge(parts: list[dict], date_text: str) -> dict:
+    merged = {"date": date_text, "highlights": [], "features": [], "deprecations": [], "new_channels": [], "dispositions": {}}
+    for part in parts:
+        for key in ("features", "deprecations", "new_channels"):
+            value = part.get(key, [])
+            merged[key].extend(value if isinstance(value, list) else [])
+        if isinstance(part.get("dispositions"), dict):
+            merged["dispositions"].update(part["dispositions"])
+    ranked = sorted((f for f in merged["features"] if isinstance(f, dict)), key=lambda f: -int(f.get("importance") or 0))
+    labels = digest.SURFACES
+    merged["highlights"] = [f"**{f.get('title', '')}**（{labels.get(f.get('surface'), '')}・{f.get('state', '')}）[詳しく](#{f.get('id', '')})"
+                            for f in ranked if int(f.get("importance") or 0) >= 3][:HIGHLIGHT_LIMIT]
+    return merged
+
+
+def write_stage(state: RunState, date_text: str) -> None:
+    candidates = read_json(state.dir / "candidates.json")
+    docs = {d["id"]: d for d in read_json(state.dir / "docs.json")}
+    parts = []
+    for prefix, part in chunks(candidates):
+        try:
+            parts.append(layer1_digest_chunk(state, prefix, part, docs, date_text))
+        except (digest.DigestError, subprocess.TimeoutExpired) as error:
+            # その塊は読み切れなかったとして持ち越す。ほかの面は続ける。
+            log(f"{state.run_id}: {error}")
+            parts.append({"dispositions": {c["id"]: {"as": "unprocessed", "reason": f"層 1 が終わらなかった: {type(error).__name__}"} for c in part}})
+    merged = merge(parts, date_text)
+    write_json(state.dir / "digest.json", merged)
+    state.mark("written", {"features": len(merged["features"])})
+
+
+def check_digest(state: RunState) -> list[str]:
+    merged = read_json(state.dir / "digest.json")
+    candidates = read_json(state.dir / "candidates.json")
+    return digest.validate(merged, [c["id"] for c in candidates], fetch.load_sources()["hosts"])
+
+
+def check_stage(state: RunState, date_text: str) -> list[str]:
+    errors = check_digest(state)
+    if errors:
+        state.data["check_errors"] = errors
+        state.mark("check_failed", {"errors": errors[:50]})
+        return errors
+    merged = read_json(state.dir / "digest.json")
+    stats = read_json(state.dir / "stats.json")
+    notes = {s["id"]: s.get("coverage_note", "") for s in fetch.load_sources()["sources"]}
+    html = digest.render_html(digest.view(merged, stats, state.run_id, notes))
+    files = {f"{date_text}/index.html": html, f"{date_text}/digest.json": json.dumps(merged, ensure_ascii=False, indent=1)}
+    candidates = {c["id"]: c for c in read_json(state.dir / "candidates.json")}
+    unprocessed = [candidates[cid] for cid, d in merged["dispositions"].items() if d.get("as") == "unprocessed" and cid in candidates]
+    write_json(state.dir / "manifest.json", {"candidates": len(candidates), "unprocessed": [c["id"] for c in unprocessed],
+                                            "stats": stats, "dispositions": merged["dispositions"]})
+    write_json(state.dir / "unprocessed.json", unprocessed)
+    state.mark("checked", {"date": date_text, "digest_hash": digest.digest_hash(files), "digest_files": files})
+    return []
+
+
+# ---- digest の PR
+
+
+def pr_body(merged: dict, date_text: str, run_id: str) -> str:
+    lines = [f"{date_text} の週次の digest（{run_id}）。キャッチアップ資料の本体は HTML なので、手元で開く:", "",
+             "```bash", f"git fetch origin && git switch deep-latest/digest-{date_text} && open {DIGEST_DIR}/{date_text}/index.html", "```", "",
+             "## 今週の要点", ""]
+    lines += [f"- {h}" for h in merged["highlights"]] or ["- 新しい機能・変更・廃止は見つからなかった（取得の範囲は HTML の「取得」のタブ）"]
+    counts = {k: sum(1 for d in merged["dispositions"].values() if d.get("as") == k) for k in digest.DISPOSITIONS}
+    lines += ["", "## 候補の扱い", "", f"機能へ {counts['feature']}、まとめた {counts['merged']}、対象外 {counts['excluded']}、持ち越し {counts['unprocessed']}。",
+              "", "本文は層 1（隔離した Claude）が書き、形と網羅だけを機械で検査した。内容の正しさは機械で確かめていない。"]
+    return "\n".join(lines) + "\n"
+
+
+def open_digest_pr(state: RunState, run_id: str, files: dict) -> dict:
+    """dev-claude に digest の PR を作る。同じ実行のブランチと PR があれば使い直す（冪等）。"""
+    date_text = state.output("checked")["date"]
+    branch = f"deep-latest/digest-{date_text}"
+    clone = state.dir / "pr-clone"
+    shutil.rmtree(clone, ignore_errors=True)
+    store.git(state.dir, "clone", "-q", "--depth", "1", "--branch", "main", f"https://github.com/{DEV_CLAUDE}.git", "pr-clone")
+    remote_branch = store.run_git(clone, "ls-remote", "--exit-code", "origin", f"refs/heads/{branch}")
+    if remote_branch.returncode == 0:
+        store.git(clone, "fetch", "-q", "--depth", "1", "origin", branch)
+        store.git(clone, "checkout", "-q", "-B", branch, "FETCH_HEAD")
+    else:
+        store.git(clone, "checkout", "-q", "-b", branch)
+    for rel, text in files.items():
+        target = clone / DIGEST_DIR / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    store.git(clone, "add", "-A")
+    if store.run_git(clone, "diff", "--cached", "--quiet").returncode != 0:
+        store.git(clone, "commit", "-q", "-m", f"docs(deep-latest): {date_text} の週次の digest を足す")
+        store.git(clone, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
+    commit = store.git(clone, "rev-parse", "HEAD")
+    listed = subprocess.run(["gh", "pr", "list", "--repo", DEV_CLAUDE, "--head", branch, "--state", "open", "--json", "url"],
+                            capture_output=True, timeout=120)
+    found = json.loads(listed.stdout.decode("utf-8") or "[]") if listed.returncode == 0 else []
+    if found:
+        return {"url": found[0]["url"], "commit": commit, "branch": branch}
+    body = state.dir / "pr-body.md"
+    body.write_text(pr_body(read_json(state.dir / "digest.json"), date_text, run_id), encoding="utf-8")
+    made = subprocess.run(["gh", "pr", "create", "--repo", DEV_CLAUDE, "--base", "main", "--head", branch,
+                           "--title", f"docs(deep-latest): {date_text} の週次の digest", "--body-file", str(body)], capture_output=True, timeout=120)
+    if made.returncode != 0:
+        raise store.StoreError("PR を作れない: " + made.stderr.decode("utf-8", "replace").strip()[-300:])
+    return {"url": made.stdout.decode("utf-8").strip().splitlines()[-1], "commit": commit, "branch": branch}
+
+
+def wait_ci(pr_url: str) -> str:
+    """CI の完了を待つ。pass / fail / none（CI が無い）/ timeout を返す。"""
+    done = subprocess.run(["gh", "pr", "checks", pr_url, "--watch", "--interval", "30"], capture_output=True, timeout=CI_TIMEOUT)
+    text = (done.stdout + done.stderr).decode("utf-8", "replace")
+    if "no checks reported" in text:
+        return "none"
+    return "pass" if done.returncode == 0 else "fail"
+
+
+def run_digest(date_text: str) -> int:
+    state = RunState(f"{date_text}-digest")
+    if state.done("check_failed"):
+        notify("digest の検査で停止", f"{state.run_id}: check-only で中身を確かめる")
+        return 3
+    try:
+        if not state.done("fetched"):
+            fetch_stage(state, SOURCES_CLONE)
+        if not state.done("written"):
+            write_stage(state, date_text)
+        if not state.done("checked") and check_stage(state, date_text):
+            notify("digest の検査で停止", f"{state.run_id}: 公開しなかった。check-only で中身を確かめる")
+            return 3
+        published = publish_digest(state, SOURCES_CLONE, lambda run_id, files: open_digest_pr(state, run_id, files))
+        if not state.done("ci"):
+            try:
+                state.mark("ci", wait_ci(published["pr"]["url"]))
+            except subprocess.TimeoutExpired:
+                state.mark("ci", "timeout")
+        notify("digest の PR", f"{state.run_id}: {published['pr']['url']}（CI: {state.output('ci')}）")
+        return 0
+    except (store.StoreError, digest.DigestError, IsolationError, OSError) as error:
+        notify("digest が途中で止まった", f"{state.run_id}: {type(error).__name__}。次の実行で続きから")
+        log(f"{state.run_id}: {error}")
+        return 1
+
+
+def check_only(run_id: str) -> int:
+    state = RunState(run_id)
+    if not (state.dir / "digest.json").is_file():
+        print(f"{run_id} に digest.json が無い", file=sys.stderr)
+        return 2
+    errors = check_digest(state)
+    for line in errors:
+        print("✗ " + line)
+    print("✓ 検査を通った" if not errors else f"✗ {len(errors)} 件の違反。公開しない")
+    return 0 if not errors else 3
 
 
 def repo_key(root: Path) -> str:
@@ -261,12 +571,24 @@ def main() -> int:
     reg = sub.add_parser("register")
     reg.add_argument("repo", type=Path)
     sub.add_parser("verify-isolation")
+    rd = sub.add_parser("run-digest")
+    rd.add_argument("--date", default=datetime.now().strftime("%Y-%m-%d"))
+    co = sub.add_parser("check-only")
+    co.add_argument("run_id")
     args = parser.parse_args()
     try:
         if args.command == "status":
             return status()
         if args.command == "register":
             return register(args.repo)
+        if args.command == "run-digest":
+            failures = verify_isolation()
+            if failures:
+                notify("隔離が効いていない", "層 1 を動かさずに止めた。verify-isolation で確かめる")
+                return 1
+            return run_digest(args.date)
+        if args.command == "check-only":
+            return check_only(args.run_id)
         if args.command == "verify-isolation":
             failures = verify_isolation()
             for line in failures:
