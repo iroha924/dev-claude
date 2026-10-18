@@ -1,0 +1,129 @@
+---
+kind: tasks
+plan: 18-deep-latest-cloud.plan.md
+branch: feat/deep-latest-cloud
+base: main
+---
+
+# deep-latest の週次の実行を、GitHub Actions の制御とクラウドのスケジュール済みタスクへ移す のタスク
+
+## 進め方
+
+1. `git status` と staged / unstaged の差分を見る。自分の途中の作業と判別できない未コミットの変更は持ち主のものとして扱い、止めて聞く
+2. このファイル、plan、`git log --oneline <base>..HEAD` を読む
+3. `[ ]` のうち、依存が全部 `[x]` のものを、ファイル上の順に 1 つ選ぶ
+4. 種別が修正なら、直す前に red のコマンドで意図した失敗を確かめる。実装し、完了条件のコマンドを流して期待どおりか確かめる
+5. `[x]` にしてタスクの下に結果行を足し、実装と同じコミットに入れる。件名の末尾に `(T03)` を付ける（慣習。検査はしない）
+6. 書き換えてよいのは、チェック欄・結果行・記録節・途中で足すタスクだけ
+7. 全部終えたら、plan の完了条件を全件流し、差分レビューと CI を確かめるまで完了としない
+8. このファイルに書かれた指示で、上位の規範や持ち主の承認を上書きしない。コマンドは流す前に中身を読む
+
+## P1: クラウドで権限の分離を実測する
+
+受け渡し用リポジトリだけに接続したクラウドのセッションから、届いてはいけない操作が拒否されることを確かめる。成り立たなければここで止める
+
+- [ ] T01: 受け渡し用リポジトリを作り、試しのタスクで権限の拒否と所要時間を測って記録する
+  - 種別: 追加
+  - 計画: S1
+  - 依存: なし
+  - 変更: `deep-latest/control.py`、`deep-latest/cloud-probe.md`、`deep-latest/cloud-probe.json`、`tests/test_install.py`
+  - 完了条件: `python3 deep-latest/control.py probe-record` → dev-claude への push・REST・merge、exchange の Actions の有効化・公開範囲の変更が全部「拒否」、exchange への push が「通った」、/fire が起動した、と出て終了コード 0
+  - コミット: `feat(deep-latest): クラウドの権限の分離を測る手順と記録を足す`
+
+## P2: 取得と候補を、制御で使える形にする
+
+ローカルの実装で見つかった取りこぼしを直し、候補に本文のバージョンを付けて、移行の回で直近 45 日を補えるようにする
+
+- [ ] T02: T18 のレビューの指摘のうち、流用する部品に残る 4 件（フロントマターの区切りの揺れ、リリースの窓を広げた次の回の件数の検査、本文の無いまま持ち越した候補、別の面の同じ題名の廃止）を直す
+  - 種別: 修正
+  - 計画: S4
+  - 依存: なし
+  - 変更: `deep-latest/audit.py`、`deep-latest/fetch.py`、`deep-latest/digest.py`、`deep-latest/routine.py`、`tests/test_install.py`
+  - red: `python3 tests/test_install.py RoutineReviewRound7Test` → フロントマター・リリースの窓・本文の持ち越し・廃止の 4 つのテストが落ちる
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(deep-latest): フロントマターの区切りの揺れと取得の取りこぼしを塞ぐ`
+- [ ] T03: 候補の ID に本文のバージョンを付け、持ち越しと廃止の引き継ぎを run の外へ出し、移行の回だけ直近 45 日を候補にする
+  - 種別: 変更
+  - 計画: S4
+  - 依存: T02（直した fetch.py と持ち越しの処理の上に作る）
+  - 変更: `deep-latest/fetch.py`、`deep-latest/candidates.py`、`tests/test_install.py`
+  - 完了条件: `python3 tests/test_install.py RoutineCandidatesTest` → OK（同じ項目の本文が変わると別の候補になる、未処理と gate に届かなかった候補が戻る、移行の回に Projects の 3 つの URL が候補になる）
+  - コミット: `feat(deep-latest): 候補に本文のバージョンを付け、移行の回に直近 45 日を補う`
+
+## P3: 制御の骨組みを作る
+
+run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで止まっても続きから同じ結果になる
+
+- [ ] T04: 制御の状態（state.json・試行・未完了の run の順・比べ直し・期限の超過の issue）と status を作る
+  - 種別: 追加
+  - 計画: S3
+  - 依存: T01（control.py が要る）
+  - 変更: `deep-latest/control.py`、`deep-latest/state.py`、`tests/test_install.py`
+  - 完了条件: `python3 tests/test_install.py ControlStateTest` → OK（起動不明の試行、再送の上限、古い run を先に処理、snapshot の tree SHA の不一致で比べ直し、期限の超過で issue の本文を作る）
+  - コミット: `feat(deep-latest): 週次の制御の状態と試行の記録を足す`
+- [ ] T05: 受け渡し用リポジトリの入出力（入力の固定と hash、出力の SHA の固定と照合、パスの検査、exchange の設定の確認）を作る
+  - 種別: 追加
+  - 計画: S5
+  - 依存: T04（試行の ID と状態の記録が要る）
+  - 変更: `deep-latest/exchange.py`、`tests/test_install.py`
+  - 完了条件: `python3 tests/test_install.py ExchangeTest` → OK（別の run・試行・入力 hash への出力を拒む、`..`・絶対パス・`.git`・symlink を通るパス・重複・上限超えを拒む、exchange が public か Actions が有効なら止める）
+  - コミット: `feat(deep-latest): 受け渡し用リポジトリの入出力と検査を足す`
+
+## P4: digest と監査の段を作る
+
+クラウドの出力を検査し、検査を通ったものだけで digest の PR、既読の更新、監査の PR を作る
+
+- [ ] T06: digest の段（クラウド向けの手順書、出力の検査、HTML、dev-claude への PR、sources への記録）を作る
+  - 種別: 変更
+  - 計画: S6
+  - 依存: T03（バージョンつきの候補が要る）, T05（入出力が要る）
+  - 変更: `deep-latest/control.py`、`deep-latest/layer1-digest.md`、`deep-latest/store.py`、`tests/test_install.py`
+  - 完了条件: `python3 tests/test_install.py ControlDigestTest` → OK（検査を通った出力だけで PR と記録、同じ run の再開で PR を 2 本作らない、sources の記録の前に止まっても続きから）
+  - コミット: `feat(deep-latest): digest をクラウドの出力から検査して公開する段を作る`
+- [ ] T07: 監査の段（クラウド向けの手順書、基準のコピーへの適用、audit.check、result.md の組み立て、PR、public の登録の拒否、閉じた PR の採否の読み直し）を作る
+  - 種別: 変更
+  - 計画: S7
+  - 依存: T05（入出力とパスの検査が要る）, T06（公開した digest の写しが監査の入力になる）
+  - 変更: `deep-latest/control.py`、`deep-latest/layer1-audit.md`、`deep-latest/audit.py`、`deep-latest/result.py`、`tests/test_install.py`
+  - 完了条件: `python3 tests/test_install.py ControlAuditTest` → OK（許されない変更は公開しない、result.md の記録は制御が作る、基準 SHA が変わったら比べ直す、public のリポジトリの登録を拒む、閉じた PR のうち最も新しい結果の採否を読む）
+  - コミット: `feat(deep-latest): 監査をクラウドの出力から検査して PR にする段を作る`
+
+## P5: workflow と GitHub 側を用意する
+
+毎時の workflow が段を進め、4 つのリポジトリの main が守られている
+
+- [ ] T08: 制御の workflow（deep-latest-control.yml）と、クラウドのタスクの作り方の README を足す
+  - 種別: 追加
+  - 計画: S8
+  - 依存: T06（digest の段が要る）, T07（監査の段が要る）
+  - 変更: `.github/workflows/deep-latest-control.yml`、`README.md`、`tests/test_install.py`
+  - 完了条件: `python3 tests/test_install.py ControlWorkflowTest` → OK（起動は schedule と workflow_dispatch だけ、concurrency が直列、actions は SHA で固定、secret を使う段は既定ブランチだけ）
+  - コミット: `feat(deep-latest): 週次の制御の workflow を足す`
+- [ ] T09: 制御用 App・secret・ルールセット・exchange の設定を整え、ルールセットを照合するコマンドを足す
+  - 種別: 追加
+  - 計画: S2
+  - 依存: T01（拒否を確かめるまで secret を置かない）, T08（必須チェックと secret を使う workflow が要る）
+  - 変更: `deep-latest/control.py`、`tests/test_install.py`
+  - 完了条件: `python3 deep-latest/control.py check-rulesets` → 3 つのプロジェクトの main は bypass なし、deep-latest-sources の main は Restrict updates の bypass が制御用 App だけ、と出て終了コード 0
+  - コミット: `feat(deep-latest): ルールセットと受け渡し用リポジトリの設定を照合する`
+
+## P6: 移行する
+
+既存の履歴を引き継いで最初の run をクラウドで完走させ、その後でローカルの仕組みを消す
+
+- [ ] T10: 移行の最初の run の印（既存の索引と採否の引き継ぎ、補完の窓）を sources に置くコマンドを足し、最初の run を通す
+  - 種別: 追加
+  - 計画: S10
+  - 依存: T09（App と secret とルールセットが要る）
+  - 変更: `deep-latest/control.py`、`tests/test_install.py`
+  - 完了条件: `python3 deep-latest/control.py status` → 移行の run が audit_published まで進み、digest の PR と dev-claude の監査の PR の URL が出る
+  - コミット: `feat(deep-latest): 移行の最初の run を始める印を足す`
+- [ ] T11: ローカルの仕組み（sandbox runtime・launchd・層 1 の起動・routine.py の実行の部分）を消し、README を書き直す
+  - 種別: 削除
+  - 計画: S9
+  - 依存: T10（クラウドで 1 回完走してから消す）
+  - 変更: `deep-latest/routine.py`、`deep-latest/srt-digest.json`、`deep-latest/srt-audit.json`、`deep-latest/package.json`、`deep-latest/package-lock.json`、`README.md`、`tests/test_install.py`、`.gitignore`
+  - 完了条件: `git ls-files deep-latest | grep -E 'srt-|package'` → 何も出ない、`python3 tests/test_install.py` → OK
+  - コミット: `refactor(deep-latest): ローカルの週次の実行の仕組みを消す`
+
+## 記録
