@@ -33,8 +33,10 @@ class DigestError(Exception):
     """digest.json が形か網羅の検査に通らない。公開しない。"""
 
 
-def validate(digest: dict, candidate_ids: list[str], hosts: list[str]) -> list[str]:
-    """形と網羅を確かめ、違反の一覧を返す（空なら通る）。意味の正しさ（読み落とし）までは見ない。"""
+def validate(digest: dict, candidate_ids: list[str], hosts: list[str], third_party: list[str] = ()) -> list[str]:
+    """形と網羅を確かめ、違反の一覧を返す（空なら通る）。意味の正しさ（読み落とし）までは見ない。
+
+    third_party は第三者のまとめのホスト。その出典だけの機能と廃止は通さない（公式の確認待ちとして持ち越す）。"""
     errors: list[str] = []
     if not isinstance(digest, dict):
         return ["digest.json がオブジェクトでない"]
@@ -93,6 +95,11 @@ def validate(digest: dict, candidate_ids: list[str], hosts: list[str]) -> list[s
         for source in feature.get("sources", []):
             if not _registered(source.get("url", ""), hosts):
                 errors.append(f"{where} の出典が登録していないホスト: {source.get('url')}")
+        if feature["sources"] and all(_registered(source["url"], third_party) for source in feature["sources"]):
+            errors.append(f"{where} の出典が第三者のまとめだけ（公式で確かめるまで unprocessed で持ち越す）")
+        importance = feature.get("importance", 0)
+        if isinstance(importance, bool) or not isinstance(importance, int) or not 0 <= importance <= 5:
+            errors.append(f"{where} の importance は 1〜5 の整数")
         for cid in feature.get("candidates", []):
             if cid not in candidate_ids:
                 errors.append(f"{where} が知らない候補を指している: {cid}")
@@ -106,6 +113,8 @@ def validate(digest: dict, candidate_ids: list[str], hosts: list[str]) -> list[s
         for source in item["sources"]:
             if not isinstance(source, dict) or not isinstance(source.get("url"), str) or not _registered(source["url"], hosts):
                 errors.append(f"deprecations[{n}] の出典が登録していないホストか https でない: {source}")
+        if item["sources"] and all(isinstance(x, dict) and _registered(str(x.get("url")), third_party) for x in item["sources"]):
+            errors.append(f"deprecations[{n}] の出典が第三者のまとめだけ")
     dispositions = digest["dispositions"]
     missing = [cid for cid in candidate_ids if cid not in dispositions]
     if missing:

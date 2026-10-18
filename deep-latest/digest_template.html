@@ -245,7 +245,9 @@ function summary() {
   const unproc = D.unprocessed.length ? h("div", { class: "notice" }, h("p", {}, "読み切れずに次の週へ持ち越した候補が " + D.unprocessed.length + " 件ある（全件は取得のタブ）。")) : null;
   const failed = D.sources.filter((s) => !s.ok);
   const fail = failed.length ? h("div", { class: "notice" }, h("p", {}, "取れなかったソースが " + failed.length + " 本ある（取得のタブ）: " + failed.map((s) => s.source).join(", "))) : null;
-  return [unproc, fail,
+  const capped = D.sources.filter((s) => s.capped);
+  const cap = capped.length ? h("div", { class: "notice" }, h("p", {}, "新しいリリースが多すぎて、上限のページで取るのをやめたソースがある（それより古い分は見ていない）: " + capped.map((s) => s.source).join(", "))) : null;
+  return [unproc, fail, cap,
     h("section", { class: "sec" }, head("今週の要点", "HIGHLIGHTS", D.highlights.length + " 件"), D.highlights.length ? h("ol", { class: "points" }, D.highlights.map((x) => h("li", {}, md(x)))) : empty("新しい機能・変更・廃止は見つからなかった（取得のタブの範囲で）")),
     h("section", { class: "sec" }, head("廃止と期限", "DEADLINES", D.deprecations.length + " 件"), D.deprecations.length ? h("ul", { class: "rows lined" }, D.deprecations.map((d) => h("li", {}, rowMeta(D.meta.surfaces[d.surface], d.deadline ? h("span", { class: "deadline" }, d.deadline) : null), h("p", { class: "ttl big" }, d.title), md(d.detail), sources(d.sources)))) : empty("期限のある廃止は無い")),
     h("section", { class: "sec" }, head("新しい公式の経路の候補", "NEW CHANNELS", D.new_channels.length + " 件"), D.new_channels.length ? h("ul", { class: "rows lined" }, D.new_channels.map((c) => h("li", {}, link(c.url), h("p", { class: "note" }, c.reason)))) : empty("無い"))];

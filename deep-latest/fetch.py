@@ -375,30 +375,40 @@ def gh_api(path: str) -> list:
     raise FetchError(last or "gh api が失敗した")
 
 
-def gh_releases(repo: str, pages: int) -> list[dict]:
-    """GitHub の REST でリリースを新しい順にページ送りで取る。Atom は数日分しか入らないため。"""
+MAX_RELEASE_PAGES = 50
+
+
+def gh_releases(repo: str, pages: int, known: set | None = None) -> dict:
+    """GitHub の REST でリリースを新しい順にページ送りで取る。Atom は数日分しか入らないため。
+
+    pages は既知のリリースの訂正を見る窓。まだ見ていないリリースだけのページが続くあいだは、窓を越えても MAX_RELEASE_PAGES まで取る
+    （休んでいた間のリリースを取りこぼさない）。known が None（初回）は窓で止める。"""
     out = []
-    for page in range(1, pages + 1):
+    for page in range(1, MAX_RELEASE_PAGES + 1):
         batch = gh_api(f"repos/{repo}/releases?per_page={PER_PAGE}&page={page}")
         out.extend(batch)
         if len(batch) < PER_PAGE:
-            break
-    return out
+            return {"releases": out, "more": False, "capped": False}
+        if page >= pages and (known is None or any(r.get("tag_name") in known for r in batch)):
+            return {"releases": out, "more": True, "capped": False}
+    return {"releases": out, "more": True, "capped": True}
 
 
-def fetch_source(source: dict, hosts: list[str]) -> dict:
+def fetch_source(source: dict, hosts: list[str], previous: dict | None = None) -> dict:
     kind = source["kind"]
     url = source.get("url", "")
     entry = {"id": source["id"], "kind": kind, "url": url, "ok": False, "items": []}
     try:
         if kind == "github-releases":
-            releases = gh_releases(source["repo"], source.get("pages", 10))
+            got = gh_releases(source["repo"], source.get("pages", 10), set(previous["items"]) if previous else None)
+            releases = got["releases"]
             entry["items"] = [
                 item(r["tag_name"], r.get("name") or r["tag_name"], r.get("html_url", ""), r.get("published_at"),
                      ("[prerelease]\n" if r.get("prerelease") else "") + (r.get("body") or ""))
                 for r in releases if not r.get("draft")
             ]
-            entry["pages_limit_reached"] = len(releases) >= PER_PAGE * source.get("pages", 10)
+            entry["pages_limit_reached"] = got["more"]
+            entry["capped"] = got["capped"]
             if not entry["items"]:
                 raise FetchError("リリースが 0 件")
             entry["ok"] = True
@@ -535,7 +545,8 @@ def compare(source: dict, result: dict, previous: dict | None, now: datetime, fe
     戻り値は (候補, 次のスナップショット, 集計)。取得に失敗した・項目が急に減ったときは、
     前回のスナップショットをそのまま返して候補を作らない（消えたことにしない）。
     """
-    stats = {"source": source["id"], "ok": result["ok"], "items": len(result["items"]), "candidates": 0, "state": "compared"}
+    stats = {"source": source["id"], "ok": result["ok"], "items": len(result["items"]), "candidates": 0, "state": "compared",
+             "pages_limit_reached": bool(result.get("pages_limit_reached")), "capped": bool(result.get("capped"))}
     if not result["ok"]:
         stats.update(state="failed", error=result.get("error"))
         return [], previous or {}, stats
@@ -624,6 +635,9 @@ def _track_pages(source: dict, cur_items: dict, previous: dict | None, snapshot:
         known[url] = {"hash": page["hash"], "body": page["body"]}
         if before["hash"] is None and before.get("new") and url in by_url:
             by_url[url]["body"] = page["body"]
+        elif before["hash"] is None and before.get("new"):
+            # 前の回に出た新しいページで、本文がそのとき取れなかった。取れた今、本文つきで出し直す。
+            out.append(candidate(source, "new", page, None, id=f"{source['id']}::new-body::{url}"))
         elif before["hash"] is None:
             continue
         elif before["hash"] != page["hash"]:
@@ -653,6 +667,14 @@ def _attach_new_page_bodies(candidates: list[dict], fetch_page, hosts: list[str]
         fetched += 1
         c["body"] = body
     return candidates
+
+
+def third_party_hosts(config: dict) -> list[str]:
+    """第三者のまとめ（unofficial のソース）だけにあるホスト。"""
+    def host(source: dict) -> str:
+        return urllib.parse.urlsplit(source.get("url", "")).hostname or ""
+    official = {host(s) for s in config["sources"] if not s.get("unofficial")}
+    return sorted({host(s) for s in config["sources"] if s.get("unofficial")} - official - {""})
 
 
 def pages_without_baseline(snapshot: dict) -> int:

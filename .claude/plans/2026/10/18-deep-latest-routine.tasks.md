@@ -187,6 +187,20 @@ base: main
   - 結果: red: `python3 tests/test_install.py RoutineReviewRound5Test` → Ran 4 tests, failures=3, errors=1
   - 結果: `python3 tests/test_install.py` → Ran 205 tests OK（週の判定のテストを、週の記録の形に合わせて直した）
 
+- [x] T18: 全差分のレビューの 14 件（層 1 が自分の設定で hook を仕込める、大文字のファイル名、ホームの外の読み取り、列挙の外の設定のキー、digest の PR を監査の PR と取り違える、状態を失った再開での食い違い、取れなかった新しいページの本文、閉じた PR の採否、PR の head が変わった後の再開、終了コードのまとめ方、リリースの窓での打ち切り、廃止の引き継ぎ、第三者だけの出典、importance の型）を塞ぐ
+  - 種別: 修正
+  - 計画: S2, S3, S4, S5, S6, S7
+  - 依存: T17（直す対象の週の判定と監査の段が要る）
+  - 変更: `deep-latest/audit.py`、`deep-latest/digest.py`、`deep-latest/fetch.py`、`deep-latest/store.py`、`deep-latest/routine.py`、`deep-latest/srt-digest.json`、`deep-latest/srt-audit.json`、`deep-latest/layer1-digest.md`、`deep-latest/layer1-audit.md`、`deep-latest/digest_template.html`、`README.md`、`tests/test_install.py`
+  - red: `python3 tests/test_install.py RoutineReviewRound6Test` → 足した 13 のテストが落ちる（failures=15, errors=7。subTest を含む）
+  - 完了条件: `python3 tests/test_install.py` → OK、`python3 deep-latest/routine.py verify-isolation` → ✓
+  - コミット: `fix(deep-latest): 層 1 の設定と hook を封じ、監査の自動の変更を許すものだけに絞り、再開と取得の取りこぼしを塞ぐ`
+  - 結果: red: `python3 tests/test_install.py RoutineReviewRound6Test` → Ran 13 tests, failures=15, errors=7
+  - 結果: `python3 tests/test_install.py` → Ran 218 tests OK
+  - 結果: `python3 deep-latest/routine.py verify-isolation` → ✓（足した settings-write と outside-read も拒否）。初めは claude が --settings の JSON を /tmp/claude-501 に書こうとして EPERM で止まったので、設定はファイルにし、CLAUDE_CODE_TMPDIR を作業ディレクトリの中にした（TMPDIR を変えると sandbox runtime の UNIX ソケットのパスが長すぎて作れない）
+  - 結果: `run_isolated(srt-audit.json, ..., claude -p ... layer1_flags(input, "local"))` → 作業ディレクトリの .claude/settings.local.json に仕込んだ UserPromptSubmit の hook は disableAllHooks があると動かず、外すと動いた
+  - 結果: `layer1_digest_chunk` → 前回の Claude Code の候補 3 件を新しい隔離のまま流し、86 秒で機能 16、扱い 3、chunk_errors は 0 件
+
 - [x] T10: dev-claude の登録の設定を足し、本物の run-digest を流して、digest の PR と deep-latest-sources の記録、所要時間を確かめる
   - 種別: 追加
   - 計画: S9
@@ -226,3 +240,4 @@ base: main
 2026-10-18 / T16 / T07 f6f8502（11 件）・T08 2e7c35c（3 件）・T14 e0535d9（2 件）への Codex のレビューの指摘を全部採った。持ち主に進め方を聞き（修正が新しい欠陥を生むのが 2 回続いたため）、「自動の実装まで今回やり切る」と決まった。TOML の変更とフロントマターの変更（description などの 1 行を除く）は、書き方の違いですり抜けさせないよう、検査で禁止を探すのをやめて全部提案だけにした。launchd は 1 時間ごとに起こし、日本時間の月曜 9:00 を過ぎてその週の digest がまだなら回す / 修正タスク T16 を足した
 2026-10-18 / T10 / 本物の run-digest で PR #72 ができたが、CI が TermTest と VersionPinTest で落ちた（digest は外の発表の記録で、バージョンの番号は中身そのもの）。docs/deep-latest/ を両方の検査から外した。#72 は main から切ったので、その CI はこの PR の merge の後に流し直す / 完了条件と変更欄を変えた（前: #72 の CI が pass、後: テストが OK で、#72 の CI は merge の後に確かめる。変更欄に tests/test_install.py を足した）。テストが本物のログ（~/Library/Logs/deep-latest/routine.log）に書いていたのも直した
 2026-10-18 / T17 / T16 ff2cb1f への Codex のレビューの 5 件を全部採った。週の完了は weeks/<月曜>.json に持ち、digest・CI・監査が全部終わる（終了コード 0 か、検査で止めた 3）まで毎時続きから回す。失敗が 6 回続いた週はあきらめて知らせる / 修正タスク T17 を足した
+2026-10-18 / T18 / 全差分のレビュー（main..c61df26、high）の 14 件を全部採った。監査の自動の変更は、禁止を数えるのをやめて許すもの（Markdown と settings の決まったキー）を数える形にした。隔離はホームの外の読み取りと層 1 の設定の書き込みも止め、hook は disableAllHooks で止める。digest の CI が落ちたときと検査で止めたときは 3（週を終える）、公開に届かないときは 1 にして、監査は digest の公開の後に回す / 修正タスク T18 を足した

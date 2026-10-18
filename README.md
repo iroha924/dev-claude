@@ -262,7 +262,7 @@ launchd が 1 時間ごとに `deep-latest/routine.py run` を起こし、日本
 | 記録 | 前回の本文・持ち越す候補・digest の写し・索引を private の `iroha924/deep-latest-sources` に 1 commit で push する。既読はここで進む |
 | 監査 | 登録したプロジェクトごとに、未確認の digest を入力に、層 1 が git の無いコピーで設定を直し、`audit.py` が差分を検査して、`docs/deep-latest/<日付>-result.md` と変更の PR を作る |
 
-**2 つの層に分けている。**層 1 は Web から取った文章を読む Claude で、sandbox runtime（`@anthropic-ai/sandbox-runtime`、`package-lock.json` で固定）でプロセスごと囲む。読めるのは作業用のコピーと入力だけ、通信はモデルの API だけで、GitHub の資格情報・鍵・git の管理領域に届かない。層 2 は決まった手順のスクリプトで、層 1 の出力を検査してから commit・push・PR を作る。`routine.py verify-isolation` が毎回の最初に囲みを確かめ、外れていたら層 1 を動かさない。
+**2 つの層に分けている。**層 1 は Web から取った文章を読む Claude で、sandbox runtime（`@anthropic-ai/sandbox-runtime`、`package-lock.json` で固定）でプロセスごと囲む。読めるのは作業用のコピーと入力だけ（ホームの下も、`/Volumes`・`/private/tmp`・`/private/var/folders` も読めない）、通信はモデルの API だけで、GitHub の資格情報・鍵・git の管理領域に届かない。自分の設定（作業ディレクトリの `.claude/`・`CLAUDE.md`、claude の設定のディレクトリの `settings.json`・hooks・skills など）は書けず、hook は `disableAllHooks` で止める。層 2 は決まった手順のスクリプトで、層 1 の出力を検査してから commit・push・PR を作る。`routine.py verify-isolation` が毎回の最初に囲みを確かめ、外れていたら層 1 を動かさない。
 
 ### 入れ方
 
@@ -279,15 +279,15 @@ launchd が 1 時間ごとに `deep-latest/routine.py run` を起こし、日本
 - **Markdown の本文も自動で変える**（`markdown_body: true`）。本文の意味（承認の手順を緩めていないかなど）は機械で検査しない。歯止めは持ち主の PR のレビュー
 - **層 2 の commit で git の hook を動かさない。**hook はリポジトリ由来のコードで、層 1 が書いたものを実行しうるため。検査は PR の CI に任せ、CI の無いプロジェクトは登録しない（`ci_required: true`）。常時規範の「`--no-verify` は使わない」の例外で、ここだけに限る
 
-**権限・hook・MCP・依存の追加、skill と agent の `allowed-tools` などは、どちらの場合も提案だけ**（`audit.py` が差分で止める）。
+**自動で変えるのは、Markdown（本文と `description` などの 1 行）と、`settings*.json` の決まったキー（`model`・`outputStyle` など。一覧は `audit.py` の `SAFE_SETTINGS_KEYS`）の値だけ。**権限・hook・MCP・プラグイン・依存・スクリプト・TOML・ほかの JSON・ファイルの削除は、どちらの場合も提案だけ（`audit.py` が差分で止める。許すものを数え、禁止を数えない）。
 
 ### 結果ファイルの採否
 
-各提案には ID（`DL-<日付>-<連番>`）がある。持ち主が PR の中で書くのは例外だけで、棄却なら `- 採否: 棄却: 理由`、延期なら `- 採否: 延期 YYYY-MM-DD 理由`。何も書かなければ、決着するまで次の回へ持ち越す。PR を閉じても棄却とは見なさない。前の回の PR が開いている間は、設定を変えずに結果ファイルだけを足す。
+各提案には ID（`DL-<日付>-<連番>`）がある。持ち主が PR の中で書くのは例外だけで、棄却なら `- 採否: 棄却: 理由`、延期なら `- 採否: 延期 YYYY-MM-DD 理由`。何も書かなければ、決着するまで次の回へ持ち越す。PR を閉じても棄却とは見なさない（merge せずに閉じた PR の結果ファイルと採否は、次の回が読み直す）。前の回の PR が開いている間は、設定を変えずに結果ファイルだけを足す。
 
 ### ソースの一覧を変える
 
-`deep-latest/sources.json` を直して PR にする。digest の「新しい公式の経路の候補」は自動では足さない。`python3 deep-latest/fetch.py --probe` で全ソースの到達と件数を確かめる。help.openai.com（ChatGPT のリリースノート）は bot に 403 を返すことがあり、取れない週は Community の告知・learn の What's new・releases.sh（第三者。答え合わせだけ）で補い、digest にそう出る。
+`deep-latest/sources.json` を直して PR にする。digest の「新しい公式の経路の候補」は自動では足さない。`python3 deep-latest/fetch.py --probe` で全ソースの到達と件数を確かめる。help.openai.com（ChatGPT のリリースノート）は bot に 403 を返すことがあり、取れない週は Community の告知・learn の What's new・releases.sh（第三者。答え合わせだけ）で補い、digest にそう出る。第三者のまとめだけが出典の項目は、`digest.py` が機能にさせず、公式で確かめられるまで持ち越す。
 
 ### 拾えないもの
 

@@ -15,11 +15,10 @@ from pathlib import Path
 OUT_DIR = ".deep-latest-out"
 MAX_FILE = 200 * 1024
 MAX_TOTAL = 2 * 1024 * 1024
-FORBIDDEN_JSON_KEYS = ("permissions", "hooks", "sandbox", "env", "apiKeyHelper", "mcpServers", "enabledMcpjsonServers",
-                       "disabledMcpjsonServers", "enableAllProjectMcpServers", "awsAuthRefresh", "awsCredentialExport")
-FORBIDDEN_FILES = (".mcp.json", "hooks.json")
-MANIFESTS = ("package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "requirements.txt", "pyproject.toml", "Pipfile",
-             "Pipfile.lock", "poetry.lock", "uv.lock", "go.mod", "go.sum", "Cargo.toml", "Cargo.lock", "Gemfile", "Gemfile.lock")
+# settings*.json で層 1 が自動で変えてよいキー。値は JSON のスカラーだけ。ほかのキー（hook・権限・プラグイン・statusLine など、
+# 実行や読み込みにつながるもの）は全部提案だけ。新しい設定のキーが増えても、ここに足すまでは自動で変えない。
+SAFE_SETTINGS_KEYS = ("$schema", "model", "outputStyle", "language", "cleanupPeriodDays", "alwaysThinkingEnabled", "effortLevel",
+                      "includeCoAuthoredBy", "spinnerTipsEnabled")
 # フロントマターで層 1 が変えてよいのは、この素直な書き方のキーだけ（引用符つきのキー、ほかのキー、構造の変更は全部止める）。
 # 値は素直な 1 行（引用符・アンカー・エイリアス・ブロック・フロー・タグで始まらない）に限る。複数行に延びたり、ほかのキーを巻き込んだりさせない。
 SAFE_FRONTMATTER = re.compile(r"^(description|argument-hint|when_to_use|when-to-use): [^\"'&*!|>{}\[\]%@`\s][^\n]*$")
@@ -60,14 +59,36 @@ def allowed(rel: str, patterns: list[str]) -> bool:
     return False
 
 
-def _json(path: Path | None):
+class _Duplicate(ValueError):
+    pass
+
+
+def _no_duplicates(pairs: list) -> dict:
+    keys = [k for k, _ in pairs]
+    if len(keys) != len(set(keys)):
+        raise _Duplicate("キーが重なっている")
+    return dict(pairs)
+
+
+def _settings(path: Path | None):
+    """settings の JSON（無ければ {}、読めない・キーが重なる・オブジェクトでなければ None）。"""
     if path is None or not path.is_file():
         return {}
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        value = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_no_duplicates)
     except (ValueError, UnicodeDecodeError):
         return None
     return value if isinstance(value, dict) else None
+
+
+def _settings_violation(before: Path | None, after: Path | None) -> str | None:
+    old, new = _settings(before), _settings(after)
+    if old is None or new is None:
+        return "JSON として読めない（キーの重なりを含む）"
+    missing = object()
+    touched = sorted(k for k in set(old) | set(new) if old.get(k, missing) != new.get(k, missing))
+    bad = [k for k in touched if k not in SAFE_SETTINGS_KEYS or isinstance(new.get(k), (dict, list))]
+    return f"{', '.join(bad)} は提案だけ（自動で変えるのは {', '.join(SAFE_SETTINGS_KEYS)} の値だけ）" if bad else None
 
 
 def _frontmatter_lines(path: Path | None) -> list[str] | None:
@@ -108,11 +129,13 @@ def check(base: Path, work: Path, config: dict) -> tuple[dict[str, str], list[st
             continue
         before = base / rel if (base / rel).exists() or (base / rel).is_symlink() else None
         after = work / rel if kind != "deleted" else None
-        name = Path(rel).name
+        # macOS のファイルシステムは大文字と小文字を区別しない（SETTINGS.JSON は settings.json と同じファイル）。種類は小文字で判定する。
+        lower = rel.lower()
+        name = Path(lower).name
         if after is not None and (after.is_symlink() or not after.is_file()):
             errors.append(f"{rel}: 通常のファイルでない")
             continue
-        if rel.startswith("docs/deep-latest/"):
+        if lower.startswith("docs/deep-latest/"):
             errors.append(f"{rel}: docs/deep-latest/ は層 2 だけが書く")
             continue
         if not allowed(rel, config["allow"]):
@@ -123,28 +146,21 @@ def check(base: Path, work: Path, config: dict) -> tuple[dict[str, str], list[st
             total += size
             if size > MAX_FILE:
                 errors.append(f"{rel}: 200 KB を超える")
-        if name in FORBIDDEN_FILES:
-            errors.append(f"{rel}: MCP と hook の設定は提案だけ")
-        if name in MANIFESTS:
-            errors.append(f"{rel}: 依存の定義は提案だけ")
-        if re.fullmatch(r"settings.*\.json", name):
-            old, new = _json(before), _json(after)
-            if old is None or new is None:
-                errors.append(f"{rel}: JSON として読めない")
-            else:
-                touched = [k for k in FORBIDDEN_JSON_KEYS if old.get(k) != new.get(k)]
-                if touched:
-                    errors.append(f"{rel}: {', '.join(touched)} は提案だけ")
-        if name.endswith(".toml"):
-            # Codex の config.toml は承認・sandbox・MCP の節が大半で、標準ライブラリに TOML の解析器が無い（Python 3.9）。
-            # 書き方の違いで検査をすり抜けさせないよう、TOML の変更は全部提案だけにする。
-            errors.append(f"{rel}: TOML の変更は提案だけ")
-        if name.endswith(".md"):
+        if kind == "deleted":
+            errors.append(f"{rel}: ファイルを消す変更は提案だけ")
+        elif name.endswith(".md"):
             violation = _frontmatter_violation(before, after)
             if violation:
                 errors.append(f"{rel}: {violation}")
             if not config["markdown_body"]:
                 errors.append(f"{rel}: markdown_body が false なので Markdown は変えない")
+        elif re.fullmatch(r"settings(\.local)?\.json", name):
+            violation = _settings_violation(before, after)
+            if violation:
+                errors.append(f"{rel}: {violation}")
+        else:
+            # スクリプト・TOML・ほかの JSON・依存の定義などは、書き方の違いで検査をすり抜けさせないよう全部提案だけにする。
+            errors.append(f"{rel}: 自動で変えるのは Markdown と settings の決まったキーだけ。ほかは提案だけ")
     if total > MAX_TOTAL:
         errors.append("変更の合計が 2 MB を超える")
     return changes, errors

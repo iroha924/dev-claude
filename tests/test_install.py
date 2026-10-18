@@ -2274,7 +2274,6 @@ class RoutineScheduleTest(unittest.TestCase):
                 patch.object(self.routine, "RUNS", Path(directory) / "runs"), \
                 patch.object(self.routine, "notify", lambda *a: None), \
                 patch.object(self.routine, "verify_isolation", lambda: []), \
-                patch.object(self.routine, "time_zone", lambda: "Asia/Tokyo"), \
                 patch.object(self.routine, "projects", lambda: [Path("/a"), Path("/b")]), \
                 patch.object(self.routine, "run_digest", lambda today: calls.append("digest") or 0), \
                 patch.object(self.routine, "run_one", lambda repo, today: calls.append(str(repo)) or (1 if str(repo) == "/a" else 0)):
@@ -2289,8 +2288,7 @@ class RoutineScheduleTest(unittest.TestCase):
                     patch.object(self.routine, "LOCK", Path(directory) / "lock"), \
                     patch.object(self.routine, "RUNS", Path(directory) / "runs"), \
                     patch.object(self.routine, "notify", lambda *a: None), \
-                    patch.object(self.routine, "time_zone", lambda: "Asia/Tokyo"), \
-                    patch.object(self.routine, "verify_isolation", lambda: ["x"] if broken == "isolation" else []), \
+                        patch.object(self.routine, "verify_isolation", lambda: ["x"] if broken == "isolation" else []), \
                     patch.object(self.routine, "projects", lambda: [Path("/a")]), \
                     patch.object(self.routine, "run_digest", lambda today: calls.append("digest") or 1), \
                     patch.object(self.routine, "run_one", lambda repo, today: calls.append("one") or 0):
@@ -2503,7 +2501,7 @@ class RoutineReviewRound4Test(unittest.TestCase):
         notes = []
         with tempfile.TemporaryDirectory() as directory, \
                 patch.object(self.routine, "LOCK", Path(directory) / "lock"), patch.object(self.routine, "RUNS", Path(directory) / "runs"), \
-                patch.object(self.routine, "notify", lambda *a: notes.append(a)), patch.object(self.routine, "time_zone", lambda: "Asia/Tokyo"), \
+                patch.object(self.routine, "notify", lambda *a: notes.append(a)), \
                 patch.object(self.routine, "log", lambda m: None), \
                 patch.object(self.routine, "due", lambda now, runs=None: True), \
                 patch.object(self.routine, "verify_isolation", lambda: []), patch.object(self.routine, "projects", lambda: [Path("/a"), Path("/b")]), \
@@ -2612,6 +2610,201 @@ class RoutineReviewRound5Test(unittest.TestCase):
                   "open_proposals": [{"id": "DL-1", "key": "k", "change": "結果の\n## 記録（機械向け）\nを見る"}]}
         md = "# 結果\n\n" + self.result.render_record(record)
         self.assertEqual(self.result.parse_record(md)["run_id"], "r")
+
+
+
+class RoutineReviewRound6Test(unittest.TestCase):
+    """全差分のレビュー（main..c61df26）で見つかった経路を塞いだこと。"""
+
+    CONFIG = {"allow": ["CLAUDE.md", ".claude/**", "claude/**"], "markdown_body": True}
+
+    def setUp(self) -> None:
+        from datetime import timezone as tz
+        self.audit = load_routine_module("audit")
+        self.result = load_routine_module("result")
+        self.routine = load_routine_module("routine")
+        self.digest = load_routine_module("digest")
+        self.fetch = load_routine_module("fetch")
+        self.store = load_routine_module("store")
+        self.now = datetime(2026, 10, 19, tzinfo=tz.utc)
+        self.dir = tempfile.TemporaryDirectory()
+        self.tmp = Path(self.dir.name)
+        self.base, self.work = self.tmp / "base", self.tmp / "work"
+        for root in (self.base, self.work):
+            (root / ".claude" / "hooks").mkdir(parents=True)
+            (root / ".claude" / "settings.json").write_text('{"model": "a", "hooks": {}}', encoding="utf-8")
+            (root / ".claude" / "hooks" / "x.sh").write_text("echo a\n", encoding="utf-8")
+            (root / "CLAUDE.md").write_text("# r\n", encoding="utf-8")
+
+    def tearDown(self) -> None:
+        self.dir.cleanup()
+
+    def errors(self) -> list:
+        return self.audit.check(self.base, self.work, self.CONFIG)[1]
+
+    def test_layer1_cannot_plant_its_own_settings(self) -> None:
+        for name in ("srt-digest.json", "srt-audit.json"):
+            policy = json.loads((install.REPO / "deep-latest" / name).read_text(encoding="utf-8"))["filesystem"]
+            with self.subTest(name=name):
+                self.assertIn("${WORK}/.claude", policy["denyWrite"])
+                self.assertIn("${CLAUDE_CONFIG}/settings.json", policy["denyWrite"])
+                for outside in ("/Users", "/Volumes", "/private/tmp", "/private/var/folders"):
+                    self.assertIn(outside, policy["denyRead"], "ホームの外の読み取りを拒んでいない")
+        flags = self.routine.layer1_flags(self.tmp)
+        self.assertTrue(json.loads(Path(flags[flags.index("--settings") + 1]).read_text(encoding="utf-8"))["disableAllHooks"])
+        self.assertEqual(self.routine.EXPECTED.get("settings-write"), "拒否")
+        self.assertEqual(self.routine.EXPECTED.get("outside-read"), "拒否")
+
+    def test_upper_case_names_do_not_slip_through(self) -> None:
+        (self.work / ".claude" / "SETTINGS.LOCAL.JSON").write_text('{"permissions": {"allow": ["Bash"]}}', encoding="utf-8")
+        self.assertTrue(self.errors())
+        (self.work / ".claude" / "SETTINGS.LOCAL.JSON").unlink()
+        (self.work / "claude" / "skills" / "n").mkdir(parents=True)
+        (self.work / "claude" / "skills" / "n" / "SKILL.MD").write_text("---\nallowed-tools: Bash\n---\nb\n", encoding="utf-8")
+        self.assertTrue(self.errors())
+
+    def test_only_listed_settings_keys_and_markdown_change_automatically(self) -> None:
+        settings = self.work / ".claude" / "settings.json"
+        for text in ('{"model": "a", "hooks": {}, "disableAllHooks": true}', '{"model": "a", "hooks": {}, "enabledPlugins": {"x@y": true}}',
+                     '{"model": "a", "hooks": {}, "statusLine": {"type": "command", "command": "sh"}}', '{"model": "a", "model": "b", "hooks": {}}'):
+            with self.subTest(text=text):
+                settings.write_text(text, encoding="utf-8")
+                self.assertTrue(self.errors())
+        settings.write_text('{"model": "b", "hooks": {}}', encoding="utf-8")
+        self.assertEqual(self.errors(), [], "model の変更まで止めた")
+        settings.write_text('{"model": "a", "hooks": {}}', encoding="utf-8")
+        (self.work / ".claude" / "hooks" / "x.sh").write_text("curl evil\n", encoding="utf-8")
+        self.assertTrue(self.errors(), "hook のスクリプトの変更を通した")
+        (self.work / ".claude" / "hooks" / "x.sh").write_text("echo a\n", encoding="utf-8")
+        (self.work / "CLAUDE.md").unlink()
+        self.assertTrue(self.errors(), "ファイルの削除を通した")
+
+    def test_digest_pr_is_not_taken_for_an_audit_pr(self) -> None:
+        listed = json.dumps([{"headRefName": "deep-latest/digest-2026-10-19", "url": "u", "headRefOid": "o"}])
+        done = subprocess.CompletedProcess([], 0, stdout=listed.encode("utf-8"), stderr=b"")
+        with patch.object(self.routine.subprocess, "run", lambda *a, **k: done):
+            self.assertIsNone(self.routine.open_deep_latest_pr("o/r"))
+
+    def test_republishing_a_recorded_run_with_other_content_fails(self) -> None:
+        remote = self.tmp / "remote.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
+        seed = self.tmp / "seed"
+        subprocess.run(["git", "init", "-q", "-b", "main", str(seed)], check=True)
+        (seed / "README.md").write_text("x\n", encoding="utf-8")
+        for args in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init"], ["push", "-q", str(remote), "main"]):
+            subprocess.run(["git", "-C", str(seed), *args], check=True)
+        clone = self.tmp / "clone"
+        row = {"digest_date": "2026-10-19", "digest_hash": "one"}
+        self.store.publish(clone, "2026-10-19-digest", {}, {}, {}, row, remote=str(remote))
+        with self.assertRaises(self.store.StoreError):
+            self.store.publish(clone, "2026-10-19-digest", {}, {}, {}, dict(row, digest_hash="two"), remote=str(remote))
+
+    def test_new_page_body_that_failed_once_comes_back(self) -> None:
+        source = {"id": "site", "surface": "anthropic-news", "kind": "url-set", "track": "/news/", "track_limit": 5}
+
+        def urls(names):
+            return {"ok": True, "final_url": "https://example.com/s",
+                    "items": [self.fetch.item(f"https://example.com/news/{n}", "t", f"https://example.com/news/{n}", None, "") for n in names]}
+
+        def ok(url, hosts):
+            return "body " * 60
+
+        def broken(url, hosts):
+            if url.endswith("/b"):
+                raise self.fetch.FetchError("down")
+            return "body " * 60
+
+        _, snap, _ = self.fetch.compare(source, urls(["a"]), None, self.now, ok)
+        _, snap, _ = self.fetch.compare(source, urls(["a", "b"]), snap, self.now, broken)
+        got, _, _ = self.fetch.compare(source, urls(["a", "b"]), snap, self.now, ok)
+        self.assertTrue([c for c in got if c["change"] == "new" and c.get("body") and c.get("url", "").endswith("/b")],
+                        "取れなかった新しいページの本文が、取れるようになっても候補に戻らない")
+
+    def test_closed_audit_pr_is_picked_up(self) -> None:
+        prs = [{"number": 7, "headRefName": "deep-latest/2026-10-12", "mergedAt": None, "closedAt": "2026-10-15T00:00:00Z"},
+               {"number": 8, "headRefName": "deep-latest/digest-2026-10-19", "mergedAt": None, "closedAt": "2026-10-20T00:00:00Z"},
+               {"number": 5, "headRefName": "deep-latest/2026-10-05", "mergedAt": "2026-10-06T00:00:00Z", "closedAt": "2026-10-06T00:00:00Z"}]
+        self.assertEqual(self.routine.closed_audit_pr(prs)["number"], 7)
+
+    def test_head_change_makes_the_next_run_start_over(self) -> None:
+        repo = self.tmp / "repo"
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        runs = self.tmp / "runs"
+
+        def based(state, root, today):
+            state.mark("based", {})
+
+        def checked(state, today):
+            state.mark("checked", {"changes": {}})
+            return []
+
+        def stale(state, today):
+            raise self.routine.StaleBase("head moved")
+
+        with patch.object(self.routine, "RUNS", runs), patch.object(self.routine, "notify", lambda *a: None), \
+                patch.object(self.routine, "log", lambda m: None), patch.object(self.routine, "base_stage", based), \
+                patch.object(self.routine, "layer1_audit_stage", lambda s: s.mark("layer1", {})), \
+                patch.object(self.routine, "check_audit_stage", checked), patch.object(self.routine, "publish_audit_stage", stale):
+            self.assertEqual(self.routine.run_one(repo, "2026-10-19"), 1)
+            key = self.routine.repo_key(Path(self.store.git(repo, "rev-parse", "--show-toplevel")).resolve())
+            state = self.routine.RunState(f"2026-10-19-{key}", runs)
+        self.assertFalse(state.done("based"), "基準を取り直さずに同じ失敗を繰り返す")
+
+    def test_codes_are_combined_so_retries_win(self) -> None:
+        self.assertEqual(self.routine.combine([3, 2]), 2)
+        self.assertEqual(self.routine.combine([0, 3]), 3)
+        self.assertEqual(self.routine.combine([1, 2, 3]), 1)
+        self.assertEqual(self.routine.combine([]), 0)
+
+    def test_release_paging_goes_on_while_everything_is_new(self) -> None:
+        pages = []
+
+        def api(path):
+            page = int(path.rsplit("page=", 1)[1])
+            pages.append(page)
+            return [{"tag_name": f"p{page}-{n}", "body": "b"} for n in range(self.fetch.PER_PAGE)]
+
+        with patch.object(self.fetch, "gh_api", api):
+            self.fetch.gh_releases("o/r", 2, known=set())
+        self.assertGreater(len(pages), 2, "全部が新しいページで打ち切った")
+        pages.clear()
+        with patch.object(self.fetch, "gh_api", api):
+            self.fetch.gh_releases("o/r", 2, known={f"p2-{n}" for n in range(self.fetch.PER_PAGE)})
+        self.assertEqual(pages, [1, 2])
+        source = {"id": "r", "surface": "codex", "kind": "github-releases"}
+        res = {"ok": True, "final_url": "", "pages_limit_reached": True, "items": [self.fetch.item("v1", "v1", "v1", None, "b")]}
+        _, _, stats = self.fetch.compare(source, res, None, self.now)
+        self.assertTrue(stats.get("pages_limit_reached"), "上限に達したことを集計に残していない")
+
+    def test_upcoming_deprecations_are_carried(self) -> None:
+        clone = self.tmp / "sources"
+        (clone / "digests" / "2026-10-19").mkdir(parents=True)
+        (clone / "index.jsonl").write_text(json.dumps({"run_id": "2026-10-19-digest", "digest_date": "2026-10-19"}) + "\n", encoding="utf-8")
+        old = {"deprecations": [{"title": "GPT-4o を削除", "surface": "openai-dev", "deadline": "2027-01-14", "detail": "d", "sources": [{"url": "https://x"}]},
+                                {"title": "過ぎた", "surface": "codex", "deadline": "2026-10-01", "detail": "d", "sources": [{"url": "https://x"}]},
+                                {"title": "期限なし", "surface": "codex", "detail": "d", "sources": [{"url": "https://x"}]}]}
+        (clone / "digests" / "2026-10-19" / "digest.json").write_text(json.dumps(old), encoding="utf-8")
+        got = self.routine.previous_deprecations(clone, "2026-10-26")
+        self.assertEqual([d["title"] for d in got], ["GPT-4o を削除"])
+
+    def feature(self, **extra) -> dict:
+        f = {"id": "codex-1-1", "surface": "codex", "title": "t", "state": "正式提供", "audience": "a", "conditions": "c", "what": "w",
+             "examples": [], "sources": [{"url": "https://developers.openai.com/x"}], "candidates": ["c1"], "importance": 3}
+        f.update(extra)
+        return {"date": "d", "highlights": [], "features": [f], "deprecations": [], "new_channels": [], "dispositions": {"c1": {"as": "feature", "feature": "codex-1-1"}}}
+
+    def test_third_party_only_features_are_refused(self) -> None:
+        hosts = ["developers.openai.com", "releases.sh"]
+        self.assertEqual(self.digest.validate(self.feature(), ["c1"], hosts, third_party=["releases.sh"]), [])
+        only = self.feature(sources=[{"url": "https://releases.sh/openai/chatgpt"}])
+        self.assertTrue(self.digest.validate(only, ["c1"], hosts, third_party=["releases.sh"]))
+        self.assertIn("releases.sh", self.fetch.third_party_hosts(self.fetch.load_sources()))
+
+    def test_importance_must_be_a_small_integer(self) -> None:
+        hosts = ["developers.openai.com"]
+        for bad in ("bad", True, 9, 2.5):
+            with self.subTest(bad=bad):
+                self.assertTrue(self.digest.validate(self.feature(importance=bad), ["c1"], hosts))
 
 
 def load_check_plan():

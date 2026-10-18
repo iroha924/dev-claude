@@ -94,7 +94,11 @@ def publish(clone: Path, run_id: str, snapshots: dict, manifest: dict, digest_fi
     push の後にリモートを取り直し、自分の commit が origin/main にあることを確かめる。
     """
     sync(clone, remote)
-    if recorded(clone, run_id):
+    row = recorded(clone, run_id)
+    if row:
+        if row.get("digest_hash") != index_row.get("digest_hash"):
+            # 実行の状態を失って作り直した digest を、前に記録したものとして扱わない（公開した中身と写しが食い違う）。
+            raise StoreError(f"{run_id} は別の中身の digest で記録済み。手で確かめる")
         return commit_of(clone, run_id)
     for source_id, snapshot in snapshots.items():
         write_json(snapshot_path(clone, source_id), snapshot)

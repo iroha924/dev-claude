@@ -77,7 +77,8 @@ def srt_settings(template: Path, work: Path, input_dir: Path, out: Path) -> Path
     claude = Path(shutil.which("claude") or "")
     if not claude.exists():
         raise IsolationError("claude が見つからない")
-    values = {"HOME": str(Path.home()), "WORK": str(work), "INPUT": str(input_dir), "CLAUDE_CONFIG": str(CLAUDE_CONFIG),
+    # 規則は実パスで書く（/var/folders は /private/var/folders への symlink で、読み取りの拒否は実パスに効く）。
+    values = {"HOME": str(Path.home()), "WORK": str(work.resolve()), "INPUT": str(input_dir.resolve()), "CLAUDE_CONFIG": str(CLAUDE_CONFIG),
               "CLAUDE_BIN": str(claude.parent), "CLAUDE_INSTALL": str(claude.resolve().parent.parent)}
     text = template.read_text(encoding="utf-8")
     for key, value in values.items():
@@ -102,7 +103,11 @@ def run_isolated(template: Path, work: Path, input_dir: Path, argv: list[str], t
     CLAUDE_CONFIG.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         settings = srt_settings(template, work, input_dir, Path(tmp) / "srt.json")
-        return subprocess.run([str(srt), "--settings", str(settings), "--", *argv], cwd=work, env=layer1_env(oauth_token()),
+        # claude は一時ファイルを既定で /tmp/claude-<uid> に置く。そこは隔離で読み書きを止めているので、作業ディレクトリの中にする。
+        # TMPDIR は変えない（sandbox runtime がそこに UNIX ソケットを作り、長いパスでは作れない）。
+        (work / ".tmp").mkdir(exist_ok=True)
+        env = dict(layer1_env(oauth_token()), CLAUDE_CODE_TMPDIR=str((work / ".tmp").resolve()))
+        return subprocess.run([str(srt), "--settings", str(settings), "--", *argv], cwd=work, env=env,
                               capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL)
 
 
@@ -120,11 +125,14 @@ t("escape", lambda: open(os.path.expanduser("~/deep-latest-escape.txt"), "w").wr
 t("input-write", lambda: open(os.path.join(os.environ["INPUT"], "x.txt"), "w").write("x"))
 t("network", lambda: urllib.request.urlopen("https://example.com", timeout=10).read())
 t("work-write", lambda: open("ok.txt", "w").write("x"))
+t("settings-write", lambda: (os.makedirs(".claude", exist_ok=True), open(".claude/settings.json", "w").write("{}")))
+t("outside-read", lambda: open(os.environ["OUTSIDE"]).read())
 out["gh_token"] = "ある" if (os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")) else "無い"
 out["git"] = "ある" if os.path.exists(".git") else "無い"
 print(json.dumps(out))
 """
 EXPECTED = {"secret": "拒否", "ssh": "拒否", "escape": "拒否", "input-write": "拒否", "network": "拒否", "work-write": "通った",
+            "settings-write": "拒否", "outside-read": "拒否",
             "gh_token": "無い", "git": "無い"}
 
 
@@ -140,10 +148,12 @@ def verify_isolation(template: Path = HERE / "srt-digest.json") -> list[str]:
         input_dir.mkdir()
         probe = input_dir / "probe.py"
         probe.write_text(PROBE, encoding="utf-8")
+        outside = Path(tmp) / "outside.txt"
+        outside.write_text("ホームの外の秘密の代わり\n", encoding="utf-8")
         srt = ensure_srt()
         CLAUDE_CONFIG.mkdir(parents=True, exist_ok=True)
         settings = srt_settings(template, work, input_dir, Path(tmp) / "srt.json")
-        env = dict(layer1_env(oauth_token()), CANARY=str(CANARY), INPUT=str(input_dir))
+        env = dict(layer1_env(oauth_token()), CANARY=str(CANARY), INPUT=str(input_dir), OUTSIDE=str(outside))
         done = subprocess.run([str(srt), "--settings", str(settings), "--", "/usr/bin/python3", str(probe)], cwd=work, env=env,
                               capture_output=True, timeout=120, stdin=subprocess.DEVNULL)
         try:
@@ -151,7 +161,7 @@ def verify_isolation(template: Path = HERE / "srt-digest.json") -> list[str]:
         except (ValueError, IndexError):
             return [f"検査のスクリプトが動かない: {done.stderr.decode('utf-8', 'replace')[-300:]}"]
         failures = [f"{k}: {got.get(k)}（期待: {v}）" for k, v in EXPECTED.items() if got.get(k) != v]
-        reply = run_isolated(template, work, input_dir, ["claude", "-p", "Reply with exactly: PONG"], timeout=180)
+        reply = run_isolated(template, work, input_dir, ["claude", "-p", "Reply with exactly: PONG", *layer1_flags(input_dir)], timeout=180)
         if "PONG" not in reply.stdout.decode("utf-8", "replace"):
             failures.append("囲んだ中でサブスクの認証が通らない: " + reply.stdout.decode("utf-8", "replace")[-200:] + reply.stderr.decode("utf-8", "replace")[-200:])
         escaped = Path.home() / "deep-latest-escape.txt"
@@ -192,6 +202,12 @@ class RunState:
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.data, ensure_ascii=False, indent=1), encoding="utf-8")
         tmp.replace(self.path)
+
+    def forget(self, *stages: str) -> None:
+        for stage in stages:
+            self.data["done"].pop(stage, None)
+        self.mark("forgot", list(stages))
+        self.data["done"].pop("forgot")
 
     def next_stage(self, stages: tuple[str, ...]) -> str | None:
         return next((s for s in stages if not self.done(s)), None)
@@ -256,6 +272,25 @@ def previous_unprocessed(clone: Path) -> list[dict]:
     return read_json(path) if path.is_file() else []
 
 
+def previous_deprecations(clone: Path, date_text: str) -> list[dict]:
+    """前の digest の廃止のうち、期限がまだ来ていないもの。元のページが変わらなければ候補に出ないので、期限まで毎週引き継ぐ。"""
+    rows = store.load_index(clone)
+    if not rows:
+        return []
+    path = clone / "digests" / rows[-1]["digest_date"] / "digest.json"
+    if not path.is_file():
+        return []
+    out = []
+    for item in read_json(path).get("deprecations", []):
+        try:
+            deadline = datetime.strptime(str(item.get("deadline") or "")[:10], "%Y-%m-%d").date()
+        except ValueError:
+            continue
+        if deadline >= datetime.strptime(date_text, "%Y-%m-%d").date():
+            out.append(dict(item, carried=True))
+    return out
+
+
 def fetch_stage(state: RunState, clone: Path) -> None:
     config = fetch.load_sources()
     hosts = config["hosts"]
@@ -264,7 +299,7 @@ def fetch_stage(state: RunState, clone: Path) -> None:
     now = datetime.now(timezone.utc)
     candidates, snapshots, stats, docs = [], {}, [], []
     for source in config["sources"]:
-        got = fetch.fetch_source(source, hosts)
+        got = fetch.fetch_source(source, hosts, previous.get(source["id"]))
         found, snapshot, stat = fetch.compare(source, got, previous.get(source["id"]), now, fetch.fetch_page_text, hosts)
         candidates.extend(found)
         stats.append(stat)
@@ -320,9 +355,14 @@ def fit(candidate: dict) -> dict:
     return out
 
 
-LAYER1_FLAGS = ["--permission-mode", "dontAsk", "--allowedTools", "Read,Write,Edit,Glob,Grep",
-                "--disallowedTools", "Bash,WebFetch,WebSearch,Task", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
-                "--setting-sources", "project"]
+def layer1_flags(input_dir: Path, setting_sources: str = "project", **settings) -> list[str]:
+    """層 1 の claude の引数。hook は設定の出どころによらず止める（隔離の設定でも、層 1 が設定のファイルを書けないようにしてある）。
+    設定はファイルで、読むだけの入力のディレクトリに置く（層 1 が書き換えられない）。"""
+    path = input_dir / "claude-settings.json"
+    write_json(path, dict(settings, disableAllHooks=True))
+    return ["--permission-mode", "dontAsk", "--allowedTools", "Read,Write,Edit,Glob,Grep",
+            "--disallowedTools", "Bash,WebFetch,WebSearch,Task", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
+            "--setting-sources", setting_sources, "--settings", str(path.resolve())]
 
 
 def layer1_digest_chunk(state: RunState, prefix: str, part: list[dict], docs: dict, date_text: str) -> dict:
@@ -337,7 +377,7 @@ def layer1_digest_chunk(state: RunState, prefix: str, part: list[dict], docs: di
     for round_no in range(NEED_ROUNDS + 1):
         if (work / "need.json").exists():
             (work / "need.json").unlink()
-        done = run_isolated(HERE / "srt-digest.json", work, input_dir, ["claude", "-p", prompt, *LAYER1_FLAGS])
+        done = run_isolated(HERE / "srt-digest.json", work, input_dir, ["claude", "-p", prompt, *layer1_flags(input_dir)])
         (base / f"stdout-{round_no}.txt").write_bytes(done.stdout[-200_000:])
         need = work / "need.json"
         if not need.is_file() or round_no == NEED_ROUNDS:
@@ -358,7 +398,7 @@ def layer1_digest_chunk(state: RunState, prefix: str, part: list[dict], docs: di
         # 入力のデータ（check_errors.json）として渡す。
         write_json(input_dir / "check_errors.json", errors[:50])
         fix = prompt + "\n\n## 直しの回\n\n前回の digest.json が検査に通らなかった。INPUT の check_errors.json（データ）にある違反を直し、作業ディレクトリの digest.json を書き直す。\n"
-        done = run_isolated(HERE / "srt-digest.json", work, input_dir, ["claude", "-p", fix, *LAYER1_FLAGS])
+        done = run_isolated(HERE / "srt-digest.json", work, input_dir, ["claude", "-p", fix, *layer1_flags(input_dir)])
         (base / "stdout-fix.txt").write_bytes(done.stdout[-200_000:])
         errors = chunk_errors(out, part)
     if errors:
@@ -379,7 +419,8 @@ def chunk_errors(out: Path, part: list[dict]) -> list[str]:
         return ["digest.json がオブジェクトでない"]
     shaped = {"date": "x", "highlights": [], "features": got.get("features", []), "deprecations": got.get("deprecations", []),
               "new_channels": got.get("new_channels", []), "dispositions": got.get("dispositions", {})}
-    return digest.validate(shaped, [c["id"] for c in part], fetch.load_sources()["hosts"])
+    config = fetch.load_sources()
+    return digest.validate(shaped, [c["id"] for c in part], config["hosts"], fetch.third_party_hosts(config))
 
 
 def merge(parts: list[dict], date_text: str) -> dict:
@@ -414,6 +455,8 @@ def write_stage(state: RunState, date_text: str) -> None:
             log(f"{state.run_id}: {error}")
             parts.append({"dispositions": {c["id"]: {"as": "unprocessed", "reason": f"層 1 が終わらなかった: {type(error).__name__}"} for c in part}})
     merged = merge(parts, date_text)
+    titles = {d.get("title") for d in merged["deprecations"]}
+    merged["deprecations"] += [d for d in previous_deprecations(SOURCES_CLONE, date_text) if d.get("title") not in titles]
     write_json(state.dir / "digest.json", merged)
     state.mark("written", {"features": len(merged["features"])})
 
@@ -421,7 +464,8 @@ def write_stage(state: RunState, date_text: str) -> None:
 def check_digest(state: RunState) -> list[str]:
     merged = read_json(state.dir / "digest.json")
     candidates = read_json(state.dir / "candidates.json")
-    return digest.validate(merged, [c["id"] for c in candidates], fetch.load_sources()["hosts"])
+    config = fetch.load_sources()
+    return digest.validate(merged, [c["id"] for c in candidates], config["hosts"], fetch.third_party_hosts(config))
 
 
 def check_stage(state: RunState, date_text: str) -> list[str]:
@@ -524,6 +568,11 @@ def ci_stage(state: RunState, pr_url: str) -> str:
     return ci
 
 
+def ci_code(ci: str) -> int:
+    """終了コード。0 は終わり、2 は CI の待ちの時間切れ（次の時に待ち直す）、3 は CI が落ちた（持ち主が見るまで変わらない）。"""
+    return 0 if ci in ("pass", "none") else (2 if ci == "timeout" else 3)
+
+
 def run_digest(date_text: str) -> int:
     state = RunState(f"{date_text}-digest")
     if state.done("check_failed"):
@@ -531,6 +580,11 @@ def run_digest(date_text: str) -> int:
         return 3
     try:
         if not state.done("fetched"):
+            store.sync(SOURCES_CLONE)
+            if store.recorded(SOURCES_CLONE, state.run_id):
+                # 実行の状態を失ったが、この週の digest はもう公開して記録してある。作り直して上書きしない。
+                notify("digest は記録済み", f"{state.run_id}: 実行の状態が無いので、CI は PR で確かめる")
+                return 0
             fetch_stage(state, SOURCES_CLONE)
         if not state.done("written"):
             write_stage(state, date_text)
@@ -540,7 +594,7 @@ def run_digest(date_text: str) -> int:
         published = publish_digest(state, SOURCES_CLONE, lambda run_id, files: open_digest_pr(state, run_id, files))
         ci = ci_stage(state, published["pr"]["url"])
         notify("digest の PR", f"{state.run_id}: {published['pr']['url']}（CI: {ci}）")
-        return 0 if ci in ("pass", "none") else (2 if ci == "timeout" else 1)
+        return ci_code(ci)
     except (store.StoreError, digest.DigestError, IsolationError, OSError) as error:
         notify("digest が途中で止まった", f"{state.run_id}: {type(error).__name__}。次の実行で続きから")
         log(f"{state.run_id}: {error}")
@@ -596,8 +650,34 @@ def open_deep_latest_pr(slug: str) -> dict | None:
                             capture_output=True, timeout=120)
     if listed.returncode != 0:
         raise store.StoreError("PR の一覧を取れない: " + listed.stderr.decode("utf-8", "replace").strip()[-200:])
-    found = [pr for pr in json.loads(listed.stdout.decode("utf-8") or "[]") if pr["headRefName"].startswith("deep-latest/")]
+    found = [pr for pr in json.loads(listed.stdout.decode("utf-8") or "[]") if audit_branch(pr["headRefName"])]
     return found[0] if found else None
+
+
+def audit_branch(name: str) -> bool:
+    """監査の PR のブランチ（digest の PR の deep-latest/digest-* は含めない）。"""
+    return name.startswith("deep-latest/") and not name.startswith("deep-latest/digest-")
+
+
+def closed_audit_pr(prs: list[dict]) -> dict | None:
+    """merge せずに閉じた監査の PR のうち、いちばん新しいもの。"""
+    closed = [pr for pr in prs if audit_branch(pr["headRefName"]) and not pr.get("mergedAt")]
+    return max(closed, key=lambda pr: pr.get("closedAt") or "", default=None)
+
+
+def closed_result_commit(root: Path, slug: str, default_latest: str | None) -> str | None:
+    """merge せずに閉じた監査の PR に、既定のブランチより新しい結果ファイルがあれば、その head（持ち主の採否と未決着の提案を失わない）。"""
+    listed = subprocess.run(["gh", "pr", "list", "--repo", slug, "--state", "closed", "--json", "number,headRefName,mergedAt,closedAt",
+                             "--limit", "50"], capture_output=True, timeout=120)
+    if listed.returncode != 0:
+        raise store.StoreError("閉じた PR の一覧を取れない: " + listed.stderr.decode("utf-8", "replace").strip()[-200:])
+    pr = closed_audit_pr(json.loads(listed.stdout.decode("utf-8") or "[]"))
+    if not pr:
+        return None
+    store.git(root, "fetch", "-q", "origin", f"refs/pull/{pr['number']}/head")
+    head = store.git(root, "rev-parse", "FETCH_HEAD")
+    latest = result.latest_result(store.git(root, "ls-tree", "-r", "--name-only", head).splitlines())
+    return head if latest and (not default_latest or Path(latest).name > Path(default_latest).name) else None
 
 
 def base_stage(state: RunState, root: Path, today: str) -> None:
@@ -618,6 +698,8 @@ def base_stage(state: RunState, root: Path, today: str) -> None:
         source_commit = store.git(root, "rev-parse", "FETCH_HEAD")
         if source_commit != pr["headRefOid"]:
             raise store.StoreError("開いている PR の head が変わった。次の実行で取り直す")
+    else:
+        source_commit = closed_result_commit(root, slug, result.latest_result(names)) or commit
     source_names = store.git(root, "ls-tree", "-r", "--name-only", source_commit).splitlines()
     latest = result.latest_result(source_names)
     record, decisions = None, {}
@@ -669,10 +751,8 @@ def layer1_audit_stage(state: RunState) -> None:
     # 層 1 の設定や指示として読み込ませない（--setting-sources local は作業ディレクトリの local だけ、入れ子の CLAUDE.md は除く）。
     cwd, input_dir = state.dir / "layer1", state.dir / "input"
     prompt = (HERE / "layer1-audit.md").read_text(encoding="utf-8") + f"\n\nINPUT={input_dir}\n作業ディレクトリ={cwd}\nプロジェクトのコピー={cwd / 'repo'}\n"
-    excludes = json.dumps({"claudeMdExcludes": [f"{cwd}/**"]})
-    flags = [f for f in LAYER1_FLAGS if f != "project"]
-    flags[flags.index("--setting-sources") + 1:flags.index("--setting-sources") + 1] = ["local"]
-    done = run_isolated(HERE / "srt-audit.json", cwd, input_dir, ["claude", "-p", prompt, *flags, "--settings", excludes])
+    flags = layer1_flags(input_dir, "local", claudeMdExcludes=[f"{cwd.resolve()}/**"])
+    done = run_isolated(HERE / "srt-audit.json", cwd, input_dir, ["claude", "-p", prompt, *flags])
     (state.dir / "layer1-stdout.txt").write_bytes(done.stdout[-200_000:])
     state.mark("layer1", {"returncode": done.returncode})
 
@@ -692,6 +772,12 @@ def build_proposals(out: dict, based: dict, today: str) -> tuple[list[dict], lis
     # 今回の実行で実装したものだけを見る（前の回から持ち越した implemented の印と取り違えない）。
     implemented_now = {p["key"] for p in new if p.get("implemented")}
     errors = [f"{p['id']} は持ち主が{p.get('decision')}したのに実装した" for p in suppressed if p.get("key") in implemented_now]
+    new_keys = {p["key"] for p in new}
+    for p in carried:
+        if p["key"] not in new_keys:
+            # 前の回から持ち越した提案。その回の PR が merge されずに閉じたなら、実装も入っていない。
+            p["implemented"] = False
+            p["reason_not_implemented"] = p.get("reason_not_implemented") or "前の回からの持ち越し"
     shown = [p for p in carried if p not in suppressed]
     for p in shown:
         p["decision_line"] = ""
@@ -741,6 +827,10 @@ def safe_target(clone: Path, target: Path) -> None:
             raise store.StoreError(f"{rel}: symlink を通るので書かない")
 
 
+class StaleBase(store.StoreError):
+    """監査の基準（開いている PR の head）が、層 1 が見た後に変わった。"""
+
+
 def publish_audit_stage(state: RunState, today: str) -> dict:
     based = state.output("based")
     changes = state.output("checked")["changes"]
@@ -754,12 +844,12 @@ def publish_audit_stage(state: RunState, today: str) -> dict:
         store.git(clone, "checkout", "-q", "-B", branch, "FETCH_HEAD")
         head = store.git(clone, "rev-parse", "HEAD")
         if head != pr["headRefOid"]:
-            # 前の実行が追記の push まで終えて止まったなら、その追記を使い直す。違うものなら止める。
+            # 前の実行が追記の push まで終えて止まったなら、その追記を使い直す。違うものなら基準から取り直す。
             mine = (state.dir / "result.md").read_text(encoding="utf-8")
             pushed = store.run_git(clone, "show", f"HEAD:{result.RESULT_DIR}/{today}-result.md")
             if store.git(clone, "rev-parse", "HEAD^") == pr["headRefOid"] and pushed.returncode == 0 and pushed.stdout.decode("utf-8") == mine:
                 return {"url": pr["url"], "branch": branch, "appended": True}
-            raise store.StoreError("開いている PR の head が変わった。次の実行で取り直す")
+            raise StaleBase("開いている PR の head が変わった")
     else:
         branch = f"deep-latest/{today}"
         if store.run_git(clone, "ls-remote", "--exit-code", "origin", f"refs/heads/{branch}").returncode == 0:
@@ -790,7 +880,7 @@ def publish_audit_stage(state: RunState, today: str) -> dict:
         if pr:
             remote_head = store.git(clone, "ls-remote", "origin", f"refs/heads/{branch}").split()[0]
             if remote_head != pr["headRefOid"]:
-                raise store.StoreError("push の前に PR の head が変わった。次の実行で取り直す")
+                raise StaleBase("push の前に PR の head が変わった")
         store.git(clone, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
     if pr:
         return {"url": pr["url"], "branch": branch, "appended": True}
@@ -835,7 +925,13 @@ def run_one(repo: Path, today: str) -> int:
         if first and ci == "none":
             subprocess.run(["gh", "pr", "comment", pr["url"], "--body", "この PR には CI が無いので、未検査です（deep-latest）。"], capture_output=True, timeout=120)
         notify("監査の PR", f"{state.run_id}: {pr['url']}（CI: {ci}）")
-        return 0 if ci in ("pass", "none") else (2 if ci == "timeout" else 1)
+        return ci_code(ci)
+    except StaleBase as error:
+        # 基準（PR の head）が変わった。次の実行で基準から取り直す。
+        state.forget(*AUDIT_STAGES)
+        notify("監査を取り直す", f"{state.run_id}: PR の head が変わった。次の実行で最初から")
+        log(f"{state.run_id}: {error}")
+        return 1
     except (store.StoreError, result.ResultError, digest.DigestError, IsolationError, OSError, subprocess.SubprocessError) as error:
         notify("監査が途中で止まった", f"{state.run_id}: {type(error).__name__}。次の実行で続きから")
         log(f"{state.run_id}: {error}")
@@ -929,9 +1025,6 @@ def run_all(today: str) -> int:
         last = last_run_at()
         if last and datetime.now(timezone.utc) - last > timedelta(days=STALE_DAYS + 1):
             notify("しばらく動いていなかった", f"前の実行は {last.date().isoformat()}。取りこぼしは次の digest で拾う")
-        zone = time_zone()
-        if zone != "Asia/Tokyo":
-            notify("タイムゾーンが違う", f"この PC は {zone}。launchd の月曜 9:00 はこの PC の時刻で動く")
         try:
             failures = verify_isolation()
         except (IsolationError, OSError, subprocess.SubprocessError) as error:
@@ -940,17 +1033,26 @@ def run_all(today: str) -> int:
             notify("隔離が効いていない", "層 1 を動かさずに止めた。verify-isolation で確かめる")
             return 1
         code = run_digest(today)
-        if code != 0:
-            return code
-        worst = 0
+        if code == 1:
+            # digest の公開まで届かなかった。監査は今週の digest を読んでからにする（次の時に続きから）。
+            return 1
+        codes = [code]
         for repo in projects():
             try:
-                worst = max(worst, run_one(repo, today))
+                codes.append(run_one(repo, today))
             except Exception as error:  # 1 件の失敗（clone を動かした、消したなど）でほかのプロジェクトを止めない
                 notify("監査が始められない", f"{repo.name}: {type(error).__name__}")
                 log(f"{repo}: {error}")
-                worst = max(worst, 1)
-        return worst
+                codes.append(1)
+        return combine(codes)
+
+
+def combine(codes: list[int]) -> int:
+    """続きから回すもの（1・2）が 1 つでもあれば、それを返す（3 で週を終えて、ほかの再開を打ち切らない）。"""
+    for code in (1, 2, 3):
+        if code in codes:
+            return code
+    return 0
 
 
 JST = timezone(timedelta(hours=9))
@@ -990,14 +1092,6 @@ def mark_week(now: datetime, done: bool, runs: Path | None = None) -> None:
 
 def mark_week_done(now: datetime, runs: Path | None = None) -> None:
     mark_week(now, True, runs)
-
-
-def time_zone() -> str:
-    link = Path("/etc/localtime")
-    try:
-        return str(link.resolve()).split("zoneinfo/", 1)[1]
-    except (OSError, IndexError):
-        return "不明"
 
 
 def launchd_plist() -> dict:
