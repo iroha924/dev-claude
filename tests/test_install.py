@@ -1474,6 +1474,105 @@ class RoutineCompareTest(unittest.TestCase):
         self.assertEqual(self.changes(got), {("changed", "v1")})
 
 
+
+class RoutineStoreTest(unittest.TestCase):
+    """digest の公開と記録が、どこで止まっても続きから 1 回分だけ書かれ、既読は公開の後にだけ進むこと。リモートは手元の bare リポジトリ。"""
+
+    def setUp(self) -> None:
+        self.dir = tempfile.TemporaryDirectory()
+        self.tmp = Path(self.dir.name)
+        self.remote = self.tmp / "remote.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.remote)], check=True)
+        seed = self.tmp / "seed"
+        subprocess.run(["git", "init", "-q", "-b", "main", str(seed)], check=True)
+        (seed / "README.md").write_text("x\n", encoding="utf-8")
+        for args in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init"], ["push", "-q", str(self.remote), "main"]):
+            subprocess.run(["git", "-C", str(seed), *args], check=True)
+        self.store = load_routine_module("store")
+        self.routine = load_routine_module("routine")
+        self.routine.store = self.store
+        self.clone = self.tmp / "cache" / "sources"
+        self.pr_calls = 0
+
+    def tearDown(self) -> None:
+        self.dir.cleanup()
+
+    def open_pr(self, run_id: str, files: dict) -> dict:
+        self.pr_calls += 1
+        return {"url": f"https://example.invalid/pull/{run_id}", "commit": "abc1234"}
+
+    def checked_state(self, root: Path) -> "object":
+        state = self.routine.RunState("2026-10-19-digest", root)
+        (state.dir).mkdir(parents=True, exist_ok=True)
+        (state.dir / "snapshots.json").write_text(json.dumps({"src": {"items": {"a": {"hash": "h"}}}}), encoding="utf-8")
+        (state.dir / "manifest.json").write_text(json.dumps({"candidates": 1, "unprocessed": []}), encoding="utf-8")
+        state.mark("fetched")
+        state.mark("written")
+        state.mark("checked", {"date": "2026-10-19", "digest_hash": "d", "digest_files": {"2026-10-19/index.md": "# 今週\n"}})
+        return state
+
+    def remote_files(self) -> dict:
+        out = subprocess.run(["git", "-C", str(self.remote), "ls-tree", "-r", "--name-only", "main"], capture_output=True, text=True, check=True)
+        return set(out.stdout.split())
+
+    def index_rows(self) -> list:
+        out = subprocess.run(["git", "-C", str(self.remote), "show", "main:index.jsonl"], capture_output=True, text=True)
+        return [json.loads(line) for line in out.stdout.splitlines() if line.strip()]
+
+    def publish(self, state) -> dict:
+        return self.routine.publish_digest(state, self.clone, self.open_pr, remote=str(self.remote))
+
+    def test_one_commit_holds_snapshots_digest_and_index(self) -> None:
+        self.publish(self.checked_state(self.tmp / "runs"))
+        self.assertTrue({"snapshots/src.json", "runs/2026-10-19-digest/manifest.json", "digests/2026-10-19/index.md", "index.jsonl"} <= self.remote_files())
+        self.assertEqual(len(self.index_rows()), 1)
+
+    def test_resume_after_the_pr_does_not_open_another(self) -> None:
+        state = self.checked_state(self.tmp / "runs")
+        state.mark("digest_published", self.open_pr(state.run_id, {}))
+        resumed = self.routine.RunState(state.run_id, self.tmp / "runs")
+        self.publish(resumed)
+        self.assertEqual(self.pr_calls, 1, "再開で PR をもう 1 本作った")
+        self.assertEqual(len(self.index_rows()), 1)
+
+    def test_failed_push_leaves_no_record_and_the_retry_writes_once(self) -> None:
+        state = self.checked_state(self.tmp / "runs")
+        real = self.store.git
+
+        def failing(repo, *args):
+            if args[:1] == ("push",):
+                raise self.store.StoreError("network down")
+            return real(repo, *args)
+
+        with patch.object(self.store, "git", failing), self.assertRaises(self.store.StoreError):
+            self.publish(state)
+        self.assertNotIn("snapshots/src.json", self.remote_files(), "push に失敗したのに既読が進んだ")
+        self.assertFalse(state.done("sources_published"))
+        self.publish(self.routine.RunState(state.run_id, self.tmp / "runs"))
+        self.assertEqual(len(self.index_rows()), 1)
+
+    def test_lost_cache_and_state_recover_without_double_records(self) -> None:
+        self.publish(self.checked_state(self.tmp / "runs"))
+        shutil.rmtree(self.clone)
+        fresh = self.checked_state(self.tmp / "runs-after-loss")
+        self.publish(fresh)
+        self.assertEqual(len(self.index_rows()), 1, "キャッシュを消した後の再実行で、同じ実行をもう一度記録した")
+        self.assertTrue(fresh.done("sources_published"))
+
+    def test_nothing_is_published_without_a_checked_digest(self) -> None:
+        state = self.routine.RunState("2026-10-19-digest", self.tmp / "runs")
+        state.mark("fetched")
+        with self.assertRaises(self.store.StoreError):
+            self.publish(state)
+        self.assertEqual(self.pr_calls, 0)
+
+    def test_history_is_never_rewritten(self) -> None:
+        for name in ("store.py", "routine.py"):
+            text = (install.REPO / "deep-latest" / name).read_text(encoding="utf-8")
+            with self.subTest(name=name):
+                self.assertNotRegex(text, r'"--force|"-f"|"\+HEAD|force-with-lease', "履歴を書き換える push がある")
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"

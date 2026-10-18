@@ -68,12 +68,12 @@ approved_at: 2026-10-18
 
 ### 置き場所
 - dev-claude の `deep-latest/`（配らない。launchd がこの clone のパスを直接指す）
-  - `sources.toml`: ソースの一覧。1 件ごとに `id`、`surface`（anthropic-news / claude-apps / claude-code / claude-api / codex / chatgpt / openai-dev / sdk-and-specs）、`url`、`kind`（下の 6 種類）、絞り込み、`fallback`（取れないときの代わり）、`coverage_note`（拾えない範囲）
+  - `sources.json`: ソースの一覧。1 件ごとに `id`、`surface`（anthropic-news / claude-apps / claude-code / claude-api / codex / chatgpt / openai-dev / sdk-and-specs）、`url`、`kind`（下の 6 種類）、絞り込み、`fallback`（取れないときの代わり）、`coverage_note`（拾えない範囲）
   - `fetch.py`: 取得・正規化・比較・候補の作成
   - `routine.py`: サブコマンド `run`、`run-digest`、`run-one <repo>`、`register <repo>`、`verify-isolation`、`check-only <実行 ID>`（層 2 の検査だけ）、`install-launchd`、`uninstall-launchd`、`status`。層 2 の検査と公開、実行の状態と再開、通知
   - `layer1-digest.md`、`layer1-audit.md`: 層 1 の無人の手順。監査の判断基準（見る観点・価値ゲート・モデル名とバージョンの扱い）は今の SKILL.md から写す
   - `srt-digest.json`、`srt-audit.json`: sandbox runtime の設定
-- `iroha924/deep-latest-sources`（private、新規。main は force push 禁止）: `snapshots/<source-id>/`（正規化した本文と hash）、`runs/<実行 ID>/`（固定した取得物の manifest、候補、未処理）、`digests/<日付>/`（公開時と同じ digest の写し）、`index.jsonl`（実行 ID・digest の hash・dev-claude の commit SHA・PR の URL・既読の位置）
+- `iroha924/deep-latest-sources`（private、新規。無料のプランでは private にブランチ保護を掛けられないので、層 2 は早送りの push だけにし、履歴を書き換えないことをテストで守る）: `snapshots/<source-id>/`（正規化した本文と hash）、`runs/<実行 ID>/`（固定した取得物の manifest、候補、未処理）、`digests/<日付>/`（公開時と同じ digest の写し）、`index.jsonl`（実行 ID・digest の hash・dev-claude の commit SHA・PR の URL・既読の位置）
 - PC: `~/.config/deep-latest/projects.json`（監査するリポジトリのパス）、`~/.config/deep-latest/approved/`（承認した config の hash）、`~/Library/Caches/deep-latest/`（取得のキャッシュ。消えても `deep-latest-sources` から戻せる）、`~/Library/Application Support/deep-latest/runs/`（段階）、`~/Library/Logs/deep-latest/`
 
 ### ソースの種類（`kind`）
@@ -124,8 +124,8 @@ approved_at: 2026-10-18
 - 提案は ID（`DL-<日付>-<連番>`）、キー（対象のファイル・変更対象のキー・解決したい問題）、採否（空 / 棄却 / 延期と再確認日）。持ち主が書くのは棄却と延期だけ。同じキーの提案は元の ID を引き継ぎ、決着するまで次の回へ持ち越す
 - 末尾の `## 記録（機械向け）` の JSON: `digest_seen`（確かめた digest の実行 ID と commit SHA）、`audited_commit`、`full_done`（ホストごと）、`open_proposals`、`run_id`
 
-### 登録（`docs/deep-latest/config.toml`、対象のリポジトリにコミット）
-- `runner = "claude"`、`hosts`、`allow`（自動で変更してよいパスの glob）、`markdown_body = true`、`default_branch`、`ci_required = true`。`tomllib` で読む
+### 登録（`docs/deep-latest/config.json`、対象のリポジトリにコミット）
+- `runner = "claude"`、`hosts`、`allow`（自動で変更してよいパスの glob）、`markdown_body = true`、`default_branch`、`ci_required = true`。標準ライブラリの `json` で読む（手元の `python3` が 3.9 で `tomllib` が無いため）
 - `register` が基準 commit の config の sha256 を `approved/` に書く。毎回照合し、違えば止めて通知する
 
 ### 隔離（`verify-isolation`）
@@ -149,11 +149,11 @@ approved_at: 2026-10-18
 
 ## 手順
 
-- S1: 隔離の設定と `verify-isolation`、`sources.toml` の全ソースへの到達の確認（`fetch.py --probe`）を作り、実測する。隔離が通らなければ止めて持ち主に戻す
+- S1: 隔離の設定と `verify-isolation`、`sources.json` の全ソースへの到達の確認（`fetch.py --probe`）を作り、実測する。隔離が通らなければ止めて持ち主に戻す
 - S2: `fetch.py` の 6 種類の取得と正規化、比較、候補、移転と失敗の扱い
 - S3: `deep-latest-sources` を作り、スナップショット・manifest・`index.jsonl` の読み書きと、公開の順序と再開
 - S4: digest の層 1（`layer1-digest.md`、資料 ID による追加の取得）と層 2 の検査と公開、`run-digest`
-- S5: プロジェクトの結果ファイルの形式（読み書き、起点、提案の引き継ぎ）と登録（`config.toml`、`register`、hash の照合）
+- S5: プロジェクトの結果ファイルの形式（読み書き、起点、提案の引き継ぎ）と登録（`config.json`、`register`、hash の照合）
 - S6: 監査の層 1（`layer1-audit.md`、作業用のコピー）と層 2 の検査と公開、`run-one`
 - S7: `run`、`status`、通知、launchd の登録と解除
 - S8: README（仕組み、ソースの一覧の変え方、登録の手順、承認した 2 つの例外、廃止の経緯との関係、拾えないもの）
@@ -163,7 +163,7 @@ approved_at: 2026-10-18
 
 - A1: `python3 tests/test_install.py` → OK（ネットワークと `claude` を呼ばないテストで、項目の ID と hash の比較、古い日付への追加、同じ項目の本文の変更、URL の集合の差分と既存のページの本文の変更、一覧からの削除と取得の失敗の区別、200 のエラー画面、移転、releases のページ送り、候補の 4 つの扱いの検査、既読を公開の後に進めること、公開の途中の各段階からの再開、キャッシュを消した状態からの回復、結果ファイルの起点と提案の引き継ぎ、複数週の休止の後の digest の列挙、登録の照合、層 2 の検査を確かめる）
 - A2: `python3 deep-latest/routine.py verify-isolation` → 認証が通り、偽の秘密・コピーの外への書き込み・モデルの API 以外への通信・git の管理領域・`GH_TOKEN` がすべて拒否か不在と出て、終了コード 0
-- A3: `python3 deep-latest/fetch.py --probe` → `sources.toml` の全ソースについて到達・形式・件数が表で出る。取れないソースは理由つきで、`fallback` があるものは代わりが取れている
+- A3: `python3 deep-latest/fetch.py --probe` → `sources.json` の全ソースについて到達・形式・件数が表で出る。取れないソースは理由つきで、`fallback` があるものは代わりが取れている
 - A4: `python3 deep-latest/routine.py run-digest` → dev-claude に `docs/deep-latest/digest/<日付>/index.md` ほかを含む PR ができ、`gh pr checks <番号>` が pass、`deep-latest-sources` の main に同じ実行 ID の commit と `index.jsonl` の行がある。index.md の取得の表で未処理が 0 か、未処理の理由がある
 - A5: `python3 deep-latest/routine.py register ~/Projects/dev-claude && python3 deep-latest/routine.py run-one ~/Projects/dev-claude` → `docs/deep-latest/<日付>-result.md` を含む PR ができ、CI が pass。もう一度 `run-one` → PR を 2 本作らない
 - A6: `python3 deep-latest/routine.py install-launchd && launchctl print gui/$(id -u)/com.iroha924.deep-latest` → `Weekday = 1`、`Hour = 9`、`Minute = 0`
@@ -182,3 +182,5 @@ approved_at: 2026-10-18
 なし
 
 ## 変更履歴
+2026-10-18 / ソースの一覧と登録の設定を TOML から JSON（`sources.json`、`config.json`）に変えた / 手元と launchd が使う `/usr/bin/python3` が 3.9 で `tomllib` が無い / Go 不要（形式だけで、中身と方針は同じ）
+2026-10-18 / `deep-latest-sources` のブランチ保護をやめ、早送りの push だけにすることをコードとテストで守る形にした / 無料のプランでは private のリポジトリにブランチ保護を掛けられない（GitHub の API が 403）/ Go 不要（層 1 は GitHub の資格情報を持たないので、多重の守りの 1 枚が減るだけ。public にすれば戻せることを持ち主に伝える）

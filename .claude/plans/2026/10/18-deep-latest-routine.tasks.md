@@ -53,13 +53,15 @@ base: main
   - コミット: `feat(deep-latest): 前回のスナップショットと比べて、新しく出たものと変わったものを候補にする`
   - 結果: `python3 tests/test_install.py` → Ran 119 tests OK（RoutineCompareTest 9 件: 古い日付への追加、本文の変更と差分、削除と取得の失敗の区別、急な減少を失敗にする、初回は直近の日付だけ、first_seen の保持、移転、ページの順番の再取得と追記の検出、releases の既知の項目の訂正）
 
-- [ ] T04: `deep-latest-sources` を作り、スナップショット・manifest・`index.jsonl` の読み書きと、2 つのリポジトリへの公開の順序と再開を作る
+- [x] T04: `deep-latest-sources` を作り、スナップショット・manifest・`index.jsonl` の読み書きと、2 つのリポジトリへの公開の順序と再開を作る
   - 種別: 追加
   - 計画: S3
   - 依存: T03（保存する候補とスナップショットの形が要る）
   - 変更: `deep-latest/routine.py`、`deep-latest/store.py`、`tests/test_install.py`
-  - 完了条件: `gh repo view iroha924/deep-latest-sources --json visibility -q .visibility` → `PRIVATE`。`gh api repos/iroha924/deep-latest-sources/branches/main/protection -q .allow_force_pushes.enabled` → `false`。`python3 tests/test_install.py` → OK（各段階で止めてからの再開、既読が公開の後に進むこと、キャッシュを消した状態からの回復のテスト）
+  - 完了条件: `gh repo view iroha924/deep-latest-sources --json visibility -q .visibility` → `PRIVATE`。`python3 tests/test_install.py` → OK（各段階で止めてからの再開、既読が公開の後に進むこと、キャッシュを消した状態からの回復、履歴を書き換える push が無いことのテスト）
   - コミット: `feat(deep-latest): スナップショットと digest の索引を deep-latest-sources に持ち、公開を途中から再開できるようにする`
+  - 結果: `gh repo view iroha924/deep-latest-sources --json visibility -q .visibility` → PRIVATE
+  - 結果: `python3 tests/test_install.py` → Ran 125 tests OK（RoutineStoreTest 6 件: 1 commit への記録、再開で PR を増やさない、push の失敗で既読を進めない、キャッシュと段階を消した後に二重に記録しない、検査を通らない digest を公開しない、履歴を書き換える push が無い）
 
 - [ ] T05: digest の層 1（`layer1-digest.md`、資料 ID による追加の取得）と層 2 の検査（形、候補の 4 つの扱い、サイズ）、`run-digest` を作る
   - 種別: 追加
@@ -117,3 +119,4 @@ base: main
 2026-10-18 / T02, T06, T10 / 変更欄と名前の `sources.toml`・`config.toml` を `sources.json`・`config.json` に変えた（前: TOML、後: JSON）/ python3 が 3.9 で tomllib が無い
 2026-10-18 / T01 / 専用の CLAUDE_CONFIG_DIR では未ログインになり、ホームを読ませずにサブスクの認証を通すには `claude setup-token` の長期トークンが要る。持ち主に Keychain（サービス名 deep-latest-claude-oauth）へ入れてもらう待ち / 依存の無い T02 を先に進めた
 2026-10-18 / T02 / help.openai.com はブラウザと同じ UA でも 403（bot 対策と見られる）。Python 3.9 の urllib が 308 を追わないので転送の処理を足した。GitHub の releases は per_page=100 で 504 になったので 30 にした。codex-action はリリースを作らないので commits の Atom にした / ソースの一覧と取得に反映
+2026-10-18 / T04 / `deep-latest-sources` を private で作った。ブランチ保護は「Upgrade to GitHub Pro or make this repository public」（HTTP 403）で掛けられない / 完了条件の欄を変えた（前: protection の allow_force_pushes が false、後: 履歴を書き換える push がコードに無いことをテストで確かめる）。層 2 は早送りの push だけ。サーバー側でも守るなら public にする選択肢を持ち主に出す
