@@ -44,13 +44,14 @@ base: main
 
 月曜 9 時に dev-claude へ digest の PR ができ、前回の本文と既読が `deep-latest-sources` に残る。
 
-- [ ] T03: 前回との比較と候補の作成（項目の ID と hash、URL の集合、本文の差分、一覧からの削除と取得の失敗の区別、releases の既知の項目の取り直し）
+- [x] T03: 前回との比較と候補の作成（項目の ID と hash、URL の集合、本文の差分、一覧からの削除と取得の失敗の区別、releases の既知の項目の取り直し）
   - 種別: 追加
   - 計画: S2
   - 依存: T02（取得と正規化の結果を比べるため）
   - 変更: `deep-latest/fetch.py`、`tests/test_install.py`
   - 完了条件: `python3 tests/test_install.py` → OK（古い日付への追加、同じ項目の本文の変更、既存のページの本文の変更、一覧からの削除、取得の失敗、移転のテスト）
   - コミット: `feat(deep-latest): 前回のスナップショットと比べて、新しく出たものと変わったものを候補にする`
+  - 結果: `python3 tests/test_install.py` → Ran 119 tests OK（RoutineCompareTest 9 件: 古い日付への追加、本文の変更と差分、削除と取得の失敗の区別、急な減少を失敗にする、初回は直近の日付だけ、first_seen の保持、移転、ページの順番の再取得と追記の検出、releases の既知の項目の訂正）
 
 - [ ] T04: `deep-latest-sources` を作り、スナップショット・manifest・`index.jsonl` の読み書きと、2 つのリポジトリへの公開の順序と再開を作る
   - 種別: 追加

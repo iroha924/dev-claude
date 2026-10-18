@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""Claude と Codex の公式の更新のソースを取得し、比べられる形の項目に揃える。
+"""Claude と Codex の公式の更新のソースを取得し、前回のスナップショットと比べて候補を作る。
 
   fetch.py --probe [--only ID ...] [--out PATH]
 
 ソースの一覧は同じディレクトリの sources.json。項目は {id, title, url, date, body, hash} で、
-id はソースの中で一意、hash は body の sha256。前回との比較と候補づくりは別の段で行う。
+id はソースの中で一意、hash は body の sha256。compare() が前回のスナップショットと比べて、
+新しく出たもの・変わったもの・消えたもの・移ったものを候補にし、次のスナップショットを返す。
 このスクリプトはエージェントの外（層 1 の隔離の外）で動き、登録したホストからだけ本文を受け取る。
 """
 
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import json
 import re
@@ -21,6 +23,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -426,6 +430,144 @@ def fetch_source(source: dict, hosts: list[str]) -> dict:
     except (ValueError, KeyError, subprocess.TimeoutExpired) as error:  # 解析の失敗もそのソースの失敗にする
         entry["error"] = f"{type(error).__name__}: {error}"
     return entry
+
+
+# 前回の半分を超える項目が一度に消えたら、消えたのではなく取り方が壊れたと見る。
+SUSPICIOUS_DROP = 0.5
+DIFF_LIMIT = 40_000
+TRACK_LIMIT = 30
+# 初回（前回が無い）に、日付のある項目のうち新しいものとして扱う期間。
+FIRST_RUN_DAYS = 14
+
+
+def unified_diff(before: str, after: str) -> tuple[str, bool]:
+    diff = "\n".join(difflib.unified_diff(before.splitlines(), after.splitlines(), "前回", "今回", lineterm="", n=2))
+    return (diff[:DIFF_LIMIT], len(diff) > DIFF_LIMIT)
+
+
+def candidate(source: dict, change: str, cur: dict | None, prev: dict | None, **extra) -> dict:
+    base = cur or prev or {}
+    out = {"id": f"{source['id']}::{base.get('id', '')}", "source": source["id"], "surface": source["surface"],
+           "change": change, "item_id": base.get("id"), "title": base.get("title"), "url": base.get("url"),
+           "date": base.get("date"), "unofficial": bool(source.get("unofficial"))}
+    if change == "new":
+        out["body"] = cur["body"]
+    elif change == "changed":
+        out["diff"], out["diff_truncated"] = unified_diff(prev.get("body", ""), cur["body"])
+        out["body"] = cur["body"]
+    out.update(extra)
+    return out
+
+
+def _recent(date: str | None, now: datetime) -> bool:
+    if not date:
+        return False
+    for parse in (lambda d: datetime.fromisoformat(d.replace("Z", "+00:00")), parsedate_to_datetime):
+        try:
+            value = parse(date)
+            value = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+            return now - value <= timedelta(days=FIRST_RUN_DAYS)
+        except (ValueError, TypeError):
+            continue
+    # 「October 12–16, 2026」のような範囲は、始まりの日で見る。
+    named = re.search(rf"({MONTHS})\s+(\d{{1,2}}).*?(\d{{4}})", date)
+    iso = re.search(r"\d{4}-\d{2}-\d{2}", date)
+    try:
+        if named:
+            value = datetime.strptime(f"{named.group(1)} {named.group(2)} {named.group(3)}", "%B %d %Y")
+        elif iso:
+            value = datetime.strptime(iso.group(0), "%Y-%m-%d")
+        else:
+            return False
+    except ValueError:
+        return False
+    return now - value.replace(tzinfo=timezone.utc) <= timedelta(days=FIRST_RUN_DAYS)
+
+
+def compare(source: dict, result: dict, previous: dict | None, now: datetime, fetch_page=None, hosts: list[str] | None = None) -> tuple[list[dict], dict, dict]:
+    """1 つのソースの今回の取得結果を前回のスナップショットと比べる。
+
+    戻り値は (候補, 次のスナップショット, 集計)。取得に失敗した・項目が急に減ったときは、
+    前回のスナップショットをそのまま返して候補を作らない（消えたことにしない）。
+    """
+    stats = {"source": source["id"], "ok": result["ok"], "items": len(result["items"]), "candidates": 0, "state": "compared"}
+    if not result["ok"]:
+        stats.update(state="failed", error=result.get("error"))
+        return [], previous or {}, stats
+    prev_items = (previous or {}).get("items", {})
+    cur_items = {i["id"]: i for i in result["items"]}
+    if prev_items and len(set(prev_items) - set(cur_items)) > len(prev_items) * SUSPICIOUS_DROP:
+        stats.update(ok=False, state="failed", error=f"前回の {len(prev_items)} 件のうち半分を超える項目が消えた（取り方が壊れた疑い）")
+        return [], previous, stats
+    first_seen_prev = {k: v.get("first_seen") for k, v in prev_items.items()}
+    seen_at = now.isoformat()
+    snapshot = {"items": {}, "final_url": result.get("final_url"), "taken_at": seen_at,
+                "pages": dict((previous or {}).get("pages", {})), "rotation": (previous or {}).get("rotation", 0)}
+    for item_id, cur in cur_items.items():
+        snapshot["items"][item_id] = dict(cur, first_seen=first_seen_prev.get(item_id) or seen_at)
+    candidates: list[dict] = []
+    if previous is None:
+        stats["state"] = "baseline"
+        # 初回は全部が「新しい」になるので、日付のある項目の直近だけを候補にし、残りは基準にする。
+        candidates = [candidate(source, "new", cur, None) for cur in cur_items.values() if _recent(cur.get("date"), now)]
+    else:
+        for item_id, cur in cur_items.items():
+            prev = prev_items.get(item_id)
+            if prev is None:
+                candidates.append(candidate(source, "new", cur, None))
+            elif prev.get("hash") != cur["hash"]:
+                candidates.append(candidate(source, "changed", cur, prev))
+        for item_id in set(prev_items) - set(cur_items):
+            candidates.append(candidate(source, "removed", None, prev_items[item_id]))
+        if previous.get("final_url") and result.get("final_url") and previous["final_url"] != result["final_url"]:
+            candidates.append({"id": f"{source['id']}::moved", "source": source["id"], "surface": source["surface"],
+                               "change": "moved", "from": previous["final_url"], "to": result["final_url"]})
+    if source.get("kind") == "url-set" and source.get("track") and fetch_page:
+        candidates.extend(_track_pages(source, cur_items, previous, snapshot, fetch_page, hosts or []))
+    stats["candidates"] = len(candidates)
+    return candidates, snapshot, stats
+
+
+def _track_pages(source: dict, cur_items: dict, previous: dict | None, snapshot: dict, fetch_page, hosts: list[str]) -> list[dict]:
+    """URL の集合のうち対象のページの本文を比べる。新しいページは全部、既存のページは順番に TRACK_LIMIT 件ずつ。"""
+    tracked = sorted(u for u in cur_items if re.search(source["track"], u))
+    known = snapshot["pages"]
+    if previous is None:
+        # 初回は本文を取らずに URL だけを覚える。本文は次の回から順番に埋まる（初回に数百ページを取らない）。
+        snapshot["pages"] = {u: {"hash": None, "body": ""} for u in tracked}
+        return []
+    new_pages = [u for u in tracked if u not in known]
+    existing = [u for u in tracked if u in known]
+    start = snapshot["rotation"] % len(existing) if existing else 0
+    rotated = (existing[start:] + existing[:start])[:source.get("track_limit", TRACK_LIMIT)]
+    snapshot["rotation"] = start + len(rotated)
+    out = []
+    for url in new_pages + rotated:
+        try:
+            body = fetch_page(url, hosts)
+        except FetchError as error:
+            out.append({"id": f"{source['id']}::page::{url}", "source": source["id"], "surface": source["surface"],
+                        "change": "page-failed", "url": url, "error": str(error)})
+            continue
+        page = item(url, url, url, None, body)
+        before = known.get(url)
+        known[url] = {"hash": page["hash"], "body": page["body"]}
+        if before is None:
+            out.append(candidate(source, "new-page", page, None, body=page["body"]))
+        elif before["hash"] is not None and before["hash"] != page["hash"]:
+            out.append(candidate(source, "changed", page, before))
+    for url in set(known) - set(tracked):
+        known.pop(url)
+    return out
+
+
+def fetch_page_text(url: str, hosts: list[str]) -> str:
+    got = http_get(url, hosts)
+    if got["moved_outside"]:
+        raise FetchError(f"登録していないホストへ移った: {got['final_url']}")
+    if "html" in got.get("content_type", ""):
+        check_not_blocked(decode(got["body"]))
+    return to_text(got["body"], got.get("content_type", ""), url)
 
 
 def probe(config: dict, only: list[str]) -> list[dict]:

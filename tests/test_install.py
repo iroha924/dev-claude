@@ -1372,6 +1372,108 @@ class RoutineFetchTest(unittest.TestCase):
                     self.assertIn(fallback, ids)
 
 
+
+class RoutineCompareTest(unittest.TestCase):
+    """前回のスナップショットと比べて、新しく出たもの・変わったもの・消えたものを漏らさず、取れなかったことを変化にしないこと。"""
+
+    NOW = datetime(2026, 10, 19, 0, 0, tzinfo=timezone.utc)
+
+    def setUp(self) -> None:
+        self.fetch = load_routine_module("fetch")
+        self.source = {"id": "s", "surface": "claude-code", "kind": "rss"}
+
+    def result(self, items: list[tuple], ok: bool = True, final_url: str = "https://example.com/feed") -> dict:
+        return {"ok": ok, "final_url": final_url, "items": [self.fetch.item(i, i, f"https://example.com/{i}", d, b) for i, d, b in items],
+                **({} if ok else {"error": "HTTP 403"})}
+
+    def run_twice(self, first: list[tuple], second: list[tuple], **kw) -> list[dict]:
+        _, snap, _ = self.fetch.compare(self.source, self.result(first), None, self.NOW)
+        candidates, _, _ = self.fetch.compare(self.source, self.result(second, **kw), snap, self.NOW)
+        return candidates
+
+    def changes(self, candidates: list[dict]) -> set:
+        return {(c["change"], c.get("item_id")) for c in candidates}
+
+    def test_item_with_an_old_date_added_later_is_new(self) -> None:
+        old = "Mon, 01 Sep 2026 00:00:00 GMT"
+        got = self.run_twice([("a", old, "x")], [("a", old, "x"), ("b", old, "late")])
+        self.assertEqual(self.changes(got), {("new", "b")}, "古い日付で後から足された項目を落とした")
+
+    def test_same_item_with_new_body_is_changed_with_a_diff(self) -> None:
+        got = self.run_twice([("a", None, "line1\nline2")], [("a", None, "line1\nline2 updated")])
+        self.assertEqual(self.changes(got), {("changed", "a")})
+        self.assertIn("+line2 updated", got[0]["diff"])
+
+    def test_removed_item_is_reported_but_a_failed_fetch_is_not(self) -> None:
+        got = self.run_twice([("a", None, "x"), ("b", None, "y"), ("c", None, "z")], [("a", None, "x"), ("b", None, "y")])
+        self.assertEqual(self.changes(got), {("removed", "c")})
+        _, snap, _ = self.fetch.compare(self.source, self.result([("a", None, "x")]), None, self.NOW)
+        candidates, kept, stats = self.fetch.compare(self.source, self.result([], ok=False), snap, self.NOW)
+        self.assertEqual(candidates, [])
+        self.assertEqual(kept, snap, "取れなかった回にスナップショットを進めた")
+        self.assertEqual(stats["state"], "failed")
+
+    def test_sudden_large_drop_is_a_failure_not_removals(self) -> None:
+        many = [(str(n), None, "x") for n in range(10)]
+        _, snap, _ = self.fetch.compare(self.source, self.result(many), None, self.NOW)
+        candidates, kept, stats = self.fetch.compare(self.source, self.result(many[:3]), snap, self.NOW)
+        self.assertEqual((candidates, kept, stats["state"]), ([], snap, "failed"))
+
+    def test_first_run_reports_only_recent_dated_items(self) -> None:
+        items = [("old", "Mon, 01 Jun 2026 00:00:00 GMT", "x"), ("recent", "Fri, 16 Oct 2026 00:00:00 GMT", "y"),
+                 ("heading", "October 15, 2026", "z"), ("range", "October 12–16, 2026", "r"), ("undated", None, "w")]
+        candidates, snap, stats = self.fetch.compare(self.source, self.result(items), None, self.NOW)
+        self.assertEqual(self.changes(candidates), {("new", "recent"), ("new", "heading"), ("new", "range")})
+        self.assertEqual(stats["state"], "baseline")
+        self.assertEqual(set(snap["items"]), {"old", "recent", "heading", "range", "undated"})
+
+    def test_first_seen_is_kept_across_runs(self) -> None:
+        _, snap, _ = self.fetch.compare(self.source, self.result([("a", None, "x")]), None, self.NOW)
+        later = self.NOW + timedelta(days=7)
+        _, snap2, _ = self.fetch.compare(self.source, self.result([("a", None, "y")]), snap, later)
+        self.assertEqual(snap2["items"]["a"]["first_seen"], self.NOW.isoformat())
+
+    def test_move_within_registered_hosts_is_a_candidate(self) -> None:
+        got = self.run_twice([("a", None, "x")], [("a", None, "x")], final_url="https://example.com/new-feed")
+        self.assertEqual(self.changes(got), {("moved", None)})
+
+    def test_tracked_pages_find_new_pages_and_rotate_through_existing_ones(self) -> None:
+        source = {"id": "site", "surface": "anthropic-news", "kind": "url-set", "track": "/news/", "track_limit": 2}
+        bodies = {f"https://example.com/news/{n}": f"body {n}" for n in range(4)}
+        calls: list[str] = []
+
+        def page(url: str, hosts: list) -> str:
+            calls.append(url)
+            return bodies[url]
+
+        def urls(keys):
+            return {"ok": True, "final_url": "https://example.com/sitemap.xml",
+                    "items": [self.fetch.item(u, u, u, None, "") for u in keys]}
+
+        _, snap, _ = self.fetch.compare(source, urls(list(bodies)), None, self.NOW, page)
+        self.assertEqual(calls, [], "初回に全ページの本文を取った")
+        bodies["https://example.com/news/9"] = "brand new"
+        candidates = []
+        for _ in range(3):
+            got, snap, _ = self.fetch.compare(source, urls(list(bodies)), snap, self.NOW, page)
+            candidates.extend(got)
+        self.assertIn(("new", "https://example.com/news/9"), self.changes(candidates))
+        self.assertIn(("new-page", "https://example.com/news/9"), self.changes(candidates))
+        self.assertTrue(all(snap["pages"][u]["hash"] for u in bodies), "順番に回して全ページの本文を埋められていない")
+        bodies["https://example.com/news/0"] = "edited after publishing"
+        changed = []
+        for _ in range(3):
+            got, snap, _ = self.fetch.compare(source, urls(list(bodies)), snap, self.NOW, page)
+            changed.extend(got)
+        self.assertIn(("changed", "https://example.com/news/0"), self.changes(changed), "既存のページへの追記を拾えない")
+
+    def test_releases_recheck_known_items_for_edits(self) -> None:
+        source = {"id": "rel", "surface": "codex", "kind": "github-releases"}
+        _, snap, _ = self.fetch.compare(source, self.result([("v2", None, "notes"), ("v1", None, "old notes")]), None, self.NOW)
+        got, _, _ = self.fetch.compare(source, self.result([("v2", None, "notes"), ("v1", None, "old notes, corrected")]), snap, self.NOW)
+        self.assertEqual(self.changes(got), {("changed", "v1")})
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"
