@@ -86,13 +86,15 @@ SKILL.md が dev-claude を前提にせず、README が新しい置き場所と�
   - 結果: red: `python3 tests/test_install.py RepoStateTest TargetsTest` → 5 件 FAIL（hard.json と S.json で `0 != 2`、`dev\n` の不一致、両ホストに当たる置き場所が unclassified に無い 2 件）
   - 結果: `python3 tests/test_install.py` → Ran 94 tests OK
 
-- [ ] T05: README と deep-audit の境界の書き方を直す
+- [x] T05: README と deep-audit の境界の書き方を直す
   - 種別: 変更
   - 計画: S4
   - 依存: T04（README が新しい手順の説明を写すため）
   - 変更: `README.md`、`.claude/skills/deep-audit/SKILL.md`
   - 完了条件: `python3 tests/test_install.py` → OK。`grep -n 'deep-latest-seen.json' README.md` → 使わなくなったことを書いた行だけ
   - コミット: `docs: deep-latest をグローバルに配ることと記録の場所を書く`
+  - 結果: `python3 tests/test_install.py` → Ran 94 tests OK
+  - 結果: `grep -n deep-latest-seen.json README.md` → 228 行目の「使わなくなったので消してよい」の 1 行だけ
 
 ## 記録
 
