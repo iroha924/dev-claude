@@ -155,13 +155,14 @@ base: main
   - 結果: red: `python3 tests/test_install.py RoutineReviewRound3Test` → Ran 8 tests, failures=6, errors=5
   - 結果: `python3 tests/test_install.py` → Ran 190 tests OK（前の直しの往復のテストを、違反を入力のデータで渡す形に合わせて直した）
 
-- [ ] T09: README に仕組み・ソースの一覧の変え方・登録の手順・承認した 2 つの例外・廃止の経緯との関係・拾えないものを書く
+- [x] T09: README に仕組み・ソースの一覧の変え方・登録の手順・承認した 2 つの例外・廃止の経緯との関係・拾えないものを書く
   - 種別: 追加
   - 計画: S8
   - 依存: T08（書く対象の仕組みがそろう）
   - 変更: `README.md`
   - 完了条件: `python3 tests/test_install.py` → OK（`ReferenceTest` がリンクを、`VersionPinTest` がバージョンの番号を、`TermTest` が言葉を見る）
   - コミット: `docs: deep-latest の定期実行の仕組みと、承認した例外、拾えないものを書く`
+  - 結果: `python3 tests/test_install.py` → Ran 190 tests OK（ReferenceTest・VersionPinTest・TermTest を含む）
 
 - [ ] T10: dev-claude を登録して実走し、digest と結果ファイルの PR、所要時間と使用量を確かめる
   - 種別: 追加
