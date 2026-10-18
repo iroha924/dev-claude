@@ -75,11 +75,11 @@ base: main
   - 結果: `python3 tests/test_install.py` → Ran 136 tests OK（意図して変えた挙動に合わせて既存のテスト 7 件を直した）
   - 結果: `python3 deep-latest/fetch.py --probe` → 60 ソース中 53 が ✓。✗ は help.openai.com の 7 つで、代わりはすべて ✓
 
-- [ ] T05: digest の層 1（`layer1-digest.md`、資料 ID による追加の取得）と層 2 の検査（形、候補の 4 つの扱い、サイズ）、`run-digest` を作る
+- [ ] T05: digest の層 1（`layer1-digest.md`、資料 ID による追加の取得、`digest.json` の出力）と層 2 の検査（形、候補の 4 つの扱い、サイズ）、HTML の描画（dev-com と同じデザイン）、`run-digest` を作る
   - 種別: 追加
   - 計画: S4
   - 依存: T01（層 1 を囲む設定が要る）, T04（公開と既読の仕組みが要る）
-  - 変更: `deep-latest/layer1-digest.md`、`deep-latest/routine.py`、`tests/test_install.py`
+  - 変更: `deep-latest/layer1-digest.md`、`deep-latest/digest_template.html`、`deep-latest/vendor/`、`deep-latest/routine.py`、`tests/test_install.py`
   - 完了条件: `python3 tests/test_install.py` → OK（候補の扱いの欠け・形の崩れ・サイズの超過で公開しないこと、追加の取得が登録済みの URL だけで 2 回までのテスト）。`python3 deep-latest/routine.py check-only <テスト用の実行 ID>` → 候補の扱いが欠けた出力で終了コード 3
   - コミット: `feat(deep-latest): 候補を読んで週次の digest を書き、検査して PR にする run-digest を足す`
 
@@ -87,13 +87,14 @@ base: main
 
 登録したプロジェクトに結果ファイルと変更の PR ができ、launchd が毎週月曜 9 時に全体を回す。
 
-- [ ] T06: プロジェクトの結果ファイルの形式（起点、提案の引き継ぎ、確かめた digest の位置）と登録（`config.json`、`register`、hash の照合）
+- [x] T06: プロジェクトの結果ファイルの形式（起点、提案の引き継ぎ、確かめた digest の位置）と登録（`config.json`、`register`、hash の照合）
   - 種別: 追加
   - 計画: S5
   - 依存: T04（`index.jsonl` から未確認の digest を列挙するため）
   - 変更: `deep-latest/routine.py`、`deep-latest/result.py`、`tests/test_install.py`
   - 完了条件: `python3 tests/test_install.py` → OK（起点の計算、90 日での全体監査、同じキーの提案の ID の引き継ぎ、棄却と延期の扱い、複数週の休止の後の digest の列挙、config の hash の不一致で止まるテスト）
   - コミット: `feat(deep-latest): プロジェクトの結果ファイルと登録の照合を足す`
+  - 結果: `python3 tests/test_install.py` → Ran 144 tests OK（RoutineResultTest 8 件: 記録の往復と壊れた記録で止まる、最新の結果ファイル、複数週の休止の後の digest の列挙、初回・90 日・索引の欠けでの全体監査、採否の読み取りと延期の日付、提案の ID の引き継ぎと棄却・延期、config の検査と承認の照合、register が基準 commit の config を承認する）
 
 - [ ] T07: 監査の層 1（`layer1-audit.md`、git の無い作業用のコピー）と層 2 の検査と公開（許可したパス、禁止したキー、hook を無効にした commit、既存の PR への追記、CI の待ち）、`run-one`
   - 種別: 追加
@@ -134,3 +135,4 @@ base: main
 2026-10-18 / T04 / `deep-latest-sources` を private で作った。ブランチ保護は「Upgrade to GitHub Pro or make this repository public」（HTTP 403）で掛けられない / 完了条件の欄を変えた（前: protection の allow_force_pushes が false、後: 履歴を書き換える push がコードに無いことをテストで確かめる）。層 2 は早送りの push だけ。サーバー側でも守るなら public にする選択肢を持ち主に出す
 
 2026-10-18 / T11 / T02 7301e80 と T03 f443b03 への Codex のレビューの 14 件を全部採った。T02 の結果行の「61 ソース中 54」は数え違いで、実際は 59（T11 で claude-dev-index を足して 60）/ 修正タスク T11 を足した
+2026-10-18 / T05 / 名前と変更欄を変えた（前: 層 1 が Markdown の digest を書く、後: 層 1 は digest.json を出し、スクリプトが dev-com の session-report と同じデザインの HTML に描く。変更欄に digest_template.html と vendor/ を足した）/ 持ち主の追加の指示

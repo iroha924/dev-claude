@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """deep-latest を無人で回す。週次の digest を作り、登録したプロジェクトを監査して PR を作る。
 
+  routine.py register <repo>
   routine.py status
 
 実行は段階（stage）ごとに ~/Library/Application Support/deep-latest/runs/<実行 ID>/state.json へ記録し、
@@ -19,12 +20,16 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import result  # noqa: E402
 import store  # noqa: E402
 
 SUPPORT = Path.home() / "Library" / "Application Support" / "deep-latest"
 CACHE = Path.home() / "Library" / "Caches" / "deep-latest"
 RUNS = SUPPORT / "runs"
 SOURCES_CLONE = CACHE / "deep-latest-sources"
+CONFIG = Path.home() / ".config" / "deep-latest"
+APPROVED = CONFIG / "approved"
+PROJECTS = CONFIG / "projects.json"
 DIGEST_STAGES = ("fetched", "written", "checked", "digest_published", "sources_published")
 
 
@@ -78,6 +83,47 @@ def publish_digest(state: RunState, clone: Path, open_pr, remote: str = store.RE
     return {"pr": pr, "sources": state.output("sources_published")}
 
 
+def repo_key(root: Path) -> str:
+    """承認の記録の名前。同じ名前の別の clone を分けるため、実パスの hash を添える。"""
+    import hashlib
+    import re
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", root.name)[:40] or "repo"
+    return f"{name}-{hashlib.sha256(str(root).encode('utf-8')).hexdigest()[:12]}"
+
+
+def base_commit(root: Path) -> tuple[str, str]:
+    """既定のブランチを取り直し、その先頭の commit を返す（基準 commit）。"""
+    store.git(root, "fetch", "-q", "origin")
+    head = store.git(root, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD")
+    return head, store.git(root, "rev-parse", head)
+
+
+def show(root: Path, commit: str, path: str) -> str | None:
+    done = store.run_git(root, "show", f"{commit}:{path}")
+    return done.stdout.decode("utf-8") if done.returncode == 0 else None
+
+
+def register(repo: Path, approved_dir: Path = APPROVED, projects: Path = PROJECTS) -> int:
+    """基準 commit の config.json を見せて検査し、その hash を承認として記録する。監査の対象の一覧にも足す。"""
+    root = Path(store.git(repo, "rev-parse", "--show-toplevel")).resolve()
+    branch, commit = base_commit(root)
+    text = show(root, commit, result.CONFIG_PATH)
+    if text is None:
+        print(f"{branch}（{commit[:7]}）に {result.CONFIG_PATH} が無い。先にコミットして既定のブランチへ入れる", file=sys.stderr)
+        return 2
+    result.load_config(text)
+    print(f"{root} の {branch}（{commit[:7]}）の {result.CONFIG_PATH}:\n{text}")
+    approved_dir.mkdir(parents=True, exist_ok=True)
+    (approved_dir / f"{repo_key(root)}.sha256").write_text(result.config_hash(text) + "\n", encoding="utf-8")
+    listed = json.loads(projects.read_text(encoding="utf-8")) if projects.is_file() else []
+    if str(root) not in listed:
+        listed.append(str(root))
+    projects.parent.mkdir(parents=True, exist_ok=True)
+    projects.write_text(json.dumps(listed, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"承認を記録した: {repo_key(root)}")
+    return 0
+
+
 def status() -> int:
     runs = sorted(RUNS.glob("*/state.json")) if RUNS.is_dir() else []
     if not runs:
@@ -93,9 +139,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status")
+    reg = sub.add_parser("register")
+    reg.add_argument("repo", type=Path)
     args = parser.parse_args()
-    if args.command == "status":
-        return status()
+    try:
+        if args.command == "status":
+            return status()
+        if args.command == "register":
+            return register(args.repo)
+    except (store.StoreError, result.ResultError) as error:
+        print(f"routine.py: {error}", file=sys.stderr)
+        return 2
     return 2
 
 

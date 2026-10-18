@@ -12,7 +12,7 @@ import unittest
 import urllib.request
 from contextlib import ExitStack, contextmanager
 import xml.etree.ElementTree as install_et
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.utils import format_datetime
 from pathlib import Path
 from unittest.mock import patch
@@ -1688,6 +1688,109 @@ class RoutineFetchReviewTest(unittest.TestCase):
         self.assertIn("claude-dev-index", ids)
         releases = [s for s in self.fetch.load_sources()["sources"] if s["kind"] == "github-releases"]
         self.assertTrue(all(s.get("pages", 10) >= 10 for s in releases), "releases を 10 ページより早く打ち切っている")
+
+
+
+class RoutineResultTest(unittest.TestCase):
+    """プロジェクトの結果ファイルが次の起点を正しく決め、持ち主の採否を守り、承認していない登録で動かないこと。"""
+
+    TODAY = date(2026, 10, 19)
+
+    def setUp(self) -> None:
+        self.result = load_routine_module("result")
+
+    def record(self, **over) -> dict:
+        base = {"run_id": "r1", "digest_seen": {"run_id": "2026-10-12-digest"}, "audited_commit": "abc",
+                "full_done": {"claude": "2026-10-12", "codex": "2026-10-12"}, "open_proposals": []}
+        return dict(base, **over)
+
+    def test_record_round_trips_and_broken_records_stop(self) -> None:
+        md = "# 結果\n\n本文\n\n" + self.result.render_record(self.record())
+        self.assertEqual(self.result.parse_record(md)["run_id"], "r1")
+        for broken in ("# 結果\n", "# 結果\n## 記録（機械向け）\nなし\n", "## 記録（機械向け）\n```json\n{bad\n```\n",
+                       "## 記録（機械向け）\n```json\n{\"run_id\": \"x\"}\n```\n"):
+            with self.subTest(broken=broken[:30]), self.assertRaises(self.result.ResultError):
+                self.result.parse_record(broken)
+
+    def test_latest_result_by_date(self) -> None:
+        paths = ["docs/deep-latest/2026-10-05-result.md", "docs/deep-latest/2026-10-12-result.md", "docs/deep-latest/config.json", "docs/x-result.md"]
+        self.assertEqual(self.result.latest_result(paths), "docs/deep-latest/2026-10-12-result.md")
+        self.assertIsNone(self.result.latest_result(["README.md"]))
+
+    def test_start_point_lists_every_unseen_digest_after_weeks_of_pause(self) -> None:
+        index = [{"run_id": f"2026-{d}-digest"} for d in ("10-05", "10-12", "10-19", "10-26")]
+        got = self.result.start_point(self.record(), index, self.TODAY, ["claude", "codex"])
+        self.assertEqual(got["digests"], ["2026-10-19-digest", "2026-10-26-digest"])
+        self.assertEqual(got["full_hosts"], [])
+
+    def test_full_audit_on_first_run_after_90_days_and_on_a_broken_index(self) -> None:
+        index = [{"run_id": "2026-10-12-digest"}, {"run_id": "2026-10-19-digest"}]
+        self.assertEqual(self.result.start_point(None, index, self.TODAY, ["claude"])["full_hosts"], ["claude"])
+        old = self.record(full_done={"claude": "2026-07-20", "codex": "2026-10-12"})
+        self.assertEqual(self.result.start_point(old, index, self.TODAY, ["claude", "codex"])["full_hosts"], ["claude"])
+        lost = self.record(digest_seen={"run_id": "2026-01-01-digest"})
+        got = self.result.start_point(lost, index, self.TODAY, ["claude", "codex"])
+        self.assertEqual((got["full_hosts"], got["digests"]), (["claude", "codex"], ["2026-10-12-digest", "2026-10-19-digest"]))
+
+    def test_decisions_are_read_and_deferral_needs_a_date(self) -> None:
+        md = ("### DL-2026-10-12-1 hook を足す\n- キー: a\n- 採否: 棄却: 重複する\n\n"
+              "### DL-2026-10-12-2 設定を変える\n- 採否: 延期 2026-12-01 リリース待ち\n\n### DL-2026-10-12-3 x\n- 採否:\n")
+        got = self.result.parse_decisions(md)
+        self.assertEqual(got["DL-2026-10-12-1"]["decision"], "棄却")
+        self.assertEqual(got["DL-2026-10-12-2"]["until"], "2026-12-01")
+        self.assertIsNone(got["DL-2026-10-12-3"]["decision"])
+        with self.assertRaises(self.result.ResultError):
+            self.result.parse_decisions("### DL-2026-10-12-4 y\n- 採否: 延期 いつか\n")
+
+    def test_proposals_keep_ids_and_respect_rejections(self) -> None:
+        key = self.result.proposal_key
+        previous = [{"id": "DL-2026-10-12-1", "key": key("CLAUDE.md", "x", "古い書き方"), "first_seen": "2026-10-12"},
+                    {"id": "DL-2026-10-12-2", "key": key("settings.json", "y", "新しいキー"), "first_seen": "2026-10-12"},
+                    {"id": "DL-2026-10-12-3", "key": key("a.md", "z", "未決着"), "first_seen": "2026-10-12"}]
+        decisions = {"DL-2026-10-12-1": {"decision": "棄却"}, "DL-2026-10-12-2": {"decision": "延期", "until": "2026-12-01"}}
+        new = [{"id": "DL-2026-10-19-1", "key": key(" CLAUDE.md ", "x", "古い  書き方")},
+               {"id": "DL-2026-10-19-2", "key": key("settings.json", "y", "新しいキー")},
+               {"id": "DL-2026-10-19-3", "key": key("b.md", "w", "新しい提案")}]
+        carried, suppressed = self.result.carry_proposals(previous, decisions, new, self.TODAY)
+        self.assertEqual({p["id"] for p in suppressed}, {"DL-2026-10-12-1", "DL-2026-10-12-2"}, "棄却か延期した提案をもう一度出した")
+        self.assertIn("DL-2026-10-12-3", {p["id"] for p in carried}, "今回出なかった未決着の提案を落とした")
+        self.assertIn("DL-2026-10-19-3", {p["id"] for p in carried})
+        later, suppressed = self.result.carry_proposals(carried, {}, [{"id": "DL-2026-12-07-1", "key": key("settings.json", "y", "新しいキー")}], date(2026, 12, 7))
+        self.assertNotIn("DL-2026-10-12-2", {p["id"] for p in suppressed}, "再確認日を過ぎた延期を出さないままにした")
+        self.assertIn("DL-2026-10-12-1", {p["id"] for p in later if p.get("decision") == "棄却"}, "棄却の記憶を次の回へ引き継いでいない")
+
+    def test_config_is_validated_and_must_match_the_approval(self) -> None:
+        text = json.dumps({"runner": "claude", "hosts": ["claude", "codex"], "allow": ["CLAUDE.md", ".claude/**"],
+                           "markdown_body": True, "default_branch": "main", "ci_required": True})
+        self.result.load_config(text)
+        for broken in ('{"runner": "claude"}', text.replace('"claude", "codex"', '"gemini"'), text.replace('"CLAUDE.md"', '"../x"')):
+            with self.subTest(broken=broken[:40]), self.assertRaises(self.result.ResultError):
+                self.result.load_config(broken)
+        self.result.check_approved(text, self.result.config_hash(text) + "\n")
+        for approved in (None, self.result.config_hash(text.replace("main", "master"))):
+            with self.subTest(approved=approved), self.assertRaises(self.result.ResultError):
+                self.result.check_approved(text, approved)
+
+    def test_register_records_the_hash_of_the_base_commit_config(self) -> None:
+        routine = load_routine_module("routine")
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            remote, repo = tmp / "remote.git", tmp / "repo"
+            subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
+            subprocess.run(["git", "clone", "-q", str(remote), str(repo)], check=True, capture_output=True)
+            config = json.dumps({"runner": "claude", "hosts": ["claude"], "allow": ["CLAUDE.md"], "markdown_body": True,
+                                 "default_branch": "main", "ci_required": True})
+            (repo / "docs" / "deep-latest").mkdir(parents=True)
+            (repo / "docs" / "deep-latest" / "config.json").write_text(config, encoding="utf-8")
+            for args in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "c"], ["push", "-q", "origin", "main"],
+                         ["remote", "set-head", "origin", "main"]):
+                subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+            (repo / "docs" / "deep-latest" / "config.json").write_text(config.replace("CLAUDE.md", "**"), encoding="utf-8")
+            with patch("sys.stdout"):
+                self.assertEqual(routine.register(repo, tmp / "approved", tmp / "projects.json"), 0)
+            approved = next((tmp / "approved").glob("*.sha256")).read_text(encoding="utf-8")
+            self.assertEqual(approved.strip(), self.result.config_hash(config), "作業ツリーの未コミットの config を承認した")
+            self.assertEqual(json.loads((tmp / "projects.json").read_text(encoding="utf-8")), [str(repo.resolve())])
 
 
 def load_check_plan():
