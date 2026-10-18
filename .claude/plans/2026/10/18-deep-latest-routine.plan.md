@@ -169,7 +169,7 @@ approved_at: 2026-10-18
 - A3: `python3 deep-latest/fetch.py --probe` → `sources.json` の全ソースについて到達・形式・件数が表で出る。取れないソースは理由つきで、`fallback` があるものは代わりが取れている
 - A4: `python3 deep-latest/routine.py run-digest` → dev-claude に `docs/deep-latest/digest/<日付>/index.md` ほかを含む PR ができ、`gh pr checks <番号>` が pass、`deep-latest-sources` の main に同じ実行 ID の commit と `index.jsonl` の行がある。index.md の取得の表で未処理が 0 か、未処理の理由がある
 - A5: `python3 deep-latest/routine.py register ~/Projects/dev-claude && python3 deep-latest/routine.py run-one ~/Projects/dev-claude` → `docs/deep-latest/<日付>-result.md` を含む PR ができ、CI が pass。もう一度 `run-one` → PR を 2 本作らない
-- A6: `python3 deep-latest/routine.py install-launchd && launchctl print gui/$(id -u)/com.iroha924.deep-latest` → `Weekday = 1`、`Hour = 9`、`Minute = 0`
+- A6: `python3 deep-latest/routine.py install-launchd && launchctl print gui/$(id -u)/com.iroha924.deep-latest` → `run interval = 3600`（1 時間ごとに起こし、`due()` が日本時間の月曜 9:00 を過ぎてその週が終わっていなければ回す）
 - A7: `python3 deep-latest/routine.py check-only <実行 ID>` → 検査で外れる出力（`allow` の外、`permissions` の変更、候補の扱いの欠け）を置いた実行では、公開せずに終了コード 3 で止まり、通知と段階が「検査で停止」になる
 
 ## リスク
@@ -188,3 +188,5 @@ approved_at: 2026-10-18
 2026-10-18 / ソースの一覧と登録の設定を TOML から JSON（`sources.json`、`config.json`）に変えた / 手元と launchd が使う `/usr/bin/python3` が 3.9 で `tomllib` が無い / Go 不要（形式だけで、中身と方針は同じ）
 2026-10-18 / `deep-latest-sources` のブランチ保護をやめ、早送りの push だけにすることをコードとテストで守る形にした / 無料のプランでは private のリポジトリにブランチ保護を掛けられない（GitHub の API が 403）/ Go 不要（層 1 は GitHub の資格情報を持たないので、多重の守りの 1 枚が減るだけ。public にすれば戻せることを持ち主に伝える）
 2026-10-18 / digest を HTML（dev-com の session-report と同じデザイン）にし、層 1 は JSON だけを出してスクリプトが描く形にした / 持ち主が実装中に追加。層 1 に HTML を書かせないのは、Web から取った文章がマークアップやスクリプトとして混ざる経路を作らないため / Go 不要（持ち主の明示の指示。プロジェクトの結果ファイルは Markdown のまま）
+2026-10-18 / launchd を「月曜 9:00 の StartCalendarInterval」から「1 時間ごとに起こして日本時間で判定する」形にした（A6 を直した）/ PC のタイムゾーンに左右されず、眠っていた週と途中で止まった週を続きから回すため（T16・T17 のレビュー）/ Go 不要（持ち主の決定の「日本時間の月曜 9 時」を守る実装の変更）
+2026-10-18 / A5（dev-claude の register と run-one）は、既定のブランチの config.json を基準に読むので、この PR の merge の後に持ち主と流す（tasks の T15）/ 同上 / Go 不要
