@@ -40,13 +40,15 @@ base: main
   - コミット: `feat(deep-latest): 記録を相手のリポジトリごとに分け、全体の突き合わせの完了を持つ`
   - 結果: `python3 tests/test_install.py` → Ran 88 tests OK（足した RepoStateTest 8 件を含む）
 
-- [ ] T03: 突き合わせの候補を集めて配置でホストに分ける `targets` を足す
+- [x] T03: 突き合わせの候補を集めて配置でホストに分ける `targets` を足す
   - 種別: 追加
   - 計画: S2
   - 依存: T02（`--repo` から git ルートを決める処理を使うため）
   - 変更: `claude/skills/deep-latest/scripts/fetch_updates.py`、`tests/test_install.py`
   - 完了条件: `python3 tests/test_install.py` → OK（両ホストが混ざったリポジトリで、Claude の候補・Codex の候補・未分類が分かれ、`evals/` などの下を除くテストを含む）
   - コミット: `feat(deep-latest): 突き合わせの候補を集めてホストで分ける targets を足す`
+  - 結果: `python3 tests/test_install.py` → Ran 91 tests OK（足した TargetsTest 3 件を含む）
+    `fetch_updates.py targets --repo ~/Projects/dev-codex --host claude` → classified が空、other_host に AGENTS.md と .codex/config.toml、skills/*/SKILL.md は unclassified
 
 ## P2: 手順と文書をどのリポジトリでも使える書き方にする
 

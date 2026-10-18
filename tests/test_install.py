@@ -1103,6 +1103,68 @@ class RepoStateTest(unittest.TestCase):
         self.assertTrue(self.fu.check(7, state, root)["full_required"])
 
 
+class TargetsTest(unittest.TestCase):
+    """deep-latest の突き合わせの候補が、置き場所で分かるものだけホストに分かれること。"""
+
+    FILES = {
+        ".claude/skills/a/SKILL.md": "",
+        ".claude/settings.json": "{}",
+        ".claude/rules/sub/r.md": "",
+        "CLAUDE.md": "",
+        ".mcp.json": "{}",
+        ".agents/skills/b/SKILL.md": "",
+        ".codex/config.toml": "",
+        "AGENTS.md": "",
+        "skills/c/SKILL.md": "",
+        "skills/c/agents/openai.yaml": "",
+        "agents/role.toml": 'developer_instructions = "x"',
+        "claude/settings.json": "{}",
+        "claude/agents/r.md": "",
+        "pyproject.toml": "[project]",
+        ".vscode/settings.json": "{}",
+        "docs/guide.md": "",
+        "skills/c/evals/fixtures/SKILL.md": "",
+        "vendor/x/SKILL.md": "",
+    }
+
+    def setUp(self) -> None:
+        self.fu = load_fetch_updates()
+        self.dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.dir.name).resolve()
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        for name, body in self.FILES.items():
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(body, encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.root), "add", "-A"], check=True)
+
+    def tearDown(self) -> None:
+        self.dir.cleanup()
+
+    def test_each_host_gets_only_its_own_files(self) -> None:
+        claude = self.fu.targets(self.root, "claude")
+        codex = self.fu.targets(self.root, "codex")
+        self.assertEqual(claude["classified"], sorted([
+            ".claude/rules/sub/r.md", ".claude/settings.json", ".claude/skills/a/SKILL.md", ".mcp.json", "CLAUDE.md",
+        ]))
+        self.assertEqual(codex["classified"], sorted([
+            ".agents/skills/b/SKILL.md", ".codex/config.toml", "AGENTS.md", "skills/c/agents/openai.yaml",
+        ]))
+        self.assertEqual(claude["other_host"], codex["classified"])
+        self.assertEqual(codex["other_host"], claude["classified"])
+
+    def test_files_without_a_placement_are_left_unclassified(self) -> None:
+        self.assertEqual(self.fu.targets(self.root, "claude")["unclassified"], sorted([
+            "agents/role.toml", "claude/agents/r.md", "claude/settings.json", "skills/c/SKILL.md",
+        ]))
+
+    def test_excluded_and_unrelated_files_are_not_candidates(self) -> None:
+        found = self.fu.targets(self.root, "claude")
+        listed = set(found["classified"]) | set(found["other_host"]) | set(found["unclassified"])
+        for name in ("pyproject.toml", ".vscode/settings.json", "docs/guide.md", "skills/c/evals/fixtures/SKILL.md", "vendor/x/SKILL.md"):
+            with self.subTest(name=name):
+                self.assertNotIn(name, listed)
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"

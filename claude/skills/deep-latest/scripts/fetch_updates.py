@@ -3,6 +3,7 @@
 
   fetch_updates.py check --repo PATH --out result.json [--days N] [--state PATH]
   fetch_updates.py commit result.json [--state PATH] [--hold SOURCE ...] [--full-done]
+  fetch_updates.py targets --repo PATH [--host claude|codex]
 
 記録は相手のリポジトリ（--repo の git ルート）ごとに持つ。同じ PC で別のリポジトリを回しても、
 片方で進めた記録のせいでもう片方が項目を見落とさないため。
@@ -10,6 +11,7 @@ check は記録を書き換えない。commit は check が見た最新の値だ
 見たことにしないためで、取得に失敗したソースと --hold で指定したソースの記録は進めない。
 記録が無いソースは直近 N 日（既定 7）を見る。日時を持たない Codex CLI のタグは、大きい順に 5 件を見る。
 全体の突き合わせを終えた回だけ --full-done で full_done_at を書き、それが無い間は check が full_required を返す。
+targets は突き合わせの候補を git ls-files から形で集め、置き場所で分かるものだけホストに分ける。
 """
 
 from __future__ import annotations
@@ -24,7 +26,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 STATE_DIR = Path.home() / ".claude" / "deep-latest"
 SOURCES = [
@@ -37,6 +39,13 @@ SOURCES = [
     # タグを列挙し、見たタグの一覧（seen_tags）に無い正式タグを出す。タグは日時を持たない。
     ("codex-cli", "git-tags", "https://github.com/openai/codex"),
 ]
+HOST = "claude"
+# 意図的に壊した fixture や同梱のライブラリは、設定ではない。
+EXCLUDED_DIRS = {"evals", "fixtures", "vendor", "node_modules"}
+PLACEMENT = {
+    "claude": ({".claude"}, {"CLAUDE.md", "CLAUDE.local.md", ".mcp.json"}),
+    "codex": ({".agents", ".codex"}, {"AGENTS.md", "AGENTS.override.md"}),
+}
 RELEASE_TAG = re.compile(r"refs/tags/(rust-v(\d+)\.(\d+)\.(\d+))$")
 FIRST_RUN_TAGS = 5
 ATOM = "{http://www.w3.org/2005/Atom}"
@@ -56,6 +65,55 @@ def find_repo_root(repo: str) -> Path:
     if found.returncode != 0:
         raise UsageError(found.stderr.strip() or f"{repo} は git のリポジトリの中ではない")
     return Path(found.stdout.strip()).resolve()
+
+
+def is_candidate(root: Path, path: PurePosixPath) -> bool:
+    dirs, name = path.parts[:-1], path.name
+    if EXCLUDED_DIRS & set(dirs):
+        return False
+    if name in {"CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", "AGENTS.override.md", "SKILL.md", ".mcp.json", "hooks.json"}:
+        return True
+    parent = dirs[-1] if dirs else ""
+    if name.endswith(".md"):
+        return "rules" in dirs or parent == "agents"
+    if name == "openai.yaml":
+        return parent == "agents"
+    if name.startswith("settings") and name.endswith(".json"):
+        return parent in {".claude", "claude"}
+    if name.endswith(".toml"):
+        if ".codex" in dirs:
+            return True
+        try:
+            return "developer_instructions" in (root / path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return False
+    return False
+
+
+def host_by_placement(path: PurePosixPath) -> str | None:
+    """置き場所だけで決まるホスト。決まらなければ None（SKILL.md の手順でモデルが分ける）。"""
+    if path.name == "openai.yaml":
+        return "codex"
+    for host, (dirs, names) in PLACEMENT.items():
+        if dirs & set(path.parts[:-1]) or path.name in names:
+            return host
+    return None
+
+
+def targets(repo_root: Path, host: str) -> dict:
+    listed = subprocess.run(
+        ["git", "-C", str(repo_root), "ls-files", "-z"], capture_output=True, text=True, encoding="utf-8", timeout=60,
+    )
+    if listed.returncode != 0:
+        raise UsageError(listed.stderr.strip() or "git ls-files が失敗した")
+    out = {"repo_root": str(repo_root), "host": host, "classified": [], "other_host": [], "unclassified": []}
+    for name in sorted(n for n in listed.stdout.split("\0") if n):
+        path = PurePosixPath(name)
+        if not is_candidate(repo_root, path):
+            continue
+        found = host_by_placement(path)
+        out["unclassified" if found is None else "classified" if found == host else "other_host"].append(name)
+    return out
 
 
 def default_state_path(repo_root: Path) -> Path:
@@ -257,14 +315,21 @@ def main() -> int:
     m.add_argument("--state", type=Path, help="check に渡した記録先。省くと結果の repo_root から決める")
     m.add_argument("--hold", action="append", default=[], help="記録を進めないソース（ノートを読み切れなかったときなど）")
     m.add_argument("--full-done", action="store_true", help="全体の突き合わせを終えた回だけ付ける")
+    t = sub.add_parser("targets")
+    t.add_argument("--repo", required=True, help="相手のリポジトリの中のパス。git ルートに直す")
+    t.add_argument("--host", choices=sorted(PLACEMENT), default=HOST)
     args = parser.parse_args()
     try:
         if args.command == "check":
             root = find_repo_root(args.repo)
             result = check(args.days, args.state or default_state_path(root), root)
             args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        else:
+        elif args.command == "commit":
             commit(args.result, args.state, args.hold, args.full_done)
+        else:
+            # Windows のコンソールの文字コードに左右されないよう、ASCII で出す。
+            json.dump(targets(find_repo_root(args.repo), args.host), sys.stdout, indent=2)
+            print()
     except UsageError as error:
         print(f"fetch_updates.py: {error}", file=sys.stderr)
         return 2
