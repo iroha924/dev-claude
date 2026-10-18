@@ -595,6 +595,8 @@ def text_files() -> list[Path]:
         candidates = [install.REPO / name for name in listed.stdout.split("\0") if name]
     else:
         candidates = list(install.REPO.rglob("*"))
+    # docs/deep-latest/ は週次の定期実行が書く外の発表の記録で、このリポジトリの文章ではない（層 1 が書く）。
+    candidates = [p for p in candidates if not p.relative_to(install.REPO).as_posix().startswith("docs/deep-latest/")]
     out = []
     for path in sorted(candidates):
         if set(path.relative_to(install.REPO).parts) & skip:
@@ -619,7 +621,8 @@ VERSION_PINS = (
 )
 # 当時の事実の記録（計画と評価の実行記録）と記事は書き換えない。fixtures はわざと作った材料。
 # 除外はこれだけにする。text_files() の除外（results・icons の場所を問わない、大きいファイル）は使わない。
-VERSION_PIN_EXEMPT = (".claude/plans/", "tests/writing-quality/results/", "zenn/")
+# docs/deep-latest/ は週次の定期実行が書く外の発表の記録（バージョンの番号は中身そのもの）。
+VERSION_PIN_EXEMPT = (".claude/plans/", "tests/writing-quality/results/", "zenn/", "docs/deep-latest/")
 
 
 def version_pin_files() -> list[Path]:
@@ -2501,6 +2504,7 @@ class RoutineReviewRound4Test(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, \
                 patch.object(self.routine, "LOCK", Path(directory) / "lock"), patch.object(self.routine, "RUNS", Path(directory) / "runs"), \
                 patch.object(self.routine, "notify", lambda *a: notes.append(a)), patch.object(self.routine, "time_zone", lambda: "Asia/Tokyo"), \
+                patch.object(self.routine, "log", lambda m: None), \
                 patch.object(self.routine, "due", lambda now, runs=None: True), \
                 patch.object(self.routine, "verify_isolation", lambda: []), patch.object(self.routine, "projects", lambda: [Path("/a"), Path("/b")]), \
                 patch.object(self.routine, "run_digest", lambda today: 0):

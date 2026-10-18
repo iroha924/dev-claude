@@ -176,13 +176,17 @@ base: main
   - 結果: `python3 tests/test_install.py` → Ran 201 tests OK（launchd を 1 時間ごとに起こす形、TOML を提案だけにしたこと、採否は記録にある ID だけを読むことに合わせて前のテスト 4 件を直した）
   - 結果: `claude -p ... --setting-sources local` → 空の作業ディレクトリの下に hook・rules・指示を仕込んだ repo/ を置いて流すと、hook は動かず、rules と入れ子の CLAUDE.md の指示も効かず、仕込んだ指示はファイルの中身として扱われた。`claude --bare` はサブスクのトークンで「Not logged in」だったので使わない
 
-- [ ] T10: dev-claude の登録の設定を足し、本物の run-digest を流して、digest の PR と deep-latest-sources の記録、所要時間を確かめる
+- [x] T10: dev-claude の登録の設定を足し、本物の run-digest を流して、digest の PR と deep-latest-sources の記録、所要時間を確かめる
   - 種別: 追加
   - 計画: S9
   - 依存: T08（`run` と launchd が要る）
-  - 変更: `docs/deep-latest/config.json`
-  - 完了条件: `python3 deep-latest/routine.py run-digest` → dev-claude に digest の PR ができ、`gh pr checks <番号>` が pass、deep-latest-sources の main に同じ実行 ID の commit と index.jsonl の行がある。`python3 deep-latest/routine.py status` → 段階が sources_published と ci まで出る
+  - 変更: `docs/deep-latest/config.json`、`tests/test_install.py`
+  - 完了条件: `python3 deep-latest/routine.py run-digest` → dev-claude に digest の PR ができ、deep-latest-sources の main に同じ実行 ID の commit と index.jsonl の行がある。`python3 deep-latest/routine.py status` → 段階が sources_published と ci まで出る。`python3 tests/test_install.py` → OK（docs/deep-latest/ を文書の検査から外した。digest の PR の CI は、この PR の merge の後に流し直して pass を確かめる）
   - コミット: `chore(deep-latest): dev-claude を定期実行の対象にする設定を足す`
+  - 結果: `python3 deep-latest/routine.py run-digest --date 2026-10-18` → 1027 秒で完走。dev-claude に PR #72（docs/deep-latest/digest/2026-10-18/ の index.html と digest.json、要点 10 件、候補の扱いは機能 80・まとめた 62・対象外 97・持ち越し 0）、deep-latest-sources の main に 46081a7（スナップショット 54・digest の写し・index.jsonl の行）
+  - 結果: `gh pr checks 72` → test が fail（TermTest と VersionPinTest が digest を検査した。この PR で docs/deep-latest/ を外したので merge の後に流し直す）
+  - 結果: `python3 deep-latest/routine.py status` → 2026-10-18-digest: fetched, written, checked, digest_published, sources_published, ci
+  - 結果: `python3 tests/test_install.py` → Ran 201 tests OK
 
 - [-] T15: merge の後に、dev-claude を register して run-one を流し、launchd を本登録する
   - 種別: 追加
@@ -209,3 +213,4 @@ base: main
 2026-10-18 / T14 / T05 8302afc（5 件）と T13 0f610dd（3 件）への Codex のレビューの指摘を全部採った。直しの往復では、違反の文を指示の文に入れず input/check_errors.json（データ）として渡す。CI は時間切れなら段を終えず、次の実行で待ち直す / 修正タスク T14 を足した
 2026-10-18 / T10, T15 / register と run-one は既定のブランチ（main）の config.json を基準に読むので、この PR の merge の前には流せない。T10 を「設定を足して本物の run-digest を流す」にし（前: register と run を両方）、register・run-one・launchd の本登録を T15 として取りやめ（merge の後に持ち主と行う運用。plan と tasks はこの PR で消すので、この計画の中では完了できない）
 2026-10-18 / T16 / T07 f6f8502（11 件）・T08 2e7c35c（3 件）・T14 e0535d9（2 件）への Codex のレビューの指摘を全部採った。持ち主に進め方を聞き（修正が新しい欠陥を生むのが 2 回続いたため）、「自動の実装まで今回やり切る」と決まった。TOML の変更とフロントマターの変更（description などの 1 行を除く）は、書き方の違いですり抜けさせないよう、検査で禁止を探すのをやめて全部提案だけにした。launchd は 1 時間ごとに起こし、日本時間の月曜 9:00 を過ぎてその週の digest がまだなら回す / 修正タスク T16 を足した
+2026-10-18 / T10 / 本物の run-digest で PR #72 ができたが、CI が TermTest と VersionPinTest で落ちた（digest は外の発表の記録で、バージョンの番号は中身そのもの）。docs/deep-latest/ を両方の検査から外した。#72 は main から切ったので、その CI はこの PR の merge の後に流し直す / 完了条件と変更欄を変えた（前: #72 の CI が pass、後: テストが OK で、#72 の CI は merge の後に確かめる。変更欄に tests/test_install.py を足した）。テストが本物のログ（~/Library/Logs/deep-latest/routine.log）に書いていたのも直した
