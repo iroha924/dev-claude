@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """Claude と Codex の公式アップデートを、日付付きのソースから前回の記録以降の分だけ集める。
 
-  fetch_updates.py check [--days N] [--state PATH] > result.json
-  fetch_updates.py commit result.json [--state PATH] [--hold SOURCE ...]
+  fetch_updates.py check --repo PATH --out result.json [--days N] [--state PATH]
+  fetch_updates.py commit result.json [--state PATH] [--hold SOURCE ...] [--full-done]
 
+記録は相手のリポジトリ（--repo の git ルート）ごとに持つ。同じ PC で別のリポジトリを回しても、
+片方で進めた記録のせいでもう片方が項目を見落とさないため。
 check は記録を書き換えない。commit は check が見た最新の値だけを書く。check と commit の間に出た項目を
 見たことにしないためで、取得に失敗したソースと --hold で指定したソースの記録は進めない。
 記録が無いソースは直近 N 日（既定 7）を見る。日時を持たない Codex CLI のタグは、大きい順に 5 件を見る。
+全体の突き合わせを終えた回だけ --full-done で full_done_at を書き、それが無い間は check が full_required を返す。
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -22,7 +26,7 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
-STATE = Path.home() / ".claude" / "deep-latest-seen.json"
+STATE_DIR = Path.home() / ".claude" / "deep-latest"
 SOURCES = [
     ("claude-code", "atom", "https://raw.githubusercontent.com/anthropics/claude-code/main/feed.xml"),
     ("claude-platform", "rss", "https://platform.claude.com/docs/en/release-notes/feed.xml"),
@@ -37,6 +41,28 @@ RELEASE_TAG = re.compile(r"refs/tags/(rust-v(\d+)\.(\d+)\.(\d+))$")
 FIRST_RUN_TAGS = 5
 ATOM = "{http://www.w3.org/2005/Atom}"
 SITEMAP = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+
+
+class UsageError(Exception):
+    """相手のリポジトリか記録先が決まらない。記録を書かずに止める。"""
+
+
+def find_repo_root(repo: str) -> Path:
+    if not repo:
+        raise UsageError("--repo が空")
+    found = subprocess.run(
+        ["git", "-C", repo, "rev-parse", "--show-toplevel"], capture_output=True, text=True, encoding="utf-8", timeout=60,
+    )
+    if found.returncode != 0:
+        raise UsageError(found.stderr.strip() or f"{repo} は git のリポジトリの中ではない")
+    return Path(found.stdout.strip()).resolve()
+
+
+def default_state_path(repo_root: Path) -> Path:
+    # 名前は人が見分けるためだけのもの。同じ名前の別の clone は hash で分かれる。
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", repo_root.name)[:40] or "repo"
+    digest = hashlib.sha256(str(repo_root).encode("utf-8")).hexdigest()[:12]
+    return STATE_DIR / f"{name}-{digest}.json"
 
 
 def parse_time(text: str) -> datetime:
@@ -56,7 +82,7 @@ def fetch(url: str) -> ET.Element:
 
 def release_tags(repo: str) -> list[tuple[list[int], str]]:
     listed = subprocess.run(
-        ["git", "ls-remote", "--refs", "--tags", repo, "rust-v*"], capture_output=True, text=True, timeout=60,
+        ["git", "ls-remote", "--refs", "--tags", repo, "rust-v*"], capture_output=True, text=True, encoding="utf-8", timeout=60,
     )
     if listed.returncode != 0:
         raise RuntimeError(listed.stderr.strip() or f"git ls-remote が {listed.returncode} で終わった")
@@ -102,7 +128,7 @@ def items(kind: str, root: ET.Element) -> list[dict]:
 
 def load_state(state_path: Path) -> dict:
     try:
-        state = json.loads(state_path.read_text())
+        state = json.loads(state_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):  # ValueError は壊れた JSON と UTF-8 の両方
         return {}
     return state if isinstance(state, dict) and isinstance(state.get("sources"), dict) else {}
@@ -117,10 +143,24 @@ def load_seen(state: dict, name: str) -> tuple[datetime, set[str]] | None:
         return None
 
 
-def check(days: int, state_path: Path) -> dict:
+def full_done(state: dict) -> bool:
+    try:
+        parse_time(state["full_done_at"])
+    except (TypeError, KeyError, ValueError, AttributeError):
+        return False
+    return True
+
+
+def check(days: int, state_path: Path, repo_root: Path) -> dict:
     state = load_state(state_path)
     fallback = datetime.now(timezone.utc) - timedelta(days=days)
-    result = {"checked_at": datetime.now(timezone.utc).isoformat(), "sources": []}
+    result = {
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+        "repo_root": str(repo_root),
+        "state_path": str(state_path.absolute()),
+        "full_required": not full_done(state),
+        "sources": [],
+    }
     for name, kind, url in SOURCES:
         if kind == "git-tags":
             result["sources"].append(tag_entry(name, url, state))
@@ -177,8 +217,15 @@ def tag_entry(name: str, url: str, state: dict) -> dict:
     return entry
 
 
-def commit(result_path: Path, state_path: Path, hold: list[str] | tuple[str, ...] = ()) -> None:
-    result = json.loads(result_path.read_text())
+def commit(
+    result_path: Path, state_path: Path | None = None, hold: list[str] | tuple[str, ...] = (), full_done_now: bool = False,
+) -> None:
+    result = json.loads(result_path.read_text(encoding="utf-8"))
+    # 結果の state_path だけを信じず、repo_root から計算し直して照らす。結果を書き換えて別の記録を進めないため。
+    expected = (state_path or default_state_path(Path(result["repo_root"]))).absolute()
+    if str(expected) != result["state_path"]:
+        raise UsageError(f"記録先 {expected} が、check の結果の {result['state_path']} と違う")
+    state_path = expected
     state = load_state(state_path) or {"sources": {}}
     sources = state["sources"]
     for source in result["sources"]:
@@ -191,26 +238,36 @@ def commit(result_path: Path, state_path: Path, hold: list[str] | tuple[str, ...
         elif source.get("newest"):
             sources[source["name"]] = {"newest": source["newest"], "links_at_newest": source["links_at_newest"]}
     state["checked_at"] = result["checked_at"]
+    if full_done_now:
+        state["full_done_at"] = result["checked_at"]
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n")
+    state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     c = sub.add_parser("check")
+    c.add_argument("--repo", required=True, help="相手のリポジトリの中のパス。git ルートに直す")
+    c.add_argument("--out", type=Path, required=True, help="結果の JSON を UTF-8 で書く先")
     c.add_argument("--days", type=int, default=7)
-    c.add_argument("--state", type=Path, default=STATE)
+    c.add_argument("--state", type=Path, help="記録先。省くと相手のリポジトリから決める")
     m = sub.add_parser("commit")
     m.add_argument("result", type=Path)
-    m.add_argument("--state", type=Path, default=STATE)
+    m.add_argument("--state", type=Path, help="check に渡した記録先。省くと結果の repo_root から決める")
     m.add_argument("--hold", action="append", default=[], help="記録を進めないソース（ノートを読み切れなかったときなど）")
+    m.add_argument("--full-done", action="store_true", help="全体の突き合わせを終えた回だけ付ける")
     args = parser.parse_args()
-    if args.command == "check":
-        json.dump(check(args.days, args.state), sys.stdout, ensure_ascii=False, indent=2)
-        print()
-    else:
-        commit(args.result, args.state, args.hold)
+    try:
+        if args.command == "check":
+            root = find_repo_root(args.repo)
+            result = check(args.days, args.state or default_state_path(root), root)
+            args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        else:
+            commit(args.result, args.state, args.hold, args.full_done)
+    except UsageError as error:
+        print(f"fetch_updates.py: {error}", file=sys.stderr)
+        return 2
     return 0
 
 

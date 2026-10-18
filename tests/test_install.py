@@ -862,7 +862,7 @@ class FetchUpdatesTest(unittest.TestCase):
         self.dir.cleanup()
 
     def run_once(self) -> dict:
-        result = self.fu.check(7, self.state)
+        result = self.fu.check(7, self.state, Path(self.dir.name))
         self.result.write_text(json.dumps(result))
         self.fu.commit(self.result, self.state)
         return result
@@ -872,7 +872,7 @@ class FetchUpdatesTest(unittest.TestCase):
         self.pages = [("a", date)]
         self.run_once()
         self.pages = [("a", date), ("b", date)]
-        result = self.fu.check(7, self.state)
+        result = self.fu.check(7, self.state, Path(self.dir.name))
         self.assertEqual([i["link"] for i in result["sources"][0]["new_items"]], ["b"])
 
     def test_every_new_item_is_reported(self) -> None:
@@ -881,7 +881,7 @@ class FetchUpdatesTest(unittest.TestCase):
         self.pages = [(f"p{i}", format_datetime(now - timedelta(hours=1, minutes=i), usegmt=True)) for i in range(60)]
         first = self.run_once()
         self.assertEqual(len(first["sources"][0]["new_items"]), 60)
-        self.assertFalse(self.fu.check(7, self.state)["any_new"])
+        self.assertFalse(self.fu.check(7, self.state, Path(self.dir.name))["any_new"])
 
     def test_item_that_disappears_and_returns_is_not_reported_again(self) -> None:
         date = "Tue, 22 Sep 2026 00:00:00 GMT"
@@ -889,13 +889,13 @@ class FetchUpdatesTest(unittest.TestCase):
             self.pages = pages
             self.run_once()
         self.pages = [("a", date), ("b", date)]
-        self.assertFalse(self.fu.check(7, self.state)["any_new"])
+        self.assertFalse(self.fu.check(7, self.state, Path(self.dir.name))["any_new"])
 
     def test_broken_record_falls_back_to_recent_days(self) -> None:
         for broken in (b'{"sources": []}', b'{"sources": {"s": "not-a-date"}}', b'{"sources": {"s": {"newest": "x"}}}', b"\xff\xfe"):
             with self.subTest(broken=broken):
                 self.state.write_bytes(broken)
-                self.assertTrue(self.fu.check(7, self.state)["sources"][0]["since_from"].endswith("days"))
+                self.assertTrue(self.fu.check(7, self.state, Path(self.dir.name))["sources"][0]["since_from"].endswith("days"))
 
     def test_failed_source_does_not_advance(self) -> None:
         self.pages = [("a", "Tue, 22 Sep 2026 00:00:00 GMT")]
@@ -942,7 +942,7 @@ class CodexCliTagsTest(unittest.TestCase):
         self.dir.cleanup()
 
     def check(self) -> dict:
-        return self.fu.check(7, self.state)
+        return self.fu.check(7, self.state, Path(self.dir.name))
 
     def commit(self, result: dict, hold: list[str] | None = None) -> None:
         path = Path(self.dir.name) / "result.json"
@@ -1004,6 +1004,103 @@ class CodexCliTagsTest(unittest.TestCase):
         self.commit(self.check(), hold=["codex-cli"])
         self.commit(self.check())
         self.assertIn("codex", json.loads(self.state.read_text())["sources"])
+
+
+class RepoStateTest(unittest.TestCase):
+    """deep-latest の記録が相手のリポジトリごとに分かれ、別の記録を進めないこと。ネットワークには出ない。"""
+
+    def setUp(self) -> None:
+        self.fu = load_fetch_updates()
+        self.dir = tempfile.TemporaryDirectory()
+        self.tmp = Path(self.dir.name).resolve()
+        self.patches = [
+            patch.object(self.fu, "SOURCES", []),
+            patch.object(self.fu, "STATE_DIR", self.tmp / "states"),
+        ]
+        for p_ in self.patches:
+            p_.start()
+
+    def tearDown(self) -> None:
+        for p_ in self.patches:
+            p_.stop()
+        self.dir.cleanup()
+
+    def git_repo(self, name: str) -> Path:
+        repo = self.tmp / name
+        repo.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        return repo
+
+    def checked(self, root: Path, state: Path | None = None) -> Path:
+        result = self.fu.check(7, state or self.fu.default_state_path(root), root)
+        path = self.tmp / "result.json"
+        path.write_text(json.dumps(result), encoding="utf-8")
+        return path
+
+    def test_clones_with_the_same_name_get_different_records(self) -> None:
+        a = self.fu.default_state_path(self.tmp / "a" / "dev")
+        b = self.fu.default_state_path(self.tmp / "b" / "dev")
+        self.assertNotEqual(a, b)
+        self.assertTrue(a.name.startswith("dev-") and b.name.startswith("dev-"))
+
+    def test_record_name_is_safe_and_short(self) -> None:
+        name = self.fu.default_state_path(self.tmp / ("日本語 の repo" + "x" * 60)).name
+        self.assertRegex(name, r"^[A-Za-z0-9._-]{1,40}-[0-9a-f]{12}\.json$")
+
+    def test_subdirectory_and_symlink_find_the_same_root(self) -> None:
+        repo = self.git_repo("日本語 の repo")
+        (repo / "sub").mkdir()
+        link = self.tmp / "link"
+        link.symlink_to(repo)
+        self.assertEqual(self.fu.find_repo_root(str(link / "sub")), repo)
+        self.assertEqual(self.fu.find_repo_root(str(repo)), repo)
+
+    def test_empty_repo_or_outside_git_stops(self) -> None:
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        for repo in ("", str(outside)):
+            with self.subTest(repo=repo), self.assertRaises(self.fu.UsageError):
+                self.fu.find_repo_root(repo)
+
+    def test_commit_writes_the_record_of_the_checked_repo(self) -> None:
+        root = self.git_repo("dev")
+        self.fu.commit(self.checked(root))
+        self.assertTrue(self.fu.default_state_path(root).is_file())
+
+    def test_tampered_repo_root_does_not_advance_another_record(self) -> None:
+        root, other = self.git_repo("dev"), self.git_repo("other")
+        path = self.checked(root)
+        result = json.loads(path.read_text(encoding="utf-8"))
+        result["repo_root"] = str(other)
+        path.write_text(json.dumps(result), encoding="utf-8")
+        with self.assertRaises(self.fu.UsageError):
+            self.fu.commit(path)
+        self.assertFalse((self.tmp / "states").exists())
+
+    def test_explicit_state_must_match_the_check(self) -> None:
+        root = self.git_repo("dev")
+        given = self.tmp / "given.json"
+        path = self.checked(root, given)
+        for state in (None, self.tmp / "other.json"):
+            with self.subTest(state=state), self.assertRaises(self.fu.UsageError):
+                self.fu.commit(path, state)
+        self.fu.commit(path, given)
+        self.assertTrue(given.is_file())
+
+    def test_full_is_required_until_a_full_run_is_committed(self) -> None:
+        root = self.git_repo("dev")
+        state = self.fu.default_state_path(root)
+        self.assertTrue(self.fu.check(7, state, root)["full_required"])
+        self.fu.commit(self.checked(root))
+        self.assertTrue(self.fu.check(7, state, root)["full_required"], "全体の突き合わせを終えていない回で初回を外した")
+        self.fu.commit(self.checked(root), full_done_now=True)
+        self.assertFalse(self.fu.check(7, state, root)["full_required"])
+        self.fu.commit(self.checked(root))
+        self.assertFalse(self.fu.check(7, state, root)["full_required"], "部分監査の回で全体の突き合わせの記録を消した")
+        record = json.loads(state.read_text(encoding="utf-8"))
+        record["full_done_at"] = "broken"
+        state.write_text(json.dumps(record), encoding="utf-8")
+        self.assertTrue(self.fu.check(7, state, root)["full_required"])
 
 
 def load_check_plan():

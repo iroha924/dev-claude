@@ -31,13 +31,14 @@ base: main
   - コミット: `refactor(deep-latest): グローバルに配るため claude/skills へ移す`
   - 結果: `python3 tests/test_install.py` → Ran 80 tests OK。`test ! -e .claude/skills/deep-latest` → 0
 
-- [ ] T02: `check` と `commit` に相手のリポジトリ・結果の書き出し先・リポジトリごとの記録・全体の突き合わせの完了を足す
+- [x] T02: `check` と `commit` に相手のリポジトリ・結果の書き出し先・リポジトリごとの記録・全体の突き合わせの完了を足す
   - 種別: 変更
   - 計画: S2
   - 依存: T01（移した先のスクリプトを直すため）
   - 変更: `claude/skills/deep-latest/scripts/fetch_updates.py`、`tests/test_install.py`
   - 完了条件: `python3 tests/test_install.py` → OK（記録先の計算、`state_path` の食い違いで止まる、`--state` の照合、`full_done_at` と `full_required`、git の外と空の `--repo` で止まる、日本語と空白を含むパス、同じ名前の別の clone、symlink を通したパスのテストを含む）
   - コミット: `feat(deep-latest): 記録を相手のリポジトリごとに分け、全体の突き合わせの完了を持つ`
+  - 結果: `python3 tests/test_install.py` → Ran 88 tests OK（足した RepoStateTest 8 件を含む）
 
 - [ ] T03: 突き合わせの候補を集めて配置でホストに分ける `targets` を足す
   - 種別: 追加
