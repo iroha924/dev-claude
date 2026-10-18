@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """deep-latest を無人で回す。週次の digest を作り、登録したプロジェクトを監査して PR を作る。
 
+  routine.py run                      （launchd が毎週月曜 9:00 に呼ぶ: digest → 登録したプロジェクトの監査）
+  routine.py install-launchd | uninstall-launchd
   routine.py run-digest [--date YYYY-MM-DD]
   routine.py run-one <repo> [--date YYYY-MM-DD]
   routine.py check-only <実行 ID>
@@ -23,7 +25,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -794,14 +796,112 @@ def register(repo: Path, approved_dir: Path = APPROVED, projects: Path = PROJECT
     return 0
 
 
+LABEL = "com.iroha924.deep-latest"
+PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
+LOCK = SUPPORT / "run.lock"
+STALE_DAYS = 7
+
+
+def last_run_at(runs: Path | None = None) -> datetime | None:
+    stamps = []
+    for path in ((runs or RUNS).glob("*/state.json") if (runs or RUNS).is_dir() else []):
+        try:
+            stamps.append(datetime.fromisoformat(json.loads(path.read_text(encoding="utf-8")).get("updated_at", "")))
+        except ValueError:
+            continue
+    return max(stamps) if stamps else None
+
+
 def status() -> int:
-    runs = sorted(RUNS.glob("*/state.json")) if RUNS.is_dir() else []
-    if not runs:
-        print("実行の記録が無い")
-        return 0
+    runs = sorted(RUNS.glob("*/state.json"), key=lambda p: p.stat().st_mtime) if RUNS.is_dir() else []
+    last = last_run_at()
+    print(f"最後の実行: {last.isoformat() if last else 'まだ無い'}")
+    if last and datetime.now(timezone.utc) - last > timedelta(days=STALE_DAYS):
+        print(f"✗ {STALE_DAYS} 日より前。launchd が動いていないかもしれない（launchctl print gui/{os.getuid()}/{LABEL}）")
+    print(f"launchd: {'登録あり' if PLIST.is_file() else '登録なし'}（{PLIST}）")
     for path in runs[-10:]:
         data = json.loads(path.read_text(encoding="utf-8"))
         print(f"{data['run_id']}: {', '.join(data['done'])}（{data.get('updated_at', '')}）")
+    return 0
+
+
+def projects() -> list[Path]:
+    return [Path(p) for p in json.loads(PROJECTS.read_text(encoding="utf-8"))] if PROJECTS.is_file() else []
+
+
+def run_all(today: str) -> int:
+    """digest を先に作り、登録したプロジェクトを 1 件ずつ監査する。1 件の失敗でほかを止めない。"""
+    import fcntl
+    LOCK.parent.mkdir(parents=True, exist_ok=True)
+    with LOCK.open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            notify("もう動いている", "前の実行が終わっていないので、今回は何もしない")
+            return 0
+        last = last_run_at()
+        if last and datetime.now(timezone.utc) - last > timedelta(days=STALE_DAYS + 1):
+            notify("しばらく動いていなかった", f"前の実行は {last.date().isoformat()}。取りこぼしは次の digest で拾う")
+        zone = time_zone()
+        if zone != "Asia/Tokyo":
+            notify("タイムゾーンが違う", f"この PC は {zone}。launchd の月曜 9:00 はこの PC の時刻で動く")
+        failures = verify_isolation()
+        if failures:
+            notify("隔離が効いていない", "層 1 を動かさずに止めた。verify-isolation で確かめる")
+            return 1
+        code = run_digest(today)
+        if code != 0:
+            return code
+        worst = 0
+        for repo in projects():
+            worst = max(worst, run_one(repo, today))
+        return worst
+
+
+def time_zone() -> str:
+    link = Path("/etc/localtime")
+    try:
+        return str(link.resolve()).split("zoneinfo/", 1)[1]
+    except (OSError, IndexError):
+        return "不明"
+
+
+def launchd_plist() -> dict:
+    """launchd は最小限の環境変数で動くので、gh・claude・node・npm の場所をここで調べて書く。"""
+    dirs = [str(Path(shutil.which(x)).parent) for x in ("gh", "claude", "node", "npm", "git") if shutil.which(x)]
+    path = ":".join(dict.fromkeys(dirs + ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]))
+    LOGS.mkdir(parents=True, exist_ok=True)
+    return {
+        "Label": LABEL,
+        "ProgramArguments": ["/usr/bin/python3", str(HERE / "routine.py"), "run"],
+        "StartCalendarInterval": {"Weekday": 1, "Hour": 9, "Minute": 0},
+        "WorkingDirectory": str(HERE),
+        "EnvironmentVariables": {"PATH": path, "LANG": "ja_JP.UTF-8"},
+        "StandardOutPath": str(LOGS / "launchd.log"),
+        "StandardErrorPath": str(LOGS / "launchd.log"),
+        "ProcessType": "Background",
+    }
+
+
+def install_launchd() -> int:
+    import plistlib
+    PLIST.parent.mkdir(parents=True, exist_ok=True)
+    domain = f"gui/{os.getuid()}"
+    subprocess.run(["launchctl", "bootout", f"{domain}/{LABEL}"], capture_output=True)
+    PLIST.write_bytes(plistlib.dumps(launchd_plist()))
+    done = subprocess.run(["launchctl", "bootstrap", domain, str(PLIST)], capture_output=True)
+    if done.returncode != 0:
+        print("launchctl bootstrap が失敗した: " + done.stderr.decode("utf-8", "replace").strip(), file=sys.stderr)
+        return 1
+    print(f"登録した: {PLIST}（毎週月曜 9:00、この PC の時刻）")
+    return 0
+
+
+def uninstall_launchd() -> int:
+    subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/{LABEL}"], capture_output=True)
+    if PLIST.exists():
+        PLIST.unlink()
+    print("解除した")
     return 0
 
 
@@ -809,6 +909,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status")
+    sub.add_parser("run")
+    sub.add_parser("install-launchd")
+    sub.add_parser("uninstall-launchd")
     reg = sub.add_parser("register")
     reg.add_argument("repo", type=Path)
     sub.add_parser("verify-isolation")
@@ -823,6 +926,12 @@ def main() -> int:
     try:
         if args.command == "status":
             return status()
+        if args.command == "run":
+            return run_all(datetime.now().strftime("%Y-%m-%d"))
+        if args.command == "install-launchd":
+            return install_launchd()
+        if args.command == "uninstall-launchd":
+            return uninstall_launchd()
         if args.command == "register":
             return register(args.repo)
         if args.command == "run-digest":

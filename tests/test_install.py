@@ -2250,6 +2250,51 @@ class RoutineAuditTest(unittest.TestCase):
             self.audit.read_output(self.work)
 
 
+
+class RoutineScheduleTest(unittest.TestCase):
+    """launchd の設定が毎週月曜 9:00 に run を呼び、run が digest の後にプロジェクトを回すこと。"""
+
+    def setUp(self) -> None:
+        self.routine = load_routine_module("routine")
+
+    def test_plist_runs_every_monday_at_nine(self) -> None:
+        plist = self.routine.launchd_plist()
+        self.assertEqual(plist["StartCalendarInterval"], {"Weekday": 1, "Hour": 9, "Minute": 0})
+        self.assertEqual(plist["ProgramArguments"][-1], "run")
+        self.assertIn("/usr/bin", plist["EnvironmentVariables"]["PATH"])
+        self.assertNotIn("GH_TOKEN", plist["EnvironmentVariables"])
+
+    def test_run_does_digest_first_and_keeps_going_after_one_project_fails(self) -> None:
+        calls = []
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(self.routine, "LOCK", Path(directory) / "lock"), \
+                patch.object(self.routine, "RUNS", Path(directory) / "runs"), \
+                patch.object(self.routine, "notify", lambda *a: None), \
+                patch.object(self.routine, "verify_isolation", lambda: []), \
+                patch.object(self.routine, "time_zone", lambda: "Asia/Tokyo"), \
+                patch.object(self.routine, "projects", lambda: [Path("/a"), Path("/b")]), \
+                patch.object(self.routine, "run_digest", lambda today: calls.append("digest") or 0), \
+                patch.object(self.routine, "run_one", lambda repo, today: calls.append(str(repo)) or (1 if str(repo) == "/a" else 0)):
+            code = self.routine.run_all("2026-10-19")
+        self.assertEqual(calls, ["digest", "/a", "/b"])
+        self.assertEqual(code, 1)
+
+    def test_run_stops_when_isolation_fails_or_digest_fails(self) -> None:
+        for broken in ("isolation", "digest"):
+            calls = []
+            with self.subTest(broken=broken), tempfile.TemporaryDirectory() as directory, \
+                    patch.object(self.routine, "LOCK", Path(directory) / "lock"), \
+                    patch.object(self.routine, "RUNS", Path(directory) / "runs"), \
+                    patch.object(self.routine, "notify", lambda *a: None), \
+                    patch.object(self.routine, "time_zone", lambda: "Asia/Tokyo"), \
+                    patch.object(self.routine, "verify_isolation", lambda: ["x"] if broken == "isolation" else []), \
+                    patch.object(self.routine, "projects", lambda: [Path("/a")]), \
+                    patch.object(self.routine, "run_digest", lambda today: calls.append("digest") or 1), \
+                    patch.object(self.routine, "run_one", lambda repo, today: calls.append("one") or 0):
+                self.assertNotEqual(self.routine.run_all("2026-10-19"), 0)
+                self.assertNotIn("one", calls, "止まるべきところで監査へ進んだ")
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"

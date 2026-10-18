@@ -133,13 +133,16 @@ base: main
   - コミット: `feat(deep-latest): プロジェクトの設定を監査して結果ファイルと変更の PR を作る run-one を足す`
   - 結果: `python3 tests/test_install.py` → Ran 179 tests OK（RoutineAuditTest 5 件: 許した本文と設定の変更は通る、allow の外・docs/deep-latest・permissions・hooks・.mcp.json・依存の定義・config.toml の sandbox と承認・フロントマターの allowed-tools・大きすぎる、で止まる、symlink と markdown_body、組み立てた結果ファイルを次の回が読めて持ち主の棄却も読める、層 1 の出力の形の検査）
 
-- [ ] T08: `run`・`status`・通知・launchd の登録と解除
+- [x] T08: `run`・`status`・通知・launchd の登録と解除
   - 種別: 追加
   - 計画: S7
   - 依存: T05（`run` が digest を先に回すため）, T07（`run` が各プロジェクトを回すため）
   - 変更: `deep-latest/routine.py`、`tests/test_install.py`
   - 完了条件: `python3 deep-latest/routine.py install-launchd && launchctl print gui/$(id -u)/com.iroha924.deep-latest` → `Weekday = 1`、`Hour = 9`、`Minute = 0`。`python3 deep-latest/routine.py status` → 最後の実行日と段階が出る。`python3 tests/test_install.py` → OK
   - コミット: `feat(deep-latest): 毎週月曜 9 時に launchd から回し、状態と失敗を通知する`
+  - 結果: `python3 deep-latest/routine.py install-launchd && launchctl print gui/$(id -u)/com.iroha924.deep-latest` → program は /usr/bin/python3 routine.py run、descriptor は Minute 0・Hour 9・Weekday 1
+  - 結果: `python3 deep-latest/routine.py status` → 最後の実行と launchd の登録の有無が出る
+  - 結果: `python3 tests/test_install.py` → Ran 182 tests OK（RoutineScheduleTest 3 件）
 
 - [ ] T09: README に仕組み・ソースの一覧の変え方・登録の手順・承認した 2 つの例外・廃止の経緯との関係・拾えないものを書く
   - 種別: 追加
@@ -170,3 +173,4 @@ base: main
 2026-10-18 / T13 / T04 1d67318（3 件）・T06 ee1d45c（4 件）・T11 ef3cfbe（4 件）・T12 b0decde（5 件）への Codex のレビューの指摘を全部採った。初回の追跡するページは上限ずつ何回かに分けて埋め、本文の基準が無いページの数を集計に出す（基準ができるまでの追記は拾えないと集計で分かる）/ 修正タスク T13 を足した
 2026-10-18 / T05 / 本物の層 1 で公開の手前まで通した。見つけて直したこと: 検査の型の違反が後ろの機能へ連鎖していた、1 つの候補（リリースノートの 1 日分）が複数の機能の根拠になるのを許していなかった、初回に CHANGELOG（日付なし）から Claude Code の今週のリリースを 1 件も拾えなかった（feed.xml を足した）、初回に sitemap の更新日で本文の無い候補を作っていた、タブの並びが ABC 順だった。面ごとの出力をその場で検査し、違反があれば 1 回だけ直させる往復を足した / 変更欄に fetch.py・digest.py・digest_template.html・sources.json を足した（前: layer1-digest.md・routine.py・テスト）
 2026-10-18 / T07 / 差分の検査と結果ファイルの組み立てを audit.py に分けた / 変更欄に audit.py を足した（前: layer1-audit.md・routine.py・テスト）。publish と CI の待ちは GitHub を相手にするので、通しの確認は T10 の実走で行う
+2026-10-18 / T08 / 確かめた後に `uninstall-launchd` で解除した。翌日（2026-10-19）が月曜で、登録したままだとレビュー前のブランチのコードが 9:00 に本物の PR を作るため / 本登録は PR の merge の後に持ち主と決める
