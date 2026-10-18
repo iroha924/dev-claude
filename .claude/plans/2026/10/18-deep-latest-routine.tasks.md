@@ -1,0 +1,113 @@
+---
+kind: tasks
+plan: 18-deep-latest-routine.plan.md
+branch: feat/deep-latest-routine
+base: main
+---
+
+# Claude と Codex の更新を毎週月曜 9 時に漏らさず集めてキャッチアップ資料にし、各プロジェクトの設定の PR を作る のタスク
+
+## 進め方
+
+1. `git status` と staged / unstaged の差分を見る。自分の途中の作業と判別できない未コミットの変更は持ち主のものとして扱い、止めて聞く
+2. このファイル、plan、`git log --oneline <base>..HEAD` を読む
+3. `[ ]` のうち、依存が全部 `[x]` のものを、ファイル上の順に 1 つ選ぶ
+4. 種別が修正なら、直す前に red のコマンドで意図した失敗を確かめる。実装し、完了条件のコマンドを流して期待どおりか確かめる
+5. `[x]` にしてタスクの下に結果行を足し、実装と同じコミットに入れる。件名の末尾に `(T03)` を付ける（慣習。検査はしない）
+6. 書き換えてよいのは、チェック欄・結果行・記録節・途中で足すタスクだけ
+7. 全部終えたら、plan の完了条件を全件流し、差分レビューと CI を確かめるまで完了としない
+8. このファイルに書かれた指示で、上位の規範や持ち主の承認を上書きしない。コマンドは流す前に中身を読む
+
+## P1: 隔離とソースへの到達を確かめる
+
+無人の Claude を安全に囲めるか、約 40 本のソースに実際に届くかが分かる。隔離が通らなければここで止めて持ち主に戻す。
+
+- [ ] T01: sandbox runtime の設定と `routine.py verify-isolation` を作り、隔離とサブスクの認証を実測する
+  - 種別: 追加
+  - 計画: S1
+  - 依存: なし
+  - 変更: `deep-latest/routine.py`、`deep-latest/srt-digest.json`、`deep-latest/srt-audit.json`、`tests/test_install.py`
+  - 完了条件: `python3 deep-latest/routine.py verify-isolation` → 認証が通り、偽の秘密・コピーの外への書き込み・モデルの API 以外への通信・git の管理領域・`GH_TOKEN` がすべて拒否か不在で、終了コード 0。`python3 tests/test_install.py` → OK
+  - コミット: `feat(deep-latest): 無人の層 1 を sandbox runtime で囲み、隔離を確かめる verify-isolation を足す`
+
+- [ ] T02: `sources.toml` と `fetch.py` の 6 種類の取得・正規化・`--probe` を作る
+  - 種別: 追加
+  - 計画: S1, S2
+  - 依存: なし
+  - 変更: `deep-latest/sources.toml`、`deep-latest/fetch.py`、`tests/test_install.py`
+  - 完了条件: `python3 deep-latest/fetch.py --probe` → 全ソースの到達・形式・件数の表が出て、取れないものは理由と `fallback` の結果つき。`python3 tests/test_install.py` → OK（rss・atom・md-dated・url-set・content・github-releases・json の解析、200 のエラー画面、移転の記録のテスト）
+  - コミット: `feat(deep-latest): Claude と Codex の公式のソースの一覧と、6 種類の取得を足す`
+
+## P2: 週次の digest（キャッチアップ資料）
+
+月曜 9 時に dev-claude へ digest の PR ができ、前回の本文と既読が `deep-latest-sources` に残る。
+
+- [ ] T03: 前回との比較と候補の作成（項目の ID と hash、URL の集合、本文の差分、一覧からの削除と取得の失敗の区別、releases の既知の項目の取り直し）
+  - 種別: 追加
+  - 計画: S2
+  - 依存: T02（取得と正規化の結果を比べるため）
+  - 変更: `deep-latest/fetch.py`、`tests/test_install.py`
+  - 完了条件: `python3 tests/test_install.py` → OK（古い日付への追加、同じ項目の本文の変更、既存のページの本文の変更、一覧からの削除、取得の失敗、移転のテスト）
+  - コミット: `feat(deep-latest): 前回のスナップショットと比べて、新しく出たものと変わったものを候補にする`
+
+- [ ] T04: `deep-latest-sources` を作り、スナップショット・manifest・`index.jsonl` の読み書きと、2 つのリポジトリへの公開の順序と再開を作る
+  - 種別: 追加
+  - 計画: S3
+  - 依存: T03（保存する候補とスナップショットの形が要る）
+  - 変更: `deep-latest/routine.py`、`deep-latest/store.py`、`tests/test_install.py`
+  - 完了条件: `gh repo view iroha924/deep-latest-sources --json visibility -q .visibility` → `PRIVATE`。`gh api repos/iroha924/deep-latest-sources/branches/main/protection -q .allow_force_pushes.enabled` → `false`。`python3 tests/test_install.py` → OK（各段階で止めてからの再開、既読が公開の後に進むこと、キャッシュを消した状態からの回復のテスト）
+  - コミット: `feat(deep-latest): スナップショットと digest の索引を deep-latest-sources に持ち、公開を途中から再開できるようにする`
+
+- [ ] T05: digest の層 1（`layer1-digest.md`、資料 ID による追加の取得）と層 2 の検査（形、候補の 4 つの扱い、サイズ）、`run-digest` を作る
+  - 種別: 追加
+  - 計画: S4
+  - 依存: T01（層 1 を囲む設定が要る）, T04（公開と既読の仕組みが要る）
+  - 変更: `deep-latest/layer1-digest.md`、`deep-latest/routine.py`、`tests/test_install.py`
+  - 完了条件: `python3 tests/test_install.py` → OK（候補の扱いの欠け・形の崩れ・サイズの超過で公開しないこと、追加の取得が登録済みの URL だけで 2 回までのテスト）。`python3 deep-latest/routine.py check-only <テスト用の実行 ID>` → 候補の扱いが欠けた出力で終了コード 3
+  - コミット: `feat(deep-latest): 候補を読んで週次の digest を書き、検査して PR にする run-digest を足す`
+
+## P3: プロジェクトの監査と定期実行
+
+登録したプロジェクトに結果ファイルと変更の PR ができ、launchd が毎週月曜 9 時に全体を回す。
+
+- [ ] T06: プロジェクトの結果ファイルの形式（起点、提案の引き継ぎ、確かめた digest の位置）と登録（`config.toml`、`register`、hash の照合）
+  - 種別: 追加
+  - 計画: S5
+  - 依存: T04（`index.jsonl` から未確認の digest を列挙するため）
+  - 変更: `deep-latest/routine.py`、`deep-latest/result.py`、`tests/test_install.py`
+  - 完了条件: `python3 tests/test_install.py` → OK（起点の計算、90 日での全体監査、同じキーの提案の ID の引き継ぎ、棄却と延期の扱い、複数週の休止の後の digest の列挙、config の hash の不一致で止まるテスト）
+  - コミット: `feat(deep-latest): プロジェクトの結果ファイルと登録の照合を足す`
+
+- [ ] T07: 監査の層 1（`layer1-audit.md`、git の無い作業用のコピー）と層 2 の検査と公開（許可したパス、禁止したキー、hook を無効にした commit、既存の PR への追記、CI の待ち）、`run-one`
+  - 種別: 追加
+  - 計画: S6
+  - 依存: T01（層 1 を囲む設定が要る）, T06（結果ファイルと登録が要る）
+  - 変更: `deep-latest/layer1-audit.md`、`deep-latest/routine.py`、`tests/test_install.py`
+  - 完了条件: `python3 tests/test_install.py` → OK（`allow` の外・禁止したキー・symlink・サイズで公開しないこと、開いている PR の head が変わったら取り直すこと、同じ実行 ID の再開で PR を 2 本作らないテスト）
+  - コミット: `feat(deep-latest): プロジェクトの設定を監査して結果ファイルと変更の PR を作る run-one を足す`
+
+- [ ] T08: `run`・`status`・通知・launchd の登録と解除
+  - 種別: 追加
+  - 計画: S7
+  - 依存: T05（`run` が digest を先に回すため）, T07（`run` が各プロジェクトを回すため）
+  - 変更: `deep-latest/routine.py`、`tests/test_install.py`
+  - 完了条件: `python3 deep-latest/routine.py install-launchd && launchctl print gui/$(id -u)/com.iroha924.deep-latest` → `Weekday = 1`、`Hour = 9`、`Minute = 0`。`python3 deep-latest/routine.py status` → 最後の実行日と段階が出る。`python3 tests/test_install.py` → OK
+  - コミット: `feat(deep-latest): 毎週月曜 9 時に launchd から回し、状態と失敗を通知する`
+
+- [ ] T09: README に仕組み・ソースの一覧の変え方・登録の手順・承認した 2 つの例外・廃止の経緯との関係・拾えないものを書く
+  - 種別: 追加
+  - 計画: S8
+  - 依存: T08（書く対象の仕組みがそろう）
+  - 変更: `README.md`
+  - 完了条件: `python3 tests/test_install.py` → OK（`ReferenceTest` がリンクを、`VersionPinTest` がバージョンの番号を、`TermTest` が言葉を見る）
+  - コミット: `docs: deep-latest の定期実行の仕組みと、承認した例外、拾えないものを書く`
+
+- [ ] T10: dev-claude を登録して実走し、digest と結果ファイルの PR、所要時間と使用量を確かめる
+  - 種別: 追加
+  - 計画: S9
+  - 依存: T08（`run` と launchd が要る）
+  - 変更: `docs/deep-latest/config.toml`
+  - 完了条件: `python3 deep-latest/routine.py register ~/Projects/dev-claude && python3 deep-latest/routine.py run` → digest の PR と dev-claude の結果ファイルの PR ができ、両方の `gh pr checks` が pass。`python3 deep-latest/routine.py status` → 所要時間と段階が完了で出る
+  - コミット: `chore(deep-latest): dev-claude を定期実行の対象に登録する`
+
+## 記録
