@@ -83,8 +83,8 @@ base: main
   - 完了条件: `python3 tests/test_install.py` → OK（候補の扱いの欠け・形の崩れ・登録していないホストの出典で検査が落ちる、データの埋め込みからスクリプトが増えない、テンプレートが dev-com の色と部品を持つ）
   - コミット: `feat(deep-latest): 週次の digest の検査と、dev-com と同じデザインの HTML の描画を足す`
   - 結果: `python3 tests/test_install.py` → Ran 149 tests OK（RoutineDigestTest 5 件）
-  - 結果: 見本のデータを Chrome のヘッドレスで撮り、dev-com と同じ見た目（ヘッダーの線、四角いタブ、横線の見出し、アクセントの色）と、本文の `<script>` が文字のまま出ることを目で確かめた
-  - 結果: 同梱の markdown-it 14.3.2 と DOMPurify 3.4.16 は、npm の公式の tarball の integrity を照らし、中身が同じと確かめた（dev-com の vendor/ から写した）
+  - 結果: `Google Chrome --headless=new --screenshot sample-digest.html#F1` → dev-com と同じ見た目（ヘッダーの線、四角いタブ、横線の見出し、アクセントの色）で、本文の `<script>` が文字のまま出ることを画像で確かめた
+  - 結果: `npm view markdown-it@14.3.2 dist.integrity` と tarball の sha512、`cmp package/dist/markdown-it.min.js vendor/markdown-it.min.js` → 一致（DOMPurify 3.4.16 も同じ。dev-com の vendor/ から写した）
 
 - [ ] T05: digest の層 1（`layer1-digest.md`、資料 ID による追加の取得、`digest.json` の出力）と層 2 の検査（形、候補の 4 つの扱い、サイズ）、HTML の描画（dev-com と同じデザイン）、`run-digest` を作る
   - 種別: 追加
