@@ -1107,7 +1107,7 @@ class RepoStateTest(unittest.TestCase):
                 self.assertEqual(state.read_text(encoding="utf-8"), before)
 
     def test_trailing_space_in_the_repo_name_is_kept(self) -> None:
-        for name in ("dev ", "dev\n"):
+        for name in ("dev ", "dev\n", "dev\r"):
             with self.subTest(name=name):
                 repo = self.git_repo(name)
                 self.assertEqual(self.fu.find_repo_root(str(repo)), repo)

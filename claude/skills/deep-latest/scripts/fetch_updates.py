@@ -60,14 +60,13 @@ class UsageError(Exception):
 def find_repo_root(repo: str) -> Path:
     if not repo:
         raise UsageError("--repo が空")
-    found = subprocess.run(
-        ["git", "-C", repo, "rev-parse", "--show-toplevel"], capture_output=True, text=True, encoding="utf-8", timeout=60,
-    )
+    # text=True は CRLF を LF に変えるので、名前の末尾の CR まで失う。bytes で受ける。
+    found = subprocess.run(["git", "-C", repo, "rev-parse", "--show-toplevel"], capture_output=True, timeout=60)
     if found.returncode != 0:
-        raise UsageError(found.stderr.strip() or f"{repo} は git のリポジトリの中ではない")
+        raise UsageError(found.stderr.decode("utf-8", "replace").strip() or f"{repo} は git のリポジトリの中ではない")
     # 末尾の空白や改行もディレクトリ名の一部になりうるので、git が足した最後の改行 1 つだけを落とす。
     out = found.stdout
-    return Path(out[:-1] if out.endswith("\n") else out).resolve()
+    return Path((out[:-1] if out.endswith(b"\n") else out).decode("utf-8")).resolve()
 
 
 def is_candidate(root: Path, path: PurePosixPath) -> bool:
