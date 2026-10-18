@@ -276,7 +276,7 @@ Claude から `codex exec` を呼ぶときは `-s read-only` でも、**`~/.code
 **何を呼べばいいかが消える。**対応表を `claude/CLAUDE.md` へ置く案は、Codex 側に `rules/` に
 相当する機構が無いぶん今より悪くなる。入っていない環境では、その行が当たらないだけで済む。
 
-各 PC の `~/.codex/config.toml` に手で入れる設定（`web_search = "live"`、`model_reasoning_effort = "medium"`）と、そのリスクは dev-codex の README「PC ごとに手で入れる設定」にある。
+各 PC の `~/.codex/config.toml` に手で入れる設定（`web_search = "live"`）と、そのリスクは dev-codex の README「PC ごとに手で入れる設定」にある。
 Claude から頼むもののうち、直すのが難しい失敗に関わる議論とレビューだけを呼び出し側で `high` に上げる（`claude/skills/codex/references/cli.md`「effort」）。
 
 仕組みで縛っているもの:
