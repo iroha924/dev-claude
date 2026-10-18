@@ -1793,6 +1793,69 @@ class RoutineResultTest(unittest.TestCase):
             self.assertEqual(json.loads((tmp / "projects.json").read_text(encoding="utf-8")), [str(repo.resolve())])
 
 
+
+class RoutineDigestTest(unittest.TestCase):
+    """digest.json が網羅と形の検査を通らなければ公開せず、HTML には取得した文章をスクリプトとして入れないこと。"""
+
+    CANDS = ["a::1", "b::2", "c::3"]
+
+    def setUp(self) -> None:
+        self.digest = load_routine_module("digest")
+        self.hosts = ["code.claude.com", "learn.chatgpt.com"]
+
+    def good(self) -> dict:
+        feature = {"id": "F1", "surface": "claude-code", "title": "t", "state": "正式提供", "audience": "Pro", "conditions": "",
+                   "what": "w", "examples": [{"kind": "推測", "body": "x"}],
+                   "sources": [{"url": "https://code.claude.com/docs/en/x", "title": "x", "quote": "q"}], "candidates": ["a::1"]}
+        return {"date": "2026-10-19", "highlights": ["h"], "features": [feature], "deprecations": [], "new_channels": [],
+                "dispositions": {"a::1": {"as": "feature", "feature": "F1"}, "b::2": {"as": "merged", "feature": "F1"},
+                                 "c::3": {"as": "unprocessed", "reason": "上限"}}}
+
+    def test_good_digest_passes(self) -> None:
+        self.assertEqual(self.digest.validate(self.good(), self.CANDS, self.hosts), [])
+
+    def test_every_candidate_needs_a_disposition(self) -> None:
+        d = self.good()
+        del d["dispositions"]["c::3"]
+        self.assertTrue(any("扱いの無い候補" in e for e in self.digest.validate(d, self.CANDS, self.hosts)))
+
+    def test_broken_shapes_are_rejected(self) -> None:
+        cases = {
+            "state": lambda d: d["features"][0].update(state="たぶん"),
+            "surface": lambda d: d["features"][0].update(surface="gemini"),
+            "host": lambda d: d["features"][0]["sources"][0].update(url="https://evil.invalid/x"),
+            "http": lambda d: d["features"][0]["sources"][0].update(url="http://code.claude.com/x"),
+            "example": lambda d: d["features"][0]["examples"][0].update(kind="想像"),
+            "dangling": lambda d: d["dispositions"].update({"b::2": {"as": "merged", "feature": "F9"}}),
+            "reason": lambda d: d["dispositions"].update({"c::3": {"as": "excluded"}}),
+            "unknown": lambda d: d["dispositions"].update({"z::9": {"as": "excluded", "reason": "r"}}),
+            "feature-candidate": lambda d: d["features"][0].update(candidates=["z::9"]),
+            "missing-key": lambda d: d.pop("highlights"),
+        }
+        for name, breaker in cases.items():
+            d = self.good()
+            breaker(d)
+            with self.subTest(case=name):
+                self.assertTrue(self.digest.validate(d, self.CANDS, self.hosts), f"{name} の崩れを通した")
+
+    def test_html_embeds_text_without_breaking_out_of_the_data_script(self) -> None:
+        d = self.good()
+        d["features"][0]["what"] = "</script><script>alert(1)</script>"
+        html = self.digest.render_html(self.digest.view(d, [], "r", {}))
+        data = html.split('<script type="application/json" id="data">', 1)[1].split("</script>", 1)[0]
+        self.assertNotIn("<", data, "データの中に < が残った")
+        self.assertEqual(html.count("<script"), 3, "データからスクリプトの要素が増えた")
+        self.assertIn("Content-Security-Policy", html)
+        self.assertIn("img-src 'none'", html)
+
+    def test_template_keeps_the_dev_com_design_tokens(self) -> None:
+        text = (install.REPO / "deep-latest" / "digest_template.html").read_text(encoding="utf-8")
+        for token in ("--accent: #9c4a22", "--cream: #f9f5eb", "prefers-color-scheme: dark", ".sec-head", ".chip[aria-selected=\"true\"]"):
+            self.assertIn(token, text)
+        self.assertNotIn("innerHTML = MD.render", text.replace(" ", ""), "Markdown を DOMPurify を通さずに入れている")
+        self.assertIn("DOMPurify.sanitize(MD.render", text)
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"

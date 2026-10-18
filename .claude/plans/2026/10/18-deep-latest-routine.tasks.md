@@ -75,11 +75,22 @@ base: main
   - 結果: `python3 tests/test_install.py` → Ran 136 tests OK（意図して変えた挙動に合わせて既存のテスト 7 件を直した）
   - 結果: `python3 deep-latest/fetch.py --probe` → 60 ソース中 53 が ✓。✗ は help.openai.com の 7 つで、代わりはすべて ✓
 
+- [x] T12: digest.json の形と網羅の検査、dev-com の session-report と同じデザインの HTML の描画
+  - 種別: 追加
+  - 計画: S4
+  - 依存: T03（候補の ID の形が要る）
+  - 変更: `deep-latest/digest.py`、`deep-latest/digest_template.html`、`deep-latest/vendor/`、`tests/test_install.py`
+  - 完了条件: `python3 tests/test_install.py` → OK（候補の扱いの欠け・形の崩れ・登録していないホストの出典で検査が落ちる、データの埋め込みからスクリプトが増えない、テンプレートが dev-com の色と部品を持つ）
+  - コミット: `feat(deep-latest): 週次の digest の検査と、dev-com と同じデザインの HTML の描画を足す`
+  - 結果: `python3 tests/test_install.py` → Ran 149 tests OK（RoutineDigestTest 5 件）
+  - 結果: 見本のデータを Chrome のヘッドレスで撮り、dev-com と同じ見た目（ヘッダーの線、四角いタブ、横線の見出し、アクセントの色）と、本文の `<script>` が文字のまま出ることを目で確かめた
+  - 結果: 同梱の markdown-it 14.3.2 と DOMPurify 3.4.16 は、npm の公式の tarball の integrity を照らし、中身が同じと確かめた（dev-com の vendor/ から写した）
+
 - [ ] T05: digest の層 1（`layer1-digest.md`、資料 ID による追加の取得、`digest.json` の出力）と層 2 の検査（形、候補の 4 つの扱い、サイズ）、HTML の描画（dev-com と同じデザイン）、`run-digest` を作る
   - 種別: 追加
   - 計画: S4
-  - 依存: T01（層 1 を囲む設定が要る）, T04（公開と既読の仕組みが要る）
-  - 変更: `deep-latest/layer1-digest.md`、`deep-latest/digest_template.html`、`deep-latest/vendor/`、`deep-latest/routine.py`、`tests/test_install.py`
+  - 依存: T01（層 1 を囲む設定が要る）, T04（公開と既読の仕組みが要る）, T12（digest の検査と描画が要る）
+  - 変更: `deep-latest/layer1-digest.md`、`deep-latest/routine.py`、`tests/test_install.py`
   - 完了条件: `python3 tests/test_install.py` → OK（候補の扱いの欠け・形の崩れ・サイズの超過で公開しないこと、追加の取得が登録済みの URL だけで 2 回までのテスト）。`python3 deep-latest/routine.py check-only <テスト用の実行 ID>` → 候補の扱いが欠けた出力で終了コード 3
   - コミット: `feat(deep-latest): 候補を読んで週次の digest を書き、検査して PR にする run-digest を足す`
 
@@ -136,3 +147,4 @@ base: main
 
 2026-10-18 / T11 / T02 7301e80 と T03 f443b03 への Codex のレビューの 14 件を全部採った。T02 の結果行の「61 ソース中 54」は数え違いで、実際は 59（T11 で claude-dev-index を足して 60）/ 修正タスク T11 を足した
 2026-10-18 / T05 / 名前と変更欄を変えた（前: 層 1 が Markdown の digest を書く、後: 層 1 は digest.json を出し、スクリプトが dev-com の session-report と同じデザインの HTML に描く。変更欄に digest_template.html と vendor/ を足した）/ 持ち主の追加の指示
+2026-10-18 / T05, T12 / T05 から、隔離（T01）に依存しない digest の検査と HTML の描画を T12 として切り出した。T05 の依存に T12 を足し、変更欄から digest_template.html と vendor/ を外した（前: T05 が全部、後: T12 が検査と描画、T05 が層 1 と run-digest）/ T01 がトークン待ちの間に進めるため

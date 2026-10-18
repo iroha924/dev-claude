@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'none'">
+<!-- deep-latest の週次の digest。routine.py が、下の id="data" の中の印を digest の JSON に、id="vendor" の印を同梱のライブラリに置き換える。
+     デザインは dev-com の session-report（skills/session-report/scripts/week_template.html）と同じ。色・線・見出し・タブ・行の CSS はそこから写した。 -->
+<title>Deep Latest</title>
+<style>
+/* 色は hir4ta knowledge のまま。横線だけで区切り、角丸・影・囲みの枠を使わない（naito-otsuka.com の線の作法）。
+   レイアウト: ヘッダーの線 → 題名 → 切り替えの帯 → 全幅の線の上にラベルを乗せたセクションの連なり。 */
+:root {
+  --bg: #ffffff;
+  --ink: #303030;
+  --sub: #616161;
+  --hair: #e3e3e3;
+  --rule: color-mix(in srgb, var(--ink) 38%, transparent);
+  --cream: #f9f5eb;
+  --display: #d6d3cb;
+  --accent: #9c4a22;
+  --ok: #5f6b4c;
+  --warn: #7f520c;
+  --bad: #a2383a;
+  --decor: #b5b5b5;
+  --chip-ink: #ffffff;
+  --font-ja: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Yu Gothic Medium', 'Yu Gothic', Meiryo, system-ui, sans-serif;
+  --font-en: 'Helvetica Neue', 'Segoe UI', Arial, 'Hiragino Kaku Gothic ProN', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  --container: 70rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1a1a1a; --ink: #f1f1f1; --sub: #b5b5b5; --hair: #303030; --cream: #232323; --display: #3a3a3a;
+    --accent: #cb8159; --ok: #9db07f; --warn: #e2ab55; --bad: #d1706f; --decor: #8a8a8a; --chip-ink: #1a1a1a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1a1a1a; --ink: #f1f1f1; --sub: #b5b5b5; --hair: #303030; --cream: #232323; --display: #3a3a3a;
+  --accent: #cb8159; --ok: #9db07f; --warn: #e2ab55; --bad: #d1706f; --decor: #8a8a8a; --chip-ink: #1a1a1a; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--font-ja); font-size: 14px; line-height: 1.7; letter-spacing: 0.02em; font-feature-settings: 'palt' 1;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg); }
+button, input { font: inherit; color: inherit; letter-spacing: inherit; }
+button:not(:disabled), summary { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tnum { font-variant-numeric: tabular-nums; }
+.en { font-family: var(--font-en); letter-spacing: 0.06em; }
+.mono { font-family: var(--font-mono); letter-spacing: 0; }
+.sub { color: var(--sub); }
+.small { font-size: 12px; }
+.wrap {
+  margin: 0 auto; width: 100%; max-width: var(--container);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* ヘッダー */
+.header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 60px; border-bottom: 1px solid var(--ink); }
+.brand { font-size: 13px; font-weight: 600; letter-spacing: 0.14em; }
+.icon-btn { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 0; background: none; color: var(--sub); }
+.icon-btn:hover { color: var(--ink); }
+.icon-btn svg { width: 16px; height: 16px; }
+
+/* 題名 */
+.hero { display: grid; gap: 14px; padding-block: 40px 28px; }
+.eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; font-size: 12px; color: var(--sub); }
+.eyebrow > * + *::before { content: ""; display: inline-block; width: 1px; height: 11px; background: var(--rule); margin: 0 12px; vertical-align: -1px; }
+h1 { margin: 0; font-size: clamp(22px, 3.4vw, 34px); line-height: 1.45; font-weight: 600; letter-spacing: 0.04em; text-wrap: balance; }
+.summary { margin: 4px 0 0; max-width: 46em; font-size: 16px; line-height: 1.95; }
+
+/* 切り替えの帯: 選んだものだけ濃い四角。上下に線 */
+.tabbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.tabbar .wrap { border-bottom: 1px solid var(--hair); }
+.chips { display: flex; gap: 2px 4px; overflow-x: auto; scrollbar-width: none; padding-block: 10px; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border: 0; background: none; font-size: 13px; color: var(--sub); white-space: nowrap; }
+.chip:hover { color: var(--ink); }
+.chip[aria-selected="true"] { background: var(--ink); color: var(--chip-ink); }
+.chip .n { font-family: var(--font-en); font-size: 11px; opacity: 0.75; }
+.subchips { display: flex; flex-wrap: wrap; gap: 4px; }
+.subchips .chip { padding: 3px 10px; font-size: 12px; }
+
+.page { display: grid; gap: 64px; padding-block: 48px 120px; }
+.sec { display: grid; gap: 4px; min-width: 0; }
+.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 0 16px; border-top: 1px solid var(--ink); }
+.label { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0.08em; }
+.label::before { content: ""; width: 6px; height: 6px; background: var(--accent); flex: none; }
+.label .en { font-size: 11px; font-weight: 400; color: var(--sub); margin-left: 6px; }
+.meta { display: inline-flex; align-items: center; gap: 10px; font-size: 11px; color: var(--sub); white-space: nowrap; }
+.meta::before { content: ""; width: 36px; border-top: 1px solid var(--sub); }
+
+.sq { width: 6px; height: 6px; flex: none; display: inline-block; background: var(--decor); }
+.ok { --c: var(--ok); } .warn { --c: var(--warn); } .bad { --c: var(--bad); } .accent { --c: var(--accent); } .neutral { --c: var(--decor); } .ink { --c: var(--ink); }
+.sq.ok, .sq.warn, .sq.bad, .sq.accent, .sq.neutral, .sq.ink { background: var(--c); }
+.state { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--c, var(--sub)); }
+.state.neutral { color: var(--sub); }
+.state.ink { color: var(--ink); }
+
+/* 行: 1px の線で区切る。上に小さく時刻と分類、下に本文 */
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows { display: grid; gap: 26px; padding-top: 6px; }
+.rows > li { display: grid; gap: 4px; }
+.rows.lined { gap: 0; padding-top: 0; }
+.rows.lined > li { padding: 10px 0; border-bottom: 1px solid var(--hair); }
+.rows.lined > li:last-child { border-bottom: 0; }
+.row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; font-size: 12px; color: var(--sub); }
+.row-meta > * + *::before { content: ""; display: inline-block; width: 1px; height: 11px; background: var(--rule); margin: 0 12px; vertical-align: -1px; }
+.ttl { margin: 0; font-size: 15px; line-height: 1.65; letter-spacing: 0.03em; }
+.ttl.big { font-size: 17px; font-weight: 600; }
+.note { margin: 0; color: var(--sub); }
+
+/* 目次の形: 項目 ───── 状態 */
+.criteria { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.criteria li { display: grid; grid-template-columns: 6.5rem 1fr; align-items: baseline; gap: 2px 14px; font-size: 13px; }
+.criteria .basis { grid-column: 2; font-size: 12px; color: var(--sub); }
+
+.quote { position: relative; margin: 8px 0 0; padding-left: 30px; font-size: 14px; }
+.quote::before { content: "\201C"; position: absolute; left: 0; top: -14px; font-family: var(--font-en); font-size: 46px; line-height: 1; color: var(--display); }
+.alt { margin: 0; font-size: 13px; color: var(--sub); }
+.alt b { font-weight: 400; color: var(--ink); margin-right: 8px; }
+.did { font-family: var(--font-en); font-weight: 600; color: var(--accent); }
+
+
+@media (min-width: 640px) {
+  .wrap { padding-left: max(32px, env(safe-area-inset-left, 0px)); padding-right: max(32px, env(safe-area-inset-right, 0px)); }
+  .talk > li { max-width: 68%; }
+  .cols { grid-template-columns: 6rem 1fr auto; }
+}
+@media (min-width: 1024px) {
+  .twin { grid-template-columns: 1fr 1fr; }
+  .page { padding-block: 56px 140px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<style>
+/* テンプレートで足したもの: 知らせ、出力と差分、パス */
+.notice { display: grid; gap: 4px; padding: 12px 0; border-top: 2px solid var(--warn); color: var(--warn); font-size: 13px; }
+.notice p { margin: 0; }
+pre.out { margin: 6px 0 0; padding: 10px 12px; max-height: 24rem; overflow: auto; background: var(--cream); font-family: var(--font-mono);
+  font-size: 12px; line-height: 1.55; white-space: pre-wrap; word-break: break-all; }
+details > summary { list-style: none; margin-top: 4px; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before { content: "+ "; font-family: var(--font-mono); }
+details[open] > summary::before { content: "− "; }
+.path { font-size: 13px; word-break: break-word; }
+.stack-wrap { padding: 8px 0 22px; }
+</style>
+<style>
+/* digest で足すもの */
+.feature { display: grid; gap: 8px; padding: 20px 0 22px; border-bottom: 1px solid var(--hair); }
+.feature:last-child { border-bottom: 0; }
+.feature .one { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.55; letter-spacing: 0.03em; }
+.feature h4 { margin: 10px 0 2px; font-size: 12px; font-weight: 600; color: var(--sub); letter-spacing: 0.08em; }
+.md { font-size: 14px; line-height: 1.85; overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; } .md > :last-child { margin-bottom: 0; }
+.md p, .md ul, .md ol { margin: 6px 0; }
+.md code { font-family: var(--font-mono); font-size: 12.5px; background: var(--cream); padding: 1px 4px; }
+.md pre { margin: 8px 0; padding: 10px 12px; overflow-x: auto; background: var(--cream); }
+.md pre code { background: none; padding: 0; font-size: 12px; line-height: 1.6; }
+.md a, .src a { color: var(--accent); }
+.md table { border-collapse: collapse; font-size: 13px; } .md th, .md td { border-bottom: 1px solid var(--hair); padding: 4px 10px 4px 0; text-align: left; }
+.example { display: grid; gap: 4px; padding-left: 14px; border-left: 1px solid var(--hair); }
+.kind { font-size: 11px; color: var(--sub); letter-spacing: 0.06em; }
+.src { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+.src .q { display: block; color: var(--sub); font-size: 12px; margin-top: 2px; }
+.ids { font-family: var(--font-mono); font-size: 11px; color: var(--decor); word-break: break-all; }
+.deadline { font-family: var(--font-en); font-weight: 600; color: var(--bad); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 640px; }
+.tbl th, .tbl td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--hair); vertical-align: top; }
+.tbl th { color: var(--sub); font-weight: 600; }
+.points { margin: 4px 0 0; padding-left: 1.3em; font-size: 15px; line-height: 1.8; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></symbol>
+</svg>
+
+<header class="header"><div class="wrap">
+  <span class="brand en">DEEP LATEST</span>
+  <button class="icon-btn" id="theme" aria-label="テーマを切り替える"><svg><use href="#i-moon"/></svg></button>
+</div></header>
+<div class="wrap hero">
+  <div class="eyebrow tnum" id="eyebrow"></div>
+  <h1 id="title"></h1>
+</div>
+<nav class="tabbar" aria-label="面"><div class="wrap"><div class="chips" role="tablist" id="tabs"></div></div></nav>
+<main class="wrap page" id="page"></main>
+<script type="application/json" id="data">__DEEP_LATEST_DATA__</script>
+<script id="vendor">__DEEP_LATEST_VENDOR__</script>
+<script>
+"use strict";
+// データは routine.py が id="data" に入れる。取得した文章はすべて、文字のノードか、DOMPurify を通した Markdown として入れる。
+const D = JSON.parse(document.getElementById("data").textContent);
+const $ = (s) => document.querySelector(s);
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : String(v));
+  }
+  for (const kid of kids.flat(Infinity)) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+const MD = window.markdownit({ html: false, linkify: true });
+function md(text) {
+  const el = h("div", { class: "md" });
+  el.innerHTML = DOMPurify.sanitize(MD.render(String(text || "")), { USE_PROFILES: { html: true } });
+  for (const a of el.querySelectorAll("a")) { a.setAttribute("target", "_blank"); a.setAttribute("rel", "noopener noreferrer"); }
+  return el;
+}
+const TONE = { "正式提供": "ok", "プレビュー": "warn", "先行資料": "neutral", "発表": "accent", "廃止": "bad" };
+const state = (l) => h("span", { class: "state " + (TONE[l] || "neutral") }, h("span", { class: "sq " + (TONE[l] || "neutral") }), l);
+const head = (ja, en, meta) => h("div", { class: "sec-head" }, h("h2", { class: "label" }, ja, h("span", { class: "en" }, en)), meta ? h("span", { class: "meta tnum" }, meta) : null);
+const rowMeta = (...xs) => h("div", { class: "row-meta" }, ...xs.filter(Boolean).map((x) => (x instanceof Node ? x : h("span", {}, x))));
+const empty = (t) => h("p", { class: "note" }, t);
+const link = (url, label) => h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, label || url);
+const sources = (xs) => h("ul", { class: "src" }, xs.map((s) => h("li", {}, link(s.url, s.title), s.quote ? h("span", { class: "q" }, "“" + s.quote + "”") : null)));
+
+function featureCard(f) {
+  return h("article", { class: "feature", id: f.id },
+    rowMeta(D.meta.surfaces[f.surface], state(f.state), f.audience),
+    h("p", { class: "one" }, f.title),
+    md(f.what),
+    f.conditions ? [h("h4", {}, "使える条件と有効にする手順"), md(f.conditions)] : null,
+    f.examples && f.examples.length ? [h("h4", {}, "使い方の例"), f.examples.map((e) => h("div", { class: "example" }, h("span", { class: "kind" }, e.kind), md(e.body)))] : null,
+    h("h4", {}, "出典"), sources(f.sources),
+    h("div", { class: "ids" }, (f.candidates || []).join("  ")));
+}
+const bySurface = (key) => D.features.filter((f) => f.surface === key);
+function summary() {
+  const unproc = D.unprocessed.length ? h("div", { class: "notice" }, h("p", {}, "読み切れずに次の週へ持ち越した候補が " + D.unprocessed.length + " 件ある。"), D.unprocessed.slice(0, 20).map((u) => h("p", {}, u.id + "　" + u.reason))) : null;
+  const failed = D.sources.filter((s) => !s.ok);
+  const fail = failed.length ? h("div", { class: "notice" }, h("p", {}, "取れなかったソースが " + failed.length + " 本ある（取得のタブ）: " + failed.map((s) => s.source).join(", "))) : null;
+  return [unproc, fail,
+    h("section", { class: "sec" }, head("今週の要点", "HIGHLIGHTS", D.highlights.length + " 件"), D.highlights.length ? h("ol", { class: "points" }, D.highlights.map((x) => h("li", {}, md(x)))) : empty("新しい機能・変更・廃止は見つからなかった（取得のタブの範囲で）")),
+    h("section", { class: "sec" }, head("廃止と期限", "DEADLINES", D.deprecations.length + " 件"), D.deprecations.length ? h("ul", { class: "rows lined" }, D.deprecations.map((d) => h("li", {}, rowMeta(D.meta.surfaces[d.surface], d.deadline ? h("span", { class: "deadline" }, d.deadline) : null), h("p", { class: "ttl big" }, d.title), md(d.detail), sources(d.sources)))) : empty("期限のある廃止は無い")),
+    h("section", { class: "sec" }, head("新しい公式の経路の候補", "NEW CHANNELS", D.new_channels.length + " 件"), D.new_channels.length ? h("ul", { class: "rows lined" }, D.new_channels.map((c) => h("li", {}, link(c.url), h("p", { class: "note" }, c.reason)))) : empty("無い"))];
+}
+function sourcesView() {
+  return [h("section", { class: "sec" }, head("取得したソース", "SOURCES", D.meta.sources_total + " 本"),
+      h("div", { class: "scroll-x" }, h("table", { class: "tbl" }, h("thead", {}, h("tr", {}, ["ソース", "結果", "項目", "候補", "状態", "拾えない範囲"].map((x) => h("th", {}, x)))),
+        h("tbody", {}, D.sources.map((s) => h("tr", {}, h("td", { class: "mono" }, s.source), h("td", {}, s.ok ? "✓" : "✗"), h("td", { class: "tnum" }, String(s.items)), h("td", { class: "tnum" }, String(s.candidates)), h("td", {}, (s.error || s.state || "")), h("td", { class: "sub" }, s.note))))))),
+    h("section", { class: "sec" }, head("候補の扱い", "COVERAGE", ""), h("p", { class: "note" }, "機能へ " + D.meta.counts.feature + "、重複としてまとめた " + D.meta.counts.merged + "、理由つきで対象外 " + D.meta.counts.excluded + "、持ち越し " + D.meta.counts.unprocessed + "。件数が合っても、意味の読み落としまでは保証しない。")),
+    h("section", { class: "sec" }, head("拾えないもの", "LIMITS", ""), h("ul", { class: "points" }, D.cannot_capture.map((x) => h("li", {}, x))))];
+}
+const ui = { tab: "summary" };
+function tabs() {
+  const surfaceTabs = Object.keys(D.meta.surfaces).filter((k) => bySurface(k).length).map((k) => [k, D.meta.surfaces[k], bySurface(k).length]);
+  return [["summary", "要点", D.highlights.length], ...surfaceTabs, ["sources", "取得", D.meta.sources_total]];
+}
+function render() {
+  $("#tabs").replaceChildren(...tabs().map(([id, l, n]) => h("button", { class: "chip", role: "tab", "aria-selected": String(ui.tab === id), onclick: () => { ui.tab = id; render(); } }, l, h("span", { class: "n" }, String(n)))));
+  const body = ui.tab === "summary" ? summary() : ui.tab === "sources" ? sourcesView()
+    : [h("section", { class: "sec" }, head(D.meta.surfaces[ui.tab], "FEATURES", bySurface(ui.tab).length + " 件"), bySurface(ui.tab).map(featureCard))];
+  $("#page").replaceChildren(...body.flat().filter(Boolean));
+}
+document.title = D.meta.date + " — Deep Latest";
+$("#eyebrow").append(...[D.meta.date, "機能 " + D.features.length + " 件", "ソース " + D.meta.sources_total + " 本（取れなかった " + D.meta.sources_failed + "）", D.meta.run_id].map((t) => h("span", {}, t)));
+$("#title").append("今週の Claude と Codex");
+// #claude-code のような面の名前か、#F3 のような機能の ID で開く（プロジェクトの結果ファイルからのリンク用）。
+const target = decodeURIComponent(location.hash.slice(1));
+const hit = D.features.find((f) => f.id === target);
+if (hit) ui.tab = hit.surface; else if (D.meta.surfaces[target] || target === "sources") ui.tab = target;
+render();
+if (hit) document.getElementById(hit.id).scrollIntoView();
+(() => {
+  const root = document.documentElement;
+  const dark = () => (root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+  const icon = () => $("#theme use").setAttribute("href", dark() ? "#i-sun" : "#i-moon");
+  try { const saved = localStorage.getItem("dl-theme"); if (saved === "dark" || saved === "light") root.dataset.theme = saved; } catch (e) {}
+  icon();
+  $("#theme").addEventListener("click", () => { root.dataset.theme = dark() ? "light" : "dark"; try { localStorage.setItem("dl-theme", root.dataset.theme); } catch (e) {} icon(); });
+})();
+</script>
+</body>
+</html>
