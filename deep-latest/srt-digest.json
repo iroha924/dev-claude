@@ -1,0 +1,9 @@
+{
+  "network": {"allowedDomains": ["api.anthropic.com"], "deniedDomains": []},
+  "filesystem": {
+    "denyRead": ["${HOME}"],
+    "allowRead": ["${WORK}", "${INPUT}", "${CLAUDE_CONFIG}", "${CLAUDE_INSTALL}", "${CLAUDE_BIN}"],
+    "allowWrite": ["${WORK}", "${CLAUDE_CONFIG}"],
+    "denyWrite": ["${INPUT}"]
+  }
+}

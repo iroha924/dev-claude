@@ -1,0 +1,8 @@
+{
+  "name": "deep-latest-runtime",
+  "private": true,
+  "description": "deep-latest の層 1 を囲む sandbox runtime。バージョンは package-lock.json で固定し、npm ci --ignore-scripts で入れる",
+  "dependencies": {
+    "@anthropic-ai/sandbox-runtime": "0.0.80"
+  }
+}

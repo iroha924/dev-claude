@@ -1856,6 +1856,45 @@ class RoutineDigestTest(unittest.TestCase):
         self.assertIn("DOMPurify.sanitize(MD.render", text)
 
 
+
+class RoutineIsolationTest(unittest.TestCase):
+    """層 1 の隔離の設定と環境変数が、秘密と公開の資格情報を渡さない形になっていること。実際の隔離は verify-isolation で確かめる。"""
+
+    def setUp(self) -> None:
+        self.routine = load_routine_module("routine")
+
+    def test_templates_deny_home_and_allow_only_the_model_api(self) -> None:
+        for name in ("srt-digest.json", "srt-audit.json"):
+            config = json.loads((install.REPO / "deep-latest" / name).read_text(encoding="utf-8"))
+            with self.subTest(name=name):
+                self.assertEqual(config["network"]["allowedDomains"], ["api.anthropic.com"])
+                self.assertIn("${HOME}", config["filesystem"]["denyRead"])
+                self.assertNotIn("${HOME}", config["filesystem"]["allowRead"] + config["filesystem"]["allowWrite"])
+                self.assertIn("${INPUT}", config["filesystem"]["denyWrite"])
+
+    def test_settings_have_no_unfilled_values(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            out = self.routine.srt_settings(install.REPO / "deep-latest" / "srt-digest.json", tmp / "w", tmp / "i", tmp / "s.json")
+            text = out.read_text(encoding="utf-8")
+            self.assertNotIn("${", text)
+            self.assertIn(str(tmp / "w"), text)
+
+    def test_layer1_env_does_not_inherit_credentials(self) -> None:
+        leaked = {"GH_TOKEN": "x", "GITHUB_TOKEN": "x", "SSH_AUTH_SOCK": "/tmp/s", "ANTHROPIC_API_KEY": "k", "AWS_SECRET_ACCESS_KEY": "a"}
+        with patch.dict(os.environ, leaked):
+            env = self.routine.layer1_env("token")
+        self.assertFalse(set(leaked) & set(env), "層 1 に本人の資格情報を渡している")
+        self.assertEqual(env["CLAUDE_CODE_OAUTH_TOKEN"], "token")
+        self.assertEqual(env["CLAUDE_CONFIG_DIR"], str(self.routine.CLAUDE_CONFIG))
+
+    def test_runtime_is_pinned(self) -> None:
+        lock = json.loads((install.REPO / "deep-latest" / "package-lock.json").read_text(encoding="utf-8"))
+        runtime = lock["packages"]["node_modules/@anthropic-ai/sandbox-runtime"]
+        self.assertEqual(runtime["version"], "0.0.80")
+        self.assertTrue(all(p.get("integrity") for k, p in lock["packages"].items() if k), "integrity の無い依存がある")
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"

@@ -22,13 +22,15 @@ base: main
 
 無人の Claude を安全に囲めるか、約 40 本のソースに実際に届くかが分かる。隔離が通らなければここで止めて持ち主に戻す。
 
-- [ ] T01: sandbox runtime の設定と `routine.py verify-isolation` を作り、隔離とサブスクの認証を実測する
+- [x] T01: sandbox runtime の設定と `routine.py verify-isolation` を作り、隔離とサブスクの認証を実測する
   - 種別: 追加
   - 計画: S1
   - 依存: なし
-  - 変更: `deep-latest/routine.py`、`deep-latest/srt-digest.json`、`deep-latest/srt-audit.json`、`tests/test_install.py`
+  - 変更: `deep-latest/routine.py`、`deep-latest/srt-digest.json`、`deep-latest/srt-audit.json`、`deep-latest/package.json`、`deep-latest/package-lock.json`、`tests/test_install.py`
   - 完了条件: `python3 deep-latest/routine.py verify-isolation` → 認証が通り、偽の秘密・コピーの外への書き込み・モデルの API 以外への通信・git の管理領域・`GH_TOKEN` がすべて拒否か不在で、終了コード 0。`python3 tests/test_install.py` → OK
   - コミット: `feat(deep-latest): 無人の層 1 を sandbox runtime で囲み、隔離を確かめる verify-isolation を足す`
+  - 結果: `python3 deep-latest/routine.py verify-isolation` → ✓ 隔離とサブスクの認証を確かめた（偽の秘密・~/.ssh・ホームへの書き込み・入力の書き換え・example.com への通信が拒否、作業ディレクトリへの書き込みは通る、GH_TOKEN と .git が無い、claude -p が PONG を返す）、終了コード 0
+  - 結果: `python3 tests/test_install.py` → Ran 153 tests OK（RoutineIsolationTest 4 件）
 
 - [x] T02: `sources.json` と `fetch.py` の 6 種類の取得・正規化・`--probe` を作る
   - 種別: 追加
@@ -148,3 +150,4 @@ base: main
 2026-10-18 / T11 / T02 7301e80 と T03 f443b03 への Codex のレビューの 14 件を全部採った。T02 の結果行の「61 ソース中 54」は数え違いで、実際は 59（T11 で claude-dev-index を足して 60）/ 修正タスク T11 を足した
 2026-10-18 / T05 / 名前と変更欄を変えた（前: 層 1 が Markdown の digest を書く、後: 層 1 は digest.json を出し、スクリプトが dev-com の session-report と同じデザインの HTML に描く。変更欄に digest_template.html と vendor/ を足した）/ 持ち主の追加の指示
 2026-10-18 / T05, T12 / T05 から、隔離（T01）に依存しない digest の検査と HTML の描画を T12 として切り出した。T05 の依存に T12 を足し、変更欄から digest_template.html と vendor/ を外した（前: T05 が全部、後: T12 が検査と描画、T05 が層 1 と run-digest）/ T01 がトークン待ちの間に進めるため
+2026-10-18 / T01 / 層 1 は専用の CLAUDE_CONFIG_DIR と、キーチェーンの setup-token のトークン（CLAUDE_CODE_OAUTH_TOKEN）で動かす。sandbox runtime は package-lock.json でバージョンを固定し npm ci --ignore-scripts で入れる。推移的な依存の @pondwader/socks5-server は 2022 年からあり週 41 万ダウンロード、Anthropic の package.json が宣言している / 変更欄に package.json と package-lock.json を足した（前: routine.py・srt-*.json・テスト、後: それに 2 つを足す）
