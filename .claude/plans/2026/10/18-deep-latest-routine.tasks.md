@@ -63,6 +63,18 @@ base: main
   - 結果: `gh repo view iroha924/deep-latest-sources --json visibility -q .visibility` → PRIVATE
   - 結果: `python3 tests/test_install.py` → Ran 125 tests OK（RoutineStoreTest 6 件: 1 commit への記録、再開で PR を増やさない、push の失敗で既読を進めない、キャッシュと段階を消した後に二重に記録しない、検査を通らない digest を公開しない、履歴を書き換える push が無い）
 
+- [x] T11: T02・T03 のレビューの指摘（転送先の確認、空とエラーの応答、前書き、llms-full の区切り、ID の衝突、窓と入れ替わり、追跡するページの初回と空の応答、month-then-day の日付、ソースの漏れと releases のページ数）を塞ぐ
+  - 種別: 修正
+  - 計画: S1, S2
+  - 依存: T03（直す対象の比較が要る）
+  - 変更: `deep-latest/fetch.py`、`deep-latest/sources.json`、`tests/test_install.py`
+  - red: `python3 tests/test_install.py RoutineFetchReviewTest` → 足した 11 のテストが落ちる（未登録のホストへの転送を拒まない、空とエラーの応答を成功にする、前書きを捨てる、水平線の後を捨てる、先頭のページを落とす、ID が衝突する、month-then-day の直近を落とす、入れ替わりを失敗にする、窓から押し出された項目を削除にする、追跡するページの初回と空の応答、ソースの漏れ）
+  - 完了条件: `python3 tests/test_install.py` → OK。`python3 deep-latest/fetch.py --probe` → ✗ は help.openai.com の 7 つだけで、代わりがすべて ✓
+  - コミット: `fix(deep-latest): 取得を取れたことにする経路と、新しい項目を落とす経路を塞ぐ`
+  - 結果: red: `python3 tests/test_install.py RoutineFetchReviewTest` → failures=14, errors=1（11 のテスト）
+  - 結果: `python3 tests/test_install.py` → Ran 136 tests OK（意図して変えた挙動に合わせて既存のテスト 7 件を直した）
+  - 結果: `python3 deep-latest/fetch.py --probe` → 60 ソース中 53 が ✓。✗ は help.openai.com の 7 つで、代わりはすべて ✓
+
 - [ ] T05: digest の層 1（`layer1-digest.md`、資料 ID による追加の取得）と層 2 の検査（形、候補の 4 つの扱い、サイズ）、`run-digest` を作る
   - 種別: 追加
   - 計画: S4
@@ -120,3 +132,4 @@ base: main
 2026-10-18 / T01 / 専用の CLAUDE_CONFIG_DIR では未ログインになり、ホームを読ませずにサブスクの認証を通すには `claude setup-token` の長期トークンが要る。持ち主に Keychain（サービス名 deep-latest-claude-oauth）へ入れてもらう待ち / 依存の無い T02 を先に進めた
 2026-10-18 / T02 / help.openai.com はブラウザと同じ UA でも 403（bot 対策と見られる）。Python 3.9 の urllib が 308 を追わないので転送の処理を足した。GitHub の releases は per_page=100 で 504 になったので 30 にした。codex-action はリリースを作らないので commits の Atom にした / ソースの一覧と取得に反映
 2026-10-18 / T04 / `deep-latest-sources` を private で作った。ブランチ保護は「Upgrade to GitHub Pro or make this repository public」（HTTP 403）で掛けられない / 完了条件の欄を変えた（前: protection の allow_force_pushes が false、後: 履歴を書き換える push がコードに無いことをテストで確かめる）。層 2 は早送りの push だけ。サーバー側でも守るなら public にする選択肢を持ち主に出す
+\n2026-10-18 / T11 / T02 7301e80 と T03 f443b03 への Codex のレビューの 14 件を全部採った。T02 の結果行の「61 ソース中 54」は数え違いで、実際は 59（T11 で claude-dev-index を足して 60）/ 修正タスク T11 を足した\n

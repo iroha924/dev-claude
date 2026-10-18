@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.request
 from contextlib import ExitStack, contextmanager
 import xml.etree.ElementTree as install_et
 from datetime import datetime, timedelta, timezone
@@ -1303,13 +1304,13 @@ class RoutineFetchTest(unittest.TestCase):
     def test_dated_sections_are_split_by_date_headings_at_any_depth(self) -> None:
         text = "# Notes\nintro\n### October 15, 2026\nA\n### Oct note\nstill A\n## October 12–16, 2026\nB\n#### 2026-10-01\nC\n"
         got = self.run_source({"kind": "md-dated"}, text, "text/markdown")
-        self.assertEqual([i["id"] for i in got["items"]], ["October 15, 2026", "October 12–16, 2026", "2026-10-01"])
-        self.assertIn("still A", got["items"][0]["body"])
+        self.assertEqual([i["id"] for i in got["items"]], ["（前書き）", "October 15, 2026", "October 12–16, 2026", "2026-10-01"])
+        self.assertIn("still A", got["items"][1]["body"])
 
     def test_month_then_day_and_release_tags(self) -> None:
         changelog = "# Changelog\n## October, 2026\n### Oct 16\nX\n### Oct 15\nY\n## September, 2026\n### Sep 30\nZ\n"
         got = self.run_source({"kind": "md-dated", "split": "month-then-day"}, changelog, "text/markdown")
-        self.assertEqual([i["id"] for i in got["items"]], ["October, 2026 / Oct 16", "October, 2026 / Oct 15", "September, 2026 / Sep 30"])
+        self.assertEqual([i["id"] for i in got["items"]], ["October 16, 2026", "October 15, 2026", "September 30, 2026"])
         tags = '<Release source="chatgpt" date="October 16, 2026" url="u">\n### T\nbody\n</Release>\n<Release source="ios" version="1.2" date="October 15, 2026">\nb\n'
         got = self.run_source({"kind": "md-dated", "split": "release-tags"}, tags, "text/markdown")
         self.assertEqual([i["id"] for i in got["items"]], ["chatgpt October 16, 2026", "ios 1.2 October 15, 2026"])
@@ -1343,12 +1344,12 @@ class RoutineFetchTest(unittest.TestCase):
         got = self.run_source({"kind": "content"}, "secret", final_url="https://elsewhere.invalid/x")
         self.assertFalse(got["ok"])
         self.assertEqual(got["items"], [])
-        got = self.run_source({"kind": "content"}, "moved body", final_url="https://example.com/new")
+        got = self.run_source({"kind": "content"}, "moved body " * 30, final_url="https://example.com/new")
         self.assertTrue(got["ok"])
         self.assertTrue(got["moved"])
 
     def test_changelog_text_with_block_words_is_not_rejected(self) -> None:
-        got = self.run_source({"kind": "content", "split": "heading:2"}, "## 2.1.0\n- Fixed Access denied errors\n", "text/markdown")
+        got = self.run_source({"kind": "content", "split": "heading:2"}, "## 2.1.0\n- Fixed Access denied errors\n" + "- other fix\n" * 30, "text/markdown")
         self.assertTrue(got["ok"])
 
     def test_html_keeps_headings_lists_code_and_links(self) -> None:
@@ -1405,6 +1406,7 @@ class RoutineCompareTest(unittest.TestCase):
         self.assertIn("+line2 updated", got[0]["diff"])
 
     def test_removed_item_is_reported_but_a_failed_fetch_is_not(self) -> None:
+        self.source = {"id": "s", "surface": "claude-code", "kind": "content"}
         got = self.run_twice([("a", None, "x"), ("b", None, "y"), ("c", None, "z")], [("a", None, "x"), ("b", None, "y")])
         self.assertEqual(self.changes(got), {("removed", "c")})
         _, snap, _ = self.fetch.compare(self.source, self.result([("a", None, "x")]), None, self.NOW)
@@ -1439,7 +1441,7 @@ class RoutineCompareTest(unittest.TestCase):
 
     def test_tracked_pages_find_new_pages_and_rotate_through_existing_ones(self) -> None:
         source = {"id": "site", "surface": "anthropic-news", "kind": "url-set", "track": "/news/", "track_limit": 2}
-        bodies = {f"https://example.com/news/{n}": f"body {n}" for n in range(4)}
+        bodies = {f"https://example.com/news/{n}": f"body {n} " * 40 for n in range(4)}
         calls: list[str] = []
 
         def page(url: str, hosts: list) -> str:
@@ -1451,16 +1453,16 @@ class RoutineCompareTest(unittest.TestCase):
                     "items": [self.fetch.item(u, u, u, None, "") for u in keys]}
 
         _, snap, _ = self.fetch.compare(source, urls(list(bodies)), None, self.NOW, page)
-        self.assertEqual(calls, [], "初回に全ページの本文を取った")
-        bodies["https://example.com/news/9"] = "brand new"
+        self.assertEqual(len(calls), 4, "初回に本文の基準を作っていない")
+        bodies["https://example.com/news/9"] = "brand new " * 40
         candidates = []
         for _ in range(3):
             got, snap, _ = self.fetch.compare(source, urls(list(bodies)), snap, self.NOW, page)
             candidates.extend(got)
         self.assertIn(("new", "https://example.com/news/9"), self.changes(candidates))
-        self.assertIn(("new-page", "https://example.com/news/9"), self.changes(candidates))
+        self.assertIn("brand new", next(c["body"] for c in candidates if c["item_id"] == "https://example.com/news/9"))
         self.assertTrue(all(snap["pages"][u]["hash"] for u in bodies), "順番に回して全ページの本文を埋められていない")
-        bodies["https://example.com/news/0"] = "edited after publishing"
+        bodies["https://example.com/news/0"] = "edited after publishing " * 40
         changed = []
         for _ in range(3):
             got, snap, _ = self.fetch.compare(source, urls(list(bodies)), snap, self.NOW, page)
@@ -1571,6 +1573,121 @@ class RoutineStoreTest(unittest.TestCase):
             text = (install.REPO / "deep-latest" / name).read_text(encoding="utf-8")
             with self.subTest(name=name):
                 self.assertNotRegex(text, r'"--force|"-f"|"\+HEAD|force-with-lease', "履歴を書き換える push がある")
+
+
+
+class RoutineFetchReviewTest(unittest.TestCase):
+    """T02・T03 のレビューで見つかった、取りこぼしと取れなかったことの誤読が無いこと。"""
+
+    NOW = datetime(2026, 10, 19, tzinfo=timezone.utc)
+
+    def setUp(self) -> None:
+        self.fetch = load_routine_module("fetch")
+        self.hosts = ["example.com"]
+
+    def run_source(self, source: dict, body: str, content_type: str = "text/plain") -> dict:
+        def fake_get(url, hosts):
+            return {"status": 200, "final_url": url, "moved_outside": False, "content_type": content_type, "body": body.encode("utf-8")}
+
+        with patch.object(self.fetch, "http_get", fake_get):
+            return self.fetch.fetch_source(dict({"id": "s", "url": "https://example.com/x"}, **source), self.hosts)
+
+    def test_redirect_to_an_unregistered_host_is_refused_before_connecting(self) -> None:
+        handler = self.fetch.make_opener(self.hosts)
+        redirect = next(h for h in handler.handlers if isinstance(h, urllib.request.HTTPRedirectHandler))
+        request = urllib.request.Request("https://example.com/a")
+        with self.assertRaises(self.fetch.FetchError):
+            redirect.redirect_request(request, None, 302, "Found", {}, "https://evil.invalid/b")
+        self.assertIsNotNone(redirect.redirect_request(request, None, 302, "Found", {}, "https://www.example.com/b"))
+
+    def test_empty_or_error_bodies_are_failures(self) -> None:
+        for source, body, content_type in (
+            ({"kind": "content"}, "", "text/plain"),
+            ({"kind": "content"}, "<html><body>Service unavailable</body></html>", "text/html"),
+            ({"kind": "json"}, "{}", "application/json"),
+            ({"kind": "json", "require": ["latest"]}, '{"error": "rate limit"}', "application/json"),
+        ):
+            with self.subTest(source=source, body=body[:20]):
+                self.assertFalse(self.run_source(source, body, content_type)["ok"])
+        self.assertTrue(self.run_source({"kind": "json", "require": ["latest"]}, '{"latest": "2.0"}', "application/json")["ok"])
+
+    def test_dated_page_keeps_the_text_before_the_first_date(self) -> None:
+        text = "# Model deprecations\n\n| Model | Status |\n| a | retired |\n\n### 2026-09-30\nX\n"
+        ids = [i["id"] for i in self.run_source({"kind": "md-dated"}, text, "text/markdown")["items"]]
+        self.assertIn("（前書き）", ids, "最初の日付より前の状態表を捨てた")
+
+    def test_hr_title_keeps_horizontal_rules_inside_a_page(self) -> None:
+        text = "# A\nbody1\n\n---\nbody2\n\n---\n\n# B\nbody3\n"
+        items = self.run_source({"kind": "content", "split": "llms-full:hr-title"}, text)["items"]
+        self.assertEqual([i["id"] for i in items], ["A", "B"])
+        self.assertIn("body2", items[0]["body"])
+
+    def test_frontmatter_page_at_the_very_start_is_kept(self) -> None:
+        text = "---\ntitle: A\nurl: https://example.com/a\n---\nbody a\n\n---\ntitle: B\nurl: https://example.com/b\n---\nbody b\n"
+        items = self.run_source({"kind": "content", "split": "llms-full:frontmatter-url"}, text)["items"]
+        self.assertEqual([i["id"] for i in items], ["https://example.com/a", "https://example.com/b"])
+
+    def test_unique_ids_never_collide_with_existing_titles(self) -> None:
+        ids = [k for k, _ in self.fetch.unique([("A", "x"), ("A", "y"), ("A #2", "z")])]
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_month_then_day_items_are_recent_on_the_first_run(self) -> None:
+        source = {"id": "s", "surface": "openai-dev", "kind": "md-dated", "split": "month-then-day"}
+        got = self.run_source(source, "# Changelog\n## October, 2026\n### Oct 16\nnew thing\n", "text/markdown")
+        candidates, _, _ = self.fetch.compare(source, got, None, self.NOW)
+        self.assertEqual(len(candidates), 1, "API の changelog の直近の項目を初回の候補から落とした")
+
+    def compare_pair(self, source: dict, first: dict, second: dict, page=None):
+        _, snap, _ = self.fetch.compare(source, first, None, self.NOW, page)
+        return self.fetch.compare(source, second, snap, self.NOW, page)
+
+    def result(self, ids, **extra) -> dict:
+        return dict({"ok": True, "final_url": "https://example.com/f", "items": [self.fetch.item(i, i, i, None, "body " + i) for i in ids]}, **extra)
+
+    def test_normal_turnover_in_a_feed_is_not_a_failure(self) -> None:
+        source = {"id": "s", "surface": "codex", "kind": "rss"}
+        candidates, _, stats = self.compare_pair(source, self.result("abcd"), self.result("defg"))
+        self.assertEqual(stats["state"], "compared", "件数が同じ入れ替わりを、取り方が壊れたことにした")
+        self.assertEqual({c["item_id"] for c in candidates if c["change"] == "new"}, {"e", "f", "g"})
+
+    def test_items_pushed_out_of_a_window_are_not_removals(self) -> None:
+        for source in ({"id": "s", "surface": "codex", "kind": "rss"}, {"id": "r", "surface": "codex", "kind": "github-releases"}):
+            with self.subTest(kind=source["kind"]):
+                candidates, _, _ = self.compare_pair(source, self.result(["v4", "v3", "v2", "v1"]), self.result(["v5", "v4", "v3", "v2"], pages_limit_reached=True))
+                self.assertNotIn("removed", {c["change"] for c in candidates})
+
+    def test_tracked_pages(self) -> None:
+        source = {"id": "site", "surface": "anthropic-news", "kind": "url-set", "track": "/news/", "track_limit": 1}
+        bodies = {"https://example.com/news/a": "original " * 40, "https://example.com/news/b": "b " * 120}
+
+        def page(url, hosts):
+            return bodies[url]
+
+        def urls(keys):
+            return {"ok": True, "final_url": "https://example.com/s", "items": [self.fetch.item(u, u, u, None, "") for u in keys]}
+
+        _, snap, _ = self.fetch.compare(source, urls(bodies), None, self.NOW, page)
+        self.assertTrue(all(snap["pages"][u]["hash"] for u in bodies), "初回に本文の基準を作っていない（追記の見落としの元）")
+        bodies["https://example.com/news/a"] = "original " * 40 + "plus an update"
+        bodies["https://example.com/news/c"] = "new " * 60
+        candidates = []
+        for _ in range(2):
+            got, snap, _ = self.fetch.compare(source, urls(bodies), snap, self.NOW, page)
+            candidates.extend(got)
+        ids = [c["id"] for c in candidates]
+        self.assertEqual(len(ids), len(set(ids)), "同じ ID の候補が 2 件ある")
+        self.assertIn(("changed", "https://example.com/news/a"), {(c["change"], c["item_id"]) for c in candidates})
+        bodies["https://example.com/news/b"] = ""
+        for _ in range(3):
+            got, snap, _ = self.fetch.compare(source, urls(bodies), snap, self.NOW, page)
+            self.assertNotIn("changed", {c["change"] for c in got if c.get("item_id") == "https://example.com/news/b"}, "空の応答を本文の変更にした")
+        self.assertEqual(snap["pages"]["https://example.com/news/b"]["body"], ("b " * 120).strip(), "空の応答で正しい本文を上書きした")
+
+    def test_sources_registered_from_the_plan(self) -> None:
+        ids = {s["id"] for s in self.fetch.load_sources()["sources"]}
+        self.assertIn("claude-dev-index", ids)
+        releases = [s for s in self.fetch.load_sources()["sources"] if s["kind"] == "github-releases"]
+        self.assertTrue(all(s.get("pages", 10) >= 10 for s in releases), "releases を 10 ページより早く打ち切っている")
 
 
 def load_check_plan():

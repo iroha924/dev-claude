@@ -33,6 +33,7 @@ SOURCES = HERE / "sources.json"
 # 一部のサイトは素の urllib の UA を弾くので、ブラウザに近い UA に自分の名前を添える。
 USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) deep-latest/1 (+https://github.com/iroha924/dev-claude)"
 TIMEOUT = 60
+MIN_CHARS = 200
 RETRIES = 2
 ATOM = "{http://www.w3.org/2005/Atom}"
 SITEMAP = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
@@ -44,19 +45,24 @@ HEADING = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
 BLOCKED = re.compile(r"Just a moment\.\.\.|cf-browser-verification|Attention Required!|Access denied|Enable JavaScript and cookies to continue|Please sign in to continue", re.I)
 
 
-class _Redirect308(urllib.request.HTTPRedirectHandler):
-    """Python 3.9 の urllib は 308 の転送を追わないので、307 と同じに扱う。"""
+class _Redirect(urllib.request.HTTPRedirectHandler):
+    """転送先のホストを、接続する前に登録したホストか確かめる。Python 3.9 の urllib が追わない 308 も 307 と同じに扱う。"""
+
+    def __init__(self, hosts: list[str]) -> None:
+        super().__init__()
+        self.hosts = hosts
 
     def http_error_308(self, req, fp, code, msg, headers):
         return self.http_error_307(req, fp, code, msg, headers)
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if code == 308:
-            code = 307
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        if not allowed_host(newurl, self.hosts):
+            raise FetchError(f"登録していないホストへの転送: {newurl}")
+        return super().redirect_request(req, fp, 307 if code == 308 else code, msg, headers, newurl)
 
 
-OPENER = urllib.request.build_opener(_Redirect308)
+def make_opener(hosts: list[str]) -> urllib.request.OpenerDirector:
+    return urllib.request.build_opener(_Redirect(hosts))
 
 
 class FetchError(Exception):
@@ -78,7 +84,7 @@ def http_get(url: str, hosts: list[str]) -> dict:
     last: Exception | None = None
     for attempt in range(RETRIES + 1):
         try:
-            with OPENER.open(request, timeout=TIMEOUT) as response:
+            with make_opener(hosts).open(request, timeout=TIMEOUT) as response:
                 final = response.geturl()
                 if not allowed_host(final, hosts):
                     return {"status": response.status, "final_url": final, "moved_outside": True, "body": b""}
@@ -195,16 +201,22 @@ def split_by_headings(text: str, level: int) -> list[tuple[str, str]]:
     return [(title, "\n".join(lines)) for title, lines in out]
 
 
+PREAMBLE = "（前書き）"
+
+
 def split_by_date_headings(text: str) -> list[tuple[str, str]]:
-    """日付を含む見出しで区切る。深さは問わず、次の日付の見出しまでを 1 項目にする。"""
-    out: list[tuple[str, list[str]]] = []
+    """日付を含む見出しで区切る。深さは問わず、次の日付の見出しまでを 1 項目にする。
+    最初の日付より前（モデルの状態の表など）も 1 項目として残す。日付の無い表だけが変わったときも拾うため。"""
+    out: list[tuple[str, list[str]]] = [(PREAMBLE, [])]
     for line in text.splitlines():
         m = HEADING.match(line)
         if m and DATE_HEADING.search(m.group(2)):
             out.append((re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", m.group(2)), []))
-        elif out:
+        else:
             out[-1][1].append(line)
-    return [(title, "\n".join(lines)) for title, lines in out]
+    if len(out) == 1:
+        return []
+    return [(title, "\n".join(lines)) for title, lines in out if title != PREAMBLE or "\n".join(lines).strip()]
 
 
 def split_month_then_day(text: str) -> list[tuple[str, str]]:
@@ -216,7 +228,9 @@ def split_month_then_day(text: str) -> list[tuple[str, str]]:
         if m and len(m.group(1)) == 2 and re.match(rf"({MONTHS}),?\s+\d{{4}}", m.group(2)):
             month = m.group(2)
         elif m and len(m.group(1)) == 3 and month:
-            out.append((f"{month} / {m.group(2)}", []))
+            day = re.search(r"\d{1,2}", m.group(2))
+            name, year = re.match(rf"({MONTHS}),?\s+(\d{{4}})", month).groups()
+            out.append((f"{name} {day.group(0)}, {year}" if day else f"{month} / {m.group(2)}", []))
         elif out:
             out[-1][1].append(line)
     return [(title, "\n".join(lines)) for title, lines in out]
@@ -236,12 +250,17 @@ def split_release_tags(text: str) -> list[tuple[str, str]]:
 
 
 def unique(pairs: list[tuple[str, str]]) -> list[tuple[str, str]]:
-    seen: dict[str, int] = {}
+    """同じ ID に「 #2」のような番号を付ける。付けた番号が元からある ID とぶつからないよう、空きを探す。"""
+    taken = {key for key, _ in pairs}
+    used: set[str] = set()
     out = []
     for key, value in pairs:
-        n = seen.get(key, 0)
-        seen[key] = n + 1
-        out.append((key if n == 0 else f"{key} #{n + 1}", value))
+        new, n = key, 1
+        while new in used or (new != key and new in taken):
+            n += 1
+            new = f"{key} #{n}"
+        used.add(new)
+        out.append((new, value))
     return out
 
 
@@ -256,14 +275,15 @@ def split_llms_full(text: str, style: str, include: str | None) -> list[tuple[st
             end = starts[n + 1] if n + 1 < len(starts) else len(lines)
             pages.append((lines[i + 1][8:].strip(), lines[i][2:], "\n".join(lines[i + 2:end])))
     elif style == "frontmatter-url":
-        for block in re.split(r"\n---\ntitle: ", text)[1:]:
+        for block in re.split(r"\n---\ntitle: ", "\n" + text)[1:]:
             head, _, body = block.partition("\n---\n")
             url = re.search(r"^url: (\S+)", head, re.M)
             title = head.splitlines()[0]
             if url:
                 pages.append((url.group(1), title, body))
     elif style == "hr-title":
-        for block in re.split(r"\n---\n", text):
+        # ページの境目は「---」の後に「# 見出し」が続くところだけ。本文の中の水平線では切らない。
+        for block in re.split(r"\n---\n\s*(?=# )", text):
             m = re.match(r"\s*# (.+)", block)
             if m:
                 pages.append((m.group(1).strip(), m.group(1).strip(), block[m.end():]))
@@ -419,11 +439,17 @@ def fetch_source(source: dict, hosts: list[str]) -> dict:
             else:
                 entry["items"] = [item(url, source["id"], url, None, text)]
         elif kind == "json":
-            entry["items"] = [item(p, p, url, None, v) for p, v in flatten_json(json.loads(text))]
+            value = json.loads(text)
+            missing = [k for k in source.get("require", []) if not (isinstance(value, dict) and k in value)]
+            if not value or missing:
+                raise FetchError(f"期待したキーが無い JSON: {', '.join(missing) or '空'}")
+            entry["items"] = [item(p, p, url, None, v) for p, v in flatten_json(value)]
         else:
             raise FetchError(f"知らない種類: {kind}")
         if not entry["items"]:
             raise FetchError("項目が 0 件（形式が変わったか、空の応答）")
+        if kind == "content" and sum(len(i["body"]) for i in entry["items"]) < source.get("min_chars", MIN_CHARS):
+            raise FetchError("本文が短すぎる（空の応答かエラーの画面）")
         entry["ok"] = True
     except FetchError as error:
         entry["error"] = str(error)
@@ -432,8 +458,9 @@ def fetch_source(source: dict, hosts: list[str]) -> dict:
     return entry
 
 
-# 前回の半分を超える項目が一度に消えたら、消えたのではなく取り方が壊れたと見る。
+# 項目の数が前回の半分未満に減ったら、消えたのではなく取り方が壊れたと見る。
 SUSPICIOUS_DROP = 0.5
+WINDOWED = {"rss", "atom", "github-releases"}
 DIFF_LIMIT = 40_000
 TRACK_LIMIT = 30
 # 初回（前回が無い）に、日付のある項目のうち新しいものとして扱う期間。
@@ -496,8 +523,9 @@ def compare(source: dict, result: dict, previous: dict | None, now: datetime, fe
         return [], previous or {}, stats
     prev_items = (previous or {}).get("items", {})
     cur_items = {i["id"]: i for i in result["items"]}
-    if prev_items and len(set(prev_items) - set(cur_items)) > len(prev_items) * SUSPICIOUS_DROP:
-        stats.update(ok=False, state="failed", error=f"前回の {len(prev_items)} 件のうち半分を超える項目が消えた（取り方が壊れた疑い）")
+    if prev_items and len(cur_items) < len(prev_items) * SUSPICIOUS_DROP:
+        # 件数が半分未満に減ったときだけ。件数が同じ入れ替わり（RSS の窓）は正常。
+        stats.update(ok=False, state="failed", error=f"項目が前回の {len(prev_items)} 件から {len(cur_items)} 件に減った（取り方が壊れた疑い）")
         return [], previous, stats
     first_seen_prev = {k: v.get("first_seen") for k, v in prev_items.items()}
     seen_at = now.isoformat()
@@ -517,45 +545,56 @@ def compare(source: dict, result: dict, previous: dict | None, now: datetime, fe
                 candidates.append(candidate(source, "new", cur, None))
             elif prev.get("hash") != cur["hash"]:
                 candidates.append(candidate(source, "changed", cur, prev))
-        for item_id in set(prev_items) - set(cur_items):
-            candidates.append(candidate(source, "removed", None, prev_items[item_id]))
+        # フィードと releases は新しい順の窓なので、窓から押し出された項目は消えたのではない。
+        if source.get("kind") not in WINDOWED:
+            for item_id in set(prev_items) - set(cur_items):
+                candidates.append(candidate(source, "removed", None, prev_items[item_id]))
         if previous.get("final_url") and result.get("final_url") and previous["final_url"] != result["final_url"]:
             candidates.append({"id": f"{source['id']}::moved", "source": source["id"], "surface": source["surface"],
                                "change": "moved", "from": previous["final_url"], "to": result["final_url"]})
     if source.get("kind") == "url-set" and source.get("track") and fetch_page:
-        candidates.extend(_track_pages(source, cur_items, previous, snapshot, fetch_page, hosts or []))
+        candidates = _track_pages(source, cur_items, previous, snapshot, fetch_page, hosts or [], candidates)
     stats["candidates"] = len(candidates)
     return candidates, snapshot, stats
 
 
-def _track_pages(source: dict, cur_items: dict, previous: dict | None, snapshot: dict, fetch_page, hosts: list[str]) -> list[dict]:
-    """URL の集合のうち対象のページの本文を比べる。新しいページは全部、既存のページは順番に TRACK_LIMIT 件ずつ。"""
+def _track_pages(source: dict, cur_items: dict, previous: dict | None, snapshot: dict, fetch_page, hosts: list[str],
+                 candidates: list[dict]) -> list[dict]:
+    """URL の集合のうち対象のページの本文を比べる。
+
+    初回は全ページの本文を取って基準にする（取るまでの間の追記を見落とさないため）。以後は、新しいページは全部、
+    既存のページは順番に TRACK_LIMIT 件ずつ取り直す。新しいページの本文は URL の集合の「new」の候補に添える。
+    本文が取れない・空のページは失敗として記録し、前回の本文を残す。
+    """
     tracked = sorted(u for u in cur_items if re.search(source["track"], u))
     known = snapshot["pages"]
-    if previous is None:
-        # 初回は本文を取らずに URL だけを覚える。本文は次の回から順番に埋まる（初回に数百ページを取らない）。
-        snapshot["pages"] = {u: {"hash": None, "body": ""} for u in tracked}
-        return []
     new_pages = [u for u in tracked if u not in known]
     existing = [u for u in tracked if u in known]
     start = snapshot["rotation"] % len(existing) if existing else 0
     rotated = (existing[start:] + existing[:start])[:source.get("track_limit", TRACK_LIMIT)]
     snapshot["rotation"] = start + len(rotated)
-    out = []
+    by_url = {c.get("item_id"): c for c in candidates if c["change"] == "new"}
+    out = list(candidates)
     for url in new_pages + rotated:
         try:
             body = fetch_page(url, hosts)
+            if len(body.strip()) < MIN_CHARS:
+                raise FetchError("本文が短すぎる（空の応答かエラーの画面）")
         except FetchError as error:
-            out.append({"id": f"{source['id']}::page::{url}", "source": source["id"], "surface": source["surface"],
+            out.append({"id": f"{source['id']}::page-failed::{url}", "source": source["id"], "surface": source["surface"],
                         "change": "page-failed", "url": url, "error": str(error)})
             continue
         page = item(url, url, url, None, body)
         before = known.get(url)
         known[url] = {"hash": page["hash"], "body": page["body"]}
-        if before is None:
-            out.append(candidate(source, "new-page", page, None, body=page["body"]))
-        elif before["hash"] is not None and before["hash"] != page["hash"]:
-            out.append(candidate(source, "changed", page, before))
+        if previous is None:
+            continue
+        if before is None and url in by_url:
+            by_url[url]["body"] = page["body"]
+        elif before is None:
+            out.append(candidate(source, "new", page, None))
+        elif before["hash"] != page["hash"]:
+            out.append(candidate(source, "changed", page, before, id=f"{source['id']}::changed::{url}"))
     for url in set(known) - set(tracked):
         known.pop(url)
     return out
