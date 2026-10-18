@@ -3580,6 +3580,37 @@ class ControlDigestReview2Test(ControlDigestTest):
         self.assertEqual([c["id"] for c in got], ["s::old::1"], "やり直しで持ち越した候補を失った")
 
 
+
+class ControlWorkflowTest(unittest.TestCase):
+    """制御の workflow: 起動は schedule と入力の無い workflow_dispatch だけ、直列、actions は SHA で固定、secret は environment の job だけ。"""
+
+    def setUp(self) -> None:
+        self.text = (install.REPO / "deep-latest" / "workflows" / "deep-latest-control.yml").read_text(encoding="utf-8")
+
+    def test_triggers_and_concurrency(self) -> None:
+        on = self.text.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+        self.assertEqual(re.findall(r"^  (\w+):", on, re.M), ["schedule", "workflow_dispatch"])
+        self.assertNotIn("inputs", on)
+        self.assertIn("group: deep-latest-control", self.text)
+        self.assertIn("cancel-in-progress: false", self.text)
+
+    def test_actions_are_pinned_and_secrets_live_in_the_environment(self) -> None:
+        for uses in re.findall(r"uses: (\S+)", self.text):
+            self.assertRegex(uses, r"@[0-9a-f]{40}$", uses)
+        self.assertIn("environment: deep-latest", self.text)
+        self.assertIn("persist-credentials: false", self.text)
+        for banned in ("actions/cache", "upload-artifact", "download-artifact", "repository:"):
+            self.assertNotIn(banned, self.text, "artifact・キャッシュ・ほかのリポジトリの checkout を使った")
+
+    def test_week_run_id_follows_monday_nine_in_tokyo(self) -> None:
+        from datetime import timezone as tz
+        control = load_routine_module("control")
+        jst = tz(timedelta(hours=9))
+        self.assertEqual(control.week_run_id(datetime(2026, 10, 19, 8, 59, tzinfo=jst)), "2026-10-12")
+        self.assertEqual(control.week_run_id(datetime(2026, 10, 19, 9, 0, tzinfo=jst)), "2026-10-19")
+        self.assertEqual(control.week_run_id(datetime(2026, 10, 25, 23, 0, tzinfo=jst)), "2026-10-19")
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"

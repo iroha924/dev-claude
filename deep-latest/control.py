@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -697,6 +698,164 @@ def step_audit(p: Ports, run: state.Run, stage: str, project: str) -> str:
     raise state.StateError(f"監査の段ではない: {stage}")
 
 
+# ---- 本番の口（GitHub の REST と /fire）
+
+
+class GitHub:
+    """制御用 App のトークン（環境変数 GH_TOKEN）で gh api を呼ぶ。トークンは引数に書かない。"""
+
+    def __init__(self, app_slug: str) -> None:
+        self.bot_id = self.api(f"users/{app_slug}[bot]")["id"]
+
+    def api(self, path: str, method: str = "GET", body: dict | None = None, missing_ok: bool = False):
+        args = ["gh", "api", "-X", method, path, "-H", "Accept: application/vnd.github+json"]
+        done = subprocess.run(args + (["--input", "-"] if body is not None else []), capture_output=True, timeout=300,
+                              input=json.dumps(body).encode("utf-8") if body is not None else None)
+        if done.returncode != 0:
+            if missing_ok and b"HTTP 404" in done.stderr:
+                return None
+            raise store.StoreError(f"gh api {method} {path} が失敗した: " + done.stderr.decode("utf-8", "replace").strip()[-300:])
+        return json.loads(done.stdout.decode("utf-8") or "null")
+
+    def exchange_remote(self):
+        return exchange.GitHubRemote("iroha924/deep-latest-exchange", self.api)
+
+    def repo_info(self, repo: str) -> dict:
+        return self.api(f"repos/{repo}")
+
+    def actions_permissions(self, repo: str) -> dict:
+        return self.api(f"repos/{repo}/actions/permissions")
+
+    def main_sha(self, repo: str) -> str:
+        return self.api(f"repos/{repo}/git/ref/heads/main")["object"]["sha"]
+
+    def list_files(self, repo: str, sha: str) -> list[str]:
+        got = self.api(f"repos/{repo}/git/trees/{sha}?recursive=1")
+        if got.get("truncated"):
+            raise store.StoreError(f"{repo} の木の一覧が切り詰められた")
+        return [e["path"] for e in got["tree"] if e["type"] == "blob"]
+
+    def read_file(self, repo: str, sha: str, path: str) -> str | None:
+        import base64
+        got = self.api(f"repos/{repo}/contents/{path}?ref={sha}", missing_ok=True)
+        return base64.b64decode(got["content"]).decode("utf-8") if got and got.get("encoding") == "base64" else None
+
+    def archive(self, repo: str, sha: str, dest: Path) -> None:
+        dest.mkdir(parents=True)
+        tar = subprocess.run(["gh", "api", f"repos/{repo}/tarball/{sha}"], capture_output=True, timeout=600)
+        if tar.returncode != 0:
+            raise store.StoreError(f"{repo} の tarball を取れない")
+        subprocess.run(["tar", "-xz", "--strip-components", "1", "--no-same-owner", "-C", str(dest)], input=tar.stdout, check=True, timeout=600)
+
+    def push_files(self, repo: str, branch: str, files: dict, message: str, base_sha: str | None = None) -> str:
+        """base_sha（無ければ main）の上に files を書いた commit を作り、branch をそこへ向ける（Git Data API。clone しない）。"""
+        parent = base_sha or self.main_sha(repo)
+        base_tree = self.api(f"repos/{repo}/git/commits/{parent}")["tree"]["sha"]
+        tree = [{"path": path, "mode": "100644", "type": "blob", "content": text} for path, text in sorted(files.items())]
+        new_tree = self.api(f"repos/{repo}/git/trees", "POST", {"base_tree": base_tree, "tree": tree})["sha"]
+        current = self.api(f"repos/{repo}/git/ref/heads/{branch}", missing_ok=True)
+        if current:
+            head = self.api(f"repos/{repo}/git/commits/{current['object']['sha']}")
+            if head["tree"]["sha"] == new_tree and [x["sha"] for x in head["parents"]] == [parent]:
+                return head["sha"]
+        commit = self.api(f"repos/{repo}/git/commits", "POST", {"message": message, "tree": new_tree, "parents": [parent]})["sha"]
+        if current:
+            self.api(f"repos/{repo}/git/refs/heads/{branch}", "PATCH", {"sha": commit, "force": True})
+        else:
+            self.api(f"repos/{repo}/git/refs", "POST", {"ref": f"refs/heads/{branch}", "sha": commit})
+        return commit
+
+    def find_pr(self, repo: str, branch: str) -> dict | None:
+        owner = repo.split("/")[0]
+        got = self.api(f"repos/{repo}/pulls?state=open&head={owner}:{branch}")
+        return {"number": got[0]["number"], "url": got[0]["html_url"], "user_id": got[0]["user"]["id"]} if got else None
+
+    def open_pr(self, repo: str, branch: str, title: str, body: str) -> dict:
+        got = self.api(f"repos/{repo}/pulls", "POST", {"title": title, "head": branch, "base": "main", "body": body})
+        return {"number": got["number"], "url": got["html_url"], "user_id": got["user"]["id"]}
+
+    def issue(self, repo: str, title: str, body: str) -> None:
+        self.api(f"repos/{repo}/issues", "POST", {"title": title, "body": body})
+
+
+def fire(stage: str, text: str) -> bool | None:
+    """スケジュール済みタスクを /fire で起動する。True は起動した、False は断られた、None は起動したか分からない。
+    URL とトークンは環境変数（digest と監査で別のタスク）。トークンは引数にもログにも書かない。"""
+    import urllib.error
+    import urllib.request
+    kind = "DIGEST" if stage.startswith("digest") else "AUDIT"
+    request = urllib.request.Request(os.environ[f"DEEP_LATEST_FIRE_{kind}_URL"], method="POST",
+                                     data=json.dumps({"text": text}).encode("utf-8"),
+                                     headers={"Authorization": "Bearer " + os.environ[f"DEEP_LATEST_FIRE_{kind}_TOKEN"],
+                                              "anthropic-beta": "experimental-cc-routine-2026-04-01", "anthropic-version": "2023-06-01",
+                                              "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return 200 <= response.status < 300
+    except urllib.error.HTTPError as error:
+        return None if error.code >= 500 or error.code == 429 else False
+    except (urllib.error.URLError, TimeoutError):
+        return None
+
+
+# ---- 1 回の起動
+
+
+def week_run_id(now: datetime) -> str:
+    """その日本時間の週の月曜の日付。月曜 9:00 より前は前の週。"""
+    local = now.astimezone(JST)
+    monday = (local - timedelta(days=local.weekday())).replace(hour=9, minute=0, second=0, microsecond=0)
+    return (monday if local >= monday else monday - timedelta(days=7)).date().isoformat()
+
+
+def advance(p: Ports, budget: timedelta = timedelta(minutes=45)) -> list[str]:
+    """終わっていない run を古い順に、進めなくなるまで進める。無ければ、その週の run を作る。戻り値は起きたことの一覧。"""
+    log = []
+    if hasattr(p.github, "actions_permissions"):
+        problems = exchange.check_settings(p.github.repo_info("iroha924/deep-latest-exchange"), p.github.actions_permissions("iroha924/deep-latest-exchange"))
+        if problems:
+            p.github.issue(DEV_CLAUDE, "deep-latest: 受け渡し用リポジトリの設定が変わった", "\n".join(f"- {x}" for x in problems) + "\n")
+            return problems
+    started = datetime.now(timezone.utc)
+    runs = state.pending(p.sources / "runs")
+    week = week_run_id(p.now)
+    if not runs and not (p.sources / "runs" / week / "state.json").is_file():
+        run = state.Run.new(week, [project_key(e["repo"]) for e in p.projects], p.now)
+        if not store.load_index(p.sources):
+            run.data["migration"] = True
+        commit_sources(p, run, f"chore(deep-latest): {week} の run を始める")
+        runs = [run]
+    for run in runs:
+        while datetime.now(timezone.utc) - started < budget:
+            step = run.next_step()
+            if step is None:
+                break
+            stage, project = step
+            before = json.dumps(run.data, sort_keys=True)
+            try:
+                if stage == "fetched":
+                    message = step_fetch(p, run)
+                elif project is None:
+                    message = step_digest(p, run, stage)
+                else:
+                    message = step_audit(p, run, stage, project)
+            except (state.StateError, store.StoreError, exchange.ExchangeError) as error:
+                message = f"止まった: {error}"
+                run.data.setdefault("errors", []).append({"at": p.now.isoformat(), "stage": stage, "project": project, "error": str(error)[:500]})
+            log.append(f"{run.run_id} {stage} {project or ''}: {message}")
+            commit_sources(p, run, f"chore(deep-latest): {run.run_id} の {stage} {project or ''}")
+            if json.dumps(run.data, sort_keys=True) == before or run.next_step() == step or run.data.get("closed"):
+                break
+        problems = [x for x in run.overdue(p.now) if x not in run.data.get("issued", [])]
+        if problems:
+            p.github.issue(DEV_CLAUDE, f"deep-latest: {run.run_id} が期限を過ぎた", state.issue_body(run, problems))
+            run.data.setdefault("issued", []).extend(problems)
+            commit_sources(p, run, f"chore(deep-latest): {run.run_id} の期限の超過を知らせた")
+        if not run.complete():
+            break
+    return log
+
+
 def status(args) -> int:
     """run の状態を見せる。sources は deep-latest-sources の clone のパス。"""
     runs_dir = Path(args.sources) / "runs"
@@ -729,6 +888,8 @@ def main(argv: list[str] | None = None) -> int:
     probe.add_argument("--connection")
     probe.add_argument("--fired", action="store_true")
     probe.add_argument("--digest-seconds", type=int)
+    adv = sub.add_parser("advance", help="制御の workflow から呼ぶ。終わっていない run を進める")
+    adv.add_argument("--workdir", default="work")
     st = sub.add_parser("status", help="run の状態を見せる")
     st.add_argument("--sources", default=str(Path.home() / "Library" / "Caches" / "deep-latest" / "deep-latest-sources"))
     st.add_argument("--limit", type=int, default=5)
@@ -737,6 +898,15 @@ def main(argv: list[str] | None = None) -> int:
         return probe_record(args)
     if args.command == "status":
         return status(args)
+    if args.command == "advance":
+        workdir = Path(args.workdir)
+        sources, exch = workdir / "sources", workdir / "exchange"
+        store.sync(sources)
+        store.sync(exch, "https://github.com/iroha924/deep-latest-exchange.git")
+        ports = Ports(sources, exch, GitHub(os.environ["DEEP_LATEST_APP_SLUG"]), fire, datetime.now(timezone.utc), work=workdir / "work")
+        for line in advance(ports):
+            print(line)
+        return 0
     return 2
 
 

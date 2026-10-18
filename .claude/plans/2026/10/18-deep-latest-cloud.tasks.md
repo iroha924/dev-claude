@@ -186,13 +186,15 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 
 制御のリポジトリと secret とルールセットが揃い、毎時の workflow が段を進める準備ができている
 
-- [ ] T08: 制御の workflow（deep-latest-control に置くもの）と、クラウドのタスクの作り方・運用の前提の README を足す
+- [x] T08: 制御の workflow（deep-latest-control に置くもの）と、クラウドのタスクの作り方・運用の前提の README を足す
   - 種別: 追加
   - 計画: S8
   - 依存: T06（digest の段が要る）, T07（監査の段が要る）
-  - 変更: `deep-latest/workflows/deep-latest-control.yml`、`deep-latest/README.md`、`tests/test_install.py`
+  - 変更: `deep-latest/workflows/deep-latest-control.yml`、`deep-latest/README.md`、`deep-latest/control.py`、`tests/test_install.py`
   - 完了条件: `python3 tests/test_install.py ControlWorkflowTest` → OK（起動は schedule と入力の無い workflow_dispatch だけ、concurrency が直列、actions は SHA で固定、secret を使う job は environment deep-latest、artifact とキャッシュを使わない、ほかのリポジトリを checkout しない）
   - コミット: `feat(deep-latest): 週次の制御の workflow を足す`
+  - 結果: `python3 tests/test_install.py ControlWorkflowTest` → Ran 3 tests OK（起動の種類・直列・SHA の固定・environment・artifact とキャッシュと他のリポジトリの checkout が無い・週の run の日付）
+  - 結果: `python3 tests/test_install.py` → Ran 273 tests OK。本番の口（GitHub の REST、/fire）と advance は T10 の実走で確かめる
 - [ ] T09: deep-latest-control・制御用 App・secret・ルールセット・Actions の無効化・OIDC の確認を整え、ルールセットを照合するコマンドを足す
   - 種別: 追加
   - 計画: S2
@@ -259,3 +261,4 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 2026-10-18 / T19 / T17 4cc2924 への Codex のレビュー（F1 P1）を採った。blob ごとの上限では総量を絞れないので、git/trees の一覧で件数と大きさを確かめてから、木だけを取って読む blob を 1 つずつ取る形にした / 修正タスク T19 を足した
 2026-10-18 / 全体 / 持ち主が「個人用なのでそんなに厳密に固くしすぎなくていい」「P2 とかでもパパッとできるなら修正はして」と言った。T07 からはタスクごとの Codex のレビューをやめ、最後の全差分のレビューだけにする。直すのは致命的なもの（P1）と、すぐ直せる P2。手間のかかるものは既知の制限としてここに残す / 進め方を変えた（Go の範囲の内側）
 2026-10-18 / T20 / T18 3959d00（F1 P1・F2・F3）と T19 cba4200（F1 P1・F2）への Codex のレビューを全部採った（どれもすぐ直せた）/ 修正タスク T20 を足した
+2026-10-19 / T08 / 変更欄に control.py を足した（前: 無し）/ 本番の GitHub の口・/fire・advance と CLI の advance を足すため。actions/create-github-app-token は公開から 2 週間以上の v3.2.0（2026-05-12、bcd2ba49）に固定した（v3.3.0 は 6 日前の公開）
