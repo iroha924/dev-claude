@@ -549,8 +549,9 @@ def compare(source: dict, result: dict, previous: dict | None, now: datetime, fe
         return [], previous, stats
     first_seen_prev = {k: v.get("first_seen") for k, v in prev_items.items()}
     seen_at = now.isoformat()
-    snapshot = {"items": {}, "final_url": result.get("final_url"), "taken_at": seen_at,
-                "pages": dict((previous or {}).get("pages", {})), "rotation": (previous or {}).get("rotation", 0)}
+    snapshot = {"items": {}, "order": list(cur_items), "final_url": result.get("final_url"), "taken_at": seen_at,
+                "pages": dict((previous or {}).get("pages", {})), "rotation": (previous or {}).get("rotation", 0),
+                "fill_rotation": (previous or {}).get("fill_rotation", 0)}
     for item_id, cur in cur_items.items():
         snapshot["items"][item_id] = dict(cur, first_seen=first_seen_prev.get(item_id) or seen_at)
     candidates: list[dict] = []
@@ -567,7 +568,9 @@ def compare(source: dict, result: dict, previous: dict | None, now: datetime, fe
                 candidates.append(candidate(source, "new", cur, None))
             elif prev.get("hash") != cur["hash"]:
                 candidates.append(candidate(source, "changed", cur, prev))
-        for item_id in removed_ids(source, list(prev_items), cur_items, result):
+        # 保存すると items のキーは並べ替わるので、取得した順は order で持つ（窓の判定に使う）。
+        prev_order = [i for i in previous.get("order", []) if i in prev_items] or list(prev_items)
+        for item_id in removed_ids(source, prev_order, cur_items, result):
             candidates.append(candidate(source, "removed", None, prev_items[item_id]))
         if previous.get("final_url") and result.get("final_url") and previous["final_url"] != result["final_url"]:
             candidates.append({"id": f"{source['id']}::moved", "source": source["id"], "surface": source["surface"],
@@ -597,7 +600,10 @@ def _track_pages(source: dict, cur_items: dict, previous: dict | None, snapshot:
     for url in tracked:
         known.setdefault(url, {"hash": None, "body": "", "new": previous is not None})
     unfilled = [u for u in tracked if known[u]["hash"] is None]
-    first_batch = unfilled[:limit * FIRST_RUN_TRACK_FACTOR]
+    # 取れないページが先頭に居座らないよう、基準の無いページも順番に回す。
+    offset = snapshot["fill_rotation"] % len(unfilled) if unfilled else 0
+    first_batch = (unfilled[offset:] + unfilled[:offset])[:limit * FIRST_RUN_TRACK_FACTOR]
+    snapshot["fill_rotation"] = offset + len(first_batch)
     existing = [u for u in tracked if known[u]["hash"] is not None]
     start = snapshot["rotation"] % len(existing) if existing else 0
     rotated = (existing[start:] + existing[:start])[:limit]

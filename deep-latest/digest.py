@@ -64,6 +64,13 @@ def validate(digest: dict, candidate_ids: list[str], hosts: list[str]) -> list[s
         wrong = [key for key, kind in (("title", str), ("what", str), ("conditions", str), ("audience", str), ("examples", list),
                                         ("sources", list), ("candidates", list)) if not isinstance(feature.get(key), kind)]
         errors.extend(f"{where} の {key} の型が違う" for key in wrong)
+        if not wrong:
+            for key, ok in (("examples", lambda x: isinstance(x, dict) and isinstance(x.get("kind"), str) and isinstance(x.get("body"), str)),
+                            ("sources", lambda x: isinstance(x, dict) and isinstance(x.get("url"), str)),
+                            ("candidates", lambda x: isinstance(x, str))):
+                if not all(ok(x) for x in feature[key]):
+                    wrong.append(key)
+                    errors.append(f"{where} の {key} の中身の型が違う")
         if wrong:
             # この機能だけを飛ばす。ほかの機能の検査と、候補の対応の検査は続ける（違反を連鎖させない）。
             feature_ids.add(feature.get("id"))
@@ -93,8 +100,11 @@ def validate(digest: dict, candidate_ids: list[str], hosts: list[str]) -> list[s
         for key in ("title", "surface", "detail", "sources"):
             if not item.get(key):
                 errors.append(f"deprecations[{n}] の {key} が空")
-        for source in item.get("sources") or []:
-            if not isinstance(source, dict) or not _registered(source.get("url", ""), hosts):
+        if not isinstance(item.get("sources"), list):
+            errors.append(f"deprecations[{n}] の sources が配列でない")
+            continue
+        for source in item["sources"]:
+            if not isinstance(source, dict) or not isinstance(source.get("url"), str) or not _registered(source["url"], hosts):
                 errors.append(f"deprecations[{n}] の出典が登録していないホストか https でない: {source}")
     dispositions = digest["dispositions"]
     missing = [cid for cid in candidate_ids if cid not in dispositions]

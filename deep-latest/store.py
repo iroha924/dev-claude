@@ -86,7 +86,8 @@ def commit_of(clone: Path, run_id: str) -> str:
     return found[0]
 
 
-def publish(clone: Path, run_id: str, snapshots: dict, manifest: dict, digest_files: dict, index_row: dict, remote: str = REMOTE) -> str:
+def publish(clone: Path, run_id: str, snapshots: dict, manifest: dict, digest_files: dict, index_row: dict, remote: str = REMOTE,
+            run_files: dict | None = None) -> str:
     """1 つの commit に、スナップショット・manifest・digest の写し・索引の行をまとめて push する。
 
     同じ実行 ID が索引にもうあれば、何もせずにその commit を返す（再開で二重に書かない）。
@@ -98,6 +99,8 @@ def publish(clone: Path, run_id: str, snapshots: dict, manifest: dict, digest_fi
     for source_id, snapshot in snapshots.items():
         write_json(snapshot_path(clone, source_id), snapshot)
     write_json(clone / "runs" / run_id / "manifest.json", manifest)
+    for name, value in (run_files or {}).items():
+        write_json(clone / "runs" / run_id / name, value)
     for rel, text in digest_files.items():
         target = clone / "digests" / rel
         target.parent.mkdir(parents=True, exist_ok=True)

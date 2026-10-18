@@ -25,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -214,7 +215,9 @@ def publish_digest(state: RunState, clone: Path, open_pr, remote: str = store.RE
         manifest = json.loads((state.dir / "manifest.json").read_text(encoding="utf-8"))
         row = {"digest_date": fixed["date"], "digest_hash": fixed["digest_hash"], "digest_commit": pr["commit"],
                "pr_url": pr["url"], "recorded_at": datetime.now(timezone.utc).isoformat()}
-        commit = store.publish(clone, state.run_id, snapshots, manifest, fixed["digest_files"], row, remote=remote)
+        unprocessed = state.dir / "unprocessed.json"
+        run_files = {"unprocessed.json": json.loads(unprocessed.read_text(encoding="utf-8"))} if unprocessed.is_file() else {}
+        commit = store.publish(clone, state.run_id, snapshots, manifest, fixed["digest_files"], row, remote=remote, run_files=run_files)
         state.mark("sources_published", {"commit": commit})
     return {"pr": pr, "sources": state.output("sources_published")}
 
@@ -285,6 +288,7 @@ def fetch_stage(state: RunState, clone: Path) -> None:
 def chunks(candidates: list[dict]) -> list[tuple[str, list[dict]]]:
     """面ごとに分け、1 回の呼び出しに収まる大きさ（CHUNK_BYTES）で区切る。戻り値は (機能の ID の頭, 候補)。"""
     out = []
+    candidates = [fit(c) for c in candidates]
     for surface in digest.SURFACES:
         group = [c for c in candidates if c["surface"] == surface]
         part: list[dict] = []
@@ -298,6 +302,21 @@ def chunks(candidates: list[dict]) -> list[tuple[str, list[dict]]]:
             size += n
         if part:
             out.append((f"{surface}-{len(out) + 1}", part))
+    return out
+
+
+def fit(candidate: dict) -> dict:
+    """1 件で塊の上限を超える候補は、本文と差分を途中までにして印を付ける（全文は資料として頼める）。"""
+    size = len(json.dumps(candidate, ensure_ascii=False).encode("utf-8"))
+    if size <= CHUNK_BYTES:
+        return candidate
+    keep = max(200, CHUNK_BYTES // 4)
+    out = dict(candidate, truncated=True)
+    for key in ("body", "diff"):
+        text = out.get(key) or ""
+        if len(text.encode("utf-8")) > keep:
+            cut = text.encode("utf-8")[:keep].decode("utf-8", "ignore")
+            out[key] = cut + f"\n\n[長すぎるので途中まで。残り約 {len(text) - len(cut)} 文字。全文は doc_index.json から資料として頼める]"
     return out
 
 
@@ -335,16 +354,17 @@ def layer1_digest_chunk(state: RunState, prefix: str, part: list[dict], docs: di
     out = work / "digest.json"
     errors = chunk_errors(out, part)
     if errors:
-        # 1 回だけ、違反の一覧を添えて直させる。直らなければ検査の段で止まる（公開しない）。
-        fix = prompt + "\n\n## 前回の出力の違反（作業ディレクトリの digest.json を直して書き直す）\n\n" + "\n".join(f"- {e}" for e in errors[:50]) + "\n"
+        # 1 回だけ直させる。違反の文には層 1 の出力（取得した文章を写したもの）が混ざりうるので、指示の文には入れず、
+        # 入力のデータ（check_errors.json）として渡す。
+        write_json(input_dir / "check_errors.json", errors[:50])
+        fix = prompt + "\n\n## 直しの回\n\n前回の digest.json が検査に通らなかった。INPUT の check_errors.json（データ）にある違反を直し、作業ディレクトリの digest.json を書き直す。\n"
         done = run_isolated(HERE / "srt-digest.json", work, input_dir, ["claude", "-p", fix, *LAYER1_FLAGS])
         (base / "stdout-fix.txt").write_bytes(done.stdout[-200_000:])
-    if not out.is_file():
-        raise digest.DigestError(f"{prefix}: 層 1 が digest.json を書かなかった")
-    try:
-        return read_json(out)
-    except ValueError as error:
-        raise digest.DigestError(f"{prefix}: 層 1 の digest.json が読めない: {error}") from error
+        errors = chunk_errors(out, part)
+    if errors:
+        # 直らなければ、この塊の候補は持ち越す（まとめる段で黙って直さない）。
+        raise digest.DigestError(f"{prefix}: 直しの後も検査に通らない（{len(errors)} 件）")
+    return read_json(out)
 
 
 def chunk_errors(out: Path, part: list[dict]) -> list[str]:
@@ -478,6 +498,27 @@ def wait_ci(pr_url: str) -> str:
     return "pass" if done.returncode == 0 else "fail"
 
 
+CI_NONE_RETRIES = 3
+
+
+def ci_stage(state: RunState, pr_url: str) -> str:
+    """CI を待つ。決着（pass / fail / none）したときだけ段を終える。時間切れは終えず、次の実行で待ち直す。
+    push の直後は checks がまだ登録されていないことがあるので、none は少し待って取り直す。"""
+    if state.done("ci"):
+        return state.output("ci")
+    for attempt in range(CI_NONE_RETRIES):
+        try:
+            ci = wait_ci(pr_url)
+        except subprocess.TimeoutExpired:
+            ci = "timeout"
+        if ci != "none" or attempt == CI_NONE_RETRIES - 1:
+            break
+        time.sleep(60)
+    if ci != "timeout":
+        state.mark("ci", ci)
+    return ci
+
+
 def run_digest(date_text: str) -> int:
     state = RunState(f"{date_text}-digest")
     if state.done("check_failed"):
@@ -492,13 +533,9 @@ def run_digest(date_text: str) -> int:
             notify("digest の検査で停止", f"{state.run_id}: 公開しなかった。check-only で中身を確かめる")
             return 3
         published = publish_digest(state, SOURCES_CLONE, lambda run_id, files: open_digest_pr(state, run_id, files))
-        if not state.done("ci"):
-            try:
-                state.mark("ci", wait_ci(published["pr"]["url"]))
-            except subprocess.TimeoutExpired:
-                state.mark("ci", "timeout")
-        notify("digest の PR", f"{state.run_id}: {published['pr']['url']}（CI: {state.output('ci')}）")
-        return 0
+        ci = ci_stage(state, published["pr"]["url"])
+        notify("digest の PR", f"{state.run_id}: {published['pr']['url']}（CI: {ci}）")
+        return 0 if ci in ("pass", "none") else (2 if ci == "timeout" else 1)
     except (store.StoreError, digest.DigestError, IsolationError, OSError) as error:
         notify("digest が途中で止まった", f"{state.run_id}: {type(error).__name__}。次の実行で続きから")
         log(f"{state.run_id}: {error}")
@@ -739,16 +776,12 @@ def run_one(repo: Path, today: str) -> int:
         if not state.done("published"):
             state.mark("published", publish_audit_stage(state, today))
         pr = state.output("published")
-        if not state.done("ci"):
-            try:
-                ci = wait_ci(pr["url"])
-            except subprocess.TimeoutExpired:
-                ci = "timeout"
-            if ci == "none":
-                subprocess.run(["gh", "pr", "comment", pr["url"], "--body", "この PR には CI が無いので、未検査です（deep-latest）。"], capture_output=True, timeout=120)
-            state.mark("ci", ci)
-        notify("監査の PR", f"{state.run_id}: {pr['url']}（CI: {state.output('ci')}）")
-        return 0
+        first = not state.done("ci")
+        ci = ci_stage(state, pr["url"])
+        if first and ci == "none":
+            subprocess.run(["gh", "pr", "comment", pr["url"], "--body", "この PR には CI が無いので、未検査です（deep-latest）。"], capture_output=True, timeout=120)
+        notify("監査の PR", f"{state.run_id}: {pr['url']}（CI: {ci}）")
+        return 0 if ci in ("pass", "none") else (2 if ci == "timeout" else 1)
     except (store.StoreError, result.ResultError, digest.DigestError, IsolationError, OSError, subprocess.SubprocessError) as error:
         notify("監査が途中で止まった", f"{state.run_id}: {type(error).__name__}。次の実行で続きから")
         log(f"{state.run_id}: {error}")

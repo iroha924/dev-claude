@@ -144,6 +144,17 @@ base: main
   - 結果: `python3 deep-latest/routine.py status` → 最後の実行と launchd の登録の有無が出る
   - 結果: `python3 tests/test_install.py` → Ran 182 tests OK（RoutineScheduleTest 3 件）
 
+- [x] T14: T05・T13 のレビューの 8 件（持ち越しの本文を公開していない、直しの往復で層 1 の出力が指示に混ざる、直らない塊をまとめる段で隠す、CI の未決着を完了にする、大きすぎる候補、保存で窓の順が崩れる、取れないページが基準の取得を止める、配列の中身の型）を塞ぐ
+  - 種別: 修正
+  - 計画: S2, S3, S4
+  - 依存: T05（直す対象の run-digest が要る）, T13（直す対象の取得と検査が要る）
+  - 変更: `deep-latest/routine.py`、`deep-latest/store.py`、`deep-latest/fetch.py`、`deep-latest/digest.py`、`tests/test_install.py`
+  - red: `python3 tests/test_install.py RoutineReviewRound3Test` → 足した 8 つのテストが落ちる（failures=6, errors=5）
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(deep-latest): 持ち越しを公開し、層 1 の出力を指示に混ぜず、CI の決着まで待つ`
+  - 結果: red: `python3 tests/test_install.py RoutineReviewRound3Test` → Ran 8 tests, failures=6, errors=5
+  - 結果: `python3 tests/test_install.py` → Ran 190 tests OK（前の直しの往復のテストを、違反を入力のデータで渡す形に合わせて直した）
+
 - [ ] T09: README に仕組み・ソースの一覧の変え方・登録の手順・承認した 2 つの例外・廃止の経緯との関係・拾えないものを書く
   - 種別: 追加
   - 計画: S8
@@ -174,3 +185,4 @@ base: main
 2026-10-18 / T05 / 本物の層 1 で公開の手前まで通した。見つけて直したこと: 検査の型の違反が後ろの機能へ連鎖していた、1 つの候補（リリースノートの 1 日分）が複数の機能の根拠になるのを許していなかった、初回に CHANGELOG（日付なし）から Claude Code の今週のリリースを 1 件も拾えなかった（feed.xml を足した）、初回に sitemap の更新日で本文の無い候補を作っていた、タブの並びが ABC 順だった。面ごとの出力をその場で検査し、違反があれば 1 回だけ直させる往復を足した / 変更欄に fetch.py・digest.py・digest_template.html・sources.json を足した（前: layer1-digest.md・routine.py・テスト）
 2026-10-18 / T07 / 差分の検査と結果ファイルの組み立てを audit.py に分けた / 変更欄に audit.py を足した（前: layer1-audit.md・routine.py・テスト）。publish と CI の待ちは GitHub を相手にするので、通しの確認は T10 の実走で行う
 2026-10-18 / T08 / 確かめた後に `uninstall-launchd` で解除した。翌日（2026-10-19）が月曜で、登録したままだとレビュー前のブランチのコードが 9:00 に本物の PR を作るため / 本登録は PR の merge の後に持ち主と決める
+2026-10-18 / T14 / T05 8302afc（5 件）と T13 0f610dd（3 件）への Codex のレビューの指摘を全部採った。直しの往復では、違反の文を指示の文に入れず input/check_errors.json（データ）として渡す。CI は時間切れなら段を終えず、次の実行で待ち直す / 修正タスク T14 を足した
