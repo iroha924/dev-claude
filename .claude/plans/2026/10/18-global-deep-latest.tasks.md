@@ -48,7 +48,18 @@ base: main
   - 完了条件: `python3 tests/test_install.py` → OK（両ホストが混ざったリポジトリで、Claude の候補・Codex の候補・未分類が分かれ、`evals/` などの下を除くテストを含む）
   - コミット: `feat(deep-latest): 突き合わせの候補を集めてホストで分ける targets を足す`
   - 結果: `python3 tests/test_install.py` → Ran 91 tests OK（足した TargetsTest 3 件を含む）
-    `fetch_updates.py targets --repo ~/Projects/dev-codex --host claude` → classified が空、other_host に AGENTS.md と .codex/config.toml、skills/*/SKILL.md は unclassified
+  - 結果: `fetch_updates.py targets --repo ~/Projects/dev-codex --host claude` → classified が空、other_host に AGENTS.md と .codex/config.toml、skills/*/SKILL.md は unclassified
+
+- [x] T06: `--out` が記録を上書きする経路と、末尾の空白を削ってリポジトリを取り違える経路を塞ぐ
+  - 種別: 修正
+  - 計画: S2
+  - 依存: T02（直す対象の `check` と `find_repo_root` が要る）
+  - 変更: `claude/skills/deep-latest/scripts/fetch_updates.py`、`tests/test_install.py`
+  - red: `python3 tests/test_install.py RepoStateTest` → test_out_must_not_overwrite_the_record（main が 0 を返して記録を上書き）と test_trailing_space_in_the_repo_name_is_kept（`dev ` が `dev` になる）が落ちる
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(deep-latest): --out が記録を上書きせず、末尾の空白でリポジトリを取り違えないようにする`
+  - 結果: red: `python3 tests/test_install.py RepoStateTest` → 3 件 FAIL（`0 != 2` が 2 件、`dev` と `dev ` の不一致が 1 件）
+  - 結果: `python3 tests/test_install.py` → Ran 93 tests OK
 
 ## P2: 手順と文書をどのリポジトリでも使える書き方にする
 
@@ -71,3 +82,5 @@ SKILL.md が dev-claude を前提にせず、README が新しい置き場所と�
   - コミット: `docs: deep-latest をグローバルに配ることと記録の場所を書く`
 
 ## 記録
+
+2026-10-18 / T06 / T02 のコミット f0592ab への Codex のレビューで F1（`--out` が記録と同じファイルだと記録を消す）と F2（`strip()` が末尾の空白を削り、別のリポジトリの記録を使う）が出た。どちらも再現付きで、直す費用が小さいので採った / 修正タスク T06 を足した

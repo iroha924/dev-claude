@@ -64,7 +64,8 @@ def find_repo_root(repo: str) -> Path:
     )
     if found.returncode != 0:
         raise UsageError(found.stderr.strip() or f"{repo} は git のリポジトリの中ではない")
-    return Path(found.stdout.strip()).resolve()
+    # 末尾の空白はディレクトリ名の一部になりうるので、git が足す改行だけを落とす。
+    return Path(found.stdout.rstrip("\n")).resolve()
 
 
 def is_candidate(root: Path, path: PurePosixPath) -> bool:
@@ -322,7 +323,10 @@ def main() -> int:
     try:
         if args.command == "check":
             root = find_repo_root(args.repo)
-            result = check(args.days, args.state or default_state_path(root), root)
+            state = args.state or default_state_path(root)
+            if args.out.resolve() == state.resolve():
+                raise UsageError(f"--out が記録先 {state} と同じ。check は記録を書き換えない")
+            result = check(args.days, state, root)
             args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         elif args.command == "commit":
             commit(args.result, args.state, args.hold, args.full_done)
