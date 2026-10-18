@@ -378,6 +378,7 @@ REQUIRED_INVARIANTS = (
     "approval-before-send",
     "scope-change-needs-go",
     "edit-the-real-path",
+    "temp-cleanup-needs-approval",
 )
 
 # `paths` 付きの rule に置いてよいもの。Codex の設定集（dev-codex）の AGENTS.md にも同じ名前で書いてあるが、
@@ -402,8 +403,9 @@ RULE_INVARIANTS = (
 # 最初の commit の前に決まるため（持ち主の判断。改名に PR を立てかけて「直接 main に push でよかった」と言われた）。
 # 2026-10-11 に、Codex を通す場面を戻しにくい領域の計画とレビューへ絞り、規模によらない調べものの並行を外した
 # （持ち主の判断。README「Codex を必ず通す場面を絞った（2026-10-11）」）。
-CLAUDE_MAX_LINES = 95
-CLAUDE_MAX_BYTES = 10264
+# 一時データは作成時から所有するセッションを区別し、別セッションを巻き込む削除を防ぐ必要がある。
+CLAUDE_MAX_LINES = 101
+CLAUDE_MAX_BYTES = 10984
 
 MARKER = re.compile(r"<!--\s*invariant:\s*([a-z0-9-]+)\s*-->")
 # frontmatter の内側だけを見る。閉じの `---` を跨ぐと、本文に現れた `paths:` で
