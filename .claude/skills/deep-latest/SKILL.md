@@ -1,6 +1,6 @@
 ---
 name: deep-latest
-description: Claude と Codex の公式アップデート（モデルの発表、CLI のリリース、ドキュメントの変更）を日付付きのソースから前回の記録以降の分だけ拾い、この設定リポジトリ（CLAUDE.md / AGENTS.md / rules / skills / agents / settings.json / README / install.py）を直す・足すものを探す。前回から更新が無ければすぐ終わる。`--full` を付けると、公式の現行の仕様と全体を突き合わせる監査もする。見つかったものは一覧で見せ、PR を作るかを持ち主に聞く。「最新の仕様に追従できているか」「公式のアップデートを取り込みたい」「ベストプラクティスに則っているか」と言われたとき、Claude Code や Codex のバージョンが上がった後に使う。リポジトリ内部の構造監査には使わない（deep-audit を使う）。個別ファイルの形式検査にも使わない（docs-audit を使う）。
+description: Claude と Codex の公式アップデート（モデルの発表、CLI のリリース、ドキュメントの変更）を日付付きのソースから前回の記録以降の分だけ拾い、この設定リポジトリ（CLAUDE.md / rules / skills / agents / settings.json / README / install.py）を直す・足すものを探す。前回から更新が無ければすぐ終わる。`--full` を付けると、公式の現行の仕様と全体を突き合わせる監査もする。見つかったものは一覧で見せ、PR を作るかを持ち主に聞く。「最新の仕様に追従できているか」「公式のアップデートを取り込みたい」「ベストプラクティスに則っているか」と言われたとき、Claude Code や Codex のバージョンが上がった後に使う。リポジトリ内部の構造監査には使わない（deep-audit を使う）。個別ファイルの形式検査にも使わない（docs-audit を使う）。
 argument-hint: "[--full] [--days N]"
 ---
 
@@ -59,12 +59,12 @@ sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュ
 
 取得に失敗したソースはリトライ 1 回。それでも失敗ならその領域は判定せず、報告で名指しする。
 
-**同じ問いを Codex にも並行で出す**（`codex` スキル）。渡すのは手順 1 の項目の一覧と、見る対象のファイル。
-食い違いは Codex に投げ直して決着させ、それでも決まらなければ未確認にする。
+資料どうしが食い違うときだけ、同じ問いを Codex にも出して決着させる（`codex` スキル）。渡すのは手順 1 の項目の一覧と、
+見る対象のファイル。それでも決まらなければ未確認にする。
 
 ### 3. 突き合わせる
 
-対象は `git ls-files` の `AGENTS.md`、`claude/**`、`codex/**`、`skills/**`、`.claude/skills/**`、`README.md`、`install.py`。
+対象は `git ls-files` の `claude/**`、`.claude/skills/**`、`README.md`、`install.py`。
 除外するのは `claude/skills/*/evals/`（意図的に壊した fixture）と `zenn/`（記事）。
 
 - **廃止・非推奨**: 使っている機構・キー・フィールドで、公式が deprecated と書いているもの
@@ -93,7 +93,8 @@ sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュ
 耐えた指摘を一覧で見せ（対象ファイル / 出典の URL / 変更の中身）、`AskUserQuestion` で聞く。
 
 - **PR を作る**: 既定ブランチから `feat/` か `fix/` の作業ブランチを切って指摘を反映し、`python3 tests/test_install.py`
-  を通し、Codex の差分レビュー（`codex` スキル）を受けてから、PR を 1 つ作る。PR 本文は `writing-quality` スキルで書き、
+  を通してから、PR を 1 つ作る。差分が権限・セキュリティなど戻しにくい領域に触れるときだけ、先に Codex の差分レビュー
+  （`codex` スキル）を受ける。PR 本文は `writing-quality` スキルで書き、
   採用した変更の根拠 URL・実施した検査・棄却した指摘と理由・取得できなかったソース・部分監査かどうかを入れる。merge はしない
 - **作業ツリーに残して止める**: 反映だけして commit しない
 - **何もしない**: 反映しない

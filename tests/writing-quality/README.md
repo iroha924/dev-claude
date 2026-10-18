@@ -1,7 +1,7 @@
 # writing-quality の評価ケース
 
 スキル全体の判断（作成・修正・レビューのみ、欠落の指摘、正常な文章への誤指摘、HTML、発火）を確かめる。
-検査スクリプトだけの評価は `skills/writing-quality/evals/` にある。
+検査スクリプトだけの評価は `claude/skills/writing-quality/evals/` にある。
 
 モデルを呼ぶので、CI では流さない。スキルかレビュアーの定義を変えたときに手で流す。
 
@@ -24,8 +24,7 @@
 配っているものが編集元と同じことを確かめる。
 
 ```bash
-shasum -a 256 skills/writing-quality/SKILL.md ~/.agents/skills/writing-quality/SKILL.md ~/.claude/skills/writing-quality/SKILL.md
-shasum -a 256 codex/agents/prose-reviewer.toml ~/.codex/agents/prose-reviewer.toml
+shasum -a 256 claude/skills/writing-quality/SKILL.md ~/.claude/skills/writing-quality/SKILL.md
 shasum -a 256 claude/agents/prose-reviewer.md ~/.claude/agents/prose-reviewer.md
 ```
 
@@ -36,9 +35,10 @@ shasum -a 256 claude/agents/prose-reviewer.md ~/.claude/agents/prose-reviewer.md
 1 ケースごとに、新しい一時ディレクトリを作り、そこへ `fixtures/<ID>/` の中身だけを写す。依頼文は
 `fixtures/preamble.md` と `fixtures/<ID>/prompt.md` をこの順につないだもの。
 
-Codex で流すときは、`claude/skills/codex/references/cli.md` の「新しい会話」の形で、cwd をその一時ディレクトリにし、
-git の外なので `--skip-git-repo-check` を足す。**`--ephemeral` は付けない**（セッションの記録で、スキルを読んだかと、
-期待結果を読んでいないかを確かめるため）。記録は `~/.codex/sessions/<YYYY>/<MM>/<DD>/rollout-*-<session id>.jsonl`。
+Claude Code で流す。cwd をその一時ディレクトリにして新しいセッションを起動する。セッションの記録で、スキルを読んだかと、
+期待結果を読んでいないかを確かめる。記録は `~/.claude/projects/<cwd を - でつないだ名前>/<session id>.jsonl`。
+2026-10-18 までの記録は Codex で流している。Codex の設定は dev-codex へ分けたので、今 Codex で流すと
+このリポジトリのものではなく dev-codex の writing-quality を読む。
 
 流した後、セッションの記録で次を確かめる。
 
@@ -48,11 +48,8 @@ git の外なので `--skip-git-repo-check` を足す。**`--ephemeral` は付�
 
 ### 独立のレビュアー
 
-E4 と E5 は、両方のホストの `prose-reviewer` にも流す。期待結果は渡さない。渡すのは、ケースの依頼文・材料・読み手と目的と、
-writing-quality の SKILL.md にある基準と根拠の定義だけ（Codex の役はスキルを読み込めないので、親が依頼文に埋める）。
-
-- Claude: Claude Code から `prose-reviewer` を新規に起動する
-- Codex: 上と同じ形で流し、依頼文で `prose-reviewer` を起動するよう頼む
+E4 と E5 は、Claude Code から `prose-reviewer` を新規に起動して、それにも流す。期待結果は渡さない。渡すのは、
+ケースの依頼文・材料・読み手と目的と、writing-quality の SKILL.md にある基準と根拠の定義だけ。
 
 ## 記録と合否
 

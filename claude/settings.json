@@ -101,5 +101,12 @@
   "theme": "dark-ansi",
   "editorMode": "normal",
   "agentPushNotifEnabled": true,
-  "skipAutoPermissionPrompt": true
+  "skipAutoPermissionPrompt": true,
+  "pluginConfigs": {
+    "sphica@sphica": {
+      "options": {
+        "shell_write_delivery": true
+      }
+    }
+  }
 }

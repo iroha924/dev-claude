@@ -42,18 +42,12 @@ def isolated_home(home: Path):
         "HOME": home,
         "DST": home / ".claude",
         "MANIFEST": home / ".claude" / ".hir4ta-manifest.json",
-        "CODEX_DST": home / ".codex",
-        "CODEX_AGENT_DST": home / ".codex" / "agents",
-        "CODEX_AGENT_MANIFEST": home / ".codex" / ".hir4ta-agents-manifest.json",
-        "CODEX_RULE_DST": home / ".codex" / "rules",
-        "CODEX_RULE_MANIFEST": home / ".codex" / ".hir4ta-rules-manifest.json",
-        "AGENTS_SKILL_DST": home / ".agents" / "skills",
         "BACKUP_ROOT": home / ".hir4ta-backup",
         "backup_run_dir": None,
     }
     with ExitStack() as stack:
         for name, value in targets.items():
-            stack.enter_context(patch.object(install, name, value, create=True))
+            stack.enter_context(patch.object(install, name, value))
         yield
 
 
@@ -119,27 +113,6 @@ class BackupTest(unittest.TestCase):
 
             self.assertTrue(files_with(Path(directory), "one\n"), "1 回目の退避が消えた")
             self.assertTrue(files_with(Path(directory), "two\n"), "2 回目の退避が無い")
-
-    def test_external_symlink_for_a_codex_agent_is_kept(self) -> None:
-        with tempfile.TemporaryDirectory() as directory, isolated_home(Path(directory) / "home"):
-            root = Path(directory)
-            company = root / "company" / "reviewer.toml"
-            company.parent.mkdir()
-            company.write_text('name = "company"\n')
-            source_dir = root / "source"
-            source_dir.mkdir()
-            (source_dir / "reviewer.toml").write_text('name = "reviewer"\n')
-            install.CODEX_AGENT_DST.mkdir(parents=True)
-            destination = install.CODEX_AGENT_DST / "reviewer.toml"
-            destination.symlink_to(company)
-
-            with patch.object(install, "CODEX_AGENT_SRC", source_dir):
-                install.materialize_codex_agents(force=False)
-
-            self.assertFalse(destination.is_symlink())
-            self.assertEqual(destination.read_text(), 'name = "reviewer"\n')
-            self.assertTrue(links_to(install.HOME, company), "外を指していたリンクが残っていない")
-            self.assertEqual(company.read_text(), 'name = "company"\n')
 
     def test_prune_keeps_a_broken_link_to_a_sibling_clone(self) -> None:
         with tempfile.TemporaryDirectory() as directory, isolated_home(Path(directory) / "home"):
@@ -268,8 +241,8 @@ class HookTest(unittest.TestCase):
 
     def test_worktree_of_an_old_commit_does_not_deploy(self) -> None:
         setup_home, observed_home = self.root / "setup-home", self.root / "observed-home"
-        setup_home.mkdir()
-        observed_home.mkdir()
+        (setup_home / ".claude").mkdir(parents=True)
+        (observed_home / ".claude").mkdir(parents=True)
         installed = self.run_in_repo([sys.executable, "install.py"], setup_home)
         self.assertEqual(installed.returncode, 0, installed.stderr)
 
@@ -279,11 +252,11 @@ class HookTest(unittest.TestCase):
         )
 
         self.assertEqual(added.returncode, 0, added.stderr)
-        self.assertEqual(list(observed_home.iterdir()), [], "worktree の作成で配り直した")
+        self.assertEqual(list((observed_home / ".claude").iterdir()), [], "worktree の作成で配り直した")
 
     def test_keeps_a_foreign_hooks_path(self) -> None:
         home = self.root / "home"
-        home.mkdir()
+        (home / ".claude").mkdir(parents=True)
         global_config = self.root / "gitconfig"
         global_config.write_text("[core]\n\thooksPath = /company/hooks\n")
 
@@ -347,303 +320,51 @@ class LinkTest(unittest.TestCase):
             self.assertEqual(destination.readlink(), source)
 
 
-class CodexAgentDeploymentTest(unittest.TestCase):
-    def test_rejects_manifest_path_outside_agent_directory(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            source_dir = root / "source"
-            destination_dir = root / "destination"
-            manifest = root / "manifest.json"
-            outside = root / "outside.toml"
-            source_dir.mkdir()
-            destination_dir.mkdir()
-            outside.write_text("keep\n")
-            manifest.write_text(
-                json.dumps({"deployed": {"../outside.toml": install.digest(outside)}})
-            )
-
-            with (
-                patch.object(install, "CODEX_AGENT_SRC", source_dir),
-                patch.object(install, "CODEX_AGENT_DST", destination_dir),
-                patch.object(install, "CODEX_AGENT_MANIFEST", manifest),
-            ):
-                with self.assertRaises(SystemExit):
-                    install.materialize_codex_agents(force=True)
-
-            self.assertTrue(outside.exists())
-
-    def test_replaces_symlink_with_regular_file(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            source_dir = root / "source"
-            destination_dir = root / "destination"
-            manifest = root / "manifest.json"
-            source_dir.mkdir()
-            destination_dir.mkdir()
-            source = source_dir / "reviewer.toml"
-            destination = destination_dir / source.name
-            source.write_text('name = "reviewer"\n')
-            destination.symlink_to(source)
-
-            with (
-                patch.object(install, "CODEX_AGENT_SRC", source_dir),
-                patch.object(install, "CODEX_AGENT_DST", destination_dir),
-                patch.object(install, "CODEX_AGENT_MANIFEST", manifest),
-            ):
-                install.materialize_codex_agents(force=False)
-
-            self.assertFalse(destination.is_symlink())
-            self.assertEqual(destination.read_text(), source.read_text())
-
-    def test_stops_before_overwriting_local_edit(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            source_dir = root / "source"
-            destination_dir = root / "destination"
-            manifest = root / "manifest.json"
-            source_dir.mkdir()
-            destination_dir.mkdir()
-            source = source_dir / "reviewer.toml"
-            destination = destination_dir / source.name
-            source.write_text('name = "reviewer"\n')
-
-            with (
-                patch.object(install, "CODEX_AGENT_SRC", source_dir),
-                patch.object(install, "CODEX_AGENT_DST", destination_dir),
-                patch.object(install, "CODEX_AGENT_MANIFEST", manifest),
-            ):
-                install.materialize_codex_agents(force=False)
-                destination.write_text("local edit\n")
-                source.write_text('name = "reviewer-v2"\n')
-
-                with self.assertRaises(SystemExit):
-                    install.materialize_codex_agents(force=False)
-
-            self.assertEqual(destination.read_text(), "local edit\n")
-
-    def test_removes_unchanged_agent_deleted_from_source(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            source_dir = root / "source"
-            destination_dir = root / "destination"
-            manifest = root / "manifest.json"
-            source_dir.mkdir()
-            destination_dir.mkdir()
-            source = source_dir / "reviewer.toml"
-            destination = destination_dir / source.name
-            source.write_text('name = "reviewer"\n')
-
-            with (
-                patch.object(install, "CODEX_AGENT_SRC", source_dir),
-                patch.object(install, "CODEX_AGENT_DST", destination_dir),
-                patch.object(install, "CODEX_AGENT_MANIFEST", manifest),
-            ):
-                install.materialize_codex_agents(force=False)
-                source.unlink()
-                install.materialize_codex_agents(force=False)
-
-            self.assertFalse(destination.exists())
-
-
-class CodexRuleDeploymentTest(unittest.TestCase):
-    def test_deploys_rules_as_regular_files(self) -> None:
-        # Codex は ~/.codex/rules の symlink を読まない（2026-09-26 に実測）
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            source_dir = root / "source"
-            destination_dir = root / "destination"
-            manifest = root / "manifest.json"
-            source_dir.mkdir()
-            source = source_dir / "package-runners.rules"
-            source.write_text('prefix_rule(pattern = ["npx"], decision = "prompt")\n')
-
-            with (
-                patch.object(install, "CODEX_RULE_SRC", source_dir),
-                patch.object(install, "CODEX_RULE_DST", destination_dir),
-                patch.object(install, "CODEX_RULE_MANIFEST", manifest),
-            ):
-                install.materialize_codex_rules(force=False)
-
-            destination = destination_dir / source.name
-            self.assertFalse(destination.is_symlink())
-            self.assertEqual(destination.read_text(), source.read_text())
-
-
-# ロール TOML のうち、子のエージェントに実際に効くキー。openai/codex の d27764b82f71 の
-# codex-rs/core/src/agent/role.rs の AgentRoleOverrides（2026-10-09 に確認）と、
-# ロールのメタデータ（agent-roles の agent_role_config.rs）。sandbox_mode・web_search・
-# mcp_servers は読み込めても子に効かず、子は親の sandbox と設定を継ぐ。公式の subagents
-# ページは sandbox_mode を書けると説明しており、ソースと食い違う。features と skills は
-# 無効化の向きにだけ効く。Codex の新しいリリースが出たら role.rs を見直す（cli.md）。
-CODEX_ROLE_KEYS = {
-    "name",
-    "description",
-    "nickname_candidates",
-    "developer_instructions",
-    "model",
-    "model_reasoning_effort",
-    "model_reasoning_summary",
-    "model_verbosity",
-    "personality",
-    "service_tier",
-    "features",
-    "skills",
-}
-
-
-TOML_TABLE = re.compile(r"\[\[?[ \t]*([A-Za-z0-9_-]+)[ \t]*\]\]?")
-TOML_KEY = re.compile(r"([A-Za-z0-9_-]+)[ \t]*=")
-
-
-def toml_top_level_keys(text: str) -> set[str]:
-    """トップレベルのキーと表の名前。tomllib は 3.11 からで、macOS の python3 は 3.9 のため。
-
-    文字単位で、文字列（ダブルクオート 1 つと 3 つ、シングルクオート 1 つ）とコメントを読み飛ばす。
-    行頭に来てよいのは、裸のキーの `key =`、`[table]`、コメント、空行だけで、それ以外
-    （引用符付きのキー、ドット付きのキー、複数行にまたがる配列、シングルクオート 3 つの文字列、
-    閉じていない文字列）は ValueError で落とす。読めない形を黙って飛ばすと、効かないキーが検査をすり抜ける。
-    """
-
-    def closing(quote: str, start: int, multiline: bool) -> int:
-        pos = start
-        while True:
-            found = text.find(quote, pos)
-            newline = text.find("\n", pos)
-            if found == -1 or (not multiline and newline != -1 and newline < found):
-                raise ValueError(f"閉じていない文字列: {text[start - len(quote):start + 20]!r}")
-            backslashes = 0
-            while quote != "'" and found - backslashes - 1 >= start and text[found - backslashes - 1] == "\\":
-                backslashes += 1
-            if backslashes % 2 == 0:
-                return found + len(quote)
-            pos = found + 1
-
-    keys: set[str] = set()
-    in_table = False
-    line_start = True
-    i = 0
-    while i < len(text):
-        c = text[i]
-        if c == "\n":
-            line_start = True
-            i += 1
-        elif c in " \t\r":
-            i += 1
-        elif c == "#":
-            newline = text.find("\n", i)
-            i = len(text) if newline == -1 else newline
-        elif line_start:
-            line_start = False
-            table = TOML_TABLE.match(text, i)
-            key = TOML_KEY.match(text, i)
-            if table:
-                keys.add(table.group(1))
-                in_table = True
-                i = table.end()
-            elif key:
-                if not in_table:
-                    keys.add(key.group(1))
-                i = key.end()
-            else:
-                raise ValueError(f"行頭が読めない形: {text[i:text.find(chr(10), i)]!r}")
-        elif text.startswith("'''", i):
-            raise ValueError("シングルクオート 3 つの文字列は読まない")
-        elif text.startswith('"""', i):
-            i = closing('"""', i + 3, multiline=True)
-        elif c in "\"'":
-            i = closing(c, i + 1, multiline=False)
-        else:
-            i += 1
-    return keys
-
-
-class CodexAgentKeysTest(unittest.TestCase):
-    def test_roles_use_only_keys_that_reach_the_child(self) -> None:
-        for path in sorted(install.CODEX_AGENT_SRC.glob("*.toml")):
-            extra = toml_top_level_keys(path.read_text()) - CODEX_ROLE_KEYS
-            self.assertFalse(extra, f"{path.name}: 子に効かないキー {sorted(extra)}")
-
-    def test_reads_keys_outside_strings_and_tables(self) -> None:
-        text = 'name = "x"\ndeveloper_instructions = """\nsandbox_mode = "no"\n"""\n[features]\nshell_tool = false\n'
-        self.assertEqual(toml_top_level_keys(text), {"name", "developer_instructions", "features"})
-
-    def test_comment_with_triple_quotes_does_not_hide_keys(self) -> None:
-        text = 'name = "x"\n# 例: """\nsandbox_mode = "read-only"\n'
-        self.assertIn("sandbox_mode", toml_top_level_keys(text))
-
-    def test_escaped_quotes_stay_inside_the_string(self) -> None:
-        text = 'developer_instructions = """\n例: \\"""\nsandbox_mode = "no"\n"""\nname = "x"\n'
-        self.assertEqual(toml_top_level_keys(text), {"developer_instructions", "name"})
-
-    def test_trailing_comment_after_closing_quotes_does_not_hide_keys(self) -> None:
-        text = 'developer_instructions = """\n本文\n""" # 例: """\nsandbox_mode = "read-only"\n'
-        self.assertEqual(toml_top_level_keys(text), {"developer_instructions", "sandbox_mode"})
-
-    def test_comment_after_value_does_not_open_a_string(self) -> None:
-        text = 'name = "x" # 例: """\nsandbox_mode = "read-only"\n'
-        self.assertEqual(toml_top_level_keys(text), {"name", "sandbox_mode"})
-
-    def test_unterminated_string_is_rejected(self) -> None:
-        with self.assertRaises(ValueError):
-            toml_top_level_keys('developer_instructions = """\nsandbox_mode = "read-only"\n')
-
-    def test_unsupported_syntax_is_rejected(self) -> None:
-        for text in ('"sandbox_mode" = "read-only"\n', "sandbox.mode = 1\n", "x = '''\n'''\n"):
-            with self.assertRaises(ValueError, msg=text):
-                toml_top_level_keys(text)
-
-
-class CodexOnlyHomeTest(unittest.TestCase):
+class DeployTest(unittest.TestCase):
     """git hook が呼ぶ --deploy-only を一時 HOME で流す。通常の実行は hook を入れるので使い捨ての clone で見る。"""
 
-    def deploy(self, home: Path) -> str:
-        result = subprocess.run(
+    def deploy(self, home: Path) -> subprocess.CompletedProcess:
+        return subprocess.run(
             [sys.executable, str(install.REPO / "install.py"), "--deploy-only"],
             env={"HOME": str(home), "PATH": "/usr/bin:/bin"},
             capture_output=True,
             text=True,
         )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        return result.stdout
 
-    def assert_codex_side(self, home: Path) -> None:
-        agents_md = home / ".codex" / "AGENTS.md"
-        self.assertEqual(agents_md.readlink(), install.REPO / "AGENTS.md")
-        for role in install.CODEX_AGENT_SRC.glob("*.toml"):
-            deployed = home / ".codex" / "agents" / role.name
-            self.assertTrue(deployed.is_file() and not deployed.is_symlink(), deployed)
-        for skill in (p for p in (install.REPO / "skills").iterdir() if p.is_dir()):
-            self.assertEqual((home / ".agents" / "skills" / skill.name).readlink(), skill)
-
-    def test_codex_only_home_gets_no_claude_side(self) -> None:
+    def test_deploys_only_the_claude_side(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
+            (home / ".claude").mkdir()
             (home / ".codex").mkdir()
-            self.deploy(home)
-            self.assertFalse((home / ".claude").exists(), "~/.claude が無い PC に作った")
-            self.assert_codex_side(home)
+            result = self.deploy(home)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for skill in (p for p in (install.SRC / "skills").iterdir() if p.is_dir()):
+                self.assertEqual((home / ".claude" / "skills" / skill.name).readlink(), skill)
+            self.assertEqual(list((home / ".codex").iterdir()), [], "~/.codex へ配った")
+            self.assertFalse((home / ".agents").exists(), "~/.agents へ配った")
+
+    def test_stops_without_claude(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            result = self.deploy(home)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((home / ".claude").exists(), "~/.claude が無いのに作った")
 
     def test_replaces_links_left_by_an_old_layout(self) -> None:
+        # 2026-10-18 まで、Codex と共有する skill はリポジトリ直下の skills/ にあった。
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
-            (home / ".codex").mkdir()
-            (home / ".claude").mkdir()
-            agents_skills = home / ".agents" / "skills"
-            agents_skills.mkdir(parents=True)
-            (agents_skills / "code-comments").symlink_to(install.REPO / "codex" / "skills" / "code-comments")
-            (agents_skills / "gone").symlink_to(install.REPO / "skills" / "gone")
-            (agents_skills / "external").symlink_to("/nonexistent/external-skill")
+            skills = home / ".claude" / "skills"
+            skills.mkdir(parents=True)
+            (skills / "code-comments").symlink_to(install.REPO / "skills" / "code-comments")
+            (skills / "external").symlink_to("/nonexistent/external-skill")
 
-            self.deploy(home)
+            result = self.deploy(home)
 
-            self.assert_codex_side(home)
-            self.assertFalse((agents_skills / "gone").is_symlink(), "消えたスキルの壊れたリンクが残った")
-            self.assertTrue((agents_skills / "external").is_symlink(), "外部の壊れたリンクを消した")
-            self.assertEqual(
-                (home / ".claude" / "skills" / "code-comments").readlink(),
-                install.REPO / "skills" / "code-comments",
-            )
-            self.assertNotIn("link :", self.deploy(home), "2 回目で張り直した")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((skills / "code-comments").readlink(), install.SRC / "skills" / "code-comments")
+            self.assertTrue((skills / "external").is_symlink(), "外部の壊れたリンクを消した")
+            self.assertNotIn("link :", self.deploy(home).stdout, "2 回目で張り直した")
 
 
 # 名前を付けた不変条件。文言ではなく ID で検査する。本文を書き換えても腐らないが、
@@ -657,11 +378,12 @@ REQUIRED_INVARIANTS = (
     "approval-before-send",
     "scope-change-needs-go",
     "edit-the-real-path",
+    "temp-cleanup-needs-approval",
 )
 
-# 両ホストに写すが、Claude 側では `paths` 付きの rule に置いてよいもの。Codex には条件ロードが
-# 無いので AGENTS.md に置く。名前の集合だけを突き合わせる。
-SHARED_INVARIANTS = (
+# `paths` 付きの rule に置いてよいもの。Codex の設定集（dev-codex）の AGENTS.md にも同じ名前で書いてあるが、
+# 突き合わせない（2026-10-18 に設定集を分けた）。
+RULE_INVARIANTS = (
     "plain-terms",
     "action-sha-pin",
     "untrusted-trigger-no-secrets",
@@ -674,16 +396,16 @@ SHARED_INVARIANTS = (
 # 値は実測に合わせる。上げるときは「最初の 1 手を打つ前に無いと取り返しがつかない」に
 # 当たる理由を添えて上げる。これは天井なので、規範を縮めた分の余白はここには現れない。
 # 生成ヘッダは絶対パスを含まないので、どの checkout 先でも同じ値になる。
-# Codex 側は `paths` 付きの rule に当たる機構が無いので、CI とエージェント基盤の規範を AGENTS.md に持つ。
-# Claude 側は 2026-09-23 に、Codex を通す場面（Go の前・merge の前・実装中に迷ったとき・規模によらない調べもの）を
+# 2026-09-23 に、Codex を通す場面（Go の前・merge の前・実装中に迷ったとき・規模によらない調べもの）を
 # 足した。Skill の description にしか無いと、思い出さなければ発火しないため（持ち主の判断）。
-# 同じ日に硬い言葉や直訳調の言葉を置き換え（下の UNCOMMON_TERMS）、それを使わない規範を両側へ 2 行足した（持ち主の判断）。
+# 同じ日に硬い言葉や直訳調の言葉を置き換え（下の UNCOMMON_TERMS）、それを使わない規範を 2 行足した（持ち主の判断）。
 # 2026-09-24 に、挙動を変えない小さな変更は PR を作らず main へ直接 push すると「強度」へ足した。ブランチを切るかは
 # 最初の commit の前に決まるため（持ち主の判断。改名に PR を立てかけて「直接 main に push でよかった」と言われた）。
-CLAUDE_MAX_LINES = 96
-CLAUDE_MAX_BYTES = 10519
-CODEX_MAX_LINES = 91
-CODEX_MAX_BYTES = 9909
+# 2026-10-11 に、Codex を通す場面を戻しにくい領域の計画とレビューへ絞り、規模によらない調べものの並行を外した
+# （持ち主の判断。README「Codex を必ず通す場面を絞った（2026-10-11）」）。
+# 一時データは作成時から所有するセッションを区別し、別セッションを巻き込む削除を防ぐ必要がある。
+CLAUDE_MAX_LINES = 101
+CLAUDE_MAX_BYTES = 10984
 
 MARKER = re.compile(r"<!--\s*invariant:\s*([a-z0-9-]+)\s*-->")
 # frontmatter の内側だけを見る。閉じの `---` を跨ぐと、本文に現れた `paths:` で
@@ -694,7 +416,7 @@ RELATIVE_LINK = re.compile(r"\[[^\]]*\]\(\s*<?(?!https?:|mailto:|#)([^)>\s]+)")
 # 規範どうしの参照。`rules/<name>.md` と、`<file>「<節名>」`。
 RULE_REF = re.compile(r"(?:claude/)?rules/([a-z0-9-]+\.md)")
 SECTION_REF = re.compile(
-    r"`?(AGENTS\.md|README\.md|claude/CLAUDE\.md)`?[ \t]{0,4}(?:の[ \t]{0,4})?「([^」]{2,40})」"
+    r"`?(README\.md|claude/CLAUDE\.md)`?[ \t]{0,4}(?:の[ \t]{0,4})?「([^」]{2,40})」"
 )
 HEADING = re.compile(r"^#{1,4}\s+(.+?)\s*$", re.MULTILINE)
 
@@ -713,11 +435,6 @@ def always_loaded_rules() -> list[Path]:
     ]
 
 
-def codex_payload() -> str:
-    """Codex が読むもの。install.py が ~/.codex/AGENTS.md へ張る実ファイル。"""
-    return (install.REPO / "AGENTS.md").read_text()
-
-
 def claude_payload() -> str:
     """Claude が読むもの。install.py が書き出す CLAUDE.md と、`paths` 無しの rule。"""
     parts = [install.render_claude_md()]
@@ -732,11 +449,6 @@ def nonempty_lines(text: str) -> list[str]:
 def claude_norm_files() -> list[Path]:
     """Claude の規範の編集元。"""
     return [install.SRC / "CLAUDE.md", *sorted((install.SRC / "rules").glob("*.md"))]
-
-
-def norm_files() -> list[Path]:
-    """規範の編集元。"""
-    return [install.REPO / "AGENTS.md", *claude_norm_files()]
 
 
 def referring_files() -> list[Path]:
@@ -767,34 +479,26 @@ def headings_of(path: Path) -> set[str]:
 
 
 class InvariantTest(unittest.TestCase):
-    """規範から不変条件が黙って消えないことを見る。
+    """規範から不変条件が黙って消えないことを見る。"""
 
-    CLAUDE.md と AGENTS.md は別々に書くので、片方だけ書き直したときの取りこぼしをここで拾う。
-    """
+    def test_required_invariants_appear_once_in_claude_md(self) -> None:
+        # rule は一致するファイルを読み書きしたときにしか載らないので、CLAUDE.md だけを数える。
+        found = MARKER.findall(install.render_claude_md())
+        for invariant in REQUIRED_INVARIANTS:
+            self.assertEqual(
+                found.count(invariant),
+                1,
+                f"不変条件 {invariant} が CLAUDE.md にちょうど 1 回ない（{found.count(invariant)} 回）",
+            )
 
-    def test_required_invariants_appear_once_per_host(self) -> None:
-        # rule は一致するファイルを読み書きしたときにしか載らないので、Claude 側は CLAUDE.md だけを数える。
-        for name, payload in (("AGENTS.md", codex_payload()), ("CLAUDE.md", install.render_claude_md())):
-            found = MARKER.findall(payload)
-            for invariant in REQUIRED_INVARIANTS:
-                self.assertEqual(
-                    found.count(invariant),
-                    1,
-                    f"不変条件 {invariant} が {name} にちょうど 1 回ない（{found.count(invariant)} 回）",
-                )
-
-    def test_both_hosts_carry_the_same_invariants(self) -> None:
-        claude = [i for path in claude_norm_files() for i in MARKER.findall(path.read_text())]
-        codex = MARKER.findall(codex_payload())
-        for name, found in (("Claude", claude), ("Codex", codex)):
-            duplicated = sorted({i for i in found if found.count(i) > 1})
-            self.assertFalse(duplicated, f"{name} 側で marker が重複している: {duplicated}")
-            unknown = sorted(set(found) - set(REQUIRED_INVARIANTS) - set(SHARED_INVARIANTS))
-            self.assertFalse(unknown, f"{name} 側に登録されていない marker: {unknown}")
+    def test_every_invariant_appears_once(self) -> None:
+        found = [i for path in claude_norm_files() for i in MARKER.findall(path.read_text())]
+        duplicated = sorted({i for i in found if found.count(i) > 1})
+        self.assertFalse(duplicated, f"marker が重複している: {duplicated}")
         self.assertEqual(
-            set(claude) ^ set(codex),
-            set(),
-            "片方のホストにしかない不変条件がある",
+            set(found),
+            set(REQUIRED_INVARIANTS) | set(RULE_INVARIANTS),
+            "登録されていない marker があるか、登録した不変条件が消えている",
         )
 
 
@@ -831,12 +535,6 @@ class PayloadBudgetTest(unittest.TestCase):
         lines, size = len(nonempty_lines(payload)), len(payload.encode())
         self.assertLessEqual(lines, CLAUDE_MAX_LINES, f"Claude 常時ロード {lines} 非空行")
         self.assertLessEqual(size, CLAUDE_MAX_BYTES, f"Claude 常時ロード {size} bytes")
-
-    def test_codex_payload_within_budget(self) -> None:
-        payload = codex_payload()
-        lines, size = len(nonempty_lines(payload)), len(payload.encode())
-        self.assertLessEqual(lines, CODEX_MAX_LINES, f"Codex 常時ロード {lines} 非空行")
-        self.assertLessEqual(size, CODEX_MAX_BYTES, f"Codex 常時ロード {size} bytes")
 
 
 class SettingsTest(unittest.TestCase):
@@ -1063,6 +761,7 @@ class CodexCliTest(unittest.TestCase):
             line = command_part(line)
             where = f"cli.md:{i}"
             self.assertIn("--ignore-rules", line, f"{where} --ignore-rules が無い（rules の allow で sandbox を抜ける）")
+            self.assertIn("model_reasoning_effort=", line, f"{where} effort を -c で渡していない（config.toml に書かないので、gpt-6.1-sol は low で動く）")
             if " resume " in line:
                 self.assertIn("sandbox_mode=\"read-only\"", line, f"{where} resume は -c 'sandbox_mode=\"read-only\"' を渡す")
             else:
@@ -1092,7 +791,7 @@ class ReferenceTest(unittest.TestCase):
     """
 
     def test_relative_links_resolve(self) -> None:
-        for path in norm_files():
+        for path in claude_norm_files():
             for target in RELATIVE_LINK.findall(path.read_text()):
                 self.assertTrue(
                     (path.parent / target).resolve().exists(),
@@ -1110,7 +809,6 @@ class ReferenceTest(unittest.TestCase):
 
     def test_section_references_resolve(self) -> None:
         known = {
-            "AGENTS.md": headings_of(install.REPO / "AGENTS.md"),
             "README.md": headings_of(install.REPO / "README.md"),
             "claude/CLAUDE.md": headings_of(install.SRC / "CLAUDE.md"),
         }
