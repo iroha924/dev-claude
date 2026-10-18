@@ -3064,6 +3064,71 @@ class ControlStateTest(unittest.TestCase):
         self.assertIsNone(run.own_pr("iroha924/dev-claude", 81, 111, "deep-latest/digest-2026-10-19"))
 
 
+
+class ExchangeTest(unittest.TestCase):
+    """受け渡し用リポジトリの出力を、固定した SHA で、照合とパスの検査を通してから読むこと。"""
+
+    def setUp(self) -> None:
+        self.x = load_routine_module("exchange")
+        self.dir = tempfile.TemporaryDirectory()
+        self.tmp = Path(self.dir.name)
+        self.manifest = self.x.input_manifest({"in/task.json": b"{}"}, "2026-10-19", "digest_fired", None, "a1", "c0ffee", "tree1")
+
+    def tearDown(self) -> None:
+        self.dir.cleanup()
+
+    def meta(self, **over):
+        m = {"run_id": "2026-10-19", "stage": "digest_fired", "project": None, "attempt_id": "a1", "input_hash": self.x.manifest_hash(self.manifest)}
+        m.update(over)
+        return m
+
+    def test_answers_to_another_run_attempt_or_input_are_refused(self) -> None:
+        self.assertEqual(self.x.check_meta(self.meta(), self.manifest), [])
+        for over in ({"run_id": "2026-10-12"}, {"attempt_id": "a2"}, {"input_hash": "0" * 64}, {"stage": "audit_fired"}):
+            with self.subTest(over=over):
+                self.assertTrue(self.x.check_meta(self.meta(**over), self.manifest))
+        self.assertTrue(self.x.check_meta([], self.manifest))
+
+    def test_paths_are_checked_before_writing(self) -> None:
+        base = self.tmp / "base"
+        (base / "docs").mkdir(parents=True)
+        (base / "link").symlink_to("/etc")
+        self.assertEqual(self.x.check_paths(["CLAUDE.md", "docs/a.md"], base), [])
+        for bad in (["../x"], ["/etc/passwd"], ["a/./b"], [".git/config"], ["x/.GIT/hooks/pre-commit"], ["link/hosts"],
+                    ["a.md", "A.md"], ["a\\b"], [""], [f"f{n}.md" for n in range(self.x.MAX_FILES + 1)]):
+            with self.subTest(bad=bad[:2]):
+                self.assertTrue(self.x.check_paths(bad, base))
+
+    def test_exchange_must_be_private_with_actions_off(self) -> None:
+        self.assertEqual(self.x.check_settings({"private": True, "visibility": "private"}, {"enabled": False}), [])
+        self.assertTrue(self.x.check_settings({"private": False, "visibility": "public"}, {"enabled": False}))
+        self.assertTrue(self.x.check_settings({"private": True, "visibility": "private"}, {"enabled": True}))
+
+    def git(self, repo, *args):
+        return subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    def test_output_is_read_at_the_fixed_sha(self) -> None:
+        remote, clone = self.tmp / "remote", self.tmp / "clone"
+        subprocess.run(["git", "init", "-q", "-b", "main", str(remote)], check=True)
+        (remote / "output").mkdir()
+        (remote / "output" / "meta.json").write_text(json.dumps(self.meta()), encoding="utf-8")
+        (remote / "output" / "digest.json").write_text('{"v": 1}', encoding="utf-8")
+        self.git(remote, "add", "-A"); self.git(remote, "commit", "-qm", "out")
+        ref = self.x.branch("out", "2026-10-19", "digest_fired", None, "a1")
+        self.git(remote, "branch", ref)
+        subprocess.run(["git", "clone", "-q", str(remote), str(clone)], check=True)
+        sha = self.x.fix_output(clone, ref)
+        self.git(remote, "checkout", "-q", ref)
+        (remote / "output" / "digest.json").write_text('{"v": 2}', encoding="utf-8")
+        self.git(remote, "commit", "-qam", "moved")
+        self.assertEqual(self.x.read_output(clone, sha, "digest")["digest"], {"v": 1}, "固定した後に動いたブランチの中身を読んだ")
+        (remote / "output" / "extra.sh").write_text("x", encoding="utf-8")
+        self.git(remote, "add", "-A"); self.git(remote, "commit", "-qm", "extra")
+        sha2 = self.x.fix_output(clone, ref)
+        with self.assertRaises(self.x.ExchangeError):
+            self.x.read_output(clone, sha2, "digest")
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"

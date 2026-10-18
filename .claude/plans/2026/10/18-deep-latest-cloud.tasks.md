@@ -95,13 +95,14 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
   - コミット: `feat(deep-latest): 週次の制御の状態と試行の記録を足す`
   - 結果: `python3 tests/test_install.py ControlStateTest` → Ran 7 tests OK
   - 結果: `python3 deep-latest/control.py status --sources /nonexistent` → 「run がまだ無い」と出て終了コード 0
-- [ ] T05: 受け渡し用リポジトリの入出力（入力の固定と hash、出力の SHA の固定と照合、パスの検査、exchange の設定の確認）を作る
+- [x] T05: 受け渡し用リポジトリの入出力（入力の固定と hash、出力の SHA の固定と照合、パスの検査、exchange の設定の確認）を作る
   - 種別: 追加
   - 計画: S5
   - 依存: T04（試行の ID と状態の記録が要る）
   - 変更: `deep-latest/exchange.py`、`tests/test_install.py`
   - 完了条件: `python3 tests/test_install.py ExchangeTest` → OK（別の run・試行・入力 hash への出力を拒む、`..`・絶対パス・`.git`・symlink を通るパス・重複・上限超えを拒む、exchange が public か Actions が有効なら止める）
   - コミット: `feat(deep-latest): 受け渡し用リポジトリの入出力と検査を足す`
+  - 結果: `python3 tests/test_install.py ExchangeTest` → Ran 4 tests OK（固定した SHA の後にブランチを動かしても元の中身を読む、決めていないファイルがあれば拒む、を含む）
 
 ## P4: digest と監査の段を作る
 
