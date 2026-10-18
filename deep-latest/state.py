@@ -175,4 +175,5 @@ def save(run: Run, path: Path) -> None:
 def pending(runs_dir: Path) -> list[Run]:
     """終わっていない run を古い順に。"""
     runs = [load(p) for p in sorted(runs_dir.glob("*/state.json"))] if runs_dir.is_dir() else []
-    return sorted((r for r in runs if not r.complete()), key=lambda r: (r.data["created_at"], r.run_id))
+    # closed は試行が上限まで通らずに閉じた run（候補は次の run が持ち越す）。
+    return sorted((r for r in runs if not r.complete() and not r.data.get("closed")), key=lambda r: (r.data["created_at"], r.run_id))

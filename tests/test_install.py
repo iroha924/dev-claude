@@ -3129,6 +3129,129 @@ class ExchangeTest(unittest.TestCase):
             self.x.read_output(clone, sha2, "digest")
 
 
+
+class ControlDigestTest(unittest.TestCase):
+    """digest の段: 検査を通った出力だけで PR と記録を作り、どこで止まっても続きから同じ結果になること。リモートは手元の bare リポジトリ。"""
+
+    def setUp(self) -> None:
+        from datetime import timezone as tz
+        self.control = load_routine_module("control")
+        self.state = self.control.state
+        self.store = self.control.store
+        self.now = datetime(2026, 10, 19, 0, 5, tzinfo=tz.utc)
+        self.dir = tempfile.TemporaryDirectory()
+        self.tmp = Path(self.dir.name)
+        self.remotes = {}
+        for name in ("sources", "exchange"):
+            remote = self.tmp / f"{name}.git"
+            subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
+            seed = self.tmp / f"seed-{name}"
+            subprocess.run(["git", "init", "-q", "-b", "main", str(seed)], check=True)
+            (seed / "README.md").write_text("x\n", encoding="utf-8")
+            for args in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init"], ["push", "-q", str(remote), "main"]):
+                subprocess.run(["git", "-C", str(seed), *args], check=True)
+            self.remotes[name] = remote
+        self.pr_opened, self.fired = [], []
+        test = self
+
+        class GitHub:
+            bot_id = 111
+
+            def push_files(self, repo, branch, files, message):
+                return "c0ffee"
+
+            def find_pr(self, repo, branch):
+                return None
+
+            def open_pr(self, repo, branch, title, body):
+                test.pr_opened.append(branch)
+                return {"number": 80 + len(test.pr_opened), "url": f"https://github.com/{repo}/pull/80", "user_id": 111}
+
+        self.github = GitHub()
+
+    def tearDown(self) -> None:
+        self.dir.cleanup()
+
+    def ports(self, now=None):
+        sources, exch = self.tmp / "work" / "sources", self.tmp / "work" / "exchange"
+        self.store.sync(sources, str(self.remotes["sources"]))
+        self.store.sync(exch, str(self.remotes["exchange"]))
+        for clone in (sources, exch):
+            subprocess.run(["git", "-C", str(clone), "config", "user.name", "deep-latest"], check=True)
+            subprocess.run(["git", "-C", str(clone), "config", "user.email", "d@l"], check=True)
+        return self.control.Ports(sources, exch, self.github, lambda stage, text: self.fired.append(text) or True, now or self.now,
+                                  sources_remote=str(self.remotes["sources"]), exchange_remote=str(self.remotes["exchange"]))
+
+    def fetched_run(self, p):
+        run = self.state.Run.new("2026-10-19", [], self.now)
+        rd = self.control.run_dir(p, run)
+        cands = [{"id": f"claude-code-docs::page{n}::abc", "source": "claude-code-docs", "surface": "claude-code", "change": "new",
+                  "title": f"p{n}", "url": f"https://code.claude.com/docs/en/p{n}", "body": "本文 " * 30} for n in range(2)]
+        for name, value in (("candidates.json", cands), ("docs.json", []), ("stats.json", []), ("next-snapshots.json", {"claude-code-docs": {"items": {}}})):
+            self.store.write_json(rd / name, value)
+        run.mark("fetched", {"candidates": 2}, self.now)
+        self.control.commit_sources(p, run, "fetched")
+        return run, cands
+
+    def cloud_writes(self, p, run, attempt_id, good=True):
+        """クラウドの代わりに、入力の attempt.json を写した出力のブランチを push する。"""
+        work = self.tmp / f"cloud-{attempt_id}"
+        subprocess.run(["git", "clone", "-q", str(self.remotes["exchange"]), str(work)], check=True)
+        branch = self.control.exchange.branch("in", run.run_id, "digest_fired", None, attempt_id)
+        subprocess.run(["git", "-C", str(work), "checkout", "-q", branch], check=True)
+        attempt = json.loads((work / "in" / "attempt.json").read_text(encoding="utf-8"))
+        cands = json.loads((work / "in" / "chunks" / "claude-code-1.json").read_text(encoding="utf-8"))
+        disp = {c["id"]: {"as": "excluded", "reason": "テスト"} for c in cands}
+        if not good:
+            disp.popitem()
+        out = work / "output"
+        out.mkdir()
+        (out / "meta.json").write_text(json.dumps({k: attempt[k] for k in ("run_id", "stage", "project", "attempt_id", "input_hash")}), encoding="utf-8")
+        (out / "digest.json").write_text(json.dumps({"features": [], "deprecations": [], "new_channels": [], "dispositions": disp}), encoding="utf-8")
+        for args in (["checkout", "-q", "-b", attempt["out_branch"]], ["add", "output"], ["-c", "user.name=c", "-c", "user.email=c@c", "commit", "-qm", "out"],
+                     ["push", "-q", "origin", attempt["out_branch"]]):
+            subprocess.run(["git", "-C", str(work), *args], check=True)
+
+    def test_only_a_checked_output_reaches_the_pr_and_the_record(self) -> None:
+        p = self.ports()
+        run, _ = self.fetched_run(p)
+        for stage in ("input_fixed", "digest_fired"):
+            self.control.step_digest(p, run, stage)
+        self.assertEqual(len(self.fired), 1)
+        self.cloud_writes(p, run, "a1", good=False)
+        self.assertEqual(self.control.step_digest(p, run, "digest_output"), "digest の出力を待っている")
+        self.assertFalse(run.done("digest_output"), "検査に通らない出力を採用した")
+        later = self.ports(self.now + self.state.ATTEMPT_WAIT)
+        self.control.step_digest(later, run, "digest_output")
+        self.assertEqual(len(self.fired), 2, "上限の内側で起動し直さなかった")
+        self.cloud_writes(later, run, "a2")
+        self.control.step_digest(later, run, "digest_output")
+        self.assertEqual(run.output("digest_output")["output"]["attempt"], "a2")
+        for stage in ("digest_checked", "digest_published"):
+            self.control.step_digest(later, run, stage)
+        self.control.commit_sources(later, run, "published")
+        # sources の記録の前に止まった: 新しい clone で状態を読み直して続ける
+        again = self.ports(self.now + timedelta(hours=3))
+        resumed = self.state.load(self.control.run_dir(again, run) / "state.json")
+        self.assertEqual(self.control.publish_digest_pr(again, resumed)["number"], 81)
+        self.assertEqual(self.pr_opened, ["deep-latest/digest-2026-10-19"], "再開で PR をもう 1 本作った")
+        self.control.step_digest(again, resumed, "sources_recorded")
+        self.control.commit_sources(again, resumed, "recorded")
+        index = subprocess.run(["git", "-C", str(self.remotes["sources"]), "show", "main:index.jsonl"], capture_output=True, text=True).stdout
+        self.assertIn('"run_id": "2026-10-19"', index)
+
+    def test_moved_snapshots_restart_the_run(self) -> None:
+        p = self.ports()
+        run, _ = self.fetched_run(p)
+        self.control.step_digest(p, run, "input_fixed")
+        self.store.write_json(self.store.snapshot_path(p.sources, "other"), {"items": {"x": 1}})
+        self.control.commit_sources(p, run, "someone else moved snapshots")
+        for stage in ("digest_fired", "digest_output", "digest_checked", "digest_published"):
+            run.mark(stage, {"url": "u", "number": 1, "sha": "s", "digest_hash": "h", "files": {}}, self.now)
+        self.assertIn("やり直す", self.control.step_digest(p, run, "sources_recorded"))
+        self.assertEqual(run.next_step(), ("input_fixed", None))
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"

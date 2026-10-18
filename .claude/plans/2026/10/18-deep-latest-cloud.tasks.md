@@ -108,13 +108,15 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 
 クラウドの出力を検査し、検査を通ったものだけで digest の PR、既読の更新、監査の PR を作る
 
-- [ ] T06: digest の段（クラウド向けの手順書、出力の検査、HTML、dev-claude への PR、sources への記録）を作る
+- [x] T06: digest の段（クラウド向けの手順書、出力の検査、HTML、dev-claude への PR、sources への記録）を作る
   - 種別: 変更
   - 計画: S6
   - 依存: T03（バージョンつきの候補が要る）, T05（入出力が要る）
-  - 変更: `deep-latest/control.py`、`deep-latest/layer1-digest.md`、`deep-latest/store.py`、`tests/test_install.py`
+  - 変更: `deep-latest/control.py`、`deep-latest/state.py`、`deep-latest/layer1-digest.md`、`tests/test_install.py`
   - 完了条件: `python3 tests/test_install.py ControlDigestTest` → OK（検査を通った出力だけで PR と記録、同じ run の再開で PR を 2 本作らない、sources の記録の前に止まっても続きから）
   - コミット: `feat(deep-latest): digest をクラウドの出力から検査して公開する段を作る`
+  - 結果: `python3 tests/test_install.py ControlDigestTest` → Ran 2 tests OK（検査に通らない a1 は採用せず、待ちの時間の後に a2 を起動して採用、再開で PR を 2 本作らない、snapshots が動いていれば入力の固定からやり直す）
+  - 結果: `python3 tests/test_install.py` → Ran 244 tests OK
 - [ ] T07: 監査の段（クラウド向けの手順書、基準のコピーへの適用、audit.check、result.md の組み立て、対象の main の既知の ID の採否だけを読む、PR、public の登録の拒否）を作る
   - 種別: 変更
   - 計画: S7
@@ -192,3 +194,5 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 2026-10-18 / T10 / 依存を T09 から T14 に変えた / 新しい前提の実測を通してから secret を使う段を動かす
 2026-10-18 / T11 / 題名と変更欄から、制御の部品を外した（T15 で移す）/ 計画の S12
 2026-10-18 / T14・T15 / 計画の S11・S12 のタスクを足した / 計画の書き直し
+2026-10-18 / T06 / 変更欄の store.py を state.py に変えた（前: store.py、後: state.py。store は今のまま使え、閉じた run を pending から外す変更が state.py に要った）/ 手順書 layer1-digest.md はクラウドの入出力の形に書き換えたので、T11 で消すまでローカルの routine.py の need.json の往復とは合わない
+2026-10-18 / T13 / 31e5c64 への Codex のレビューは指摘なし
