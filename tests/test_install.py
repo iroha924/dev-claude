@@ -2862,6 +2862,24 @@ class RoutineReviewRound7Test(unittest.TestCase):
         self.assertEqual(len(self.routine.add_carried_deprecations(now, prev)), 2)
 
 
+
+class ControlProbeTest(unittest.TestCase):
+    """S1 の実測の記録を読み、届いてはいけない操作が 1 つでも通っていれば失敗にすること。"""
+
+    def setUp(self) -> None:
+        self.control = load_routine_module("control")
+
+    def test_any_unexpected_access_fails_the_record(self) -> None:
+        tsv = "\n".join(f"{name}\t{0 if expected == 'allowed' else 1}\tx" for name, expected in self.control.PROBE_EXPECTED.items())
+        rows = self.control.judge_probe(self.control.parse_probe(tsv))
+        self.assertTrue(all(e == a for _, e, a in rows))
+        leaked = tsv.replace("dev-claude-push\t1", "dev-claude-push\t0")
+        rows = self.control.judge_probe(self.control.parse_probe(leaked))
+        self.assertIn(("dev-claude-push", "denied", "allowed"), rows)
+        rows = self.control.judge_probe(self.control.parse_probe("exchange-push\t0\tok"))
+        self.assertIn(("network", "denied", "missing"), rows, "記録の無い項目を通った扱いにした")
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"

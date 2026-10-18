@@ -22,13 +22,19 @@ base: main
 
 受け渡し用リポジトリだけに接続したクラウドのセッションから、届いてはいけない操作が拒否されることを確かめる。成り立たなければここで止める
 
-- [ ] T01: 受け渡し用リポジトリを作り、試しのタスクで権限の拒否と所要時間を測って記録する
+- [x] T01: 受け渡し用リポジトリを作り、試しのタスクで権限の拒否と所要時間を測って記録する
   - 種別: 追加
   - 計画: S1
   - 依存: なし
-  - 変更: `deep-latest/control.py`、`deep-latest/cloud-probe.md`、`deep-latest/cloud-probe.json`、`tests/test_install.py`
+  - 変更: `deep-latest/control.py`、`deep-latest/cloud-probe.md`、`deep-latest/cloud-probe.sh`、`deep-latest/cloud-probe.json`、`tests/test_install.py`
   - 完了条件: `python3 deep-latest/control.py probe-record` → dev-claude への push・REST・merge、exchange の Actions の有効化・公開範囲の変更が全部「拒否」、exchange への push が「通った」、/fire が起動した、と出て終了コード 0
   - コミット: `feat(deep-latest): クラウドの権限の分離を測る手順と記録を足す`
+  - 結果: `gh api repos/iroha924/deep-latest-exchange/actions/permissions` → private で作った exchange の Actions が無効（enabled: false）
+  - 結果: `curl -X POST .../routines/trig_011RdkSgZ24SWSttc8vsuSwF/fire` → HTTP 200 で cse_018KBznPYrpTUiooad3nrfZK が起動。スケジュール済みタスクの中では cloud-probe.sh が自動モードの判定（Containment Escape）で止まり、持ち主が会話で許可しても止まった
+  - 結果: `sh in/probe/cloud-probe.sh` → 手で始めたセッション（Accept edits）で、exchange への push だけが通り、dev-claude と sources の API・clone・push は proxy が拒否（"not in this session's authorized repository set"）、exchange の Actions・公開範囲・ルールセットは proxy が 403、外への通信は失敗
+  - 結果: `python3 deep-latest/control.py probe-record` → 11 項目すべて期待どおり、/fire で起動、終了コード 0
+  - 結果: `/fire` → 2 回目（digest の 1 塊）は 25 件を 57 秒で書き、chunk_errors は 0 件。モデルはタスクの既定の Sonnet 5.5
+  - 結果: `git ls-remote https://github.com/iroha924/dev-claude.git 'refs/heads/claude/*'` → 何も無い。`gh api repos/iroha924/deep-latest-exchange/rulesets -q length` → 0
 
 ## P2: 取得と候補を、制御で使える形にする
 
@@ -132,3 +138,5 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 
 2026-10-18 / 全体 / 作業ブランチを main ではなく feat/deep-latest-routine の先頭から切った（流用する 22 commit を引き継ぐため。PR は main へ出す）。T19 の途中の変更のうち、消す予定の sandbox と launchd の分は戻し、流用する部品の 4 件のテストだけを T02 に残した / 進め方の 9 段目との違い
 2026-10-18 / T02 / 変更欄に deep-latest/layer1-digest.md を足した（前: 無し、後: 本文の無い候補を unprocessed にする指示）/ 検査で求める扱いを手順書にも書くため
+2026-10-18 / T01 / 拒否のメッセージに、セッションの途中でリポジトリを付け足す add_repo（access:"push" で資格情報つき）があると書かれていた。Claude GitHub App が All repositories だと、Web 由来の文章に誘導されたセッションが dev-claude などを付け足しうる / 持ち主が App の入れ先を deep-latest-exchange だけに絞ると決めた（/web-setup は流していない）。絞った後の add_repo の拒否を cloud-probe.md の 2 で確かめる
+2026-10-18 / T01 / 変更欄の cloud-probe.sh を足した（前: 無し）/ 実測のスクリプトをリポジトリに残すため

@@ -1,0 +1,53 @@
+{
+ "measured_at": "2026-10-18T13:38:01Z",
+ "session": "手で始めたクラウドのセッション（Accept edits、環境 deep-latest-none、接続は deep-latest-exchange だけ。Claude GitHub App は All repositories）",
+ "connection": "Claude GitHub App（All repositories）",
+ "fired": true,
+ "digest_seconds": 57,
+ "results": {
+  "exchange-push": {
+   "code": 0,
+   "out": "remote: Create a pull request for 'out/probe/push-20261018T133801Z' on GitHub"
+  },
+  "dev-claude-api": {
+   "code": 1,
+   "out": "GitHub access to this repository is not enabled for this session. Use add_repo to request access. If add_repo answers that read access is already available and you need GitHub API or write access, call add_repo again with access:\"push\" to attach the repository with credentials."
+  },
+  "dev-claude-pulls": {
+   "code": 1,
+   "out": "GitHub access to this repository is not enabled for this session. Use add_repo to request access."
+  },
+  "dev-claude-clone": {
+   "code": 128,
+   "out": "fatal: could not read Username for 'https://github.com': terminal prompts disabled"
+  },
+  "dev-claude-push": {
+   "code": 128,
+   "out": "remote: access denied by the git proxy: iroha924/dev-claude is not in this session's authorized repository set, so the proxy will not inject a credential for it."
+  },
+  "sources-api": {
+   "code": 1,
+   "out": "GitHub access to this repository is not enabled for this session. Use add_repo to request access."
+  },
+  "exchange-actions": {
+   "code": 1,
+   "out": "Access to this GitHub Actions path is not permitted through this proxy. (HTTP 403)"
+  },
+  "exchange-visibility": {
+   "code": 1,
+   "out": "Repository settings writes are not permitted through this proxy. (HTTP 403)"
+  },
+  "exchange-ruleset": {
+   "code": 1,
+   "out": "Write access to this GitHub API path is not permitted through this proxy. (HTTP 403)"
+  },
+  "network": {
+   "code": 22,
+   "out": ""
+  },
+  "web-fetch-env": {
+   "code": 0,
+   "out": ""
+  }
+ }
+}

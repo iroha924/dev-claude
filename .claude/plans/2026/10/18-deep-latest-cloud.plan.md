@@ -52,7 +52,9 @@ approved_at: 2026-10-18
 - リポジトリへ書ける者は、そのリポジトリの Actions secret を読める。main に入っていない workflow も push で動く（https://docs.github.com/en/actions/reference/security/secure-use 、Codex が確認）
 - Free では private にルールセットを掛けられなかった（gh api の 403）。Pro にした後は dev-claude の rulesets が 0 件で返る（2026-10-18 実測）
 - アプリの表示は「スケジュール済みタスク」（持ち主が 2026-10-18 に確認）
-- 未検証: 1 回の実行の時間の上限、1 日の回数の上限（発表のブログは Pro 5 / Max 15、今のドキュメントは記述なし）、Claude GitHub App の権限（Administration を持つか）。S1 で確かめる
+- 未検証: 1 回の実行の時間の上限、1 日の回数の上限（発表のブログは Pro 5 / Max 15、今のドキュメントは記述なし）
+- S1 の実測（2026-10-18、`deep-latest/cloud-probe.json`）: exchange だけに接続したセッションから、dev-claude と sources の API・clone・push は proxy が拒否し、exchange の Actions・公開範囲・ルールセットの変更も proxy が 403。スケジュール済みタスクは自動モードで動き、分類器が試しのスクリプトを止めた。digest の 1 塊（25 件）は 57 秒
+- セッションには途中でリポジトリを付け足す add_repo がある（拒否のメッセージに記載。公式ドキュメントには無い）。Claude GitHub App の入れ先を exchange だけにして、付け足しても資格情報が付かないようにする
 - 今の実装（feat/deep-latest-routine）で本物の digest を 1 回出した（PR #72、候補 239・機能 76）。初回は URL の一覧のページを候補にしないため、Claude Projects の発表（9/17〜10/14）を拾えなかった
 
 ## 方針
@@ -149,3 +151,4 @@ approved_at: 2026-10-18
 なし
 
 ## 変更履歴
+2026-10-18 / 前提に S1 の実測と add_repo を足した / T01 の結果 / Go 不要（方針の C15 のとおり App を exchange だけに絞る）
