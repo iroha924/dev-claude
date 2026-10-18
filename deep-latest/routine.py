@@ -316,7 +316,7 @@ def fit(candidate: dict) -> dict:
         text = out.get(key) or ""
         if len(text.encode("utf-8")) > keep:
             cut = text.encode("utf-8")[:keep].decode("utf-8", "ignore")
-            out[key] = cut + f"\n\n[長すぎるので途中まで。残り約 {len(text) - len(cut)} 文字。全文は doc_index.json から資料として頼める]"
+            out[key] = cut + f"\n\n[長すぎるので途中まで。残り約 {len(text) - len(cut)} 文字。全文は資料 full::{candidate['id']} として頼める]"
     return out
 
 
@@ -400,6 +400,11 @@ def merge(parts: list[dict], date_text: str) -> dict:
 def write_stage(state: RunState, date_text: str) -> None:
     candidates = read_json(state.dir / "candidates.json")
     docs = {d["id"]: d for d in read_json(state.dir / "docs.json")}
+    for c in candidates:
+        # 層 1 に渡すときに切り詰める候補は、全文を資料として頼めるようにする（末尾の更新を読まずに既読にしない）。
+        if fit(c).get("truncated"):
+            docs[f"full::{c['id']}"] = {"id": f"full::{c['id']}", "title": f"{c.get('title')}（全文）", "url": c.get("url", ""),
+                                        "body": "\n\n".join(x for x in (c.get("body"), c.get("diff")) if x)}
     parts = []
     for prefix, part in chunks(candidates):
         try:
@@ -604,10 +609,20 @@ def base_stage(state: RunState, root: Path, today: str) -> None:
     result.check_approved(text, approved.read_text(encoding="utf-8") if approved.is_file() else None)
     config = result.load_config(text)
     names = store.git(root, "ls-tree", "-r", "--name-only", commit).splitlines()
-    latest = result.latest_result(names)
+    slug = github_slug(root)
+    pr = open_deep_latest_pr(slug)
+    # 前の回の PR が開いているなら、その PR の最新の結果ファイル（未決着の提案と持ち主の採否）を起点にする。
+    source_commit = commit
+    if pr:
+        store.git(root, "fetch", "-q", "origin", pr["headRefName"])
+        source_commit = store.git(root, "rev-parse", "FETCH_HEAD")
+        if source_commit != pr["headRefOid"]:
+            raise store.StoreError("開いている PR の head が変わった。次の実行で取り直す")
+    source_names = store.git(root, "ls-tree", "-r", "--name-only", source_commit).splitlines()
+    latest = result.latest_result(source_names)
     record, decisions = None, {}
     if latest:
-        md = show(root, commit, latest)
+        md = show(root, source_commit, latest)
         record, decisions = result.parse_record(md), result.parse_decisions(md)
     store.sync(SOURCES_CLONE)
     rows = store.load_index(SOURCES_CLONE)
@@ -620,7 +635,9 @@ def base_stage(state: RunState, root: Path, today: str) -> None:
         if digest.digest_hash(files) != row["digest_hash"]:
             raise store.StoreError(f"{run_id} の digest の写しが索引の hash と合わない")
         digests.append({"run_id": run_id, "date": day, "commit": row.get("digest_commit"), "digest": json.loads(files[f"{day}/digest.json"])})
-    work = state.dir / "work"
+    cwd = state.dir / "layer1"
+    shutil.rmtree(cwd, ignore_errors=True)
+    work = cwd / "repo"
     pristine = state.dir / "base"
     for target in (work, pristine):
         shutil.rmtree(target, ignore_errors=True)
@@ -629,8 +646,6 @@ def base_stage(state: RunState, root: Path, today: str) -> None:
         if archive.returncode != 0:
             raise store.StoreError("git archive が失敗した")
         subprocess.run(["tar", "-x", "-C", str(target)], input=archive.stdout, check=True, timeout=600)
-    slug = github_slug(root)
-    pr = open_deep_latest_pr(slug)
     input_dir = state.dir / "input"
     shutil.rmtree(input_dir, ignore_errors=True)
     write_json(input_dir / "task.json", {"repo": slug, "hosts": config["hosts"], "allow": config["allow"], "markdown_body": config["markdown_body"],
@@ -650,9 +665,14 @@ def store_env() -> dict:
 
 
 def layer1_audit_stage(state: RunState) -> None:
-    work, input_dir = state.dir / "work", state.dir / "input"
-    prompt = (HERE / "layer1-audit.md").read_text(encoding="utf-8") + f"\n\nINPUT={input_dir}\n作業ディレクトリ={work}\n"
-    done = run_isolated(HERE / "srt-audit.json", work, input_dir, ["claude", "-p", prompt, *LAYER1_FLAGS])
+    # 作業ディレクトリは空で、プロジェクトのコピーはその下の repo/。相手の .claude/settings.json（hook）・rules・CLAUDE.md を、
+    # 層 1 の設定や指示として読み込ませない（--setting-sources local は作業ディレクトリの local だけ、入れ子の CLAUDE.md は除く）。
+    cwd, input_dir = state.dir / "layer1", state.dir / "input"
+    prompt = (HERE / "layer1-audit.md").read_text(encoding="utf-8") + f"\n\nINPUT={input_dir}\n作業ディレクトリ={cwd}\nプロジェクトのコピー={cwd / 'repo'}\n"
+    excludes = json.dumps({"claudeMdExcludes": [f"{cwd}/**"]})
+    flags = [f for f in LAYER1_FLAGS if f != "project"]
+    flags[flags.index("--setting-sources") + 1:flags.index("--setting-sources") + 1] = ["local"]
+    done = run_isolated(HERE / "srt-audit.json", cwd, input_dir, ["claude", "-p", prompt, *flags, "--settings", excludes])
     (state.dir / "layer1-stdout.txt").write_bytes(done.stdout[-200_000:])
     state.mark("layer1", {"returncode": done.returncode})
 
@@ -663,21 +683,26 @@ def build_proposals(out: dict, based: dict, today: str) -> tuple[list[dict], lis
     for n, p in enumerate(out["proposals"], 1):
         new.append(dict(p, id=f"DL-{today}-{n}", key=result.proposal_key(p["file"], p["target"], p["problem"]), first_seen=today))
     previous = [dict(p) for p in (based["record"] or {}).get("open_proposals", [])]
-    resolved = {r["id"] for r in out["rechecked"] if r.get("state") in ("implemented", "obsolete")}
+    decided = {pid for pid, d in based["decisions"].items() if d.get("decision") in ("棄却", "延期")} | \
+        {p["id"] for p in previous if p.get("decision") in ("棄却", "延期")}
+    # 棄却・延期した提案は、層 1 が「反映済み・不要」と言っても記録から外さない（同じキーの実装を止めるため）。
+    resolved = {r["id"] for r in out["rechecked"] if r.get("state") in ("implemented", "obsolete")} - decided
     previous = [p for p in previous if p["id"] not in resolved]
     carried, suppressed = result.carry_proposals(previous, based["decisions"], new, datetime.strptime(today, "%Y-%m-%d").date())
     errors = [f"{p['id']} は持ち主が{p.get('decision')}したのに実装した" for p in suppressed if p.get("implemented")]
     shown = [p for p in carried if p not in suppressed]
     for p in shown:
         p["decision_line"] = ""
-    return shown, [{k: p.get(k) for k in ("id", "key", "file", "target", "problem", "first_seen", "decision", "until")} for p in carried], errors
+    keep = ("id", "key", "file", "target", "problem", "change", "implemented", "reason_not_implemented", "first_seen", "decision", "until")
+    return shown, [{k: p.get(k) for k in keep} for p in carried], errors
 
 
 def check_audit_stage(state: RunState, today: str) -> list[str]:
     based = state.output("based")
-    work = state.dir / "work"
+    cwd = state.dir / "layer1"
+    work = cwd / "repo"
     try:
-        out = audit.read_output(work)
+        out = audit.read_output(cwd)
     except (ValueError, OSError) as error:
         state.mark("check_failed", {"errors": [str(error)]})
         return [str(error)]
@@ -705,6 +730,15 @@ def check_audit_stage(state: RunState, today: str) -> list[str]:
     return []
 
 
+def safe_target(clone: Path, target: Path) -> None:
+    """書き込む先とその親が clone の中の通常のパスか（symlink を通ってリポジトリの外へ書かない）。"""
+    rel = target.relative_to(clone)
+    for n in range(1, len(rel.parts) + 1):
+        part = clone / Path(*rel.parts[:n])
+        if part.is_symlink():
+            raise store.StoreError(f"{rel}: symlink を通るので書かない")
+
+
 def publish_audit_stage(state: RunState, today: str) -> dict:
     based = state.output("based")
     changes = state.output("checked")["changes"]
@@ -720,6 +754,13 @@ def publish_audit_stage(state: RunState, today: str) -> dict:
             raise store.StoreError("開いている PR の head が変わった。次の実行で取り直す")
     else:
         branch = f"deep-latest/{today}"
+        if store.run_git(clone, "ls-remote", "--exit-code", "origin", f"refs/heads/{branch}").returncode == 0:
+            # 前の実行が push まで終えて止まった。そのブランチを使い直す（作り直すと早送りでない push になる）。
+            store.git(clone, "fetch", "-q", "origin", branch)
+            store.git(clone, "checkout", "-q", "-B", branch, "FETCH_HEAD")
+            if store.git(clone, "rev-parse", "HEAD^") != based["commit"]:
+                raise store.StoreError(f"{branch} が別の基準から作られている。手で確かめる")
+            return finish_pr(state, slug, branch, based, changes, today)
         store.git(clone, "fetch", "-q", "origin", based["commit"])
         store.git(clone, "checkout", "-q", "-B", branch, based["commit"])
         for rel, kind in changes.items():
@@ -728,8 +769,9 @@ def publish_audit_stage(state: RunState, today: str) -> dict:
                 if target.exists():
                     target.unlink()
             else:
+                safe_target(clone, target)
                 target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(state.dir / "work" / rel, target)
+                shutil.copyfile(state.dir / "layer1" / "repo" / rel, target)
     result_path = clone / result.RESULT_DIR / f"{today}-result.md"
     result_path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(state.dir / "result.md", result_path)
@@ -744,6 +786,10 @@ def publish_audit_stage(state: RunState, today: str) -> dict:
         store.git(clone, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
     if pr:
         return {"url": pr["url"], "branch": branch, "appended": True}
+    return finish_pr(state, slug, branch, based, changes, today)
+
+
+def finish_pr(state: RunState, slug: str, branch: str, based: dict, changes: dict, today: str) -> dict:
     existing = subprocess.run(["gh", "pr", "list", "--repo", slug, "--head", branch, "--state", "open", "--json", "url"], capture_output=True, timeout=120)
     found = json.loads(existing.stdout.decode("utf-8") or "[]") if existing.returncode == 0 else []
     if found:
@@ -878,7 +924,10 @@ def run_all(today: str) -> int:
         zone = time_zone()
         if zone != "Asia/Tokyo":
             notify("タイムゾーンが違う", f"この PC は {zone}。launchd の月曜 9:00 はこの PC の時刻で動く")
-        failures = verify_isolation()
+        try:
+            failures = verify_isolation()
+        except (IsolationError, OSError, subprocess.SubprocessError) as error:
+            failures = [type(error).__name__]
         if failures:
             notify("隔離が効いていない", "層 1 を動かさずに止めた。verify-isolation で確かめる")
             return 1
@@ -887,8 +936,38 @@ def run_all(today: str) -> int:
             return code
         worst = 0
         for repo in projects():
-            worst = max(worst, run_one(repo, today))
+            try:
+                worst = max(worst, run_one(repo, today))
+            except Exception as error:  # 1 件の失敗（clone を動かした、消したなど）でほかのプロジェクトを止めない
+                notify("監査が始められない", f"{repo.name}: {type(error).__name__}")
+                log(f"{repo}: {error}")
+                worst = max(worst, 1)
         return worst
+
+
+JST = timezone(timedelta(hours=9))
+
+
+def week_start(now: datetime) -> datetime:
+    """その日本時間の週の月曜 9:00。"""
+    local = now.astimezone(JST)
+    monday = (local - timedelta(days=local.weekday())).replace(hour=9, minute=0, second=0, microsecond=0)
+    return monday if local >= monday else monday - timedelta(days=7)
+
+
+def due(now: datetime, runs: Path | None = None) -> bool:
+    """日本時間の月曜 9:00 を過ぎていて、その週の digest がまだ終わっていなければ回す。"""
+    start = week_start(now)
+    root = runs or RUNS
+    for path in (root.glob("*-digest/state.json") if root.is_dir() else []):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            day = datetime.strptime(data["run_id"][:10], "%Y-%m-%d").replace(tzinfo=JST)
+        except ValueError:
+            continue
+        if day >= start.replace(hour=0) and "sources_published" in data.get("done", {}):
+            return False
+    return True
 
 
 def time_zone() -> str:
@@ -907,7 +986,9 @@ def launchd_plist() -> dict:
     return {
         "Label": LABEL,
         "ProgramArguments": ["/usr/bin/python3", str(HERE / "routine.py"), "run"],
-        "StartCalendarInterval": {"Weekday": 1, "Hour": 9, "Minute": 0},
+        # 1 時間ごとに起こし、日本時間の月曜 9:00 を過ぎてその週の実行がまだなら回す（due()）。PC のタイムゾーンや、
+        # 月曜に眠っていた週にも、日本時間で追いかけるため。
+        "StartInterval": 3600,
         "WorkingDirectory": str(HERE),
         "EnvironmentVariables": {"PATH": path, "LANG": "ja_JP.UTF-8"},
         "StandardOutPath": str(LOGS / "launchd.log"),
@@ -960,7 +1041,10 @@ def main() -> int:
         if args.command == "status":
             return status()
         if args.command == "run":
-            return run_all(datetime.now().strftime("%Y-%m-%d"))
+            now = datetime.now(timezone.utc)
+            if not due(now):
+                return 0
+            return run_all(now.astimezone(JST).strftime("%Y-%m-%d"))
         if args.command == "install-launchd":
             return install_launchd()
         if args.command == "uninstall-launchd":

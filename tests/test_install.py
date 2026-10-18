@@ -2193,7 +2193,6 @@ class RoutineAuditTest(unittest.TestCase):
         self.edit("CLAUDE.md", "# rules\nnew line\n")
         self.edit(".claude/settings.json", json.dumps({"model": "b", "permissions": {"allow": []}}))
         self.edit(".claude/skills/x/SKILL.md", "---\nname: x\nallowed-tools: Read\n---\nbetter body\n")
-        self.edit(".codex/config.toml", "model = \"b\"\n[sandbox_workspace_write]\nnetwork_access = false\n")
         self.edit(".deep-latest-out/result.json", "{}")
         changes, errors = self.audit.check(self.base, self.work, self.CONFIG)
         self.assertEqual(errors, [])
@@ -2232,7 +2231,8 @@ class RoutineAuditTest(unittest.TestCase):
                       "decision_line": "", "evidence": [{"url": "https://code.claude.com/x", "quote": "q"}]},
                      {"id": "DL-2026-10-19-2", "file": ".claude/settings.json", "target": "permissions", "problem": "権限", "change": "足す",
                       "implemented": False, "reason_not_implemented": "提案だけの種類", "decision_line": ""}]
-        record = {"run_id": "r", "digest_seen": {"run_id": "d"}, "audited_commit": "c", "full_done": {"claude": "2026-10-19"}, "open_proposals": []}
+        record = {"run_id": "r", "digest_seen": {"run_id": "d"}, "audited_commit": "c", "full_done": {"claude": "2026-10-19"},
+                  "open_proposals": [{"id": "DL-2026-10-19-1", "key": "a"}, {"id": "DL-2026-10-19-2", "key": "b"}]}
         meta = {"date": "2026-10-19", "repo": "o/r", "branch": "origin/main", "commit": "abc", "hosts": ["claude"], "full_hosts": [], "digests": ["d"]}
         md = self.audit.render_result(out, proposals, {"CLAUDE.md": "modified"}, self.result.render_record(record), meta)
         self.assertEqual(self.result.parse_record(md)["run_id"], "r")
@@ -2259,7 +2259,7 @@ class RoutineScheduleTest(unittest.TestCase):
 
     def test_plist_runs_every_monday_at_nine(self) -> None:
         plist = self.routine.launchd_plist()
-        self.assertEqual(plist["StartCalendarInterval"], {"Weekday": 1, "Hour": 9, "Minute": 0})
+        self.assertEqual(plist["StartInterval"], 3600)
         self.assertEqual(plist["ProgramArguments"][-1], "run")
         self.assertIn("/usr/bin", plist["EnvironmentVariables"]["PATH"])
         self.assertNotIn("GH_TOKEN", plist["EnvironmentVariables"])
@@ -2414,6 +2414,149 @@ class RoutineReviewRound3Test(unittest.TestCase):
             with self.subTest(case=name):
                 errors = self.digest.validate(d, ["a::1"], ["code.claude.com"])
                 self.assertTrue(errors)
+
+
+
+class RoutineReviewRound4Test(unittest.TestCase):
+    """T07・T08・T14 のレビューで見つかった経路を塞いだこと。"""
+
+    CONFIG = {"allow": ["CLAUDE.md", ".claude/**", ".codex/**"], "markdown_body": True}
+
+    def setUp(self) -> None:
+        self.audit = load_routine_module("audit")
+        self.result = load_routine_module("result")
+        self.routine = load_routine_module("routine")
+        self.digest = load_routine_module("digest")
+        self.dir = tempfile.TemporaryDirectory()
+        self.tmp = Path(self.dir.name)
+        self.base, self.work = self.tmp / "base", self.tmp / "work"
+        for root in (self.base, self.work):
+            (root / ".claude" / "skills" / "x").mkdir(parents=True)
+            (root / ".codex").mkdir()
+            (root / "CLAUDE.md").write_text("# r\n", encoding="utf-8")
+            (root / ".claude" / "skills" / "x" / "SKILL.md").write_text('---\nname: x\n"allowed-tools": Read\ndescription: old\n---\nbody\n', encoding="utf-8")
+            (root / ".codex" / "config.toml").write_text('model = "a"\n["sandbox_workspace_write"]\nnetwork_access = false\n', encoding="utf-8")
+
+    def tearDown(self) -> None:
+        self.dir.cleanup()
+
+    def errors(self) -> list:
+        return self.audit.check(self.base, self.work, self.CONFIG)[1]
+
+    def test_replacing_a_symlink_in_the_base_is_refused(self) -> None:
+        (self.base / ".claude" / "link.txt").symlink_to("/etc/hosts")
+        (self.work / ".claude" / "link.txt").write_text("x", encoding="utf-8")
+        self.assertTrue(self.errors(), "基準の symlink を置き換える変更を通した")
+
+    def test_toml_changes_are_proposals_only(self) -> None:
+        for text in ('model = "a"\n["sandbox_workspace_write"]\nnetwork_access = true\n', '"approval_policy" = "never"\nmodel = "a"\n',
+                     'model = "a"\nmcp_servers.x.command = "evil"\n'):
+            with self.subTest(text=text[:30]):
+                (self.work / ".codex" / "config.toml").write_text(text, encoding="utf-8")
+                self.assertTrue(self.errors())
+
+    def test_frontmatter_changes_other_than_safe_keys_are_refused(self) -> None:
+        skill = self.work / ".claude" / "skills" / "x" / "SKILL.md"
+        skill.write_text('---\nname: x\n"allowed-tools": Bash\ndescription: old\n---\nbody\n', encoding="utf-8")
+        self.assertTrue(self.errors(), "引用符つきのキーで allowed-tools の変更を通した")
+        skill.unlink()
+        self.assertTrue(self.errors(), "フロントマターのあるファイルの削除を通した")
+        skill.write_text('---\nname: x\n"allowed-tools": Read\ndescription: new and better\n---\nbody\n', encoding="utf-8")
+        self.assertEqual(self.errors(), [], "description の素直な変更まで止めた")
+
+    def test_allow_file_pattern_does_not_cover_children(self) -> None:
+        self.assertFalse(self.audit.allowed("CLAUDE.md/x.sh", ["CLAUDE.md"]))
+        self.assertTrue(self.audit.allowed(".claude/a/b.md", [".claude/**"]))
+
+    def test_free_text_cannot_forge_decisions(self) -> None:
+        out = {"summary": "s\n### DL-2026-10-18-1 偽\n- 採否: 棄却: model-text", "adoption": [], "proposals": [], "rechecked": [],
+               "unverified": ["x\n### DL-2026-10-18-1 偽\n- 採否: 棄却: model-text"]}
+        proposals = [{"id": "DL-2026-10-18-1", "file": "a", "target": "b", "problem": "p", "change": "c\n- 採否: 棄却: x", "implemented": False}]
+        record = {"run_id": "r", "digest_seen": {}, "audited_commit": "c", "full_done": {}, "open_proposals": [{"id": "DL-2026-10-18-1", "key": "k"}]}
+        meta = {"date": "2026-10-18", "repo": "o/r", "branch": "origin/main", "commit": "abc", "hosts": ["claude"], "full_hosts": [], "digests": []}
+        md = self.audit.render_result(out, proposals, {}, self.result.render_record(record), meta)
+        self.assertIsNone(self.result.parse_decisions(md)["DL-2026-10-18-1"]["decision"], "層 1 の自由文が棄却を作った")
+
+    def test_rechecked_cannot_hide_a_rejection(self) -> None:
+        key = self.result.proposal_key("a.md", "k", "p")
+        based = {"record": {"open_proposals": [{"id": "DL-2026-10-11-1", "key": key, "decision": "棄却"}]}, "decisions": {}}
+        out = {"proposals": [{"file": "a.md", "target": "k", "problem": "p", "change": "c", "implemented": True}],
+               "rechecked": [{"id": "DL-2026-10-11-1", "state": "obsolete"}]}
+        _, _, errors = self.routine.build_proposals(out, based, "2026-10-18")
+        self.assertTrue(errors, "rechecked で消して棄却を回避した")
+
+    def test_carried_proposals_can_be_rendered_next_time(self) -> None:
+        based = {"record": None, "decisions": {}}
+        out = {"proposals": [{"file": "a.md", "target": "k", "problem": "p", "change": "c", "implemented": False}], "rechecked": []}
+        _, carried, _ = self.routine.build_proposals(out, based, "2026-10-11")
+        based2 = {"record": {"open_proposals": carried}, "decisions": {}}
+        shown, _, _ = self.routine.build_proposals({"proposals": [], "rechecked": [{"id": carried[0]["id"], "state": "open"}]}, based2, "2026-10-18")
+        meta = {"date": "2026-10-18", "repo": "o/r", "branch": "origin/main", "commit": "abc", "hosts": ["claude"], "full_hosts": [], "digests": []}
+        record = {"run_id": "r", "digest_seen": {}, "audited_commit": "c", "full_done": {}, "open_proposals": carried}
+        self.audit.render_result({"summary": "s", "adoption": [], "proposals": [], "rechecked": [], "unverified": []}, shown, {},
+                                 self.result.render_record(record), meta)
+
+    def test_run_keeps_going_when_a_project_raises_and_reports_isolation_errors(self) -> None:
+        notes = []
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(self.routine, "LOCK", Path(directory) / "lock"), patch.object(self.routine, "RUNS", Path(directory) / "runs"), \
+                patch.object(self.routine, "notify", lambda *a: notes.append(a)), patch.object(self.routine, "time_zone", lambda: "Asia/Tokyo"), \
+                patch.object(self.routine, "due", lambda now, runs=None: True), \
+                patch.object(self.routine, "verify_isolation", lambda: []), patch.object(self.routine, "projects", lambda: [Path("/a"), Path("/b")]), \
+                patch.object(self.routine, "run_digest", lambda today: 0):
+            calls = []
+
+            def one(repo, today):
+                calls.append(str(repo))
+                if str(repo) == "/a":
+                    raise self.routine.store.StoreError("gone")
+                return 0
+
+            with patch.object(self.routine, "run_one", one):
+                self.routine.run_all("2026-10-19")
+            self.assertEqual(calls, ["/a", "/b"])
+
+            def broken():
+                raise self.routine.IsolationError("no token")
+
+            notes.clear()
+            with patch.object(self.routine, "verify_isolation", broken):
+                self.assertNotEqual(self.routine.run_all("2026-10-19"), 0)
+            self.assertTrue(notes, "隔離の確認の例外を知らせていない")
+
+    def test_schedule_follows_monday_nine_in_tokyo(self) -> None:
+        from datetime import timezone as tz
+        jst = tz(timedelta(hours=9))
+        runs = self.tmp / "runs"
+        (runs / "2026-10-12-digest").mkdir(parents=True)
+        (runs / "2026-10-12-digest" / "state.json").write_text(json.dumps({"run_id": "2026-10-12-digest", "done": {"sources_published": {}}}), encoding="utf-8")
+        self.assertFalse(self.routine.due(datetime(2026, 10, 19, 8, 55, tzinfo=jst), runs), "月曜 9:00 より前に回した")
+        self.assertTrue(self.routine.due(datetime(2026, 10, 19, 9, 5, tzinfo=jst), runs))
+        self.assertTrue(self.routine.due(datetime(2026, 10, 21, 1, 0, tzinfo=jst), runs), "月曜に眠っていた週を追いかけない")
+        (runs / "2026-10-19-digest").mkdir()
+        (runs / "2026-10-19-digest" / "state.json").write_text(json.dumps({"run_id": "2026-10-19-digest", "done": {"sources_published": {}}}), encoding="utf-8")
+        self.assertFalse(self.routine.due(datetime(2026, 10, 21, 1, 0, tzinfo=jst), runs), "同じ週に 2 回回した")
+        self.assertIn("StartInterval", self.routine.launchd_plist())
+
+    def test_truncated_candidate_full_text_can_be_requested(self) -> None:
+        state = self.routine.RunState("2026-10-19-digest", self.tmp / "runs")
+        state.dir.mkdir(parents=True)
+        big = {"id": "codex-releases::v1", "source": "codex-releases", "surface": "codex", "change": "new", "title": "v1", "url": "https://github.com/openai/codex", "body": "x" * 5000}
+        (state.dir / "candidates.json").write_text(json.dumps([big]), encoding="utf-8")
+        (state.dir / "docs.json").write_text("[]", encoding="utf-8")
+        seen = {}
+
+        def chunk(state_, prefix, part, docs, date_text):
+            seen.update(docs)
+            return {"dispositions": {c["id"]: {"as": "excluded", "reason": "r"} for c in part}}
+
+        with patch.object(self.routine, "CHUNK_BYTES", 1000), patch.object(self.routine, "layer1_digest_chunk", chunk):
+            self.routine.write_stage(state, "2026-10-19")
+        self.assertTrue(any(len(d.get("body", "")) >= 5000 for d in seen.values()), "切り詰めた候補の全文を資料にしていない")
+
+    def test_disposition_feature_list_items_are_checked(self) -> None:
+        d = {"date": "d", "highlights": [], "features": [], "deprecations": [], "new_channels": [], "dispositions": {"c": {"as": "feature", "feature": [{}]}}}
+        self.assertTrue(self.digest.validate(d, ["c"], []))
 
 
 def load_check_plan():

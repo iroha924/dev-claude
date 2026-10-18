@@ -116,6 +116,9 @@ def validate(digest: dict, candidate_ids: list[str], hosts: list[str]) -> list[s
             continue
         kind = disposition.get("as")
         pointed = disposition.get("feature")
+        if isinstance(pointed, list) and not all(isinstance(x, str) for x in pointed):
+            errors.append(f"{cid} の feature の配列に文字列でないものがある")
+            continue
         pointed = set(pointed) if isinstance(pointed, list) else {pointed} if isinstance(pointed, str) else set()
         if kind not in DISPOSITIONS:
             errors.append(f"{cid} の扱いが知らない値: {kind}")

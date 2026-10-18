@@ -164,12 +164,32 @@ base: main
   - コミット: `docs: deep-latest の定期実行の仕組みと、承認した例外、拾えないものを書く`
   - 結果: `python3 tests/test_install.py` → Ran 190 tests OK（ReferenceTest・VersionPinTest・TermTest を含む）
 
-- [ ] T10: dev-claude を登録して実走し、digest と結果ファイルの PR、所要時間と使用量を確かめる
+- [x] T16: T07・T08・T14 のレビューの 16 件（基準の symlink、層 1 が相手の設定と指示を読む、TOML と YAML の書き方の違いでのすり抜け、自由文からの偽の採否、rechecked での棄却の回避、持ち越しの本文、開いている PR の結果、push の後の再開、CI の未決着、allow のファイル名、1 件の例外で全体が止まる、隔離の確認の例外、日本時間、切り詰めた候補の全文、配列の中身の型）を塞ぐ
+  - 種別: 修正
+  - 計画: S4, S5, S6, S7
+  - 依存: T08（直す対象の run と launchd が要る）, T14（直す対象の切り詰めと CI の段が要る）
+  - 変更: `deep-latest/audit.py`、`deep-latest/result.py`、`deep-latest/digest.py`、`deep-latest/routine.py`、`deep-latest/layer1-audit.md`、`tests/test_install.py`
+  - red: `python3 tests/test_install.py RoutineReviewRound4Test` → 足した 11 のテストが落ちる（failures=9, errors=4）
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(deep-latest): 監査の書き換えを安全な形だけに絞り、相手の設定を層 1 に読ませず、日本時間の月曜 9 時に回す`
+  - 結果: red: `python3 tests/test_install.py RoutineReviewRound4Test` → Ran 11 tests, failures=9, errors=4
+  - 結果: `python3 tests/test_install.py` → Ran 201 tests OK（launchd を 1 時間ごとに起こす形、TOML を提案だけにしたこと、採否は記録にある ID だけを読むことに合わせて前のテスト 4 件を直した）
+  - 結果: `claude -p ... --setting-sources local` → 空の作業ディレクトリの下に hook・rules・指示を仕込んだ repo/ を置いて流すと、hook は動かず、rules と入れ子の CLAUDE.md の指示も効かず、仕込んだ指示はファイルの中身として扱われた。`claude --bare` はサブスクのトークンで「Not logged in」だったので使わない
+
+- [ ] T10: dev-claude の登録の設定を足し、本物の run-digest を流して、digest の PR と deep-latest-sources の記録、所要時間を確かめる
   - 種別: 追加
   - 計画: S9
   - 依存: T08（`run` と launchd が要る）
   - 変更: `docs/deep-latest/config.json`
-  - 完了条件: `python3 deep-latest/routine.py register ~/Projects/dev-claude && python3 deep-latest/routine.py run` → digest の PR と dev-claude の結果ファイルの PR ができ、両方の `gh pr checks` が pass。`python3 deep-latest/routine.py status` → 所要時間と段階が完了で出る
+  - 完了条件: `python3 deep-latest/routine.py run-digest` → dev-claude に digest の PR ができ、`gh pr checks <番号>` が pass、deep-latest-sources の main に同じ実行 ID の commit と index.jsonl の行がある。`python3 deep-latest/routine.py status` → 段階が sources_published と ci まで出る
+  - コミット: `chore(deep-latest): dev-claude を定期実行の対象にする設定を足す`
+
+- [-] T15: merge の後に、dev-claude を register して run-one を流し、launchd を本登録する
+  - 種別: 追加
+  - 計画: S9
+  - 依存: T10（digest の記録が要る）
+  - 変更: `docs/deep-latest/config.json`
+  - 完了条件: `python3 deep-latest/routine.py register ~/Projects/dev-claude && python3 deep-latest/routine.py run-one ~/Projects/dev-claude` → 結果ファイルを含む PR ができ CI が pass。`python3 deep-latest/routine.py install-launchd` → 月曜 9:00 で登録される
   - コミット: `chore(deep-latest): dev-claude を定期実行の対象に登録する`
 
 ## 記録
@@ -187,3 +207,5 @@ base: main
 2026-10-18 / T07 / 差分の検査と結果ファイルの組み立てを audit.py に分けた / 変更欄に audit.py を足した（前: layer1-audit.md・routine.py・テスト）。publish と CI の待ちは GitHub を相手にするので、通しの確認は T10 の実走で行う
 2026-10-18 / T08 / 確かめた後に `uninstall-launchd` で解除した。翌日（2026-10-19）が月曜で、登録したままだとレビュー前のブランチのコードが 9:00 に本物の PR を作るため / 本登録は PR の merge の後に持ち主と決める
 2026-10-18 / T14 / T05 8302afc（5 件）と T13 0f610dd（3 件）への Codex のレビューの指摘を全部採った。直しの往復では、違反の文を指示の文に入れず input/check_errors.json（データ）として渡す。CI は時間切れなら段を終えず、次の実行で待ち直す / 修正タスク T14 を足した
+2026-10-18 / T10, T15 / register と run-one は既定のブランチ（main）の config.json を基準に読むので、この PR の merge の前には流せない。T10 を「設定を足して本物の run-digest を流す」にし（前: register と run を両方）、register・run-one・launchd の本登録を T15 として取りやめ（merge の後に持ち主と行う運用。plan と tasks はこの PR で消すので、この計画の中では完了できない）
+2026-10-18 / T16 / T07 f6f8502（11 件）・T08 2e7c35c（3 件）・T14 e0535d9（2 件）への Codex のレビューの指摘を全部採った。持ち主に進め方を聞き（修正が新しい欠陥を生むのが 2 回続いたため）、「自動の実装まで今回やり切る」と決まった。TOML の変更とフロントマターの変更（description などの 1 行を除く）は、書き方の違いですり抜けさせないよう、検査で禁止を探すのをやめて全部提案だけにした。launchd は 1 時間ごとに起こし、日本時間の月曜 9:00 を過ぎてその週の digest がまだなら回す / 修正タスク T16 を足した

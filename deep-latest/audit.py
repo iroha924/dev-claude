@@ -20,9 +20,8 @@ FORBIDDEN_JSON_KEYS = ("permissions", "hooks", "sandbox", "env", "apiKeyHelper",
 FORBIDDEN_FILES = (".mcp.json", "hooks.json")
 MANIFESTS = ("package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "requirements.txt", "pyproject.toml", "Pipfile",
              "Pipfile.lock", "poetry.lock", "uv.lock", "go.mod", "go.sum", "Cargo.toml", "Cargo.lock", "Gemfile", "Gemfile.lock")
-FORBIDDEN_FRONTMATTER = ("allowed-tools", "tools", "disallowedTools", "permissionMode", "hooks", "mcpServers")
-TOML_FORBIDDEN = re.compile(r"^\s*(\[\s*(mcp_servers|sandbox|sandbox_workspace_write|permissions|shell_environment_policy|projects)\b|"
-                            r"(approval_policy|sandbox_mode|trust_level)\s*=)")
+# フロントマターで層 1 が変えてよいのは、この素直な書き方のキーだけ（引用符つきのキー、ほかのキー、構造の変更は全部止める）。
+SAFE_FRONTMATTER = re.compile(r"^(description|argument-hint|when_to_use|when-to-use): [^\n]*$")
 
 
 def walk(root: Path) -> dict[str, Path]:
@@ -51,8 +50,13 @@ def changed_files(base: Path, work: Path) -> dict[str, str]:
 
 
 def allowed(rel: str, patterns: list[str]) -> bool:
-    # fnmatch の * は / もまたぐので、「.claude/**」は .claude の下の全部に当たる。
-    return any(fnmatch.fnmatchcase(rel, p) or fnmatch.fnmatchcase(rel, p.rstrip("/") + "/*") for p in patterns)
+    """fnmatch の * は / もまたぐので、「.claude/**」は .claude の下の全部に当たる。ファイル名のパターンは、その下には広げない。"""
+    for p in patterns:
+        if fnmatch.fnmatchcase(rel, p):
+            return True
+        if p.endswith("/**") and rel.startswith(p[:-3] + "/"):
+            return True
+    return False
 
 
 def _json(path: Path | None):
@@ -65,47 +69,25 @@ def _json(path: Path | None):
     return value if isinstance(value, dict) else None
 
 
-def _frontmatter(path: Path | None) -> dict:
+def _frontmatter_lines(path: Path | None) -> list[str] | None:
+    """フロントマターの行（無ければ None）。YAML を解釈せず、行のまま比べる（書き方の違いで検査をすり抜けさせない）。"""
     if path is None or not path.is_file():
-        return {}
+        return None
     text = path.read_text(encoding="utf-8", errors="replace")
     m = re.match(r"---\n(.*?)\n---\n", text, re.S)
-    if not m:
-        return {}
-    out, key = {}, None
-    for line in m.group(1).splitlines():
-        top = re.match(r"^([A-Za-z][\w-]*):(.*)$", line)
-        if top:
-            key = top.group(1)
-            out[key] = top.group(2).strip()
-        elif key:
-            out[key] += "\n" + line
-    return out
+    return m.group(1).splitlines() if m else None
 
 
-def _toml_violations(before: Path | None, after: Path | None) -> list[str]:
-    old = before.read_text(encoding="utf-8", errors="replace").splitlines() if before and before.is_file() else []
-    new = after.read_text(encoding="utf-8", errors="replace").splitlines() if after and after.is_file() else []
-    out = []
-
-    def sections(lines):
-        cur, result = "", []
-        for line in lines:
-            if re.match(r"^\s*\[", line):
-                cur = line.strip()
-            result.append(cur)
-        return result
-
-    old_sec, new_sec = sections(old), sections(new)
-    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(a=old, b=new).get_opcodes():
-        if tag == "equal":
-            continue
-        touched = [(old[i], old_sec[i]) for i in range(i1, i2)] + [(new[j], new_sec[j]) for j in range(j1, j2)]
-        for line, sec in touched:
-            if TOML_FORBIDDEN.match(line) or TOML_FORBIDDEN.match(sec):
-                out.append(f"承認・sandbox・MCP の節に触れている: {line.strip()[:80]}")
-                break
-    return out
+def _frontmatter_violation(before: Path | None, after: Path | None) -> str | None:
+    old, new = _frontmatter_lines(before), _frontmatter_lines(after)
+    if old is None and new is None:
+        return None
+    if old is None or new is None:
+        return "フロントマターを足す・消す・ファイルを消す変更は提案だけ"
+    changed = [line for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(a=old, b=new).get_opcodes() if tag != "equal"
+               for line in old[i1:i2] + new[j1:j2]]
+    bad = [line for line in changed if not SAFE_FRONTMATTER.match(line)]
+    return f"フロントマターの変更は description などの素直な行だけ: {bad[0][:60]}" if bad else None
 
 
 def check(base: Path, work: Path, config: dict) -> tuple[dict[str, str], list[str]]:
@@ -114,6 +96,9 @@ def check(base: Path, work: Path, config: dict) -> tuple[dict[str, str], list[st
     errors = []
     total = 0
     for rel, kind in changes.items():
+        if any((base / Path(*Path(rel).parts[:n])).is_symlink() for n in range(1, len(Path(rel).parts) + 1)):
+            errors.append(f"{rel}: 基準 commit で symlink を通るパス（置き換えると公開のときにリポジトリの外へ書きうる）")
+            continue
         before = base / rel if (base / rel).exists() or (base / rel).is_symlink() else None
         after = work / rel if kind != "deleted" else None
         name = Path(rel).name
@@ -144,12 +129,13 @@ def check(base: Path, work: Path, config: dict) -> tuple[dict[str, str], list[st
                 if touched:
                     errors.append(f"{rel}: {', '.join(touched)} は提案だけ")
         if name.endswith(".toml"):
-            errors.extend(f"{rel}: {e}" for e in _toml_violations(before, after))
+            # Codex の config.toml は承認・sandbox・MCP の節が大半で、標準ライブラリに TOML の解析器が無い（Python 3.9）。
+            # 書き方の違いで検査をすり抜けさせないよう、TOML の変更は全部提案だけにする。
+            errors.append(f"{rel}: TOML の変更は提案だけ")
         if name.endswith(".md"):
-            old, new = _frontmatter(before), _frontmatter(after)
-            touched = [k for k in FORBIDDEN_FRONTMATTER if old.get(k) != new.get(k)]
-            if touched:
-                errors.append(f"{rel}: フロントマターの {', '.join(touched)} は提案だけ")
+            violation = _frontmatter_violation(before, after)
+            if violation:
+                errors.append(f"{rel}: {violation}")
             if not config["markdown_body"]:
                 errors.append(f"{rel}: markdown_body が false なので Markdown は変えない")
     if total > MAX_TOTAL:
@@ -157,8 +143,8 @@ def check(base: Path, work: Path, config: dict) -> tuple[dict[str, str], list[st
     return changes, errors
 
 
-def read_output(work: Path) -> dict:
-    path = work / OUT_DIR / "result.json"
+def read_output(cwd: Path) -> dict:
+    path = cwd / OUT_DIR / "result.json"
     if not path.is_file():
         raise ValueError("層 1 が .deep-latest-out/result.json を書かなかった")
     value = json.loads(path.read_text(encoding="utf-8"))
@@ -172,17 +158,27 @@ def read_output(work: Path) -> dict:
     return value
 
 
+def safe(text) -> str:
+    """層 1 の自由文を結果ファイルへ入れる前に、見出しと採否の行を作れないようにする（持ち主の採否を偽れないように）。"""
+    lines = []
+    for line in str(text or "").splitlines():
+        if re.match(r"^\s*#", line) or re.match(r"^\s*[-*+]\s*採否", line) or "```" in line:
+            line = "\\" + line.lstrip().replace("```", "ˋˋˋ")
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def render_result(out: dict, proposals: list[dict], changes: dict[str, str], record_md: str, meta: dict) -> str:
-    """結果ファイルの Markdown。持ち主が書き換えてよいのは各提案の「採否」の行だけ。"""
+    """結果ファイルの Markdown。持ち主が書き換えてよいのは各提案の「採否」の行だけ。層 1 の自由文は safe() を通す。"""
     lines = [f"# deep-latest の結果（{meta['date']}）", "",
              f"- 対象: `{meta['repo']}` の `{meta['branch']}`（基準 commit `{meta['commit'][:12]}`）",
              f"- 見たホスト: {', '.join(meta['hosts'])}。全体を突き合わせたホスト: {', '.join(meta['full_hosts']) or 'なし（前回以降の差分だけ）'}",
              f"- 確かめた digest: {', '.join(meta['digests']) or 'なし'}",
              "- 本文の意味（承認の手順を緩めていないかなど）は機械で検査していない。差分をレビューしてから merge する", "",
-             "## 概要", "", out["summary"].strip(), "", "## digest の機能の適用の判断", ""]
+             "## 概要", "", safe(out["summary"]).strip(), "", "## digest の機能の適用の判断", ""]
     if out["adoption"]:
         for a in out["adoption"]:
-            lines.append(f"- **{a.get('decision', '')}**: {a.get('title', '')}（{a.get('digest', '')} の `{a.get('feature', '')}`）— {a.get('reason', '')}")
+            lines.append(safe(f"- **{a.get('decision', '')}**: {a.get('title', '')}（{a.get('digest', '')} の `{a.get('feature', '')}`）— {a.get('reason', '')}").replace("\n", " "))
     else:
         lines.append("- 判断の対象になる機能は無かった")
     lines += ["", "## この PR で変えたファイル", ""]
@@ -191,12 +187,13 @@ def render_result(out: dict, proposals: list[dict], changes: dict[str, str], rec
     if not proposals:
         lines.append("提案は無い。")
     for p in proposals:
-        lines += [f"### {p['id']} {p['problem']}", "",
-                  f"- キー: `{p['file']}` / `{p['target']}`",
-                  f"- 状態: {'この PR で実装した' if p.get('implemented') else '提案だけ（' + (p.get('reason_not_implemented') or '理由なし') + '）'}",
-                  f"- 採否: {p.get('decision_line', '')}".rstrip(), "", p["change"].strip(), ""]
+        one = lambda x: safe(x).replace("\n", " ")  # noqa: E731
+        lines += [f"### {p['id']} {one(p.get('problem', ''))}", "",
+                  f"- キー: `{one(p.get('file', ''))}` / `{one(p.get('target', ''))}`",
+                  f"- 状態: {'この PR で実装した' if p.get('implemented') else '提案だけ（' + one(p.get('reason_not_implemented') or '理由なし') + '）'}",
+                  f"- 採否: {p.get('decision_line', '')}".rstrip(), "", safe(p.get("change", "")).strip(), ""]
         for e in p.get("evidence", []):
-            lines.append(f"> {e.get('quote', '')} — {e.get('url', '')}")
+            lines.append(one(f"> {e.get('quote', '')} — {e.get('url', '')}"))
         lines.append("")
-    lines += ["## 未検証", ""] + ([f"- {u}" for u in out["unverified"]] or ["- なし"]) + ["", record_md]
+    lines += ["## 未検証", ""] + ([f"- {safe(u).replace(chr(10), ' ')}" for u in out["unverified"]] or ["- なし"]) + ["", record_md]
     return "\n".join(lines).rstrip() + "\n"

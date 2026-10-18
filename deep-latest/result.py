@@ -60,11 +60,21 @@ def proposal_key(file: str, target: str, problem: str) -> str:
 PROPOSAL = re.compile(r"^### (DL-\d{4}-\d{2}-\d{2}-\d+)\b", re.M)
 
 
-def parse_decisions(markdown: str) -> dict:
+def parse_decisions(markdown: str, known_ids: set | None = None) -> dict:
     """提案ごとの採否の行を読む。戻り値は ID → {decision: 棄却 / 延期 / None, until, reason}。
     採否の行は提案の見出しから次の見出しまでの中で探す。無ければエラー（次の提案の採否を取り違えないため）。"""
     out = {}
     heads = list(PROPOSAL.finditer(markdown))
+    if known_ids is None:
+        try:
+            known_ids = {p["id"] for p in parse_record(markdown)["open_proposals"]}
+        except ResultError:
+            known_ids = None
+    if known_ids is not None:
+        heads = [h for h in heads if h.group(1) in known_ids]
+    ids = [h.group(1) for h in heads]
+    if len(ids) != len(set(ids)):
+        raise ResultError("同じ提案の ID の節が 2 つある")
     for n, head in enumerate(heads):
         proposal_id = head.group(1)
         end = heads[n + 1].start() if n + 1 < len(heads) else len(markdown)
