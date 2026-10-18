@@ -86,13 +86,15 @@ base: main
 
 run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで止まっても続きから同じ結果になる
 
-- [ ] T04: 制御の状態（state.json・試行・未完了の run の順・比べ直し・期限の超過の issue・制御が作った PR の記録）と status を作る
+- [x] T04: 制御の状態（state.json・試行・未完了の run の順・比べ直し・期限の超過の issue・制御が作った PR の記録）と status を作る
   - 種別: 追加
   - 計画: S3
   - 依存: T01（control.py が要る）
   - 変更: `deep-latest/control.py`、`deep-latest/state.py`、`tests/test_install.py`
   - 完了条件: `python3 tests/test_install.py ControlStateTest` → OK（起動不明の試行、再送の上限、古い run を先に処理、snapshot の tree SHA の不一致で比べ直し、期限の超過で issue の本文を作る、記録に無い PR を自分の PR として扱わない）
   - コミット: `feat(deep-latest): 週次の制御の状態と試行の記録を足す`
+  - 結果: `python3 tests/test_install.py ControlStateTest` → Ran 7 tests OK
+  - 結果: `python3 deep-latest/control.py status --sources /nonexistent` → 「run がまだ無い」と出て終了コード 0
 - [ ] T05: 受け渡し用リポジトリの入出力（入力の固定と hash、出力の SHA の固定と照合、パスの検査、exchange の設定の確認）を作る
   - 種別: 追加
   - 計画: S5

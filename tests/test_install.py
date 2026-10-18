@@ -2989,6 +2989,81 @@ class CandidatesBackfillReviewTest(unittest.TestCase):
         self.assertIsNone((snapshot["pages"].get(self.url) or {}).get("hash"), "空の応答で本文の基準を進めた")
 
 
+
+class ControlStateTest(unittest.TestCase):
+    """制御の run の状態: 1 段ずつ進み、試行を起動の前に記録し、採用する出力を 1 つに固定すること。"""
+
+    def setUp(self) -> None:
+        from datetime import timezone as tz
+        self.state = load_routine_module("state")
+        self.now = datetime(2026, 10, 19, 0, 5, tzinfo=tz.utc)
+        self.dir = tempfile.TemporaryDirectory()
+        self.tmp = Path(self.dir.name)
+
+    def tearDown(self) -> None:
+        self.dir.cleanup()
+
+    def run_(self, run_id="2026-10-19", now=None):
+        return self.state.Run.new(run_id, ["dev-claude"], now or self.now)
+
+    def test_steps_go_digest_first_then_each_project(self) -> None:
+        run = self.run_()
+        self.assertEqual(run.next_step(), ("fetched", None))
+        for stage in self.state.DIGEST_STAGES:
+            run.mark(stage, {}, self.now)
+        self.assertEqual(run.next_step(), ("audit_fired", "dev-claude"))
+        with self.assertRaises(self.state.StateError):
+            run.mark("fetched", {}, self.now)
+
+    def test_unknown_fire_waits_and_retries_are_limited(self) -> None:
+        run = self.run_()
+        a1 = run.new_attempt("digest_fired", None, self.now)
+        run.fired("digest_fired", None, a1, None)
+        self.assertFalse(run.may_fire("digest_fired", None, self.now + timedelta(minutes=30)), "起動不明の試行を待たずに次を起動した")
+        later = self.now + self.state.ATTEMPT_WAIT
+        run.new_attempt("digest_fired", None, later)
+        run.new_attempt("digest_fired", None, later + self.state.ATTEMPT_WAIT)
+        with self.assertRaises(self.state.StateError):
+            run.new_attempt("digest_fired", None, later + 3 * self.state.ATTEMPT_WAIT)
+        self.assertTrue(run.exhausted("digest_fired", None, later + 3 * self.state.ATTEMPT_WAIT))
+
+    def test_only_the_first_checked_output_is_adopted(self) -> None:
+        run = self.run_()
+        a1 = run.new_attempt("digest_fired", None, self.now)
+        a2 = run.new_attempt("digest_fired", None, self.now + self.state.ATTEMPT_WAIT)
+        self.assertTrue(run.adopt("digest_fired", None, a2, "sha2"))
+        self.assertFalse(run.adopt("digest_fired", None, a1, "sha1"), "遅れて来た別の試行の出力に差し替えた")
+        self.assertEqual(run.adopted("digest_fired", None)["output_sha"], "sha2")
+
+    def test_older_runs_come_first(self) -> None:
+        runs = self.tmp / "runs"
+        new, old = self.run_("2026-10-26", self.now + timedelta(days=7)), self.run_("2026-10-19")
+        self.state.save(new, runs / new.run_id / "state.json")
+        self.state.save(old, runs / old.run_id / "state.json")
+        self.assertEqual([r.run_id for r in self.state.pending(runs)], ["2026-10-19", "2026-10-26"])
+
+    def test_moved_snapshots_need_a_rebase(self) -> None:
+        run = self.run_()
+        run.mark("fetched", {}, self.now)
+        run.mark("input_fixed", {"snapshots_tree": "t1"}, self.now)
+        self.assertFalse(run.needs_rebase("t1"))
+        self.assertTrue(run.needs_rebase("t2"))
+
+    def test_overdue_runs_make_an_issue_body(self) -> None:
+        run = self.run_()
+        problems = run.overdue(self.now + timedelta(hours=13))
+        self.assertEqual(len(problems), 1)
+        self.assertIn(run.run_id, self.state.issue_body(run, problems))
+        self.assertEqual(len(run.overdue(self.now + timedelta(hours=25))), 2)
+
+    def test_unrecorded_prs_are_not_ours(self) -> None:
+        run = self.run_()
+        run.record_pr("iroha924/dev-claude", 80, 111, "deep-latest/digest-2026-10-19", "abc")
+        self.assertTrue(run.own_pr("iroha924/dev-claude", 80, 111, "deep-latest/digest-2026-10-19"))
+        self.assertIsNone(run.own_pr("iroha924/dev-claude", 80, 222, "deep-latest/digest-2026-10-19"), "持ち主の名義の PR を制御の PR と取り違えた")
+        self.assertIsNone(run.own_pr("iroha924/dev-claude", 81, 111, "deep-latest/digest-2026-10-19"))
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"
