@@ -2880,6 +2880,31 @@ class ControlProbeTest(unittest.TestCase):
         self.assertIn(("network", "denied", "missing"), rows, "記録の無い項目を通った扱いにした")
 
 
+
+class AuditFrontmatterEndTest(unittest.TestCase):
+    """フロントマターの閉じの区切りを足す・消す変更を、本文の変更として通さないこと。"""
+
+    def setUp(self) -> None:
+        self.audit = load_routine_module("audit")
+        self.dir = tempfile.TemporaryDirectory()
+        self.tmp = Path(self.dir.name)
+
+    def tearDown(self) -> None:
+        self.dir.cleanup()
+
+    def violation(self, before: str, after: str):
+        b, a = self.tmp / "b.md", self.tmp / "a.md"
+        b.write_text(before, encoding="utf-8")
+        a.write_text(after, encoding="utf-8")
+        return self.audit._frontmatter_violation(b, a)
+
+    def test_removing_or_adding_the_closing_line_is_refused(self) -> None:
+        self.assertTrue(self.violation("---\nallowed-tools: Read\n---\n", "---\nallowed-tools: Read\n"))
+        self.assertTrue(self.violation("---\nallowed-tools: Read\n", "---\nallowed-tools: Read\n---\n"))
+        self.assertTrue(self.violation("---\ndescription: a\n", "---\ndescription: b\n"), "閉じの無いフロントマターの変更を通した")
+        self.assertIsNone(self.violation("---\ndescription: a\n---\nbody\n", "---\ndescription: b\n---\nbody 2\n"))
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"

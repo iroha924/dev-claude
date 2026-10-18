@@ -91,11 +91,11 @@ def _settings_violation(before: Path | None, after: Path | None) -> str | None:
     return f"{', '.join(bad)} は提案だけ（自動で変えるのは {', '.join(SAFE_SETTINGS_KEYS)} の値だけ）" if bad else None
 
 
-def _frontmatter_lines(path: Path | None) -> list[str] | None:
-    """フロントマターの行（無ければ None）。YAML を解釈せず、行のまま比べる（書き方の違いで検査をすり抜けさせない）。
+def _frontmatter(path: Path | None) -> tuple[list[str], bool] | None:
+    """フロントマターの行と、閉じの区切りがあるか（無ければ None）。YAML を解釈せず、行のまま比べる（書き方の違いで検査をすり抜けさせない）。
 
     区切りは前後の空白と BOM を許して見る（claude の読み方より狭く見ると、フロントマターを本文と取り違える）。
-    閉じの区切りが無ければ、残りを全部フロントマターとして扱う（本文の変更として通さない）。"""
+    閉じの区切りが無ければ、残りを全部フロントマターの行として返す。"""
     if path is None or not path.is_file():
         return None
     lines = path.read_text(encoding="utf-8", errors="replace").lstrip("\ufeff").splitlines()
@@ -103,19 +103,23 @@ def _frontmatter_lines(path: Path | None) -> list[str] | None:
         return None
     for n, line in enumerate(lines[1:], 1):
         if re.fullmatch(r"\s*---\s*", line):
-            return lines[1:n]
-    return lines[1:]
+            return lines[1:n], True
+    return lines[1:], False
 
 
 def _frontmatter_violation(before: Path | None, after: Path | None) -> str | None:
-    old, new = _frontmatter_lines(before), _frontmatter_lines(after)
+    old, new = _frontmatter(before), _frontmatter(after)
     if old is None and new is None:
         return None
     if old is None or new is None:
         return "フロントマターを足す・消す・ファイルを消す変更は提案だけ"
-    if len(old) != len(new):
+    if not (old[1] and new[1]):
+        # 閉じの区切りを足す・消すと、どこまでがフロントマターかが変わる。閉じの無いものは中身を比べずに止める。
+        return "閉じの区切りの無いフロントマターに触れる変更は提案だけ"
+    old_lines, new_lines = old[0], new[0]
+    if len(old_lines) != len(new_lines):
         return "フロントマターの行を足す・消す変更は提案だけ"
-    for before_line, after_line in zip(old, new):
+    for before_line, after_line in zip(old_lines, new_lines):
         if before_line == after_line:
             continue
         # 同じ位置の同じキーの行どうしで、変更の前も後も素直な 1 行のときだけ通す。

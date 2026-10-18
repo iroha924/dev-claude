@@ -50,6 +50,17 @@ base: main
   - コミット: `fix(deep-latest): フロントマターの区切りの揺れと取得の取りこぼしを塞ぐ`
   - 結果: red: `python3 tests/test_install.py RoutineReviewRound7Test` → Ran 4 tests, failures=4, errors=2（フロントマターの subTest 3 件、リリースの窓、本文の持ち越しと廃止は関数が無くて ERROR）
   - 結果: `python3 tests/test_install.py` → Ran 223 tests OK
+- [x] T12: フロントマターの閉じの区切りを足す・消す変更が検査を通る（T02 のレビューの指摘）のを塞ぐ
+  - 種別: 修正
+  - 計画: S4
+  - 依存: T02（直す対象の区切りの読み方が要る）
+  - 変更: `deep-latest/audit.py`、`tests/test_install.py`
+  - red: `python3 tests/test_install.py AuditFrontmatterEndTest` → 閉じの区切りを消す変更で `_frontmatter_violation` が None を返して落ちる
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(deep-latest): フロントマターの閉じの区切りを足す・消す変更を提案だけにする`
+  - 結果: red: `python3 tests/test_install.py AuditFrontmatterEndTest` → FAILED (failures=1)、AssertionError: None is not true
+  - 結果: `python3 tests/test_install.py` → Ran 224 tests OK
+
 - [ ] T03: 候補の ID に本文のバージョンを付け、持ち越しと廃止の引き継ぎを run の外へ出し、移行の回だけ直近 45 日を候補にする
   - 種別: 変更
   - 計画: S4
@@ -140,3 +151,4 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 2026-10-18 / T02 / 変更欄に deep-latest/layer1-digest.md を足した（前: 無し、後: 本文の無い候補を unprocessed にする指示）/ 検査で求める扱いを手順書にも書くため
 2026-10-18 / T01 / 拒否のメッセージに、セッションの途中でリポジトリを付け足す add_repo（access:"push" で資格情報つき）があると書かれていた。Claude GitHub App が All repositories だと、Web 由来の文章に誘導されたセッションが dev-claude などを付け足しうる / 持ち主が App の入れ先を deep-latest-exchange だけに絞ると決めた（/web-setup は流していない）。絞った後の add_repo の拒否を cloud-probe.md の 2 で確かめる
 2026-10-18 / T01 / 変更欄の cloud-probe.sh を足した（前: 無し）/ 実測のスクリプトをリポジトリに残すため
+2026-10-18 / T12 / T02 add1e60 への Codex のレビュー（F1、P1、再現あり）を採った。閉じの区切りの有無を捨てていたので、区切りを消す・足す変更が通った / 修正タスク T12 を足した
