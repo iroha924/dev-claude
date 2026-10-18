@@ -181,7 +181,13 @@ def read_output(cwd: Path) -> dict:
     path = cwd / OUT_DIR / "result.json"
     if not path.is_file():
         raise ValueError("層 1 が .deep-latest-out/result.json を書かなかった")
-    value = json.loads(path.read_text(encoding="utf-8"))
+    return validate_output(json.loads(path.read_text(encoding="utf-8")))
+
+
+def validate_output(value) -> dict:
+    """層 1 の判断の JSON の形を確かめる（足りなければ ValueError）。"""
+    if not isinstance(value, dict):
+        raise ValueError("判断の JSON がオブジェクトでない")
     for key, kind in (("summary", str), ("adoption", list), ("proposals", list), ("rechecked", list), ("unverified", list)):
         if not isinstance(value.get(key), kind):
             raise ValueError(f"result.json の {key} が {kind.__name__} でない")

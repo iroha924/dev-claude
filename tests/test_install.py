@@ -3426,6 +3426,137 @@ class ControlDigestReviewTest(ControlDigestTest):
         self.assertEqual([d["title"] for d in merged["deprecations"]], ["旧モデル"])
 
 
+
+class ControlAuditTest(ControlDigestTest):
+    """監査の段: 許す変更だけを公開し、結果ファイルは制御が作り、採否は既知の ID だけを読み、public は拒むこと。"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.target = self.tmp / "target"
+        subprocess.run(["git", "init", "-q", "-b", "main", str(self.target)], check=True)
+        (self.target / "docs" / "deep-latest").mkdir(parents=True)
+        self.config = json.dumps({"runner": "claude", "hosts": ["claude"], "allow": ["CLAUDE.md", ".claude/**"], "markdown_body": True,
+                                  "default_branch": "main", "ci_required": True})
+        (self.target / "docs" / "deep-latest" / "config.json").write_text(self.config, encoding="utf-8")
+        (self.target / "CLAUDE.md").write_text("# 指示\n古い書き方\n", encoding="utf-8")
+        (self.target / ".claude").mkdir()
+        (self.target / ".claude" / "settings.json").write_text('{"model": "a"}', encoding="utf-8")
+        self.commit_target("init")
+        self.pushed, self.private = [], True
+        test, git_out = self, lambda *a: subprocess.run(["git", "-C", str(self.target), *a], capture_output=True, text=True, check=True).stdout
+
+        class Target:
+            def repo_info(self, repo):
+                return {"private": test.private}
+
+            def main_sha(self, repo):
+                return git_out("rev-parse", "main").strip()
+
+            def read_file(self, repo, sha, path):
+                done = subprocess.run(["git", "-C", str(test.target), "show", f"{sha}:{path}"], capture_output=True, text=True)
+                return done.stdout if done.returncode == 0 else None
+
+            def list_files(self, repo, sha):
+                return git_out("ls-tree", "-r", "--name-only", sha).split()
+
+            def archive(self, repo, sha, dest):
+                dest.mkdir(parents=True)
+                tar = subprocess.run(["git", "-C", str(test.target), "archive", sha], capture_output=True, check=True).stdout
+                subprocess.run(["tar", "-x", "-C", str(dest)], input=tar, check=True)
+
+            def push_files(self, repo, branch, files, message, base_sha=None):
+                test.pushed.append((repo, branch, sorted(files)))
+                return "beef"
+
+        for name in ("repo_info", "main_sha", "read_file", "list_files", "archive", "push_files"):
+            setattr(self.github, name, getattr(Target(), name))
+        self.project = "iroha924__dev-claude"
+        import hashlib
+        self.projects = [{"repo": "iroha924/dev-claude", "config_sha256": hashlib.sha256(self.config.encode("utf-8")).hexdigest()}]
+
+    def commit_target(self, message):
+        for args in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", message]):
+            subprocess.run(["git", "-C", str(self.target), *args], check=True)
+
+    def ports(self, now=None):
+        p = super().ports(now)
+        p.projects = self.projects
+        p.work = self.tmp / "work" / "w"
+        return p
+
+    def audited_run(self, p):
+        run = self.state.Run.new("2026-10-19", [self.project], self.now)
+        for stage in self.state.DIGEST_STAGES:
+            run.mark(stage, {}, self.now)
+        return run
+
+    def cloud_audits(self, p, run, attempt_id, files, implemented=True):
+        work = self.tmp / f"cloud-audit-{attempt_id}"
+        subprocess.run(["git", "clone", "-q", str(self.remotes["exchange"]), str(work)], check=True)
+        branch = self.control.exchange.branch("in", run.run_id, "audit_fired", self.project, attempt_id)
+        subprocess.run(["git", "-C", str(work), "checkout", "-q", branch], check=True)
+        attempt = json.loads((work / "in" / "attempt.json").read_text(encoding="utf-8"))
+        out = work / "output"
+        (out / "files").mkdir(parents=True)
+        for rel, text in files.items():
+            (out / "files" / rel).parent.mkdir(parents=True, exist_ok=True)
+            (out / "files" / rel).write_text(text, encoding="utf-8")
+        (out / "meta.json").write_text(json.dumps({k: attempt[k] for k in ("run_id", "stage", "project", "attempt_id", "input_hash")}), encoding="utf-8")
+        proposals = [{"file": rel, "target": "本文", "problem": "古い書き方", "change": "新しい書き方にする", "implemented": implemented} for rel in files]
+        (out / "decision.json").write_text(json.dumps({"summary": "s", "adoption": [], "proposals": proposals, "rechecked": [], "unverified": []}), encoding="utf-8")
+        for args in (["checkout", "-q", "-b", attempt["out_branch"]], ["add", "output"], ["-c", "user.name=c", "-c", "user.email=c@c", "commit", "-qm", "out"],
+                     ["push", "-q", "origin", attempt["out_branch"]]):
+            subprocess.run(["git", "-C", str(work), *args], check=True)
+
+    def test_allowed_change_reaches_the_pr_with_a_result_file(self) -> None:
+        p = self.ports()
+        run = self.audited_run(p)
+        self.control.step_audit(p, run, "audit_fired", self.project)
+        self.cloud_audits(p, run, "a1", {".claude/settings.json": '{"model": "a", "hooks": {"x": 1}}'})
+        self.control.step_audit(p, run, "audit_output", self.project)
+        self.assertFalse(run.done("audit_output", self.project), "hook を足す変更を採用した")
+        later = self.ports(self.now + self.state.ATTEMPT_WAIT)
+        self.control.step_audit(later, run, "audit_output", self.project)
+        self.cloud_audits(later, run, "a2", {"CLAUDE.md": "# 指示\n新しい書き方\n"})
+        self.control.step_audit(later, run, "audit_output", self.project)
+        for stage in ("audit_checked", "audit_published"):
+            self.control.step_audit(later, run, stage, self.project)
+        self.assertEqual(self.pushed, [("iroha924/dev-claude", "deep-latest/2026-10-19", ["CLAUDE.md", "docs/deep-latest/2026-10-19-result.md"])])
+        record = json.loads(self.control.audit_record_path(later, self.project).read_text(encoding="utf-8"))
+        self.assertEqual(record["audited_commit"], run.data["projects"][self.project]["base"]["sha"])
+
+    def test_main_moving_restarts_the_project(self) -> None:
+        p = self.ports()
+        run = self.audited_run(p)
+        self.control.step_audit(p, run, "audit_fired", self.project)
+        self.cloud_audits(p, run, "a1", {"CLAUDE.md": "# 指示\n新しい書き方\n"})
+        for stage in ("audit_output", "audit_checked"):
+            self.control.step_audit(p, run, stage, self.project)
+        (self.target / "README.md").write_text("moved\n", encoding="utf-8")
+        self.commit_target("moved")
+        self.assertIn("やり直す", self.control.step_audit(p, run, "audit_published", self.project))
+        self.assertEqual(run.next_step(), ("audit_fired", self.project))
+        self.assertEqual(self.pushed, [])
+
+    def test_public_repositories_are_refused(self) -> None:
+        self.private = False
+        p = self.ports()
+        with self.assertRaises(self.state.StateError):
+            self.control.step_audit(p, self.audited_run(p), "audit_fired", self.project)
+
+    def test_only_known_ids_are_read_as_decisions(self) -> None:
+        p = self.ports()
+        self.store.write_json(self.control.audit_record_path(p, self.project), {"run_id": "2026-10-12", "audited_commit": "x", "digest_seen": {},
+                              "full_done": {}, "open_proposals": [{"id": "DL-2026-10-12-1", "key": "k"}]})
+        (self.target / "docs" / "deep-latest" / "2026-10-12-result.md").write_text(
+            "### DL-2026-10-12-1 a\n\n- 採否: 棄却: いらない\n\n### DL-2026-10-12-9 偽\n\n- 採否: 棄却: x\n", encoding="utf-8")
+        self.commit_target("decisions")
+        run = self.audited_run(p)
+        self.control.prepare_base(p, run, self.project)
+        decisions = self.control.audit_based(p, run, self.project)["decisions"]
+        self.assertEqual(set(decisions), {"DL-2026-10-12-1"})
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"

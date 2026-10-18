@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -17,12 +18,15 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import audit  # noqa: E402
 import candidates  # noqa: E402
 import digest  # noqa: E402
 import exchange  # noqa: E402
 import fetch  # noqa: E402
+import result  # noqa: E402
 import state  # noqa: E402
 import store  # noqa: E402
+import targets  # noqa: E402
 
 JST = timezone(timedelta(hours=9))
 DEV_CLAUDE = "iroha924/dev-claude"
@@ -96,9 +100,22 @@ class Ports:
     """制御が外へ出るところ。sources と exchange は clone のパス、github と fire は下の GitHub・Fire（テストでは偽物）。"""
 
     def __init__(self, sources: Path, exchange_clone: Path, github, fire, now: datetime,
-                 sources_remote: str = store.REMOTE, exchange_remote: str = "https://github.com/iroha924/deep-latest-exchange.git") -> None:
+                 sources_remote: str = store.REMOTE, exchange_remote: str = "https://github.com/iroha924/deep-latest-exchange.git",
+                 projects: list[dict] | None = None, work: Path | None = None) -> None:
         self.sources, self.exchange, self.github, self.fire, self.now = sources, exchange_clone, github, fire, now
         self.sources_remote, self.exchange_remote = sources_remote, exchange_remote
+        # 監査するプロジェクトの登録（deep-latest-control の projects.json）。1 件は repo と、承認した config.json の sha256。
+        self.projects = projects if projects is not None else load_projects()
+        self.work = work or sources.parent / "work"
+
+
+def load_projects() -> list[dict]:
+    path = HERE / "projects.json"
+    return read_json(path) if path.is_file() else []
+
+
+def project_key(repo: str) -> str:
+    return repo.replace("/", "__")
 
 
 def run_dir(p: Ports, run: state.Run) -> Path:
@@ -437,6 +454,235 @@ def step_digest(p: Ports, run: state.Run, stage: str) -> str:
         run.mark("sources_recorded", {"index": row}, p.now)
         return "既読を進めた"
     raise state.StateError(f"digest の段ではない: {stage}")
+
+
+# ---- 監査の段
+
+
+def registered(p: Ports, project: str) -> dict:
+    entry = next((e for e in p.projects if project_key(e["repo"]) == project), None)
+    if entry is None:
+        raise state.StateError(f"{project} は登録されていない")
+    return entry
+
+
+def audit_record_path(p: Ports, project: str) -> Path:
+    """既読・監査を終えた位置・全体の突き合わせの日・未決着の提案の記録元（sources/main。制御用 App だけが更新する）。"""
+    return p.sources / "audits" / f"{project}.json"
+
+
+def prepare_base(p: Ports, run: state.Run, project: str) -> dict:
+    """対象の main の SHA を固定し、承認した config を確かめ、.git の無い基準のコピーを作る。public のリポジトリは拒む。"""
+    entry = run.data["projects"][project]
+    if entry.get("base"):
+        return entry["base"]
+    repo = registered(p, project)["repo"]
+    info = p.github.repo_info(repo)
+    if info.get("private") is not True:
+        raise state.StateError(f"{repo} は public。private の資料が public の PR へ流れうるので監査しない（計画の対象外）")
+    sha = p.github.main_sha(repo)
+    text = p.github.read_file(repo, sha, result.CONFIG_PATH)
+    if text is None:
+        raise state.StateError(f"{repo} の main に {result.CONFIG_PATH} が無い")
+    result.check_approved(text, registered(p, project)["config_sha256"])
+    entry["base"] = {"repo": repo, "sha": sha, "config": result.load_config(text)}
+    return entry["base"]
+
+
+def base_copy(p: Ports, run: state.Run, project: str) -> Path:
+    base = run.data["projects"][project]["base"]
+    target = p.work / run.run_id / project / f"base-{base['sha'][:12]}"
+    if not target.is_dir():
+        p.github.archive(base["repo"], base["sha"], target)
+    return target
+
+
+def audit_based(p: Ports, run: state.Run, project: str) -> dict:
+    """前回の記録と、対象の main の結果ファイルの既知の ID の採否（PR・コメント・機械向けの節は読まない）。"""
+    base = run.data["projects"][project]["base"]
+    path = audit_record_path(p, project)
+    record = read_json(path) if path.is_file() else None
+    known = {x["id"] for x in (record or {}).get("open_proposals", [])}
+    latest = result.latest_result(p.github.list_files(base["repo"], base["sha"]))
+    md = p.github.read_file(base["repo"], base["sha"], latest) if latest else None
+    decisions = result.parse_decisions(md, known_ids=known) if md and known else {}
+    rows = store.load_index(p.sources)
+    start = result.start_point(record, rows, datetime.strptime(run.run_id, "%Y-%m-%d").date(), base["config"]["hosts"])
+    return {"record": record, "decisions": decisions, "start": start}
+
+
+def audit_inputs(p: Ports, run: state.Run, project: str, attempt_id: str) -> tuple[dict, dict]:
+    base = run.data["projects"][project]["base"]
+    copy = base_copy(p, run, project)
+    based = audit_based(p, run, project)
+    names = [f.relative_to(copy).as_posix() for f in sorted(copy.rglob("*")) if f.is_file() and not f.is_symlink()]
+    def text(path):
+        f = copy / str(path)
+        return f.read_text(encoding="utf-8", errors="replace") if f.is_file() else None
+    files = {"in/layer1-audit.md": (HERE / "layer1-audit.md").read_bytes(),
+             "in/task.json": json.dumps({"repo": base["repo"], "hosts": base["config"]["hosts"], "allow": base["config"]["allow"],
+                                         "markdown_body": base["config"]["markdown_body"], "full_hosts": based["start"]["full_hosts"],
+                                         "today": run.run_id}, ensure_ascii=False).encode("utf-8"),
+             "in/targets.json": json.dumps(targets.classify(names, text), ensure_ascii=False).encode("utf-8"),
+             "in/previous.json": json.dumps({"open_proposals": (based["record"] or {}).get("open_proposals", []), "decisions": based["decisions"]},
+                                            ensure_ascii=False).encode("utf-8")}
+    digests = []
+    for run_id in based["start"]["digests"]:
+        row = next(r for r in store.load_index(p.sources) if r["run_id"] == run_id)
+        path = p.sources / "digests" / row["digest_date"] / "digest.json"
+        if path.is_file():
+            files[f"in/digests/{run_id}.json"] = path.read_bytes()
+            digests.append(run_id)
+    files["in/digests/index.json"] = json.dumps(digests).encode("utf-8")
+    for name in names:
+        files[f"in/repo/{name}"] = (copy / name).read_bytes()
+    errors = [a.get("errors") for a in run.attempts("audit_fired", project) if a.get("errors")]
+    if errors:
+        files["in/check_errors.json"] = json.dumps(errors[-1], ensure_ascii=False).encode("utf-8")
+    manifest = exchange.input_manifest(files, run.run_id, "audit_fired", project, attempt_id, base["sha"], snapshots_tree(p))
+    return files, manifest
+
+
+def build_proposals(out: dict, based: dict, today: str) -> tuple[list[dict], list[dict], list[str]]:
+    """層 1 の提案に ID を振り、前回の未決着と合わせる。戻り値は (結果ファイルに載せる提案, 次へ持ち越す提案, 違反)。"""
+    new = []
+    for n, prop in enumerate(out["proposals"], 1):
+        new.append(dict(prop, id=f"DL-{today}-{n}", key=result.proposal_key(prop["file"], prop["target"], prop["problem"]), first_seen=today))
+    previous = [dict(x) for x in (based["record"] or {}).get("open_proposals", [])]
+    decided = {pid for pid, d in based["decisions"].items() if d.get("decision") in ("棄却", "延期")} | \
+        {x["id"] for x in previous if x.get("decision") in ("棄却", "延期")}
+    # 棄却・延期した提案は、層 1 が「反映済み・不要」と言っても記録から外さない（同じキーの実装を止めるため）。
+    resolved = {r["id"] for r in out["rechecked"] if isinstance(r, dict) and r.get("state") in ("implemented", "obsolete")} - decided
+    previous = [x for x in previous if x["id"] not in resolved]
+    carried, suppressed = result.carry_proposals(previous, based["decisions"], new, datetime.strptime(today, "%Y-%m-%d").date())
+    implemented_now = {x["key"] for x in new if x.get("implemented")}
+    errors = [f"{x['id']} は持ち主が{x.get('decision')}したのに実装した" for x in suppressed if x.get("key") in implemented_now]
+    new_keys = {x["key"] for x in new}
+    for x in carried:
+        if x["key"] not in new_keys:
+            x["implemented"] = False
+            x["reason_not_implemented"] = x.get("reason_not_implemented") or "前の回からの持ち越し"
+    shown = [x for x in carried if x not in suppressed]
+    for x in shown:
+        x["decision_line"] = ""
+    keep = ("id", "key", "file", "target", "problem", "change", "implemented", "reason_not_implemented", "first_seen", "decision", "until")
+    return shown, [{k: x.get(k) for k in keep} for x in carried], errors
+
+
+def collect_audit(p: Ports, run: state.Run, project: str) -> bool:
+    """出力の来た試行を古い順に検査する。パスを書く前に検査し、基準のコピーへ当てて audit.check を掛け、通った最初のものを採用する。"""
+    base = run.data["projects"][project]["base"]
+    for attempt in run.attempts("audit_fired", project):
+        if attempt.get("checked"):
+            continue
+        ref = exchange.branch("out", run.run_id, "audit_fired", project, attempt["attempt_id"])
+        if store.run_git(p.exchange, "ls-remote", "--exit-code", "origin", f"refs/heads/{ref}").returncode != 0:
+            continue
+        attempt["checked"] = True
+        manifest = read_json(run_dir(p, run) / "attempts" / f"audit_fired-{project}-{attempt['attempt_id']}.json")
+        try:
+            sha, listing = exchange.fix_output(p.exchange, ref, p.github.tree_lister("iroha924/deep-latest-exchange"))
+            out = exchange.read_output(p.exchange, sha, "audit", listing)
+            decision = audit.validate_output(out["decision"])
+        except (exchange.ExchangeError, ValueError) as error:
+            attempt["errors"] = [str(error)]
+            continue
+        copy = base_copy(p, run, project)
+        errors = exchange.check_meta(out["meta"], manifest) + exchange.check_paths(sorted(out["files"]), copy)
+        if not errors:
+            work = p.work / run.run_id / project / f"work-{attempt['attempt_id']}"
+            shutil.rmtree(work, ignore_errors=True)
+            shutil.copytree(copy, work, symlinks=True)
+            for rel, data in out["files"].items():
+                (work / rel).parent.mkdir(parents=True, exist_ok=True)
+                (work / rel).write_bytes(data)
+            changes, check_errors = audit.check(copy, work, base["config"])
+            errors += check_errors
+            implemented = {x["file"] for x in decision["proposals"] if x.get("implemented")}
+            errors += [f"{rel}: 実装した提案に無い変更" for rel in changes if rel not in implemented]
+            errors += [f"{rel}: 実装したと言うのに変更が無い" for rel in implemented if rel not in changes]
+            _, _, proposal_errors = build_proposals(decision, audit_based(p, run, project), run.run_id)
+            errors += proposal_errors
+        if errors:
+            attempt["errors"] = errors[:50]
+            continue
+        if run.adopt("audit_fired", project, attempt["attempt_id"], sha):
+            folder = run_dir(p, run) / "audit" / project
+            store.write_json(folder / "decision.json", decision)
+            store.write_json(folder / "changes.json", {rel: out["files"][rel].decode("utf-8") for rel in changes})
+            return True
+    return False
+
+
+def step_audit(p: Ports, run: state.Run, stage: str, project: str) -> str:
+    """監査の段を 1 つ進める。"""
+    folder = run_dir(p, run) / "audit" / project
+    if stage == "audit_fired":
+        prepare_base(p, run, project)
+        attempt = fire_attempt(p, run, "audit_fired", project, lambda a: audit_inputs(p, run, project, a))
+        if attempt and run.attempts("audit_fired", project)[-1]["status"] in ("fired", "unknown"):
+            run.mark("audit_fired", {"attempt": attempt, "base": run.data["projects"][project]["base"]["sha"]}, p.now, project)
+            return f"{project} の監査を起動した（{attempt}）"
+        if attempt is None and run.exhausted("audit_fired", project, p.now):
+            run.mark("audit_published", {"skipped": "監査の起動が上限まで通らなかった"}, p.now, project)
+            return f"{project} の監査の起動が上限まで失敗した。この週は飛ばす"
+        return f"{project} の監査を起動できなかった"
+    if stage == "audit_output":
+        if collect_audit(p, run, project):
+            adopted = run.adopted("audit_fired", project)
+            run.mark("audit_output", {"attempt": adopted["attempt_id"], "sha": adopted["output_sha"]}, p.now, project)
+            return f"{project} の監査の出力を採用した"
+        if run.exhausted("audit_fired", project, p.now):
+            for later in ("audit_output", "audit_checked"):
+                run.mark(later, {"skipped": True}, p.now, project)
+            run.mark("audit_published", {"skipped": "監査の試行が上限まで通らなかった"}, p.now, project)
+            return f"{project} の監査の試行が上限に達した。この週は飛ばす"
+        attempt = fire_attempt(p, run, "audit_fired", project, lambda a: audit_inputs(p, run, project, a))
+        return f"{project} の監査を起動し直した（{attempt}）" if attempt else f"{project} の監査の出力を待っている"
+    if stage == "audit_checked":
+        base = run.data["projects"][project]["base"]
+        based = audit_based(p, run, project)
+        decision = read_json(folder / "decision.json")
+        changes = read_json(folder / "changes.json")
+        shown, carried, _ = build_proposals(decision, based, run.run_id)
+        hosts = base["config"]["hosts"]
+        previous_full = (based["record"] or {}).get("full_done", {})
+        digests = based["start"]["digests"]
+        record = {"run_id": run.run_id, "audited_commit": base["sha"],
+                  "digest_seen": {"run_id": digests[-1]} if digests else (based["record"] or {}).get("digest_seen", {}),
+                  "full_done": {h: (run.run_id if h in based["start"]["full_hosts"] else previous_full.get(h)) for h in hosts},
+                  "open_proposals": carried}
+        meta = {"date": run.run_id, "repo": base["repo"], "branch": "main", "commit": base["sha"], "hosts": hosts,
+                "full_hosts": based["start"]["full_hosts"], "digests": digests}
+        text = audit.render_result(decision, shown, {rel: "modified" for rel in changes}, result.render_record(record), meta)
+        (folder / "result.md").write_text(text, encoding="utf-8")
+        store.write_json(folder / "record.json", record)
+        run.mark("audit_checked", {"changes": sorted(changes), "proposals": len(shown)}, p.now, project)
+        return f"{project} の結果ファイルを作った"
+    if stage == "audit_published":
+        base = run.data["projects"][project]["base"]
+        if p.github.main_sha(base["repo"]) != base["sha"]:
+            run.restart_project(project)
+            return f"{project} の main が動いたので、監査を最初からやり直す"
+        changes = read_json(folder / "changes.json")
+        branch = f"deep-latest/{run.run_id}"
+        files = dict(changes, **{f"{result.RESULT_DIR}/{run.run_id}-result.md": (folder / "result.md").read_text(encoding="utf-8")})
+        sha = p.github.push_files(base["repo"], branch, files, f"chore(deep-latest): {run.run_id} の監査の結果", base["sha"])
+        pr = next((x for x in run.data["prs"] if x["repo"] == base["repo"] and x["branch"] == branch), None)
+        if pr is None:
+            found = p.github.find_pr(base["repo"], branch)
+            made = found or p.github.open_pr(base["repo"], branch, f"chore(deep-latest): {run.run_id} の監査",
+                                            f"deep-latest の監査（{run.run_id}）。結果と提案は `{result.RESULT_DIR}/{run.run_id}-result.md`。"
+                                            "採否は merge の後に main の結果ファイルに書く。\n")
+            if made["user_id"] != p.github.bot_id:
+                raise store.StoreError(f"{branch} の PR を制御用 App 以外が作っている（#{made['number']}）。手で確かめる")
+            run.record_pr(base["repo"], made["number"], made["user_id"], branch, sha)
+            run.data["prs"][-1]["url"] = made["url"]
+            pr = run.data["prs"][-1]
+        store.write_json(audit_record_path(p, project), read_json(folder / "record.json"))
+        run.mark("audit_published", {"url": pr.get("url"), "number": pr["number"], "sha": sha}, p.now, project)
+        return f"{project} の監査の PR を作った"
+    raise state.StateError(f"監査の段ではない: {stage}")
 
 
 def status(args) -> int:

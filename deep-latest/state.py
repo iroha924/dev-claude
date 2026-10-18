@@ -70,6 +70,16 @@ class Run:
         self.data["attempts"] = []
         self.data["generation"] = self.data.get("generation", 0) + 1
 
+    def restart_project(self, project: str) -> None:
+        """そのプロジェクトの監査を最初からやり直す（対象の main が動いた）。試行は世代を改めて退避する。"""
+        self.forget(AUDIT_STAGES, project)
+        mine = [a for a in self.data["attempts"] if a["project"] == project]
+        self.data.setdefault("old_attempts", []).extend(mine)
+        self.data["attempts"] = [a for a in self.data["attempts"] if a["project"] != project]
+        entry = self.data["projects"][project]
+        entry["generation"] = entry.get("generation", 0) + 1
+        entry.pop("base", None)
+
     def complete(self) -> bool:
         return self.done("sources_recorded") and all(self.done("audit_published", p) for p in self.data["projects"])
 
@@ -108,7 +118,7 @@ class Run:
         """起動の前に試行を記録する（起動の応答を失っても、同じ試行を二度起動しない）。"""
         if not self.may_fire(stage, project, now):
             raise StateError(f"{self.run_id}: {stage} {project or ''} の試行は待ちか上限")
-        generation = self.data.get("generation", 0)
+        generation = self.data.get("generation", 0) if project is None else self.data["projects"][project].get("generation", 0)
         attempt_id = f"{'g%d' % generation if generation else ''}a{len(self.attempts(stage, project)) + 1}"
         self.data["attempts"].append({"stage": stage, "project": project, "attempt_id": attempt_id, "fired_at": _iso(now),
                                       "status": "pending", "output_sha": None})

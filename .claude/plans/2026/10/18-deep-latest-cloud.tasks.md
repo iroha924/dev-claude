@@ -161,13 +161,15 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
   - 結果: red: `python3 tests/test_install.py ExchangeTest` → fix_output が lister を受け取らず ERROR（足したテストは一覧の前の取得を見る）
   - 結果: `python3 tests/test_install.py` → Ran 259 tests OK。GitHub での `fetch --filter=blob:none` の動きは T10 の実走で確かめる（未検証）
 
-- [ ] T07: 監査の段（クラウド向けの手順書、基準のコピーへの適用、audit.check、result.md の組み立て、対象の main の既知の ID の採否だけを読む、PR、public の登録の拒否）を作る
+- [x] T07: 監査の段（クラウド向けの手順書、基準のコピーへの適用、audit.check、result.md の組み立て、対象の main の既知の ID の採否だけを読む、PR、public の登録の拒否）を作る
   - 種別: 変更
   - 計画: S7
   - 依存: T05（入出力とパスの検査が要る）, T06（公開した digest の写しが監査の入力になる）
   - 変更: `deep-latest/control.py`、`deep-latest/layer1-audit.md`、`deep-latest/audit.py`、`deep-latest/result.py`、`deep-latest/targets.py`、`tests/test_install.py`
   - 完了条件: `python3 tests/test_install.py ControlAuditTest` → OK（許されない変更は公開しない、result.md の記録は制御が作り読み直さない、既知の ID 以外の採否を読まない、対象の main の SHA が変わったら比べ直す、public のリポジトリの登録を拒む）
   - コミット: `feat(deep-latest): 監査をクラウドの出力から検査して PR にする段を作る`
+  - 結果: `python3 tests/test_install.py ControlAuditTest` → Ran 6 tests OK（hook を足す試行は採用せず次の試行で CLAUDE.md の本文の変更を採用、PR の中身は変えたファイルと結果ファイルだけ、記録を sources に置く、main が動けば最初から、public は拒む、既知でない ID の採否は読まない）
+  - 結果: `python3 tests/test_install.py` → Ran 265 tests OK
 
 ## P5: workflow と GitHub 側を用意する
 
@@ -244,3 +246,4 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 2026-10-18 / T17 / T05 59b0243 への Codex のレビュー（F1〜F4、F2 と F3 は再現あり）を全部採った / 修正タスク T17 を足した
 2026-10-18 / T18 / T06 6ed118d への Codex のレビュー（F1〜F6、5 件は再現あり）を全部採った。T16 87074a9 のレビューは指摘なし / 修正タスク T18 を足した
 2026-10-18 / T19 / T17 4cc2924 への Codex のレビュー（F1 P1）を採った。blob ごとの上限では総量を絞れないので、git/trees の一覧で件数と大きさを確かめてから、木だけを取って読む blob を 1 つずつ取る形にした / 修正タスク T19 を足した
+2026-10-18 / 全体 / 持ち主が「個人用なのでそんなに厳密に固くしすぎなくていい」「P2 とかでもパパッとできるなら修正はして」と言った。T07 からはタスクごとの Codex のレビューをやめ、最後の全差分のレビューだけにする。直すのは致命的なもの（P1）と、すぐ直せる P2。手間のかかるものは既知の制限としてここに残す / 進め方を変えた（Go の範囲の内側）
