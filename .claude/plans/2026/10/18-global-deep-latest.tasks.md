@@ -22,13 +22,14 @@ base: main
 
 グローバルに配られ、`--repo` で相手を受け取り、記録をリポジトリごとに持つスクリプトになる。dev-codex と dev-com はこのスクリプトを元にするので、3 つの tasks のうち最初に終える。
 
-- [ ] T01: deep-latest を `claude/skills/` へ移し、テストの読み込み先を直す
+- [x] T01: deep-latest を `claude/skills/` へ移し、テストの読み込み先を直す
   - 種別: 変更
   - 計画: S1
   - 依存: なし
   - 変更: `claude/skills/deep-latest/`、`tests/test_install.py`
   - 完了条件: `python3 tests/test_install.py` → OK。`test ! -e .claude/skills/deep-latest` → 終了コード 0
   - コミット: `refactor(deep-latest): グローバルに配るため claude/skills へ移す`
+  - 結果: `python3 tests/test_install.py` → Ran 80 tests OK。`test ! -e .claude/skills/deep-latest` → 0
 
 - [ ] T02: `check` と `commit` に相手のリポジトリ・結果の書き出し先・リポジトリごとの記録・全体の突き合わせの完了を足す
   - 種別: 変更

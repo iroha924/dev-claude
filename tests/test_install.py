@@ -825,7 +825,7 @@ class ReferenceTest(unittest.TestCase):
 
 def load_fetch_updates():
     import importlib.util
-    path = install.REPO / ".claude" / "skills" / "deep-latest" / "scripts" / "fetch_updates.py"
+    path = install.REPO / "claude" / "skills" / "deep-latest" / "scripts" / "fetch_updates.py"
     spec = importlib.util.spec_from_file_location("fetch_updates", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
