@@ -75,6 +75,17 @@ SKILL.md が dev-claude を前提にせず、README が新しい置き場所と�
   - 結果: `python3 tests/test_install.py` → Ran 93 tests OK
   - 結果: `grep -c "tests/test_install.py\|install.py" claude/skills/deep-latest/SKILL.md` → 0
 
+- [x] T07: `--out` の hard link・大文字小文字の別名、名前の末尾の改行、両ホストに当たる置き場所の経路を塞ぐ
+  - 種別: 修正
+  - 計画: S2
+  - 依存: T03（直す対象の `targets` が要る）, T06（直す対象の `--out` の照合と `find_repo_root` が要る）
+  - 変更: `claude/skills/deep-latest/scripts/fetch_updates.py`、`tests/test_install.py`
+  - red: `python3 tests/test_install.py RepoStateTest TargetsTest` → hard link と `S.json` の `--out` で main が 0 を返す、`dev\n` が `dev` になる、`.codex/skills/x/CLAUDE.md` などが Claude の classified に入る
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(deep-latest): 記録の別名・名前の末尾の改行・両ホストに当たる置き場所を取り違えない`
+  - 結果: red: `python3 tests/test_install.py RepoStateTest TargetsTest` → 5 件 FAIL（hard.json と S.json で `0 != 2`、`dev\n` の不一致、両ホストに当たる置き場所が unclassified に無い 2 件）
+  - 結果: `python3 tests/test_install.py` → Ran 94 tests OK
+
 - [ ] T05: README と deep-audit の境界の書き方を直す
   - 種別: 変更
   - 計画: S4
@@ -87,3 +98,4 @@ SKILL.md が dev-claude を前提にせず、README が新しい置き場所と�
 
 2026-10-18 / T06 / T02 のコミット f0592ab への Codex のレビューで F1（`--out` が記録と同じファイルだと記録を消す）と F2（`strip()` が末尾の空白を削り、別のリポジトリの記録を使う）が出た。どちらも再現付きで、直す費用が小さいので採った / 修正タスク T06 を足した
 2026-10-18 / T04 / 手順 5 が相手のリポジトリの文書から見つけた検査のコマンドを流すので、第三者が書いた文書を読んで実行する経路になる（rules/ai-agent-security.md の中核原則）/ 相手の文書はデータとして扱い、見つけたコマンドは選択肢の説明に書いて選ばれるまで流さない、と SKILL.md に足した
+2026-10-18 / T07 / T03 ae78863 と T06 52d4a12 への Codex のレビュー。採用: 両ホストに当たる置き場所を Claude に決める（T03-F2）、hard link と大文字小文字の別名で記録を上書きできる（T06-F1）、名前の末尾の改行を削る（T06-F2）。棄却: settings*.json と *.toml を広く拾う（T03-F1。無関係なファイルを拾いすぎないよう 2 往復目で絞ると合意した形。plan の書き方を実装に合わせて直した）/ 修正タスク T07 を足した

@@ -1094,16 +1094,24 @@ class RepoStateTest(unittest.TestCase):
         before = state.read_text(encoding="utf-8")
         link = self.tmp / "link.json"
         link.symlink_to(state)
-        for out in (state, link):
+        hard = self.tmp / "hard.json"
+        os.link(state, hard)
+        outs = [state, link, hard]
+        upper = self.tmp / "S.json"
+        if upper.exists() and os.path.samefile(upper, state):  # 大文字小文字を区別しないファイルシステムだけ
+            outs.append(upper)
+        for out in outs:
             argv = ["fetch_updates.py", "check", "--repo", str(root), "--state", str(state), "--out", str(out)]
             with self.subTest(out=out.name), patch.object(sys, "argv", argv), patch("sys.stderr"):
                 self.assertEqual(self.fu.main(), 2)
                 self.assertEqual(state.read_text(encoding="utf-8"), before)
 
     def test_trailing_space_in_the_repo_name_is_kept(self) -> None:
-        repo = self.git_repo("dev ")
-        self.assertEqual(self.fu.find_repo_root(str(repo)), repo)
-        self.assertNotEqual(self.fu.default_state_path(repo), self.fu.default_state_path(self.tmp / "dev"))
+        for name in ("dev ", "dev\n"):
+            with self.subTest(name=name):
+                repo = self.git_repo(name)
+                self.assertEqual(self.fu.find_repo_root(str(repo)), repo)
+                self.assertNotEqual(self.fu.default_state_path(repo), self.fu.default_state_path(self.tmp / "dev"))
 
     def test_full_is_required_until_a_full_run_is_committed(self) -> None:
         root = self.git_repo("dev")
@@ -1174,6 +1182,17 @@ class TargetsTest(unittest.TestCase):
         self.assertEqual(self.fu.targets(self.root, "claude")["unclassified"], sorted([
             "agents/role.toml", "claude/agents/r.md", "claude/settings.json", "skills/c/SKILL.md",
         ]))
+
+    def test_placement_that_points_to_both_hosts_is_left_unclassified(self) -> None:
+        for name in (".codex/skills/x/CLAUDE.md", ".agents/skills/x/.mcp.json", ".claude/agents/openai.yaml"):
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text("", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.root), "add", "-A"], check=True)
+        for host in ("claude", "codex"):
+            with self.subTest(host=host):
+                found = self.fu.targets(self.root, host)
+                for name in (".codex/skills/x/CLAUDE.md", ".agents/skills/x/.mcp.json", ".claude/agents/openai.yaml"):
+                    self.assertIn(name, found["unclassified"])
 
     def test_excluded_and_unrelated_files_are_not_candidates(self) -> None:
         found = self.fu.targets(self.root, "claude")

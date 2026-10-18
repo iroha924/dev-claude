@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -64,8 +65,9 @@ def find_repo_root(repo: str) -> Path:
     )
     if found.returncode != 0:
         raise UsageError(found.stderr.strip() or f"{repo} は git のリポジトリの中ではない")
-    # 末尾の空白はディレクトリ名の一部になりうるので、git が足す改行だけを落とす。
-    return Path(found.stdout.rstrip("\n")).resolve()
+    # 末尾の空白や改行もディレクトリ名の一部になりうるので、git が足した最後の改行 1 つだけを落とす。
+    out = found.stdout
+    return Path(out[:-1] if out.endswith("\n") else out).resolve()
 
 
 def is_candidate(root: Path, path: PurePosixPath) -> bool:
@@ -92,13 +94,11 @@ def is_candidate(root: Path, path: PurePosixPath) -> bool:
 
 
 def host_by_placement(path: PurePosixPath) -> str | None:
-    """置き場所だけで決まるホスト。決まらなければ None（SKILL.md の手順でモデルが分ける）。"""
+    """置き場所だけで決まるホスト。決まらない・両方に当たるなら None（SKILL.md の手順でモデルが分ける）。"""
+    hits = {host for host, (dirs, names) in PLACEMENT.items() if dirs & set(path.parts[:-1]) or path.name in names}
     if path.name == "openai.yaml":
-        return "codex"
-    for host, (dirs, names) in PLACEMENT.items():
-        if dirs & set(path.parts[:-1]) or path.name in names:
-            return host
-    return None
+        hits.add("codex")
+    return hits.pop() if len(hits) == 1 else None
 
 
 def targets(repo_root: Path, host: str) -> dict:
@@ -115,6 +115,16 @@ def targets(repo_root: Path, host: str) -> dict:
         found = host_by_placement(path)
         out["unclassified" if found is None else "classified" if found == host else "other_host"].append(name)
     return out
+
+
+def same_file(a: Path, b: Path) -> bool:
+    # resolve() は symlink と相対パスを揃えるが、hard link と大文字小文字の別名は samefile() でしか分からない。
+    if a.resolve() == b.resolve():
+        return True
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
 
 
 def default_state_path(repo_root: Path) -> Path:
@@ -324,7 +334,7 @@ def main() -> int:
         if args.command == "check":
             root = find_repo_root(args.repo)
             state = args.state or default_state_path(root)
-            if args.out.resolve() == state.resolve():
+            if same_file(args.out, state):
                 raise UsageError(f"--out が記録先 {state} と同じ。check は記録を書き換えない")
             result = check(args.days, state, root)
             args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

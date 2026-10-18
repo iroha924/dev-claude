@@ -67,8 +67,8 @@ approved_at: 2026-10-18
   - `--full-done` を付けた回だけ `full_done_at` を書く。付けない回は前の値を残す
   - 取得に失敗したソースと `--hold` のソースは進めない（今のまま）
 - `targets --repo <path> --host claude`
-  - `git ls-files` から候補を形で集める: `CLAUDE.md`、`CLAUDE.local.md`、`AGENTS.md`、`AGENTS.override.md`、`SKILL.md`、`rules/**/*.md`、`agents/*.md`、`agents/openai.yaml`、`settings*.json`、`.mcp.json`、`*.toml`、`hooks.json`。`evals/`・`fixtures/`・`vendor/`・`node_modules/` の下は除く
-  - 配置で分類できるものだけ分類する。Claude: `.claude/` の下、`CLAUDE.md`・`CLAUDE.local.md`、`.mcp.json`。Codex: `.agents/` と `.codex/` の下、`AGENTS.md`・`AGENTS.override.md`、`agents/openai.yaml`
+  - `git ls-files` から候補を形で集める: `CLAUDE.md`、`CLAUDE.local.md`、`AGENTS.md`、`AGENTS.override.md`、`SKILL.md`、`rules/**/*.md`、`agents/*.md`、`agents/openai.yaml`、`settings*.json`（親が `.claude/` か `claude/`）、`.mcp.json`、`*.toml`（`.codex/` の下か `developer_instructions` を持つもの）、`hooks.json`。`evals/`・`fixtures/`・`vendor/`・`node_modules/` の下は除く
+  - 配置で分類できるものだけ分類する。両ホストの手掛かりに当たるものは分類しない。Claude: `.claude/` の下、`CLAUDE.md`・`CLAUDE.local.md`、`.mcp.json`。Codex: `.agents/` と `.codex/` の下、`AGENTS.md`・`AGENTS.override.md`、`agents/openai.yaml`
   - 出力は `{"repo_root", "host", "classified": [...], "other_host": [...], "unclassified": [...]}`。`unclassified` の分類は SKILL.md の手順でモデルがする
 - ファイルと subprocess の encoding は全部 `utf-8` と書く（Codex 用と揃えるため。Mac では挙動は変わらない）
 - 見るソースの 6 本と、日時の比較・タグの扱いは変えない
@@ -125,3 +125,4 @@ approved_at: 2026-10-18
 なし
 
 ## 変更履歴
+2026-10-18 / targets の候補の `settings*.json` と `*.toml` の絞り方、両ホストに当たる置き場所を分類しないことを書いた / 2 往復目で合意した絞り方が plan の文面に無く、T03 のレビューで食い違いとして指摘された / Go 不要（合意した範囲の書き足し）
