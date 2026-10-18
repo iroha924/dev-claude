@@ -1806,7 +1806,7 @@ class RoutineDigestTest(unittest.TestCase):
     def good(self) -> dict:
         feature = {"id": "F1", "surface": "claude-code", "title": "t", "state": "正式提供", "audience": "Pro", "conditions": "",
                    "what": "w", "examples": [{"kind": "推測", "body": "x"}],
-                   "sources": [{"url": "https://code.claude.com/docs/en/x", "title": "x", "quote": "q"}], "candidates": ["a::1"]}
+                   "sources": [{"url": "https://code.claude.com/docs/en/x", "title": "x", "quote": "q"}], "candidates": ["a::1", "b::2"]}
         return {"date": "2026-10-19", "highlights": ["h"], "features": [feature], "deprecations": [], "new_channels": [],
                 "dispositions": {"a::1": {"as": "feature", "feature": "F1"}, "b::2": {"as": "merged", "feature": "F1"},
                                  "c::3": {"as": "unprocessed", "reason": "上限"}}}
@@ -1893,6 +1893,166 @@ class RoutineIsolationTest(unittest.TestCase):
         runtime = lock["packages"]["node_modules/@anthropic-ai/sandbox-runtime"]
         self.assertEqual(runtime["version"], "0.0.80")
         self.assertTrue(all(p.get("integrity") for k, p in lock["packages"].items() if k), "integrity の無い依存がある")
+
+
+
+class RoutineReviewRound2Test(unittest.TestCase):
+    """T04・T06・T11・T12 のレビューで見つかった経路を塞いだこと。"""
+
+    NOW = datetime(2026, 10, 19, tzinfo=timezone.utc)
+
+    def setUp(self) -> None:
+        self.fetch = load_routine_module("fetch")
+        self.store = load_routine_module("store")
+        self.result = load_routine_module("result")
+        self.digest = load_routine_module("digest")
+
+    # 取得（T11）
+    def test_first_url_is_checked_before_connecting(self) -> None:
+        opened = []
+        with patch.object(self.fetch, "make_opener", lambda hosts: opened.append(1)), self.assertRaises(self.fetch.FetchError):
+            self.fetch.http_get("https://evil.invalid/x", ["example.com"])
+        self.assertEqual(opened, [], "登録していないホストへ接続しようとした")
+
+    def test_first_run_fetches_a_bounded_number_of_tracked_pages(self) -> None:
+        source = {"id": "site", "surface": "anthropic-news", "kind": "url-set", "track": "/news/", "track_limit": 5}
+        calls = []
+
+        def page(url, hosts):
+            calls.append(url)
+            return "body " * 60
+
+        urls = {"ok": True, "final_url": "https://example.com/s",
+                "items": [self.fetch.item(f"https://example.com/news/{n}", "t", f"https://example.com/news/{n}", None, "") for n in range(100)]}
+        _, snap, stats = self.fetch.compare(source, urls, None, self.NOW, page)
+        self.assertLessEqual(len(calls), 5 * self.fetch.FIRST_RUN_TRACK_FACTOR, "初回に全ページを直列で取りに行った")
+        self.assertEqual(len(snap["pages"]), 100, "取らなかったページを覚えていない")
+        self.assertGreater(stats.get("pages_without_baseline", 0), 0, "本文の基準が無いページの数を記録していない")
+
+    def test_release_really_removed_inside_the_window_is_reported(self) -> None:
+        source = {"id": "r", "surface": "codex", "kind": "github-releases"}
+
+        def res(ids, limit=False):
+            return {"ok": True, "final_url": "", "pages_limit_reached": limit, "items": [self.fetch.item(i, i, i, None, "b " + i) for i in ids]}
+
+        _, snap, _ = self.fetch.compare(source, res(["v4", "v3", "v2", "v1"]), None, self.NOW)
+        got, _, _ = self.fetch.compare(source, res(["v5", "v4", "v2", "v1"]), snap, self.NOW)
+        self.assertIn(("removed", "v3"), {(c["change"], c.get("item_id")) for c in got}, "窓の中で消えたリリースを見逃した")
+        got, _, _ = self.fetch.compare(source, res(["v5", "v4", "v3"], limit=True), snap, self.NOW)
+        self.assertNotIn("removed", {c["change"] for c in got}, "窓から押し出されただけの項目を削除にした")
+
+    def test_preamble_does_not_hide_a_large_drop(self) -> None:
+        source = {"id": "d", "surface": "claude-api", "kind": "md-dated"}
+        pre = self.fetch.PREAMBLE
+
+        def res(ids):
+            return {"ok": True, "final_url": "", "items": [self.fetch.item(i, i, "", None, "b " + i) for i in ids]}
+
+        _, snap, _ = self.fetch.compare(source, res([pre, "2026-10-01", "2026-09-01", "2026-08-01"]), None, self.NOW)
+        _, _, stats = self.fetch.compare(source, res([pre, "2026-10-01"]), snap, self.NOW)
+        self.assertEqual(stats["state"], "failed", "前書きを数えて、日付の節の大半の欠落を見逃した")
+
+    # 保存（T04）
+    def test_git_environment_is_not_inherited(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            env = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "review.marker", "GIT_CONFIG_VALUE_0": "leak", "GIT_DIR": "/nonexistent"}
+            with patch.dict(os.environ, env):
+                done = self.store.run_git(repo, "config", "--get", "review.marker")
+            self.assertNotEqual(done.stdout.decode().strip(), "leak", "本人の Git の環境変数が混ざった")
+
+    def make_remote(self, tmp: Path) -> Path:
+        remote = tmp / "remote.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
+        seed = tmp / "seed"
+        subprocess.run(["git", "init", "-q", "-b", "main", str(seed)], check=True)
+        (seed / "README.md").write_text("x\n", encoding="utf-8")
+        for args in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init"], ["push", "-q", str(remote), "main"]):
+            subprocess.run(["git", "-C", str(seed), *args], check=True)
+        return remote
+
+    def test_uncommitted_index_line_in_the_cache_is_not_taken_as_published(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            remote = self.make_remote(tmp)
+            clone = tmp / "clone"
+            self.store.sync(clone, str(remote))
+            (clone / "index.jsonl").write_text('{"run_id": "A"}\n', encoding="utf-8")
+            subprocess.run(["git", "-C", str(clone), "add", "index.jsonl"], check=True)
+            self.store.sync(clone, str(remote))
+            self.assertIsNone(self.store.recorded(clone, "A"), "commit 前に止まった索引を公開済みと読んだ")
+
+    def test_resumed_run_returns_its_own_commit(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            remote = self.make_remote(tmp)
+            clone = tmp / "clone"
+            first = self.store.publish(clone, "A", {}, {}, {}, {"x": 1}, remote=str(remote))
+            self.store.publish(clone, "B", {}, {}, {}, {"x": 2}, remote=str(remote))
+            shutil.rmtree(clone)
+            self.assertEqual(self.store.publish(clone, "A", {}, {}, {}, {"x": 1}, remote=str(remote)), first, "再開で別の実行の commit を返した")
+
+    # 結果ファイル（T06）
+    def test_keys_keep_case_and_spaces_of_targets(self) -> None:
+        key = self.result.proposal_key
+        self.assertNotEqual(key("settings.json", "env.FOO", "x"), key("settings.json", "env.foo", "x"))
+        self.assertNotEqual(key("my file.md", "a", "x"), key("myfile.md", "a", "x"))
+        self.assertEqual(key("a.md", "k", "古い  書き方"), key("a.md", "k", "古い書き方"))
+
+    def test_decided_proposals_not_seen_this_time_are_still_suppressed(self) -> None:
+        previous = [{"id": "DL-1", "key": "k1", "decision": "棄却"}, {"id": "DL-2", "key": "k2", "decision": "延期", "until": "2026-12-01"}]
+        carried, suppressed = self.result.carry_proposals(previous, {}, [], date(2026, 10, 19))
+        self.assertEqual({p["id"] for p in suppressed}, {"DL-1", "DL-2"})
+
+    def test_missing_decision_line_is_an_error_not_a_shift(self) -> None:
+        md = "### DL-2026-10-12-1 A\n- キー: a\n\n### DL-2026-10-12-2 B\n- 採否: 棄却: B は不要\n"
+        with self.assertRaises(self.result.ResultError):
+            self.result.parse_decisions(md)
+
+    def test_config_types_and_paths_are_strict(self) -> None:
+        base = {"runner": "claude", "hosts": ["claude"], "allow": ["CLAUDE.md"], "markdown_body": True, "default_branch": "main", "ci_required": True}
+        for name, over in (("allow-str", {"allow": "CLAUDE.md"}), ("dotdot", {"allow": ["a/../../outside/**"]}), ("ci-false", {"ci_required": False}),
+                           ("body-type", {"markdown_body": "yes"}), ("branch", {"default_branch": ""}), ("hosts-str", {"hosts": "claude"})):
+            with self.subTest(case=name), self.assertRaises(self.result.ResultError):
+                self.result.load_config(json.dumps(dict(base, **over)))
+
+    # digest（T12）
+    def good(self) -> dict:
+        feature = {"id": "F1", "surface": "claude-code", "title": "t", "state": "正式提供", "audience": "Pro", "conditions": "", "what": "w",
+                   "examples": [], "sources": [{"url": "https://code.claude.com/x", "title": "x", "quote": ""}], "candidates": ["a::1", "b::2"]}
+        return {"date": "2026-10-19", "highlights": ["h"], "features": [feature], "new_channels": [],
+                "deprecations": [{"title": "d", "surface": "claude-api", "detail": "x", "sources": [{"url": "https://code.claude.com/y", "title": "y"}]}],
+                "dispositions": {"a::1": {"as": "feature", "feature": "F1"}, "b::2": {"as": "merged", "feature": "F1"}}}
+
+    def test_good_two_way_digest_passes(self) -> None:
+        self.assertEqual(self.digest.validate(self.good(), ["a::1", "b::2"], ["code.claude.com"]), [])
+
+    def test_unsafe_links_and_type_errors_and_one_way_links_are_rejected(self) -> None:
+        cases = {
+            "deprecation-js": lambda d: d["deprecations"][0]["sources"][0].update(url="javascript:alert(1)"),
+            "deprecation-host": lambda d: d["deprecations"][0]["sources"][0].update(url="https://evil.invalid/x"),
+            "channel-js": lambda d: d.update(new_channels=[{"url": "javascript:alert(1)", "reason": "r"}]),
+            "highlights-type": lambda d: d.update(highlights={"a": 1}),
+            "channels-type": lambda d: d.update(new_channels="x"),
+            "features-null": lambda d: d.update(features=None),
+            "features-str": lambda d: d.update(features=["invalid"]),
+            "excluded-but-listed": lambda d: d["dispositions"].update({"a::1": {"as": "excluded", "reason": "r"}}),
+            "merged-not-listed": lambda d: d["features"][0].update(candidates=["a::1"]),
+        }
+        for name, breaker in cases.items():
+            d = self.good()
+            breaker(d)
+            with self.subTest(case=name):
+                errors = self.digest.validate(d, ["a::1", "b::2"], ["code.claude.com"])
+                self.assertIsInstance(errors, list)
+                self.assertTrue(errors, f"{name} を通した")
+
+    def test_template_shows_every_unprocessed_item_and_scrolls_tables(self) -> None:
+        text = (install.REPO / "deep-latest" / "digest_template.html").read_text(encoding="utf-8")
+        self.assertIn(".scroll-x", text.split("</style>")[0] + text.split("</style>")[1] + text.split("</style>")[2])
+        self.assertIn("D.unprocessed.map", text, "未処理の全件を描いていない")
+        self.assertIn('/^https:\\/\\//.test', text, "リンクにする前に https か確かめていない")
 
 
 def load_check_plan():

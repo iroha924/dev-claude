@@ -109,6 +109,18 @@ base: main
   - コミット: `feat(deep-latest): プロジェクトの結果ファイルと登録の照合を足す`
   - 結果: `python3 tests/test_install.py` → Ran 144 tests OK（RoutineResultTest 8 件: 記録の往復と壊れた記録で止まる、最新の結果ファイル、複数週の休止の後の digest の列挙、初回・90 日・索引の欠けでの全体監査、採否の読み取りと延期の日付、提案の ID の引き継ぎと棄却・延期、config の検査と承認の照合、register が基準 commit の config を承認する）
 
+- [x] T13: T04・T06・T11・T12 のレビューの 16 件（最初の接続先のホスト、初回の取得の上限、窓の中の削除、前書きと減少の判定、Git の環境変数、未公開の索引、再開の commit、提案のキー、抑止の漏れ、採否の行の欠け、登録の型、リンクの検査、JSON の型、候補の双方向の対応、未処理の全件、表の横スクロール）を塞ぐ
+  - 種別: 修正
+  - 計画: S2, S3, S4, S5
+  - 依存: T06（直す対象の結果ファイルと登録が要る）, T11（直す対象の取得が要る）, T12（直す対象の digest の検査と描画が要る）
+  - 変更: `deep-latest/fetch.py`、`deep-latest/store.py`、`deep-latest/routine.py`、`deep-latest/result.py`、`deep-latest/digest.py`、`deep-latest/digest_template.html`、`tests/test_install.py`
+  - red: `python3 tests/test_install.py RoutineReviewRound2Test` → 足した 14 のテストが落ちる（failures=20, errors=5）
+  - 完了条件: `python3 tests/test_install.py` → OK。`python3 deep-latest/fetch.py --probe` → ✗ は help.openai.com の 7 つだけで、代わりがすべて ✓
+  - コミット: `fix(deep-latest): 取得・保存・結果ファイル・digest の検査の抜けを塞ぐ`
+  - 結果: red: `python3 tests/test_install.py RoutineReviewRound2Test` → Ran 14 tests, failures=20, errors=5
+  - 結果: `python3 tests/test_install.py` → Ran 167 tests OK（前の見本 2 つを、追跡するページの hosts と候補の双方向の対応に合わせて直した）
+  - 結果: `python3 deep-latest/fetch.py --probe` → 60 ソース中 53 が ✓。✗ は help.openai.com の 7 つで、代わりはすべて ✓
+
 - [ ] T07: 監査の層 1（`layer1-audit.md`、git の無い作業用のコピー）と層 2 の検査と公開（許可したパス、禁止したキー、hook を無効にした commit、既存の PR への追記、CI の待ち）、`run-one`
   - 種別: 追加
   - 計画: S6
@@ -151,3 +163,4 @@ base: main
 2026-10-18 / T05 / 名前と変更欄を変えた（前: 層 1 が Markdown の digest を書く、後: 層 1 は digest.json を出し、スクリプトが dev-com の session-report と同じデザインの HTML に描く。変更欄に digest_template.html と vendor/ を足した）/ 持ち主の追加の指示
 2026-10-18 / T05, T12 / T05 から、隔離（T01）に依存しない digest の検査と HTML の描画を T12 として切り出した。T05 の依存に T12 を足し、変更欄から digest_template.html と vendor/ を外した（前: T05 が全部、後: T12 が検査と描画、T05 が層 1 と run-digest）/ T01 がトークン待ちの間に進めるため
 2026-10-18 / T01 / 層 1 は専用の CLAUDE_CONFIG_DIR と、キーチェーンの setup-token のトークン（CLAUDE_CODE_OAUTH_TOKEN）で動かす。sandbox runtime は package-lock.json でバージョンを固定し npm ci --ignore-scripts で入れる。推移的な依存の @pondwader/socks5-server は 2022 年からあり週 41 万ダウンロード、Anthropic の package.json が宣言している / 変更欄に package.json と package-lock.json を足した（前: routine.py・srt-*.json・テスト、後: それに 2 つを足す）
+2026-10-18 / T13 / T04 1d67318（3 件）・T06 ee1d45c（4 件）・T11 ef3cfbe（4 件）・T12 b0decde（5 件）への Codex のレビューの指摘を全部採った。初回の追跡するページは上限ずつ何回かに分けて埋め、本文の基準が無いページの数を集計に出す（基準ができるまでの追記は拾えないと集計で分かる）/ 修正タスク T13 を足した

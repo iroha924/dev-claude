@@ -197,7 +197,7 @@ def publish_digest(state: RunState, clone: Path, open_pr, remote: str = store.RE
         manifest = json.loads((state.dir / "manifest.json").read_text(encoding="utf-8"))
         row = {"digest_date": fixed["date"], "digest_hash": fixed["digest_hash"], "digest_commit": pr["commit"],
                "pr_url": pr["url"], "recorded_at": datetime.now(timezone.utc).isoformat()}
-        commit = store.publish(clone, state.run_id, snapshots, manifest, fixed["digest_files"], row)
+        commit = store.publish(clone, state.run_id, snapshots, manifest, fixed["digest_files"], row, remote=remote)
         state.mark("sources_published", {"commit": commit})
     return {"pr": pr, "sources": state.output("sources_published")}
 

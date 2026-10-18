@@ -21,7 +21,9 @@ class StoreError(Exception):
 
 def run_git(repo: Path, *args: str) -> subprocess.CompletedProcess:
     # 本人の git の設定と hook を持ち込まない。認証は gh の credential helper だけ。
-    env = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0")
+    # GIT_DIR・GIT_INDEX_FILE・GIT_CONFIG_COUNT などは -C より優先されるので、GIT_ で始まる環境変数は全部外す。
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0")
     base = ["git", "-c", "core.hooksPath=/dev/null", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential",
             "-c", "user.name=deep-latest", "-c", "user.email=deep-latest@users.noreply.github.com"]
     return subprocess.run(base + ["-C", str(repo), *args], capture_output=True, env=env, timeout=600)
@@ -41,6 +43,8 @@ def sync(clone: Path, remote: str = REMOTE) -> str:
         git(clone.parent, "clone", "-q", remote, clone.name)
     git(clone, "fetch", "-q", "origin", "main")
     git(clone, "checkout", "-q", "-B", "main", "origin/main")
+    # 途中で止まった回の、commit していない変更（索引の行など）を残さない。残すと公開済みと読む。
+    git(clone, "reset", "-q", "--hard", "origin/main")
     git(clone, "clean", "-q", "-fdx")
     return git(clone, "rev-parse", "HEAD")
 
@@ -73,16 +77,24 @@ def write_json(path: Path, value) -> None:
     path.write_text(json.dumps(value, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
 
-def publish(clone: Path, run_id: str, snapshots: dict, manifest: dict, digest_files: dict, index_row: dict) -> str:
+def commit_of(clone: Path, run_id: str) -> str:
+    """その実行の索引の行を足した commit。"""
+    needle = json.dumps({"run_id": run_id}, ensure_ascii=False)[1:-1]
+    found = git(clone, "log", "--reverse", "--format=%H", "-S", needle, "--", "index.jsonl").splitlines()
+    if not found:
+        raise StoreError(f"{run_id} の索引の行を足した commit が見つからない")
+    return found[0]
+
+
+def publish(clone: Path, run_id: str, snapshots: dict, manifest: dict, digest_files: dict, index_row: dict, remote: str = REMOTE) -> str:
     """1 つの commit に、スナップショット・manifest・digest の写し・索引の行をまとめて push する。
 
     同じ実行 ID が索引にもうあれば、何もせずにその commit を返す（再開で二重に書かない）。
     push の後にリモートを取り直し、自分の commit が origin/main にあることを確かめる。
     """
-    sync(clone)
-    done = recorded(clone, run_id)
-    if done:
-        return done.get("sources_commit") or git(clone, "rev-parse", "HEAD")
+    sync(clone, remote)
+    if recorded(clone, run_id):
+        return commit_of(clone, run_id)
     for source_id, snapshot in snapshots.items():
         write_json(snapshot_path(clone, source_id), snapshot)
     write_json(clone / "runs" / run_id / "manifest.json", manifest)

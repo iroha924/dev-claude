@@ -52,20 +52,27 @@ def latest_result(paths: list[str]) -> str | None:
 
 
 def proposal_key(file: str, target: str, problem: str) -> str:
-    """同じ提案と見なすためのキー。対象のファイル・変更対象のキー・解決したい問題を正規化して並べる。"""
-    # 日本語の文では空白に意味が無いので、空白は全部取り除いて比べる。
-    norm = lambda text: re.sub(r"\s+", "", text.lower())  # noqa: E731
-    return " | ".join(norm(x) for x in (file, target, problem))
+    """同じ提案と見なすためのキー。ファイルと変更対象のキーは大文字小文字と中の空白を区別したまま（別の対象を同じと見なさない）、
+    解決したい問題の文だけを、空白を取り除いて小文字にして比べる（日本語の文では空白に意味が無い）。"""
+    return " | ".join((file.strip(), target.strip(), re.sub(r"\s+", "", problem.lower())))
 
 
-DECISION = re.compile(r"^### (DL-\d{4}-\d{2}-\d{2}-\d+)\b.*?^- 採否:[ \t]*(.*?)$", re.M | re.S)
+PROPOSAL = re.compile(r"^### (DL-\d{4}-\d{2}-\d{2}-\d+)\b", re.M)
 
 
 def parse_decisions(markdown: str) -> dict:
-    """提案ごとの採否の行を読む。戻り値は ID → {decision: 棄却 / 延期 / None, until, reason}。"""
+    """提案ごとの採否の行を読む。戻り値は ID → {decision: 棄却 / 延期 / None, until, reason}。
+    採否の行は提案の見出しから次の見出しまでの中で探す。無ければエラー（次の提案の採否を取り違えないため）。"""
     out = {}
-    for proposal_id, value in DECISION.findall(markdown):
-        value = value.strip()
+    heads = list(PROPOSAL.finditer(markdown))
+    for n, head in enumerate(heads):
+        proposal_id = head.group(1)
+        end = heads[n + 1].start() if n + 1 < len(heads) else len(markdown)
+        section = re.split(r"^#{1,3} ", markdown[head.end():end], maxsplit=1, flags=re.M)[0]
+        line = re.search(r"^- 採否:[ \t]*(.*?)$", section, re.M)
+        if not line:
+            raise ResultError(f"{proposal_id} に採否の行が無い")
+        value = line.group(1).strip()
         if value.startswith("棄却"):
             out[proposal_id] = {"decision": "棄却", "reason": value[2:].lstrip("：: ").strip()}
         elif value.startswith("延期"):
@@ -121,7 +128,11 @@ def carry_proposals(previous_open: list[dict], decisions: dict, new: list[dict],
     for old in by_key.values():
         # 今回の提案に出なかった前回の提案も、決着するまでは落とさない（層 1 に確かめ直させる）。
         decision = decisions.get(old["id"], {}).get("decision") or old.get("decision")
-        carried.append(dict(old, decision=decision, until=decisions.get(old["id"], {}).get("until") or old.get("until"), recheck=True))
+        until = decisions.get(old["id"], {}).get("until") or old.get("until")
+        kept = dict(old, decision=decision, until=until, recheck=True)
+        if decision == "棄却" or (decision == "延期" and until and today < date.fromisoformat(until)):
+            suppressed.append(kept)
+        carried.append(kept)
     return carried, suppressed
 
 
@@ -130,15 +141,29 @@ def load_config(text: str) -> dict:
         config = json.loads(text)
     except ValueError as error:
         raise ResultError(f"config.json が読めない: {error}") from error
+    if not isinstance(config, dict):
+        raise ResultError("config.json がオブジェクトでない")
     missing = CONFIG_KEYS - set(config)
     if missing:
         raise ResultError(f"config.json に {', '.join(sorted(missing))} が無い")
     if config["runner"] != "claude":
         raise ResultError("runner は今は claude だけ")
-    if not set(config["hosts"]) <= {"claude", "codex"} or not config["hosts"]:
-        raise ResultError("hosts は claude と codex のどちらか、または両方")
-    if not config["allow"] or any(not isinstance(a, str) or a.startswith(("/", "..")) for a in config["allow"]):
-        raise ResultError("allow はリポジトリの中の相対の glob")
+    hosts = config["hosts"]
+    if not isinstance(hosts, list) or not hosts or not all(isinstance(h, str) for h in hosts) or not set(hosts) <= {"claude", "codex"}:
+        raise ResultError("hosts は claude と codex のどちらか、または両方の配列")
+    allow = config["allow"]
+    if not isinstance(allow, list) or not allow or not all(isinstance(a, str) and a for a in allow):
+        raise ResultError("allow は空でない文字列の配列")
+    for pattern in allow:
+        if pattern.startswith("/") or ".." in pattern.split("/") or "\\" in pattern:
+            raise ResultError(f"allow はリポジトリの中の相対の glob: {pattern}")
+    if not isinstance(config["markdown_body"], bool):
+        raise ResultError("markdown_body は true か false")
+    # 持ち主が hook を外す例外を認めたのは、検査を PR の CI に任せる条件つき。CI を求めない登録は受けない。
+    if config["ci_required"] is not True:
+        raise ResultError("ci_required は true だけ")
+    if not isinstance(config["default_branch"], str) or not config["default_branch"].strip():
+        raise ResultError("default_branch は空でない文字列")
     return config
 
 

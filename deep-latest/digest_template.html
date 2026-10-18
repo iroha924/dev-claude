@@ -173,6 +173,7 @@ details[open] > summary::before { content: "− "; }
 .tbl { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 640px; }
 .tbl th, .tbl td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--hair); vertical-align: top; }
 .tbl th { color: var(--sub); font-weight: 600; }
+.scroll-x { overflow-x: auto; }
 .points { margin: 4px 0 0; padding-left: 1.3em; font-size: 15px; line-height: 1.8; }
 </style>
 </head>
@@ -225,7 +226,8 @@ const state = (l) => h("span", { class: "state " + (TONE[l] || "neutral") }, h("
 const head = (ja, en, meta) => h("div", { class: "sec-head" }, h("h2", { class: "label" }, ja, h("span", { class: "en" }, en)), meta ? h("span", { class: "meta tnum" }, meta) : null);
 const rowMeta = (...xs) => h("div", { class: "row-meta" }, ...xs.filter(Boolean).map((x) => (x instanceof Node ? x : h("span", {}, x))));
 const empty = (t) => h("p", { class: "note" }, t);
-const link = (url, label) => h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, label || url);
+// https のときだけリンクにする（検査を通った後でも、javascript: などを href に入れない）。
+const link = (url, label) => /^https:\/\//.test(String(url)) ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, label || url) : h("span", {}, label || String(url));
 const sources = (xs) => h("ul", { class: "src" }, xs.map((s) => h("li", {}, link(s.url, s.title), s.quote ? h("span", { class: "q" }, "“" + s.quote + "”") : null)));
 
 function featureCard(f) {
@@ -240,7 +242,7 @@ function featureCard(f) {
 }
 const bySurface = (key) => D.features.filter((f) => f.surface === key);
 function summary() {
-  const unproc = D.unprocessed.length ? h("div", { class: "notice" }, h("p", {}, "読み切れずに次の週へ持ち越した候補が " + D.unprocessed.length + " 件ある。"), D.unprocessed.slice(0, 20).map((u) => h("p", {}, u.id + "　" + u.reason))) : null;
+  const unproc = D.unprocessed.length ? h("div", { class: "notice" }, h("p", {}, "読み切れずに次の週へ持ち越した候補が " + D.unprocessed.length + " 件ある（全件は取得のタブ）。")) : null;
   const failed = D.sources.filter((s) => !s.ok);
   const fail = failed.length ? h("div", { class: "notice" }, h("p", {}, "取れなかったソースが " + failed.length + " 本ある（取得のタブ）: " + failed.map((s) => s.source).join(", "))) : null;
   return [unproc, fail,
@@ -252,6 +254,8 @@ function sourcesView() {
   return [h("section", { class: "sec" }, head("取得したソース", "SOURCES", D.meta.sources_total + " 本"),
       h("div", { class: "scroll-x" }, h("table", { class: "tbl" }, h("thead", {}, h("tr", {}, ["ソース", "結果", "項目", "候補", "状態", "拾えない範囲"].map((x) => h("th", {}, x)))),
         h("tbody", {}, D.sources.map((s) => h("tr", {}, h("td", { class: "mono" }, s.source), h("td", {}, s.ok ? "✓" : "✗"), h("td", { class: "tnum" }, String(s.items)), h("td", { class: "tnum" }, String(s.candidates)), h("td", {}, (s.error || s.state || "")), h("td", { class: "sub" }, s.note))))))),
+    D.unprocessed.length ? h("section", { class: "sec" }, head("持ち越した候補", "CARRIED OVER", D.unprocessed.length + " 件"),
+      h("ul", { class: "rows lined" }, D.unprocessed.map((u) => h("li", {}, h("span", { class: "ids" }, u.id), h("p", { class: "note" }, u.reason))))) : null,
     h("section", { class: "sec" }, head("候補の扱い", "COVERAGE", ""), h("p", { class: "note" }, "機能へ " + D.meta.counts.feature + "、重複としてまとめた " + D.meta.counts.merged + "、理由つきで対象外 " + D.meta.counts.excluded + "、持ち越し " + D.meta.counts.unprocessed + "。件数が合っても、意味の読み落としまでは保証しない。")),
     h("section", { class: "sec" }, head("拾えないもの", "LIMITS", ""), h("ul", { class: "points" }, D.cannot_capture.map((x) => h("li", {}, x))))];
 }

@@ -79,7 +79,9 @@ def allowed_host(url: str, hosts: list[str]) -> bool:
 
 
 def http_get(url: str, hosts: list[str]) -> dict:
-    """本文を取る。登録していないホストへ転送されたら本文を捨てて移転として返す。"""
+    """本文を取る。最初の URL も転送先も、接続する前に登録したホストか確かめる。"""
+    if not allowed_host(url, hosts):
+        raise FetchError(f"登録していないホスト: {url}")
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
     last: Exception | None = None
     for attempt in range(RETRIES + 1):
@@ -463,8 +465,24 @@ SUSPICIOUS_DROP = 0.5
 WINDOWED = {"rss", "atom", "github-releases"}
 DIFF_LIMIT = 40_000
 TRACK_LIMIT = 30
+# 初回と、本文の基準が無いページを埋める回に取る数は TRACK_LIMIT の何倍までか。残りは次の回へ回し、基準の無い数を記録する。
+FIRST_RUN_TRACK_FACTOR = 4
 # 初回（前回が無い）に、日付のある項目のうち新しいものとして扱う期間。
 FIRST_RUN_DAYS = 14
+
+
+def removed_ids(source: dict, prev_order: list[str], cur_items: dict, result: dict) -> list[str]:
+    """消えた項目。フィードと上限に達した releases は新しい順の窓なので、今回も残っている最も古い項目より
+    後ろ（窓の外へ押し出された分）は消えたとしない。窓の中で抜けたものは消えたとする。"""
+    missing = [i for i in prev_order if i not in cur_items]
+    windowed = source.get("kind") in ("rss", "atom") or (source.get("kind") == "github-releases" and result.get("pages_limit_reached"))
+    if not windowed:
+        return missing
+    kept = [n for n, i in enumerate(prev_order) if i in cur_items]
+    if not kept:
+        return []
+    last = max(kept)
+    return [i for i in missing if prev_order.index(i) < last]
 
 
 def unified_diff(before: str, after: str) -> tuple[str, bool]:
@@ -523,9 +541,11 @@ def compare(source: dict, result: dict, previous: dict | None, now: datetime, fe
         return [], previous or {}, stats
     prev_items = (previous or {}).get("items", {})
     cur_items = {i["id"]: i for i in result["items"]}
-    if prev_items and len(cur_items) < len(prev_items) * SUSPICIOUS_DROP:
-        # 件数が半分未満に減ったときだけ。件数が同じ入れ替わり（RSS の窓）は正常。
-        stats.update(ok=False, state="failed", error=f"項目が前回の {len(prev_items)} 件から {len(cur_items)} 件に減った（取り方が壊れた疑い）")
+    counted_prev = [k for k in prev_items if k != PREAMBLE]
+    counted_cur = [k for k in cur_items if k != PREAMBLE]
+    if counted_prev and len(counted_cur) < len(counted_prev) * SUSPICIOUS_DROP:
+        # 件数が半分未満に減ったときだけ。件数が同じ入れ替わり（RSS の窓）は正常。前書きは数えない。
+        stats.update(ok=False, state="failed", error=f"項目が前回の {len(counted_prev)} 件から {len(counted_cur)} 件に減った（取り方が壊れた疑い）")
         return [], previous, stats
     first_seen_prev = {k: v.get("first_seen") for k, v in prev_items.items()}
     seen_at = now.isoformat()
@@ -545,15 +565,14 @@ def compare(source: dict, result: dict, previous: dict | None, now: datetime, fe
                 candidates.append(candidate(source, "new", cur, None))
             elif prev.get("hash") != cur["hash"]:
                 candidates.append(candidate(source, "changed", cur, prev))
-        # フィードと releases は新しい順の窓なので、窓から押し出された項目は消えたのではない。
-        if source.get("kind") not in WINDOWED:
-            for item_id in set(prev_items) - set(cur_items):
-                candidates.append(candidate(source, "removed", None, prev_items[item_id]))
+        for item_id in removed_ids(source, list(prev_items), cur_items, result):
+            candidates.append(candidate(source, "removed", None, prev_items[item_id]))
         if previous.get("final_url") and result.get("final_url") and previous["final_url"] != result["final_url"]:
             candidates.append({"id": f"{source['id']}::moved", "source": source["id"], "surface": source["surface"],
                                "change": "moved", "from": previous["final_url"], "to": result["final_url"]})
     if source.get("kind") == "url-set" and source.get("track") and fetch_page:
         candidates = _track_pages(source, cur_items, previous, snapshot, fetch_page, hosts or [], candidates)
+        stats["pages_without_baseline"] = pages_without_baseline(snapshot)
     stats["candidates"] = len(candidates)
     return candidates, snapshot, stats
 
@@ -566,16 +585,22 @@ def _track_pages(source: dict, cur_items: dict, previous: dict | None, snapshot:
     既存のページは順番に TRACK_LIMIT 件ずつ取り直す。新しいページの本文は URL の集合の「new」の候補に添える。
     本文が取れない・空のページは失敗として記録し、前回の本文を残す。
     """
-    tracked = sorted(u for u in cur_items if re.search(source["track"], u))
+    # 登録したホストのページだけ（http_get も接続の前に確かめる）。hosts を渡さない呼び出し（テスト）は絞らない。
+    tracked = sorted(u for u in cur_items if re.search(source["track"], u) and (not hosts or allowed_host(u, hosts)))
     known = snapshot["pages"]
-    new_pages = [u for u in tracked if u not in known]
-    existing = [u for u in tracked if u in known]
+    limit = source.get("track_limit", TRACK_LIMIT)
+    # 新しいページと本文の基準が無いページを先に、上限まで。初回は全部が基準なしなので、上限ずつ何回かに分けて埋まる。
+    for url in tracked:
+        known.setdefault(url, {"hash": None, "body": "", "new": previous is not None})
+    unfilled = [u for u in tracked if known[u]["hash"] is None]
+    first_batch = unfilled[:limit * FIRST_RUN_TRACK_FACTOR]
+    existing = [u for u in tracked if known[u]["hash"] is not None]
     start = snapshot["rotation"] % len(existing) if existing else 0
-    rotated = (existing[start:] + existing[:start])[:source.get("track_limit", TRACK_LIMIT)]
+    rotated = (existing[start:] + existing[:start])[:limit]
     snapshot["rotation"] = start + len(rotated)
     by_url = {c.get("item_id"): c for c in candidates if c["change"] == "new"}
     out = list(candidates)
-    for url in new_pages + rotated:
+    for url in first_batch + rotated:
         try:
             body = fetch_page(url, hosts)
             if len(body.strip()) < MIN_CHARS:
@@ -587,17 +612,19 @@ def _track_pages(source: dict, cur_items: dict, previous: dict | None, snapshot:
         page = item(url, url, url, None, body)
         before = known.get(url)
         known[url] = {"hash": page["hash"], "body": page["body"]}
-        if previous is None:
-            continue
-        if before is None and url in by_url:
+        if before["hash"] is None and before.get("new") and url in by_url:
             by_url[url]["body"] = page["body"]
-        elif before is None:
-            out.append(candidate(source, "new", page, None))
+        elif before["hash"] is None:
+            continue
         elif before["hash"] != page["hash"]:
             out.append(candidate(source, "changed", page, before, id=f"{source['id']}::changed::{url}"))
     for url in set(known) - set(tracked):
         known.pop(url)
     return out
+
+
+def pages_without_baseline(snapshot: dict) -> int:
+    return sum(1 for page in snapshot.get("pages", {}).values() if page.get("hash") is None)
 
 
 def fetch_page_text(url: str, hosts: list[str]) -> str:

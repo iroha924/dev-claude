@@ -38,14 +38,37 @@ def validate(digest: dict, candidate_ids: list[str], hosts: list[str]) -> list[s
     errors: list[str] = []
     if not isinstance(digest, dict):
         return ["digest.json がオブジェクトでない"]
-    for key in ("date", "highlights", "features", "deprecations", "new_channels", "dispositions"):
-        if key not in digest:
-            errors.append(f"{key} が無い")
+    shapes = {"date": str, "highlights": list, "features": list, "deprecations": list, "new_channels": list, "dispositions": dict}
+    for key, kind in shapes.items():
+        if not isinstance(digest.get(key), kind):
+            errors.append(f"{key} が無いか、{kind.__name__} でない")
     if errors:
         return errors
+    if not all(isinstance(x, str) for x in digest["highlights"]):
+        errors.append("highlights は文字列の配列")
+    for name in ("features", "deprecations", "new_channels"):
+        if not all(isinstance(x, dict) for x in digest[name]):
+            errors.append(f"{name} はオブジェクトの配列")
+    if not all(isinstance(x, dict) for x in digest["dispositions"].values()):
+        errors.append("dispositions の値はオブジェクト")
+    if errors:
+        return errors
+    for n, channel in enumerate(digest["new_channels"]):
+        if not str(channel.get("url", "")).startswith("https://") or not isinstance(channel.get("reason"), str):
+            errors.append(f"new_channels[{n}] の url は https、reason は文字列")
     feature_ids = set()
+    listed: dict[str, str] = {}
     for n, feature in enumerate(digest["features"]):
         where = f"features[{n}]"
+        for key, kind in (("title", str), ("what", str), ("conditions", str), ("audience", str), ("examples", list), ("sources", list), ("candidates", list)):
+            if not isinstance(feature.get(key), kind):
+                errors.append(f"{where} の {key} が {kind.__name__} でない")
+        if errors:
+            continue
+        for cid in feature["candidates"]:
+            if cid in listed:
+                errors.append(f"候補 {cid} が {listed[cid]} と {feature.get('id')} の両方にある")
+            listed[cid] = feature.get("id")
         for key in ("id", "surface", "title", "state", "audience", "conditions", "what", "examples", "sources", "candidates"):
             if not feature.get(key) and key not in ("examples", "conditions"):
                 errors.append(f"{where} の {key} が空")
@@ -69,6 +92,9 @@ def validate(digest: dict, candidate_ids: list[str], hosts: list[str]) -> list[s
         for key in ("title", "surface", "detail", "sources"):
             if not item.get(key):
                 errors.append(f"deprecations[{n}] の {key} が空")
+        for source in item.get("sources") or []:
+            if not isinstance(source, dict) or not _registered(source.get("url", ""), hosts):
+                errors.append(f"deprecations[{n}] の出典が登録していないホストか https でない: {source}")
     dispositions = digest["dispositions"]
     missing = [cid for cid in candidate_ids if cid not in dispositions]
     if missing:
@@ -82,6 +108,10 @@ def validate(digest: dict, candidate_ids: list[str], hosts: list[str]) -> list[s
             errors.append(f"{cid} の扱いが知らない値: {kind}")
         elif kind in ("feature", "merged") and disposition.get("feature") not in feature_ids:
             errors.append(f"{cid} が指す機能が無い: {disposition.get('feature')}")
+        elif kind in ("feature", "merged") and listed.get(cid) != disposition.get("feature"):
+            errors.append(f"{cid} は {disposition.get('feature')} に入るとしているのに、その機能の candidates に無い")
+        elif kind in ("excluded", "unprocessed") and cid in listed:
+            errors.append(f"{cid} は {kind} なのに {listed[cid]} の candidates にある")
         elif kind in ("excluded", "unprocessed") and not disposition.get("reason"):
             errors.append(f"{cid} の {kind} に理由が無い")
     if len(json.dumps(digest, ensure_ascii=False).encode("utf-8")) > MAX_BYTES:
