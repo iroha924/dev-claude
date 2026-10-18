@@ -3611,6 +3611,29 @@ class ControlWorkflowTest(unittest.TestCase):
         self.assertEqual(control.week_run_id(datetime(2026, 10, 25, 23, 0, tzinfo=jst)), "2026-10-19")
 
 
+
+class ControlRulesetTest(unittest.TestCase):
+    """ルールセットの照合: bypass に App 以外の主体が入っていたり、無効だったりすれば外れにすること。"""
+
+    def test_bypass_and_enforcement_are_checked(self) -> None:
+        control = load_routine_module("control")
+
+        def api_for(bypass, enforcement="active"):
+            def api(path):
+                if path.endswith("/rulesets"):
+                    return [{"id": n} for n, _ in enumerate(control.EXPECTED_RULESETS) if path.split("/")[2] == control.EXPECTED_RULESETS[n][0]]
+                n = int(path.rsplit("/", 1)[1])
+                repo, ref, rules, by = control.EXPECTED_RULESETS[n]
+                actors = [{"actor_id": a, "actor_type": "Integration"} for a in by] + bypass
+                return {"enforcement": enforcement, "conditions": {"ref_name": {"include": [ref]}}, "bypass_actors": actors,
+                        "rules": [{"type": r} for r in rules]}
+            return api
+
+        self.assertEqual(control.check_rulesets(api_for([])), [])
+        self.assertTrue(control.check_rulesets(api_for([{"actor_id": 5, "actor_type": "RepositoryRole"}])), "持ち主の役割の bypass を通した")
+        self.assertTrue(control.check_rulesets(api_for([], "evaluate")))
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"

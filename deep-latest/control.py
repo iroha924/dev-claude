@@ -856,6 +856,45 @@ def advance(p: Ports, budget: timedelta = timedelta(minutes=45)) -> list[str]:
     return log
 
 
+# ---- ルールセットの照合
+
+APP_ID = 5369770
+# (リポジトリ, 対象の ref, 規則の種類の集合, bypass の App の ID の集合)。計画の「ルールセット」の節。タグは対象外（記録節）。
+EXPECTED_RULESETS = [
+    ("dev-claude", "~DEFAULT_BRANCH", {"deletion", "non_fast_forward", "pull_request", "required_status_checks"}, set()),
+    ("dev-codex", "~DEFAULT_BRANCH", {"deletion", "non_fast_forward", "pull_request", "required_status_checks"}, set()),
+    ("dev-claude", "refs/heads/deep-latest/**", {"creation", "update", "deletion"}, {APP_ID}),
+    ("deep-latest-sources", "~DEFAULT_BRANCH", {"update"}, {APP_ID}),
+    ("deep-latest-sources", "~DEFAULT_BRANCH", {"deletion", "non_fast_forward"}, set()),
+    ("deep-latest-exchange", "refs/heads/in/**", {"creation", "update", "deletion"}, {APP_ID}),
+    ("deep-latest-exchange", "~DEFAULT_BRANCH", {"deletion", "non_fast_forward"}, set()),
+]
+
+
+def ruleset_summary(api, repo: str) -> list[tuple[str, frozenset, frozenset, str]]:
+    out = []
+    for item in api(f"repos/iroha924/{repo}/rulesets"):
+        detail = api(f"repos/iroha924/{repo}/rulesets/{item['id']}")
+        refs = detail.get("conditions", {}).get("ref_name", {}).get("include", [])
+        bypass = frozenset(b["actor_id"] for b in detail.get("bypass_actors", []) if b.get("actor_type") == "Integration")
+        other = [b for b in detail.get("bypass_actors", []) if b.get("actor_type") != "Integration"]
+        for ref in refs:
+            out.append((ref, frozenset(r["type"] for r in detail.get("rules", [])), bypass if not other else frozenset({"他の主体"}),
+                        detail.get("enforcement")))
+    return out
+
+
+def check_rulesets(api) -> list[str]:
+    """期待するルールセット（有効、規則の種類、bypass は期待どおりの App だけ）が揃っているか。外れた項目を返す。"""
+    problems = []
+    cache = {}
+    for repo, ref, rules, bypass in EXPECTED_RULESETS:
+        found = cache.setdefault(repo, ruleset_summary(api, repo))
+        if not any(r == ref and rules <= kinds and set(by) == bypass and enforcement == "active" for r, kinds, by, enforcement in found):
+            problems.append(f"{repo} の {ref}: {sorted(rules)}（bypass {sorted(bypass) or 'なし'}）のルールセットが無い")
+    return problems
+
+
 def status(args) -> int:
     """run の状態を見せる。sources は deep-latest-sources の clone のパス。"""
     runs_dir = Path(args.sources) / "runs"
@@ -890,6 +929,7 @@ def main(argv: list[str] | None = None) -> int:
     probe.add_argument("--digest-seconds", type=int)
     adv = sub.add_parser("advance", help="制御の workflow から呼ぶ。終わっていない run を進める")
     adv.add_argument("--workdir", default="work")
+    sub.add_parser("check-rulesets", help="ルールセットが計画どおりかを確かめる（gh の認証で読む）")
     st = sub.add_parser("status", help="run の状態を見せる")
     st.add_argument("--sources", default=str(Path.home() / "Library" / "Caches" / "deep-latest" / "deep-latest-sources"))
     st.add_argument("--limit", type=int, default=5)
@@ -898,6 +938,17 @@ def main(argv: list[str] | None = None) -> int:
         return probe_record(args)
     if args.command == "status":
         return status(args)
+    if args.command == "check-rulesets":
+        def api(path):
+            done = subprocess.run(["gh", "api", path], capture_output=True, timeout=120)
+            if done.returncode != 0:
+                raise store.StoreError(f"gh api {path} が失敗した")
+            return json.loads(done.stdout.decode("utf-8"))
+        problems = check_rulesets(api)
+        for line in problems:
+            print("✗ " + line)
+        print("✓ ルールセットは計画どおり" if not problems else f"✗ {len(problems)} 件が計画と違う")
+        return 0 if not problems else 1
     if args.command == "advance":
         workdir = Path(args.workdir)
         sources, exch = workdir / "sources", workdir / "exchange"

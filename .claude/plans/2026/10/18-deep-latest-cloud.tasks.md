@@ -195,13 +195,17 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
   - コミット: `feat(deep-latest): 週次の制御の workflow を足す`
   - 結果: `python3 tests/test_install.py ControlWorkflowTest` → Ran 3 tests OK（起動の種類・直列・SHA の固定・environment・artifact とキャッシュと他のリポジトリの checkout が無い・週の run の日付）
   - 結果: `python3 tests/test_install.py` → Ran 273 tests OK。本番の口（GitHub の REST、/fire）と advance は T10 の実走で確かめる
-- [ ] T09: deep-latest-control・制御用 App・secret・ルールセット・Actions の無効化・OIDC の確認を整え、ルールセットを照合するコマンドを足す
+- [x] T09: deep-latest-control・制御用 App・secret・ルールセット・Actions の無効化・OIDC の確認を整え、ルールセットを照合するコマンドを足す
   - 種別: 追加
   - 計画: S2
   - 依存: T08（必須チェックと secret を使う workflow が要る）
-  - 変更: `deep-latest/control.py`、`tests/test_install.py`
+  - 変更: `deep-latest/control.py`、`claude/CLAUDE.md`、`tests/test_install.py`
   - 完了条件: `python3 deep-latest/control.py check-rulesets` → 方針の「ルールセット」のとおりの主体と範囲で、終了コード 0
   - コミット: `feat(deep-latest): ルールセットと各リポジトリの設定を照合する`
+  - 結果: `gh repo create iroha924/deep-latest-control --private` → 作った。environment `deep-latest`（deployment branch policy は main だけ）に secret DEEP_LATEST_APP_KEY（持ち主が入れた）と variable DEEP_LATEST_APP_ID=5369770・DEEP_LATEST_APP_SLUG=deep-latest
+  - 結果: `gh api repos/iroha924/deep-latest-sources/actions/permissions` → enabled=false（exchange も false）。dev-claude の can_approve_pull_request_reviews=false
+  - 結果: `python3 deep-latest/control.py check-rulesets` → 「ルールセットは計画どおり」、終了コード 0（dev-claude・dev-codex の main、dev-claude の deep-latest/**、sources の main の 2 つ、exchange の in/** と main）
+  - 結果: `python3 tests/test_install.py` → Ran 274 tests OK
 - [ ] T15: 制御のコード・手順書・テンプレート・workflow・テストを deep-latest-control へ移し、dev-claude から消す
   - 種別: 削除
   - 計画: S12
@@ -262,3 +266,4 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 2026-10-18 / 全体 / 持ち主が「個人用なのでそんなに厳密に固くしすぎなくていい」「P2 とかでもパパッとできるなら修正はして」と言った。T07 からはタスクごとの Codex のレビューをやめ、最後の全差分のレビューだけにする。直すのは致命的なもの（P1）と、すぐ直せる P2。手間のかかるものは既知の制限としてここに残す / 進め方を変えた（Go の範囲の内側）
 2026-10-18 / T20 / T18 3959d00（F1 P1・F2・F3）と T19 cba4200（F1 P1・F2）への Codex のレビューを全部採った（どれもすぐ直せた）/ 修正タスク T20 を足した
 2026-10-19 / T08 / 変更欄に control.py を足した（前: 無し）/ 本番の GitHub の口・/fire・advance と CLI の advance を足すため。actions/create-github-app-token は公開から 2 週間以上の v3.2.0（2026-05-12、bcd2ba49）に固定した（v3.3.0 は 6 日前の公開）
+2026-10-19 / T09 / 持ち主が dev-claude と dev-codex の main を PR 必須にすると決め、claude/CLAUDE.md の強度の節の、既定ブランチへ直接 push する文に、PR 必須なら PR で入れることを足した（常時読み込みの容量の上限に合わせて文を詰めた）。変更欄に claude/CLAUDE.md を足した / タグのルールセットは掛けない（proxy がタグの push を拒む実測と、workflow の既定の権限が読み取りだけのため。個人用で固くしすぎない方針）。OIDC: sphica の npm の trusted publishing は sphica を許すが、sphica から Claude GitHub App を外したのでクラウドは届かない
