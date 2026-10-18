@@ -150,6 +150,17 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
   - 結果: red: `python3 tests/test_install.py ControlDigestReviewTest` → Ran 7 tests, failures=3, errors=3
   - 結果: `python3 tests/test_install.py` → Ran 258 tests OK（やり直しは入力の固定からではなく取得から、試行の ID に世代を付けて前の世代のブランチと重ねない、に合わせて前のテスト 1 件を直した）
 
+- [x] T19: 出力のブランチの取得の総量に上限が無い（T17 のレビューの指摘）のを、取得の前に一覧で件数と大きさを確かめる形にして塞ぐ
+  - 種別: 修正
+  - 計画: S5
+  - 依存: T17（直す対象の取得が要る）
+  - 変更: `deep-latest/exchange.py`、`deep-latest/control.py`、`tests/test_install.py`
+  - red: `python3 tests/test_install.py ExchangeTest` → 大きさを確かめる前に取得するので、足したテスト（上限を超える一覧で fetch が呼ばれない）が落ちる
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(deep-latest): クラウドの出力を取得する前に一覧で件数と大きさを確かめる`
+  - 結果: red: `python3 tests/test_install.py ExchangeTest` → fix_output が lister を受け取らず ERROR（足したテストは一覧の前の取得を見る）
+  - 結果: `python3 tests/test_install.py` → Ran 259 tests OK。GitHub での `fetch --filter=blob:none` の動きは T10 の実走で確かめる（未検証）
+
 - [ ] T07: 監査の段（クラウド向けの手順書、基準のコピーへの適用、audit.check、result.md の組み立て、対象の main の既知の ID の採否だけを読む、PR、public の登録の拒否）を作る
   - 種別: 変更
   - 計画: S7
@@ -232,3 +243,4 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 2026-10-18 / T16 / T04 e99b0ce への Codex のレビュー（F1 P1・F2・F3、F1 と F3 は再現あり）を全部採った / 修正タスク T16 を足した
 2026-10-18 / T17 / T05 59b0243 への Codex のレビュー（F1〜F4、F2 と F3 は再現あり）を全部採った / 修正タスク T17 を足した
 2026-10-18 / T18 / T06 6ed118d への Codex のレビュー（F1〜F6、5 件は再現あり）を全部採った。T16 87074a9 のレビューは指摘なし / 修正タスク T18 を足した
+2026-10-18 / T19 / T17 4cc2924 への Codex のレビュー（F1 P1）を採った。blob ごとの上限では総量を絞れないので、git/trees の一覧で件数と大きさを確かめてから、木だけを取って読む blob を 1 つずつ取る形にした / 修正タスク T19 を足した

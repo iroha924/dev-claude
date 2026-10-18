@@ -266,8 +266,8 @@ def collect_digest(p: Ports, run: state.Run) -> bool:
         attempt["checked"] = True
         manifest = read_json(run_dir(p, run) / "attempts" / f"digest_fired---{attempt['attempt_id']}.json")
         try:
-            sha = exchange.fix_output(p.exchange, ref)
-            out = exchange.read_output(p.exchange, sha, "digest")
+            sha, listing = exchange.fix_output(p.exchange, ref, p.github.tree_lister("iroha924/deep-latest-exchange"))
+            out = exchange.read_output(p.exchange, sha, "digest", listing)
         except (exchange.ExchangeError, ValueError) as error:
             attempt["errors"] = [str(error)]
             continue

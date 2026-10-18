@@ -3117,16 +3117,35 @@ class ExchangeTest(unittest.TestCase):
         ref = self.x.branch("out", "2026-10-19", "digest_fired", None, "a1")
         self.git(remote, "branch", ref)
         subprocess.run(["git", "clone", "-q", str(remote), str(clone)], check=True)
-        sha = self.x.fix_output(clone, ref)
+        lister = self.x.local_lister(remote)
+        sha, listing = self.x.fix_output(clone, ref, lister)
         self.git(remote, "checkout", "-q", ref)
         (remote / "output" / "digest.json").write_text('{"v": 2}', encoding="utf-8")
         self.git(remote, "commit", "-qam", "moved")
-        self.assertEqual(self.x.read_output(clone, sha, "digest")["digest"], {"v": 1}, "固定した後に動いたブランチの中身を読んだ")
+        self.assertEqual(self.x.read_output(clone, sha, "digest", listing)["digest"], {"v": 1}, "固定した後に動いたブランチの中身を読んだ")
         (remote / "output" / "extra.sh").write_text("x", encoding="utf-8")
         self.git(remote, "add", "-A"); self.git(remote, "commit", "-qm", "extra")
-        sha2 = self.x.fix_output(clone, ref)
+        sha2, listing2 = self.x.fix_output(clone, ref, lister)
         with self.assertRaises(self.x.ExchangeError):
-            self.x.read_output(clone, sha2, "digest")
+            self.x.read_output(clone, sha2, "digest", listing2)
+
+    def test_oversized_outputs_are_refused_before_fetching(self) -> None:
+        clone = self.tmp / "c"
+        subprocess.run(["git", "init", "-q", str(clone)], check=True)
+        fetched = []
+        real = self.x.git
+
+        def spy(repo, *args):
+            if args[0] == "fetch":
+                fetched.append(args)
+            if args[0] == "ls-remote":
+                return b"deadbeef\trefs/heads/x\n"
+            return real(repo, *args)
+
+        big = [{"path": f"output/f{n}.json", "type": "blob", "mode": "100644", "size": self.x.MAX_FILE_BYTES} for n in range(40)]
+        with patch.object(self.x, "git", spy), self.assertRaises(self.x.ExchangeError):
+            self.x.fix_output(clone, "x", lambda sha: big)
+        self.assertEqual(fetched, [], "大きさを確かめる前に取得した")
 
 
 
@@ -3156,6 +3175,9 @@ class ControlDigestTest(unittest.TestCase):
 
         class GitHub:
             bot_id = 111
+
+            def tree_lister(self, repo):
+                return test.control.exchange.local_lister(test.remotes["exchange"])
 
             def push_files(self, repo, branch, files, message):
                 return "c0ffee"
@@ -3316,6 +3338,7 @@ class ExchangeReviewTest(unittest.TestCase):
         files = {"output/meta.json": "{}", "output/decision.json": "{}"}
         files.update({f"output/files/f{n}.md": "" for n in range(self.x.MAX_FILES + 1)})
         repo, sha = self.repo_with(files)
+        listing = [e for e in self.x.local_lister(repo)(sha) if e["path"].startswith("output")]
         calls = []
         real = self.x.git
 
@@ -3325,7 +3348,7 @@ class ExchangeReviewTest(unittest.TestCase):
             return real(clone, *args)
 
         with patch.object(self.x, "git", counting), self.assertRaises(self.x.ExchangeError):
-            self.x.read_output(repo, sha, "audit")
+            self.x.read_output(repo, sha, "audit", listing)
         self.assertLessEqual(len(calls), 2, "件数で拒む前にファイルを読んだ")
 
     def test_unexpected_directories_are_refused(self) -> None:
@@ -3336,7 +3359,7 @@ class ExchangeReviewTest(unittest.TestCase):
         root = subprocess.run(["git", "-C", str(repo), "mktree"], input=f"040000 tree {output_tree}\toutput\n", capture_output=True, text=True).stdout.strip()
         commit = subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", root, "-m", "x"], capture_output=True, text=True).stdout.strip()
         with self.assertRaises(self.x.ExchangeError):
-            self.x.read_output(repo, commit, "digest")
+            self.x.read_output(repo, commit, "digest", [e for e in self.x.local_lister(repo)(commit) if e["path"].startswith("output")])
 
 
 
