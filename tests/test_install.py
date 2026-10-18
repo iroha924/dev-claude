@@ -3059,9 +3059,9 @@ class ControlStateTest(unittest.TestCase):
     def test_unrecorded_prs_are_not_ours(self) -> None:
         run = self.run_()
         run.record_pr("iroha924/dev-claude", 80, 111, "deep-latest/digest-2026-10-19", "abc")
-        self.assertTrue(run.own_pr("iroha924/dev-claude", 80, 111, "deep-latest/digest-2026-10-19"))
-        self.assertIsNone(run.own_pr("iroha924/dev-claude", 80, 222, "deep-latest/digest-2026-10-19"), "持ち主の名義の PR を制御の PR と取り違えた")
-        self.assertIsNone(run.own_pr("iroha924/dev-claude", 81, 111, "deep-latest/digest-2026-10-19"))
+        self.assertTrue(run.own_pr("iroha924/dev-claude", 80, 111, "deep-latest/digest-2026-10-19", "abc"))
+        self.assertIsNone(run.own_pr("iroha924/dev-claude", 80, 222, "deep-latest/digest-2026-10-19", "abc"), "持ち主の名義の PR を制御の PR と取り違えた")
+        self.assertIsNone(run.own_pr("iroha924/dev-claude", 81, 111, "deep-latest/digest-2026-10-19", "abc"))
 
 
 
@@ -3250,6 +3250,41 @@ class ControlDigestTest(unittest.TestCase):
             run.mark(stage, {"url": "u", "number": 1, "sha": "s", "digest_hash": "h", "files": {}}, self.now)
         self.assertIn("やり直す", self.control.step_digest(p, run, "sources_recorded"))
         self.assertEqual(run.next_step(), ("input_fixed", None))
+
+
+
+class ControlStateReviewTest(unittest.TestCase):
+    """T04 のレビュー: 起動の結果を書く前に止まっても二重に起動せず、PR は検査済みの SHA でも照合し、プロジェクトの順を保つこと。"""
+
+    def setUp(self) -> None:
+        from datetime import timezone as tz
+        self.state = load_routine_module("state")
+        self.now = datetime(2026, 10, 19, 0, 5, tzinfo=tz.utc)
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = Path(self.dir.name) / "state.json"
+
+    def tearDown(self) -> None:
+        self.dir.cleanup()
+
+    def test_a_pending_attempt_is_waited_for(self) -> None:
+        run = self.state.Run.new("2026-10-19", [], self.now)
+        run.new_attempt("digest_fired", None, self.now)
+        self.state.save(run, self.path)
+        again = self.state.load(self.path)
+        self.assertFalse(again.may_fire("digest_fired", None, self.now + timedelta(minutes=1)), "起動したかもしれない試行を待たずに二重に起動した")
+
+    def test_pr_must_match_the_checked_sha(self) -> None:
+        run = self.state.Run.new("2026-10-19", [], self.now)
+        run.record_pr("iroha924/dev-claude", 80, 111, "deep-latest/digest-2026-10-19", "abc")
+        self.assertTrue(run.own_pr("iroha924/dev-claude", 80, 111, "deep-latest/digest-2026-10-19", "abc"))
+        self.assertIsNone(run.own_pr("iroha924/dev-claude", 80, 111, "deep-latest/digest-2026-10-19", "def"), "head が検査済みでない PR を制御の PR とした")
+
+    def test_project_order_survives_save_and_load(self) -> None:
+        run = self.state.Run.new("2026-10-19", ["z-project", "a-project"], self.now)
+        for stage in self.state.DIGEST_STAGES:
+            run.mark(stage, {}, self.now)
+        self.state.save(run, self.path)
+        self.assertEqual(self.state.load(self.path).next_step(), ("audit_fired", "z-project"))
 
 
 def load_check_plan():

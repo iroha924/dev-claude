@@ -104,6 +104,17 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
   - コミット: `feat(deep-latest): 受け渡し用リポジトリの入出力と検査を足す`
   - 結果: `python3 tests/test_install.py ExchangeTest` → Ran 4 tests OK（固定した SHA の後にブランチを動かしても元の中身を読む、決めていないファイルがあれば拒む、を含む）
 
+- [x] T16: 起動の結果を書く前に止まった試行を待たずに二重に起動する、PR の照合に検査済みの SHA を使わない、保存でプロジェクトの順が変わる（T04 のレビューの指摘）を塞ぐ
+  - 種別: 修正
+  - 計画: S3
+  - 依存: T04（直す対象の状態が要る）
+  - 変更: `deep-latest/state.py`、`deep-latest/control.py`、`tests/test_install.py`
+  - red: `python3 tests/test_install.py ControlStateReviewTest` → pending の試行を待たない FAIL、own_pr が SHA を受け取らず ERROR、保存の後に a-project が先になる FAIL
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(deep-latest): 起動したかもしれない試行を待ち、PR を検査済みの SHA で照合し、プロジェクトの順を保つ`
+  - 結果: red: `python3 tests/test_install.py ControlStateReviewTest` → FAILED (failures=2, errors=1)
+  - 結果: `python3 tests/test_install.py` → Ran 247 tests OK
+
 ## P4: digest と監査の段を作る
 
 クラウドの出力を検査し、検査を通ったものだけで digest の PR、既読の更新、監査の PR を作る
@@ -196,3 +207,4 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 2026-10-18 / T14・T15 / 計画の S11・S12 のタスクを足した / 計画の書き直し
 2026-10-18 / T06 / 変更欄の store.py を state.py に変えた（前: store.py、後: state.py。store は今のまま使え、閉じた run を pending から外す変更が state.py に要った）/ 手順書 layer1-digest.md はクラウドの入出力の形に書き換えたので、T11 で消すまでローカルの routine.py の need.json の往復とは合わない
 2026-10-18 / T13 / 31e5c64 への Codex のレビューは指摘なし
+2026-10-18 / T16 / T04 e99b0ce への Codex のレビュー（F1 P1・F2・F3、F1 と F3 は再現あり）を全部採った / 修正タスク T16 を足した

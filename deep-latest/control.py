@@ -424,7 +424,7 @@ def status(args) -> int:
         for stage in state.DIGEST_STAGES:
             if run.done(stage):
                 print(f"  ✓ {stage} {json.dumps(run.output(stage)['output'], ensure_ascii=False)[:120]}")
-        for project in run.data["projects"]:
+        for project in run.project_order():
             for stage in state.AUDIT_STAGES:
                 if run.done(stage, project):
                     print(f"  ✓ {project} {stage} {json.dumps(run.output(stage, project)['output'], ensure_ascii=False)[:120]}")

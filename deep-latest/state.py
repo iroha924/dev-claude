@@ -39,7 +39,7 @@ class Run:
     @classmethod
     def new(cls, run_id: str, projects: list[str], now: datetime) -> "Run":
         return cls({"run_id": run_id, "created_at": _iso(now), "done": {}, "projects": {p: {"done": {}} for p in projects},
-                    "attempts": [], "prs": []})
+                    "project_order": list(projects), "attempts": [], "prs": []})
 
     @property
     def run_id(self) -> str:
@@ -71,11 +71,16 @@ class Run:
         for stage in DIGEST_STAGES:
             if not self.done(stage):
                 return stage, None
-        for project in self.data["projects"]:
+        for project in self.project_order():
             for stage in AUDIT_STAGES:
                 if not self.done(stage, project):
                     return stage, project
         return None
+
+    def project_order(self) -> list[str]:
+        """保存すると projects の辞書のキーは並べ替わるので、順は project_order で持つ。"""
+        order = self.data.get("project_order") or []
+        return order + [p for p in self.data["projects"] if p not in order]
 
     # ---- 試行
 
@@ -87,7 +92,8 @@ class Run:
         tries = self.attempts(stage, project)
         if len(tries) >= MAX_ATTEMPTS:
             return False
-        waiting = [a for a in tries if a["status"] in ("fired", "unknown")
+        # pending は起動の結果を書く前に止まった試行。起動したかもしれないので、起動不明と同じく待つ。
+        waiting = [a for a in tries if a["status"] in ("pending", "fired", "unknown")
                    and now - datetime.fromisoformat(a["fired_at"]) < ATTEMPT_WAIT]
         return not waiting
 
@@ -139,9 +145,10 @@ class Run:
     def record_pr(self, repo: str, number: int, bot_id: int, branch: str, sha: str) -> None:
         self.data["prs"].append({"repo": repo, "number": number, "bot_id": bot_id, "branch": branch, "sha": sha})
 
-    def own_pr(self, repo: str, number: int, bot_id: int, branch: str) -> dict | None:
-        """記録と、番号・作った主体・ブランチの全部が合う PR だけを、制御の PR として扱う。"""
-        return next((p for p in self.data["prs"] if (p["repo"], p["number"], p["bot_id"], p["branch"]) == (repo, number, bot_id, branch)), None)
+    def own_pr(self, repo: str, number: int, bot_id: int, branch: str, head_sha: str) -> dict | None:
+        """記録と、番号・作った主体・ブランチ・検査済みの SHA の全部が合う PR だけを、制御の PR として扱う。"""
+        key = (repo, number, bot_id, branch, head_sha)
+        return next((p for p in self.data["prs"] if (p["repo"], p["number"], p["bot_id"], p["branch"], p["sha"]) == key), None)
 
     # ---- 期限
 
@@ -150,7 +157,7 @@ class Run:
         out = []
         if not self.done("sources_recorded") and now - created > DEADLINES["sources_recorded"]:
             out.append(f"digest が {DEADLINES['sources_recorded']} を過ぎても記録まで届いていない（次: {self.next_step()}）")
-        late = [p for p in self.data["projects"] if not self.done("audit_published", p)]
+        late = [p for p in self.project_order() if not self.done("audit_published", p)]
         if late and now - created > DEADLINES["audit_published"]:
             out.append(f"監査が {DEADLINES['audit_published']} を過ぎても PR まで届いていない: {', '.join(late)}")
         return out
