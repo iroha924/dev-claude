@@ -6,13 +6,13 @@ Claude から Codex（`codex exec`）を呼ぶコマンドは、このファイ�
 ## コマンド
 
 依頼文と出力は実行ごとの一時ディレクトリ `<dir>` に置く。Bash の呼び出しをまたいでシェル変数は残らないので、パスは実際の値で書く。
-cwd は対象のリポジトリにする。git リポジトリの外なら `--skip-git-repo-check` を足す。モデルは渡さない（`~/.codex/config.toml` に従う）。effort は下の「effort」の表で決める。
+cwd は対象のリポジトリにする。git リポジトリの外なら `--skip-git-repo-check` を足す。モデルは渡さない（Codex の既定に従う）。effort は下の「effort」の表で決め、毎回 `-c` で渡す。
 
 ```bash
 # 新しい会話
-codex exec -s read-only --ignore-rules -o <dir>/out1.md - < <dir>/prompt1.md > <dir>/log1 2>&1
+codex exec -s read-only --ignore-rules -c model_reasoning_effort="<effort>" -o <dir>/out1.md - < <dir>/prompt1.md > <dir>/log1 2>&1
 # 同じ会話の続き。<session id> は <dir>/log1 の `session id:` の行
-codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules -o <dir>/outN.md - < <dir>/promptN.md > <dir>/logN 2>&1
+codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules -c model_reasoning_effort="<effort>" -o <dir>/outN.md - < <dir>/promptN.md > <dir>/logN 2>&1
 ```
 
 - Bash の `run_in_background` で投げ、完了の通知を待つ。重い依頼は 1 往復 10〜15 分かかる。途中で止めない
@@ -29,9 +29,9 @@ codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules -o <
 
 ```bash
 # 新しい会話でスキーマを使う
-codex exec -s read-only --ignore-rules -c model_reasoning_effort="high" --output-schema ~/.claude/skills/codex/assets/review.schema.json -o <dir>/out1.json - < <dir>/prompt1.md > <dir>/log1 2>&1
+codex exec -s read-only --ignore-rules -c model_reasoning_effort="<effort>" --output-schema ~/.claude/skills/codex/assets/review.schema.json -o <dir>/out1.json - < <dir>/prompt1.md > <dir>/log1 2>&1
 # 同じ会話の続きでスキーマを使う
-codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules -c model_reasoning_effort="high" --output-schema ~/.claude/skills/codex/assets/discuss.schema.json -o <dir>/outN.json - < <dir>/promptN.md > <dir>/logN 2>&1
+codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules -c model_reasoning_effort="<effort>" --output-schema ~/.claude/skills/codex/assets/discuss.schema.json -o <dir>/outN.json - < <dir>/promptN.md > <dir>/logN 2>&1
 ```
 
 受け取りの 2 段目（JSON として読めて top-level の required が揃う）はこの 1 行で見る。0 で終われば通っている。
@@ -57,7 +57,7 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
 | 計画・判断の議論のうち、schema・マイグレーション・権限・リリース・セキュリティに関わるもの | `high` | 同上。resume のたびに付ける |
 | タスクごとの差分レビューのうち、schema・マイグレーション・書き込みの経路・権限に触れるもの | `high` | 同上 |
 | 資料どうしが食い違う調査の決着、元の指摘が重い（P1 相当の）修正の再レビュー | `high` | 同上 |
-| 上に当たらない議論・タスクごとのレビュー・修正の差分の再レビュー、一次情報の調査、文章のレビュー | 既定（`medium`） | 渡さない |
+| 上に当たらない議論・タスクごとのレビュー・修正の差分の再レビュー、一次情報の調査、文章のレビュー | `medium` | `-c model_reasoning_effort="medium"` |
 | `xhigh` 以上 | 使わない | `high` でも決着しない判断に限り、持ち主に聞いてから |
 
 - gpt-6.1-sol の既定は `low`（この PC の `~/.codex/models_cache.json` の `default_reasoning_level`、2026-10-02 に確認）。
@@ -68,8 +68,10 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
   1 タスクの費用 $0.21 → $0.32、最初の回答トークンまで約 5.5 秒 → 約 57 秒。6.1-sol の medium は 6-sol の high を全体の指数で上回る（48 対 42）
 - 実測（sphica PR #247、2026-10-02、high）: タスクごとのレビューで本物の欠陥が出たのはマイグレーションと capture の書き込み経路のタスクで、
   テスト・文面のタスクは指摘なし。medium で同じ指摘が出るかは測っていない
-- `~/.codex/config.toml` に `model_reasoning_effort` が無いと、モデルの既定（gpt-6.1-sol では `low`）で動く。各 PC の config.toml には
-  `model_reasoning_effort = "medium"` を書く（実測 2026-09-27: 書くと `medium`、`-c` で上書きすると `high`。resume でも効く）
+- 個人の PC の `~/.codex/config.toml` には、モデルも effort も書かない（2026-10-18、持ち主の判断。Codex を直接使うときは既定で動かす）。
+  書かないと、ログの頭は `reasoning effort: none` になる（実測 2026-10-18。モデルは gpt-6.1-sol。実際に効く値がモデルの一覧の既定の `low` かは未確認）。
+  Claude から呼ぶときは、どの行でも effort を `-c` で渡す（実測 2026-10-18: 渡すと `reasoning effort: medium`。2026-09-27 に resume でも効くことを確かめた）。
+  渡し忘れは `tests/test_install.py` の `CodexCliTest` が落とす
 
 ## 必ず守ること
 
