@@ -34,14 +34,16 @@ base: main
 
 ローカルの実装で見つかった取りこぼしを直し、候補に本文のバージョンを付けて、移行の回で直近 45 日を補えるようにする
 
-- [ ] T02: T18 のレビューの指摘のうち、流用する部品に残る 4 件（フロントマターの区切りの揺れ、リリースの窓を広げた次の回の件数の検査、本文の無いまま持ち越した候補、別の面の同じ題名の廃止）を直す
+- [x] T02: T18 のレビューの指摘のうち、流用する部品に残る 4 件（フロントマターの区切りの揺れ、リリースの窓を広げた次の回の件数の検査、本文の無いまま持ち越した候補、別の面の同じ題名の廃止）を直す
   - 種別: 修正
   - 計画: S4
   - 依存: なし
-  - 変更: `deep-latest/audit.py`、`deep-latest/fetch.py`、`deep-latest/digest.py`、`deep-latest/routine.py`、`tests/test_install.py`
+  - 変更: `deep-latest/audit.py`、`deep-latest/fetch.py`、`deep-latest/digest.py`、`deep-latest/routine.py`、`deep-latest/layer1-digest.md`、`tests/test_install.py`
   - red: `python3 tests/test_install.py RoutineReviewRound7Test` → フロントマター・リリースの窓・本文の持ち越し・廃止の 4 つのテストが落ちる
   - 完了条件: `python3 tests/test_install.py` → OK
   - コミット: `fix(deep-latest): フロントマターの区切りの揺れと取得の取りこぼしを塞ぐ`
+  - 結果: red: `python3 tests/test_install.py RoutineReviewRound7Test` → Ran 4 tests, failures=4, errors=2（フロントマターの subTest 3 件、リリースの窓、本文の持ち越しと廃止は関数が無くて ERROR）
+  - 結果: `python3 tests/test_install.py` → Ran 223 tests OK
 - [ ] T03: 候補の ID に本文のバージョンを付け、持ち越しと廃止の引き継ぎを run の外へ出し、移行の回だけ直近 45 日を候補にする
   - 種別: 変更
   - 計画: S4
@@ -127,3 +129,6 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
   - コミット: `refactor(deep-latest): ローカルの週次の実行の仕組みを消す`
 
 ## 記録
+
+2026-10-18 / 全体 / 作業ブランチを main ではなく feat/deep-latest-routine の先頭から切った（流用する 22 commit を引き継ぐため。PR は main へ出す）。T19 の途中の変更のうち、消す予定の sandbox と launchd の分は戻し、流用する部品の 4 件のテストだけを T02 に残した / 進め方の 9 段目との違い
+2026-10-18 / T02 / 変更欄に deep-latest/layer1-digest.md を足した（前: 無し、後: 本文の無い候補を unprocessed にする指示）/ 検査で求める扱いを手順書にも書くため

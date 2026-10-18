@@ -33,10 +33,11 @@ class DigestError(Exception):
     """digest.json が形か網羅の検査に通らない。公開しない。"""
 
 
-def validate(digest: dict, candidate_ids: list[str], hosts: list[str], third_party: list[str] = ()) -> list[str]:
+def validate(digest: dict, candidate_ids: list[str], hosts: list[str], third_party: list[str] = (), bodyless: list[str] = ()) -> list[str]:
     """形と網羅を確かめ、違反の一覧を返す（空なら通る）。意味の正しさ（読み落とし）までは見ない。
 
-    third_party は第三者のまとめのホスト。その出典だけの機能と廃止は通さない（公式の確認待ちとして持ち越す）。"""
+    third_party は第三者のまとめのホスト。その出典だけの機能と廃止は通さない（公式の確認待ちとして持ち越す）。
+    bodyless は本文を取れなかった新しいページの候補。読まずに対象外や機能にさせず、持ち越させる。"""
     errors: list[str] = []
     if not isinstance(digest, dict):
         return ["digest.json がオブジェクトでない"]
@@ -139,6 +140,8 @@ def validate(digest: dict, candidate_ids: list[str], hosts: list[str], third_par
             errors.append(f"{cid} は {kind} なのに {sorted(listed[cid])} の candidates にある")
         elif kind in ("excluded", "unprocessed") and not disposition.get("reason"):
             errors.append(f"{cid} の {kind} に理由が無い")
+        if cid in bodyless and kind != "unprocessed":
+            errors.append(f"{cid} は本文を取れていないので unprocessed にする（{kind} にした）")
     if len(json.dumps(digest, ensure_ascii=False).encode("utf-8")) > MAX_BYTES:
         errors.append("digest.json が 5 MB を超える")
     return errors

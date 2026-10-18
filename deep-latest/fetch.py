@@ -554,7 +554,11 @@ def compare(source: dict, result: dict, previous: dict | None, now: datetime, fe
     cur_items = {i["id"]: i for i in result["items"]}
     counted_prev = [k for k in prev_items if k != PREAMBLE]
     counted_cur = [k for k in cur_items if k != PREAMBLE]
-    if counted_prev and len(counted_cur) < len(counted_prev) * SUSPICIOUS_DROP:
+    expected = len(counted_prev)
+    if source.get("kind") == "github-releases" and result.get("pages_limit_reached"):
+        # 休んでいた後に窓を越えて取った回の次は、ふだんの窓の件数に戻る。窓の件数より多い前回とは比べない。
+        expected = min(expected, PER_PAGE * source.get("pages", 10))
+    if counted_prev and len(counted_cur) < expected * SUSPICIOUS_DROP:
         # 件数が半分未満に減ったときだけ。件数が同じ入れ替わり（RSS の窓）は正常。前書きは数えない。
         stats.update(ok=False, state="failed", error=f"項目が前回の {len(counted_prev)} 件から {len(counted_cur)} 件に減った（取り方が壊れた疑い）")
         return [], previous, stats
@@ -590,7 +594,7 @@ def compare(source: dict, result: dict, previous: dict | None, now: datetime, fe
         candidates = _track_pages(source, cur_items, previous, snapshot, fetch_page, hosts or [], candidates)
         stats["pages_without_baseline"] = pages_without_baseline(snapshot)
     if source.get("kind") == "url-set" and fetch_page:
-        candidates = _attach_new_page_bodies(candidates, fetch_page, hosts or [])
+        candidates = attach_new_page_bodies(candidates, fetch_page, hosts or [])
     stats["candidates"] = len(candidates)
     return candidates, snapshot, stats
 
@@ -650,8 +654,9 @@ def _track_pages(source: dict, cur_items: dict, previous: dict | None, snapshot:
 NEW_PAGE_LIMIT = 60
 
 
-def _attach_new_page_bodies(candidates: list[dict], fetch_page, hosts: list[str]) -> list[dict]:
-    """URL の一覧で新しく出たページに、本文を添える（追跡の対象でないページも）。本文の無い候補は層 1 が読めない。"""
+def attach_new_page_bodies(candidates: list[dict], fetch_page, hosts: list[str]) -> list[dict]:
+    """URL の一覧で新しく出たページに、本文を添える（追跡の対象でないページも、本文の無いまま持ち越した候補も）。
+    本文の無い候補は層 1 が読めない。"""
     fetched = 0
     for c in candidates:
         if c["change"] != "new" or c.get("body") or fetched >= NEW_PAGE_LIMIT:

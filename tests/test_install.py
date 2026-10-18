@@ -2807,6 +2807,61 @@ class RoutineReviewRound6Test(unittest.TestCase):
                 self.assertTrue(self.digest.validate(self.feature(importance=bad), ["c1"], hosts))
 
 
+
+class RoutineReviewRound7Test(unittest.TestCase):
+    """T18 のレビューで見つかった経路を塞いだこと。"""
+
+    def setUp(self) -> None:
+        from datetime import timezone as tz
+        self.audit = load_routine_module("audit")
+        self.routine = load_routine_module("routine")
+        self.digest = load_routine_module("digest")
+        self.fetch = load_routine_module("fetch")
+        self.store = load_routine_module("store")
+        self.routine.store = self.store
+        self.now = datetime(2026, 10, 19, tzinfo=tz.utc)
+        self.dir = tempfile.TemporaryDirectory()
+        self.tmp = Path(self.dir.name)
+
+    def tearDown(self) -> None:
+        self.dir.cleanup()
+
+    def test_frontmatter_with_loose_delimiters_is_still_checked(self) -> None:
+        base, work = self.tmp / "b", self.tmp / "w"
+        for root in (base, work):
+            (root / "s").mkdir(parents=True)
+        for text in ("---\nname: x\nallowed-tools: Bash\n--- \nbody\n", "---\r\nallowed-tools: Bash\r\n---\r\nbody\r\n",
+                     "﻿---\nallowed-tools: Bash\n---\nbody\n", "---\nallowed-tools: Bash\nbody without an end\n"):
+            with self.subTest(text=text[:20]):
+                (work / "s" / "SKILL.md").write_text(text, encoding="utf-8")
+                self.assertTrue(self.audit.check(base, work, {"allow": ["s/**"], "markdown_body": True})[1])
+
+    def test_widened_release_window_is_not_taken_for_a_broken_fetch(self) -> None:
+        source = {"id": "r", "surface": "codex", "kind": "github-releases", "pages": 2}
+
+        def res(n, more):
+            return {"ok": True, "final_url": "", "pages_limit_reached": more,
+                    "items": [self.fetch.item(f"v{i}", f"v{i}", f"v{i}", None, "b") for i in range(n, 0, -1)]}
+
+        _, snap, _ = self.fetch.compare(source, res(150, True), {"items": {}}, self.now)
+        _, _, stats = self.fetch.compare(source, res(60, True), snap, self.now)
+        self.assertTrue(stats["ok"], "広げた窓の次の通常の取得を、件数の急な減少として拒んだ")
+
+    def test_carried_bodyless_pages_get_their_body_again(self) -> None:
+        carried = [{"id": "idx::https://example.com/a", "change": "new", "url": "https://example.com/a", "body_error": "down"}]
+        got = self.fetch.attach_new_page_bodies(carried, lambda url, hosts: "body " * 60, ["example.com"])
+        self.assertTrue(got[0].get("body"))
+        d = {"date": "d", "highlights": [], "features": [], "deprecations": [], "new_channels": [],
+             "dispositions": {"idx::https://example.com/a": {"as": "excluded", "reason": "r"}}}
+        self.assertTrue(self.digest.validate(d, ["idx::https://example.com/a"], [], bodyless=["idx::https://example.com/a"]),
+                        "本文の無い候補を読まずに対象外にした")
+
+    def test_same_title_on_another_surface_is_kept(self) -> None:
+        prev = [{"title": "旧モデルを廃止", "surface": "openai-dev", "deadline": "2027-01-14"}]
+        now = [{"title": "旧モデルを廃止", "surface": "claude-api", "deadline": "2027-02-01"}]
+        self.assertEqual(len(self.routine.add_carried_deprecations(now, prev)), 2)
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"

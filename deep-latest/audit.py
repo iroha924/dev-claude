@@ -92,12 +92,19 @@ def _settings_violation(before: Path | None, after: Path | None) -> str | None:
 
 
 def _frontmatter_lines(path: Path | None) -> list[str] | None:
-    """フロントマターの行（無ければ None）。YAML を解釈せず、行のまま比べる（書き方の違いで検査をすり抜けさせない）。"""
+    """フロントマターの行（無ければ None）。YAML を解釈せず、行のまま比べる（書き方の違いで検査をすり抜けさせない）。
+
+    区切りは前後の空白と BOM を許して見る（claude の読み方より狭く見ると、フロントマターを本文と取り違える）。
+    閉じの区切りが無ければ、残りを全部フロントマターとして扱う（本文の変更として通さない）。"""
     if path is None or not path.is_file():
         return None
-    text = path.read_text(encoding="utf-8", errors="replace")
-    m = re.match(r"---\n(.*?)\n---\n", text, re.S)
-    return m.group(1).splitlines() if m else None
+    lines = path.read_text(encoding="utf-8", errors="replace").lstrip("\ufeff").splitlines()
+    if not lines or not re.fullmatch(r"\s*---\s*", lines[0]):
+        return None
+    for n, line in enumerate(lines[1:], 1):
+        if re.fullmatch(r"\s*---\s*", line):
+            return lines[1:n]
+    return lines[1:]
 
 
 def _frontmatter_violation(before: Path | None, after: Path | None) -> str | None:

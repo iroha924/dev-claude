@@ -291,6 +291,12 @@ def previous_deprecations(clone: Path, date_text: str) -> list[dict]:
     return out
 
 
+def add_carried_deprecations(current: list[dict], previous: list[dict]) -> list[dict]:
+    """前の週の廃止を足す。同じ廃止かは面と題名の組で見る（題名は製品をまたいで重なる）。"""
+    seen = {(d.get("surface"), d.get("title")) for d in current}
+    return current + [d for d in previous if (d.get("surface"), d.get("title")) not in seen]
+
+
 def fetch_stage(state: RunState, clone: Path) -> None:
     config = fetch.load_sources()
     hosts = config["hosts"]
@@ -308,6 +314,7 @@ def fetch_stage(state: RunState, clone: Path) -> None:
         if got["ok"] and source["kind"] in ("content", "md-dated"):
             docs.extend({"id": f"{source['id']}::{i['id']}", "title": i["title"], "url": i["url"], "body": i["body"]} for i in got["items"])
     carried = [dict(c, carried=True) for c in previous_unprocessed(clone) if c["id"] not in {x["id"] for x in candidates}]
+    carried = fetch.attach_new_page_bodies(carried, fetch.fetch_page_text, hosts)
     candidates = carried + candidates
     write_json(state.dir / "candidates.json", candidates)
     write_json(state.dir / "snapshots.json", snapshots)
@@ -420,7 +427,7 @@ def chunk_errors(out: Path, part: list[dict]) -> list[str]:
     shaped = {"date": "x", "highlights": [], "features": got.get("features", []), "deprecations": got.get("deprecations", []),
               "new_channels": got.get("new_channels", []), "dispositions": got.get("dispositions", {})}
     config = fetch.load_sources()
-    return digest.validate(shaped, [c["id"] for c in part], config["hosts"], fetch.third_party_hosts(config))
+    return digest.validate(shaped, [c["id"] for c in part], config["hosts"], fetch.third_party_hosts(config), bodyless(part))
 
 
 def merge(parts: list[dict], date_text: str) -> dict:
@@ -455,8 +462,7 @@ def write_stage(state: RunState, date_text: str) -> None:
             log(f"{state.run_id}: {error}")
             parts.append({"dispositions": {c["id"]: {"as": "unprocessed", "reason": f"層 1 が終わらなかった: {type(error).__name__}"} for c in part}})
     merged = merge(parts, date_text)
-    titles = {d.get("title") for d in merged["deprecations"]}
-    merged["deprecations"] += [d for d in previous_deprecations(SOURCES_CLONE, date_text) if d.get("title") not in titles]
+    merged["deprecations"] = add_carried_deprecations(merged["deprecations"], previous_deprecations(SOURCES_CLONE, date_text))
     write_json(state.dir / "digest.json", merged)
     state.mark("written", {"features": len(merged["features"])})
 
@@ -465,7 +471,11 @@ def check_digest(state: RunState) -> list[str]:
     merged = read_json(state.dir / "digest.json")
     candidates = read_json(state.dir / "candidates.json")
     config = fetch.load_sources()
-    return digest.validate(merged, [c["id"] for c in candidates], config["hosts"], fetch.third_party_hosts(config))
+    return digest.validate(merged, [c["id"] for c in candidates], config["hosts"], fetch.third_party_hosts(config), bodyless(candidates))
+
+
+def bodyless(candidates: list[dict]) -> list[str]:
+    return [c["id"] for c in candidates if c.get("change") == "new" and not c.get("body")]
 
 
 def check_stage(state: RunState, date_text: str) -> list[str]:
