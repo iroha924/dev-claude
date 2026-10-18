@@ -206,13 +206,16 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
   - 結果: `gh api repos/iroha924/deep-latest-sources/actions/permissions` → enabled=false（exchange も false）。dev-claude の can_approve_pull_request_reviews=false
   - 結果: `python3 deep-latest/control.py check-rulesets` → 「ルールセットは計画どおり」、終了コード 0（dev-claude・dev-codex の main、dev-claude の deep-latest/**、sources の main の 2 つ、exchange の in/** と main）
   - 結果: `python3 tests/test_install.py` → Ran 274 tests OK
-- [ ] T15: 制御のコード・手順書・テンプレート・workflow・テストを deep-latest-control へ移し、dev-claude から消す
+- [x] T15: 制御のコード・手順書・テンプレート・workflow・テストを deep-latest-control へ移し、dev-claude から消す
   - 種別: 削除
   - 計画: S12
   - 依存: T09（deep-latest-control が要る）
-  - 変更: `deep-latest/control.py`、`deep-latest/state.py`、`deep-latest/exchange.py`、`deep-latest/candidates.py`、`deep-latest/fetch.py`、`deep-latest/digest.py`、`deep-latest/result.py`、`deep-latest/audit.py`、`deep-latest/store.py`、`deep-latest/targets.py`、`deep-latest/sources.json`、`deep-latest/digest_template.html`、`deep-latest/layer1-digest.md`、`deep-latest/layer1-audit.md`、`deep-latest/workflows/deep-latest-control.yml`、`deep-latest/README.md`、`deep-latest/cloud-probe.md`、`deep-latest/cloud-probe.sh`、`deep-latest/cloud-probe.json`、`tests/test_install.py`
+  - 変更: `deep-latest/control.py`、`deep-latest/state.py`、`deep-latest/exchange.py`、`deep-latest/candidates.py`、`deep-latest/targets.py`、`deep-latest/README.md`、`deep-latest/cloud-probe.md`、`deep-latest/cloud-probe.sh`、`deep-latest/cloud-probe.json`、`deep-latest/workflows/deep-latest-control.yml`、`tests/test_install.py`
   - 完了条件: `git -C ~/Projects/deep-latest-control ls-files` → 移したファイルがあり、`python3 tests/test_control.py`（deep-latest-control で）→ OK、`python3 tests/test_install.py`（dev-claude で）→ OK
   - コミット: `refactor(deep-latest): 制御のコードを deep-latest-control へ移す`
+  - 結果: `git -C ~/Projects/deep-latest-control ls-files` → 26 件（制御のコード・共有の部品・手順書・テンプレート・vendor・.github/workflows/deep-latest-control.yml・projects.json・tests/test_control.py）。5d26231 を main へ push
+  - 結果: `python3 tests/test_control.py` → deep-latest-control で Ran 135 tests OK（dev-claude のテストのうち routine.py を使わないものを写した）
+  - 結果: `python3 tests/test_install.py` → dev-claude で Ran 223 tests OK
 
 ## P6: 新しい前提で測り直して移行する
 
@@ -267,3 +270,4 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 2026-10-18 / T20 / T18 3959d00（F1 P1・F2・F3）と T19 cba4200（F1 P1・F2）への Codex のレビューを全部採った（どれもすぐ直せた）/ 修正タスク T20 を足した
 2026-10-19 / T08 / 変更欄に control.py を足した（前: 無し）/ 本番の GitHub の口・/fire・advance と CLI の advance を足すため。actions/create-github-app-token は公開から 2 週間以上の v3.2.0（2026-05-12、bcd2ba49）に固定した（v3.3.0 は 6 日前の公開）
 2026-10-19 / T09 / 持ち主が dev-claude と dev-codex の main を PR 必須にすると決め、claude/CLAUDE.md の強度の節の、既定ブランチへ直接 push する文に、PR 必須なら PR で入れることを足した（常時読み込みの容量の上限に合わせて文を詰めた）。変更欄に claude/CLAUDE.md を足した / タグのルールセットは掛けない（proxy がタグの push を拒む実測と、workflow の既定の権限が読み取りだけのため。個人用で固くしすぎない方針）。OIDC: sphica の npm の trusted publishing は sphica を許すが、sphica から Claude GitHub App を外したのでクラウドは届かない
+2026-10-19 / T15 / dev-claude からは制御にしか使わないファイルとそのテストだけを消し、fetch・digest・result・audit・store とテンプレート・手順書・vendor・sources.json は残した（routine.py が使うので、T11 でまとめて消す）。変更欄を実際に消したファイルに直した（前: 共有の部品も含む 20 件）。以後の制御の変更は deep-latest-control で行う

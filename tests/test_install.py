@@ -826,7 +826,6 @@ class ReferenceTest(unittest.TestCase):
                     )
 
 
-
 def load_fetch_updates():
     import importlib.util
     path = install.REPO / "claude" / "skills" / "deep-latest" / "scripts" / "fetch_updates.py"
@@ -1252,7 +1251,6 @@ class TargetsTest(unittest.TestCase):
                 self.assertNotIn(name, listed)
 
 
-
 def load_routine_module(name: str):
     import importlib.util
     path = install.REPO / "deep-latest" / f"{name}.py"
@@ -1376,7 +1374,6 @@ class RoutineFetchTest(unittest.TestCase):
                     self.assertIn(fallback, ids)
 
 
-
 class RoutineCompareTest(unittest.TestCase):
     """前回のスナップショットと比べて、新しく出たもの・変わったもの・消えたものを漏らさず、取れなかったことを変化にしないこと。"""
 
@@ -1479,7 +1476,6 @@ class RoutineCompareTest(unittest.TestCase):
         self.assertEqual(self.changes(got), {("changed", "v1")})
 
 
-
 class RoutineStoreTest(unittest.TestCase):
     """digest の公開と記録が、どこで止まっても続きから 1 回分だけ書かれ、既読は公開の後にだけ進むこと。リモートは手元の bare リポジトリ。"""
 
@@ -1576,7 +1572,6 @@ class RoutineStoreTest(unittest.TestCase):
             text = (install.REPO / "deep-latest" / name).read_text(encoding="utf-8")
             with self.subTest(name=name):
                 self.assertNotRegex(text, r'"--force|"-f"|"\+HEAD|force-with-lease', "履歴を書き換える push がある")
-
 
 
 class RoutineFetchReviewTest(unittest.TestCase):
@@ -1693,7 +1688,6 @@ class RoutineFetchReviewTest(unittest.TestCase):
         self.assertTrue(all(s.get("pages", 10) >= 10 for s in releases), "releases を 10 ページより早く打ち切っている")
 
 
-
 class RoutineResultTest(unittest.TestCase):
     """プロジェクトの結果ファイルが次の起点を正しく決め、持ち主の採否を守り、承認していない登録で動かないこと。"""
 
@@ -1796,7 +1790,6 @@ class RoutineResultTest(unittest.TestCase):
             self.assertEqual(json.loads((tmp / "projects.json").read_text(encoding="utf-8")), [str(repo.resolve())])
 
 
-
 class RoutineDigestTest(unittest.TestCase):
     """digest.json が網羅と形の検査を通らなければ公開せず、HTML には取得した文章をスクリプトとして入れないこと。"""
 
@@ -1859,7 +1852,6 @@ class RoutineDigestTest(unittest.TestCase):
         self.assertIn("DOMPurify.sanitize(MD.render", text)
 
 
-
 class RoutineIsolationTest(unittest.TestCase):
     """層 1 の隔離の設定と環境変数が、秘密と公開の資格情報を渡さない形になっていること。実際の隔離は verify-isolation で確かめる。"""
 
@@ -1896,7 +1888,6 @@ class RoutineIsolationTest(unittest.TestCase):
         runtime = lock["packages"]["node_modules/@anthropic-ai/sandbox-runtime"]
         self.assertEqual(runtime["version"], "0.0.80")
         self.assertTrue(all(p.get("integrity") for k, p in lock["packages"].items() if k), "integrity の無い依存がある")
-
 
 
 class RoutineReviewRound2Test(unittest.TestCase):
@@ -2058,7 +2049,6 @@ class RoutineReviewRound2Test(unittest.TestCase):
         self.assertIn('/^https:\\/\\//.test', text, "リンクにする前に https か確かめていない")
 
 
-
 class RoutineRunDigestTest(unittest.TestCase):
     """run-digest の各段が、候補を分けて層 1 に渡し、資料の追加に応え、検査に落ちたら公開せず、読み切れない候補を持ち越すこと。"""
 
@@ -2163,7 +2153,6 @@ class RoutineRunDigestTest(unittest.TestCase):
         self.assertEqual([c["id"] for c in self.routine.previous_unprocessed(clone)], ["a::2"], "持ち越した候補が次の週に戻らない")
 
 
-
 class RoutineAuditTest(unittest.TestCase):
     """層 1 が直したコピーの差分のうち、許していないパス・禁止したキー・通常でないファイル・大きすぎるものを公開しないこと。"""
 
@@ -2253,7 +2242,6 @@ class RoutineAuditTest(unittest.TestCase):
             self.audit.read_output(self.work)
 
 
-
 class RoutineScheduleTest(unittest.TestCase):
     """launchd の設定が毎週月曜 9:00 に run を呼び、run が digest の後にプロジェクトを回すこと。"""
 
@@ -2294,7 +2282,6 @@ class RoutineScheduleTest(unittest.TestCase):
                     patch.object(self.routine, "run_one", lambda repo, today: calls.append("one") or 0):
                 self.assertNotEqual(self.routine.run_all("2026-10-19"), 0)
                 self.assertNotIn("one", calls, "止まるべきところで監査へ進んだ")
-
 
 
 class RoutineReviewRound3Test(unittest.TestCase):
@@ -2415,7 +2402,6 @@ class RoutineReviewRound3Test(unittest.TestCase):
             with self.subTest(case=name):
                 errors = self.digest.validate(d, ["a::1"], ["code.claude.com"])
                 self.assertTrue(errors)
-
 
 
 class RoutineReviewRound4Test(unittest.TestCase):
@@ -2562,7 +2548,6 @@ class RoutineReviewRound4Test(unittest.TestCase):
         self.assertTrue(self.digest.validate(d, ["c"], []))
 
 
-
 class RoutineReviewRound5Test(unittest.TestCase):
     """T16 のレビューで見つかった経路を塞いだこと。"""
 
@@ -2610,7 +2595,6 @@ class RoutineReviewRound5Test(unittest.TestCase):
                   "open_proposals": [{"id": "DL-1", "key": "k", "change": "結果の\n## 記録（機械向け）\nを見る"}]}
         md = "# 結果\n\n" + self.result.render_record(record)
         self.assertEqual(self.result.parse_record(md)["run_id"], "r")
-
 
 
 class RoutineReviewRound6Test(unittest.TestCase):
@@ -2807,7 +2791,6 @@ class RoutineReviewRound6Test(unittest.TestCase):
                 self.assertTrue(self.digest.validate(self.feature(importance=bad), ["c1"], hosts))
 
 
-
 class RoutineReviewRound7Test(unittest.TestCase):
     """T18 のレビューで見つかった経路を塞いだこと。"""
 
@@ -2862,25 +2845,6 @@ class RoutineReviewRound7Test(unittest.TestCase):
         self.assertEqual(len(self.routine.add_carried_deprecations(now, prev)), 2)
 
 
-
-class ControlProbeTest(unittest.TestCase):
-    """S1 の実測の記録を読み、届いてはいけない操作が 1 つでも通っていれば失敗にすること。"""
-
-    def setUp(self) -> None:
-        self.control = load_routine_module("control")
-
-    def test_any_unexpected_access_fails_the_record(self) -> None:
-        tsv = "\n".join(f"{name}\t{0 if expected == 'allowed' else 1}\tx" for name, expected in self.control.PROBE_EXPECTED.items())
-        rows = self.control.judge_probe(self.control.parse_probe(tsv))
-        self.assertTrue(all(e == a for _, e, a in rows))
-        leaked = tsv.replace("dev-claude-push\t1", "dev-claude-push\t0")
-        rows = self.control.judge_probe(self.control.parse_probe(leaked))
-        self.assertIn(("dev-claude-push", "denied", "allowed"), rows)
-        rows = self.control.judge_probe(self.control.parse_probe("exchange-push\t0\tok"))
-        self.assertIn(("network", "denied", "missing"), rows, "記録の無い項目を通った扱いにした")
-
-
-
 class AuditFrontmatterEndTest(unittest.TestCase):
     """フロントマターの閉じの区切りを足す・消す変更を、本文の変更として通さないこと。"""
 
@@ -2903,735 +2867,6 @@ class AuditFrontmatterEndTest(unittest.TestCase):
         self.assertTrue(self.violation("---\nallowed-tools: Read\n", "---\nallowed-tools: Read\n---\n"))
         self.assertTrue(self.violation("---\ndescription: a\n", "---\ndescription: b\n"), "閉じの無いフロントマターの変更を通した")
         self.assertIsNone(self.violation("---\ndescription: a\n---\nbody\n", "---\ndescription: b\n---\nbody 2\n"))
-
-
-
-class RoutineCandidatesTest(unittest.TestCase):
-    """候補のバージョン、持ち越し、廃止の引き継ぎ、移行の回の補完。ネットワークには出ない。"""
-
-    def setUp(self) -> None:
-        from datetime import timezone as tz
-        self.c = load_routine_module("candidates")
-        self.fetch = self.c.fetch
-        self.now = datetime(2026, 10, 19, tzinfo=tz.utc)
-
-    def test_a_changed_body_is_a_new_candidate(self) -> None:
-        one = self.c.versioned({"id": "s::a", "body": "v1"})
-        two = self.c.versioned({"id": "s::a", "body": "v2"})
-        self.assertNotEqual(one["id"], two["id"])
-        self.assertEqual(self.c.versioned(one)["id"], one["id"], "バージョンを二度足した")
-
-    def test_unprocessed_and_unpublished_runs_come_back(self) -> None:
-        current = [self.c.versioned({"id": "s::a", "body": "new"})]
-        unprocessed = [{"id": "s::b", "body": "b"}]
-        stalled = [{"id": "s::c", "body": "c"}, {"id": "s::b", "body": "b"}]
-        got = self.c.carry(current, unprocessed, stalled)
-        self.assertEqual(len(got), 3)
-        self.assertTrue(all(c.get("carried") for c in got[:2]))
-        self.assertEqual(len({c["id"] for c in got}), 3)
-
-    def test_upcoming_deprecations_are_carried_per_surface(self) -> None:
-        old = {"deprecations": [{"title": "旧モデル", "surface": "openai-dev", "deadline": "2027-01-14"},
-                                {"title": "過ぎた", "surface": "codex", "deadline": "2026-10-01"}]}
-        prev = self.c.previous_deprecations(old, "2026-10-26")
-        self.assertEqual([d["title"] for d in prev], ["旧モデル"])
-        merged = self.c.add_carried_deprecations([{"title": "旧モデル", "surface": "claude-api"}], prev)
-        self.assertEqual(len(merged), 2)
-
-    def test_migration_backfills_unread_pages_like_the_projects_article(self) -> None:
-        source = {"id": "claude-com-articles", "surface": "claude-apps", "kind": "url-set", "track": "^https://claude\\.com/resources/"}
-        urls = ["https://claude.com/resources/articles/projects-redesigned", "https://claude.com/resources/articles/old-and-read"]
-        snapshot = {"items": {u: {"id": u, "title": u, "url": u, "date": None, "body": ""} for u in urls},
-                    "pages": {urls[1]: {"hash": "h", "body": "old body"}}}
-        fetched = []
-
-        def page(url, hosts):
-            fetched.append(url)
-            return "September 17, 2026 — Projects, redesigned. " * 10
-
-        got = self.c.backfill(source, snapshot, self.now, page, ["claude.com"])
-        self.assertEqual([c["url"] for c in got], [urls[0]], "本文を取っていない Projects の記事を補完しなかった")
-        self.assertIn("Projects", got[0]["body"])
-        self.assertIsNotNone(snapshot["pages"][urls[0]]["hash"], "取った本文を基準に入れていない")
-        self.assertEqual(fetched, [urls[0]])
-
-    def test_migration_backfills_recent_dated_items_only(self) -> None:
-        source = {"id": "rn", "surface": "claude-apps", "kind": "md-dated"}
-        snapshot = {"items": {"a": {"id": "a", "title": "a", "url": "u", "date": "2026-10-14", "body": "recent"},
-                              "b": {"id": "b", "title": "b", "url": "u", "date": "2026-07-01", "body": "old"}}}
-        got = self.c.backfill(source, snapshot, self.now, None, [])
-        self.assertEqual([c["item_id"] for c in got], ["a"])
-        self.assertEqual(got[0]["change"], "backfill")
-
-
-
-class CandidatesBackfillReviewTest(unittest.TestCase):
-    """T03 のレビュー: 通常の取得が先に本文の基準を埋めても補完し、空の応答で基準を進めないこと。"""
-
-    def setUp(self) -> None:
-        from datetime import timezone as tz
-        self.c = load_routine_module("candidates")
-        self.now = datetime(2026, 10, 19, tzinfo=tz.utc)
-        self.source = {"id": "claude-com-articles", "surface": "claude-apps", "kind": "url-set", "track": "^https://claude\\.com/resources/"}
-        self.url = "https://claude.com/resources/articles/projects-redesigned"
-
-    def test_page_filled_by_the_normal_fetch_is_still_backfilled(self) -> None:
-        previous = {"items": {self.url: {"id": self.url, "url": self.url, "title": "t", "date": None}}, "pages": {self.url: {"hash": None, "body": ""}}}
-        after_compare = {"items": previous["items"], "pages": {self.url: {"hash": "h", "body": "September 17, 2026 Projects " * 20}}}
-        got = self.c.backfill(self.source, after_compare, self.now, lambda u, h: "x", ["claude.com"], previous=previous)
-        self.assertEqual([c["url"] for c in got], [self.url], "通常の取得が埋めたページを補完から落とした")
-
-    def test_empty_response_keeps_the_page_unread(self) -> None:
-        snapshot = {"items": {self.url: {"id": self.url, "url": self.url, "title": "t", "date": None}}, "pages": {}}
-        got = self.c.backfill(self.source, snapshot, self.now, lambda u, h: "  ", ["claude.com"])
-        self.assertFalse(got[0].get("body"))
-        self.assertTrue(got[0].get("body_error"))
-        self.assertIsNone((snapshot["pages"].get(self.url) or {}).get("hash"), "空の応答で本文の基準を進めた")
-
-
-
-class ControlStateTest(unittest.TestCase):
-    """制御の run の状態: 1 段ずつ進み、試行を起動の前に記録し、採用する出力を 1 つに固定すること。"""
-
-    def setUp(self) -> None:
-        from datetime import timezone as tz
-        self.state = load_routine_module("state")
-        self.now = datetime(2026, 10, 19, 0, 5, tzinfo=tz.utc)
-        self.dir = tempfile.TemporaryDirectory()
-        self.tmp = Path(self.dir.name)
-
-    def tearDown(self) -> None:
-        self.dir.cleanup()
-
-    def run_(self, run_id="2026-10-19", now=None):
-        return self.state.Run.new(run_id, ["dev-claude"], now or self.now)
-
-    def test_steps_go_digest_first_then_each_project(self) -> None:
-        run = self.run_()
-        self.assertEqual(run.next_step(), ("fetched", None))
-        for stage in self.state.DIGEST_STAGES:
-            run.mark(stage, {}, self.now)
-        self.assertEqual(run.next_step(), ("audit_fired", "dev-claude"))
-        with self.assertRaises(self.state.StateError):
-            run.mark("fetched", {}, self.now)
-
-    def test_unknown_fire_waits_and_retries_are_limited(self) -> None:
-        run = self.run_()
-        a1 = run.new_attempt("digest_fired", None, self.now)
-        run.fired("digest_fired", None, a1, None)
-        self.assertFalse(run.may_fire("digest_fired", None, self.now + timedelta(minutes=30)), "起動不明の試行を待たずに次を起動した")
-        later = self.now + self.state.ATTEMPT_WAIT
-        run.new_attempt("digest_fired", None, later)
-        run.new_attempt("digest_fired", None, later + self.state.ATTEMPT_WAIT)
-        with self.assertRaises(self.state.StateError):
-            run.new_attempt("digest_fired", None, later + 3 * self.state.ATTEMPT_WAIT)
-        self.assertTrue(run.exhausted("digest_fired", None, later + 3 * self.state.ATTEMPT_WAIT))
-
-    def test_only_the_first_checked_output_is_adopted(self) -> None:
-        run = self.run_()
-        a1 = run.new_attempt("digest_fired", None, self.now)
-        a2 = run.new_attempt("digest_fired", None, self.now + self.state.ATTEMPT_WAIT)
-        self.assertTrue(run.adopt("digest_fired", None, a2, "sha2"))
-        self.assertFalse(run.adopt("digest_fired", None, a1, "sha1"), "遅れて来た別の試行の出力に差し替えた")
-        self.assertEqual(run.adopted("digest_fired", None)["output_sha"], "sha2")
-
-    def test_older_runs_come_first(self) -> None:
-        runs = self.tmp / "runs"
-        new, old = self.run_("2026-10-26", self.now + timedelta(days=7)), self.run_("2026-10-19")
-        self.state.save(new, runs / new.run_id / "state.json")
-        self.state.save(old, runs / old.run_id / "state.json")
-        self.assertEqual([r.run_id for r in self.state.pending(runs)], ["2026-10-19", "2026-10-26"])
-
-    def test_moved_snapshots_need_a_rebase(self) -> None:
-        run = self.run_()
-        run.mark("fetched", {}, self.now)
-        run.mark("input_fixed", {"snapshots_tree": "t1"}, self.now)
-        self.assertFalse(run.needs_rebase("t1"))
-        self.assertTrue(run.needs_rebase("t2"))
-
-    def test_overdue_runs_make_an_issue_body(self) -> None:
-        run = self.run_()
-        problems = run.overdue(self.now + timedelta(hours=13))
-        self.assertEqual(len(problems), 1)
-        self.assertIn(run.run_id, self.state.issue_body(run, problems))
-        self.assertEqual(len(run.overdue(self.now + timedelta(hours=25))), 2)
-
-    def test_unrecorded_prs_are_not_ours(self) -> None:
-        run = self.run_()
-        run.record_pr("iroha924/dev-claude", 80, 111, "deep-latest/digest-2026-10-19", "abc")
-        self.assertTrue(run.own_pr("iroha924/dev-claude", 80, 111, "deep-latest/digest-2026-10-19", "abc"))
-        self.assertIsNone(run.own_pr("iroha924/dev-claude", 80, 222, "deep-latest/digest-2026-10-19", "abc"), "持ち主の名義の PR を制御の PR と取り違えた")
-        self.assertIsNone(run.own_pr("iroha924/dev-claude", 81, 111, "deep-latest/digest-2026-10-19", "abc"))
-
-
-
-class ExchangeTest(unittest.TestCase):
-    """受け渡し用リポジトリの出力を、固定した SHA で、照合とパスの検査を通してから読むこと。"""
-
-    def setUp(self) -> None:
-        self.x = load_routine_module("exchange")
-        self.dir = tempfile.TemporaryDirectory()
-        self.tmp = Path(self.dir.name)
-        self.manifest = self.x.input_manifest({"in/task.json": b"{}"}, "2026-10-19", "digest_fired", None, "a1", "c0ffee", "tree1")
-
-    def tearDown(self) -> None:
-        self.dir.cleanup()
-
-    def meta(self, **over):
-        m = {"run_id": "2026-10-19", "stage": "digest_fired", "project": None, "attempt_id": "a1", "input_hash": self.x.manifest_hash(self.manifest)}
-        m.update(over)
-        return m
-
-    def test_answers_to_another_run_attempt_or_input_are_refused(self) -> None:
-        self.assertEqual(self.x.check_meta(self.meta(), self.manifest), [])
-        for over in ({"run_id": "2026-10-12"}, {"attempt_id": "a2"}, {"input_hash": "0" * 64}, {"stage": "audit_fired"}):
-            with self.subTest(over=over):
-                self.assertTrue(self.x.check_meta(self.meta(**over), self.manifest))
-        self.assertTrue(self.x.check_meta([], self.manifest))
-
-    def test_paths_are_checked_before_writing(self) -> None:
-        base = self.tmp / "base"
-        (base / "docs").mkdir(parents=True)
-        (base / "link").symlink_to("/etc")
-        self.assertEqual(self.x.check_paths(["CLAUDE.md", "docs/a.md"], base), [])
-        for bad in (["../x"], ["/etc/passwd"], ["a/./b"], [".git/config"], ["x/.GIT/hooks/pre-commit"], ["link/hosts"],
-                    ["a.md", "A.md"], ["a\\b"], [""], [f"f{n}.md" for n in range(self.x.MAX_FILES + 1)]):
-            with self.subTest(bad=bad[:2]):
-                self.assertTrue(self.x.check_paths(bad, base))
-
-    def test_exchange_must_be_private_with_actions_off(self) -> None:
-        self.assertEqual(self.x.check_settings({"private": True, "visibility": "private"}, {"enabled": False}), [])
-        self.assertTrue(self.x.check_settings({"private": False, "visibility": "public"}, {"enabled": False}))
-        self.assertTrue(self.x.check_settings({"private": True, "visibility": "private"}, {"enabled": True}))
-
-    def git(self, repo, *args):
-        return subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True, text=True).stdout.strip()
-
-    def test_output_is_read_at_the_fixed_sha(self) -> None:
-        remote, clone = self.tmp / "remote", self.tmp / "clone"
-        subprocess.run(["git", "init", "-q", "-b", "main", str(remote)], check=True)
-        (remote / "output").mkdir()
-        (remote / "output" / "meta.json").write_text(json.dumps(self.meta()), encoding="utf-8")
-        (remote / "output" / "digest.json").write_text('{"v": 1}', encoding="utf-8")
-        self.git(remote, "add", "-A"); self.git(remote, "commit", "-qm", "out")
-        ref = self.x.branch("out", "2026-10-19", "digest_fired", None, "a1")
-        self.git(remote, "branch", ref)
-        reader = self.x.LocalRemote(remote)
-        sha, listing = self.x.fix_output(reader, ref)
-        self.git(remote, "checkout", "-q", ref)
-        (remote / "output" / "digest.json").write_text('{"v": 2}', encoding="utf-8")
-        self.git(remote, "commit", "-qam", "moved")
-        self.assertEqual(self.x.read_output(reader, sha, "digest", listing)["digest"], {"v": 1}, "固定した後に動いたブランチの中身を読んだ")
-        (remote / "output" / "extra.sh").write_text("x", encoding="utf-8")
-        self.git(remote, "add", "-A"); self.git(remote, "commit", "-qm", "extra")
-        sha2, listing2 = self.x.fix_output(reader, ref)
-        with self.assertRaises(self.x.ExchangeError):
-            self.x.read_output(reader, sha2, "digest", listing2)
-
-    def test_oversized_outputs_are_refused_before_reading(self) -> None:
-        read = []
-
-        class Remote:
-            def head(self, ref):
-                return "deadbeef"
-
-            def tree(self, sha):
-                return [{"path": f"output/f{n}.json", "type": "blob", "mode": "100644", "sha": str(n), "size": test_max} for n in range(40)]
-
-            def blob(self, sha):
-                read.append(sha)
-                return b""
-
-        test_max = self.x.MAX_FILE_BYTES
-        with self.assertRaises(self.x.ExchangeError):
-            self.x.fix_output(Remote(), "x")
-        self.assertEqual(read, [], "大きさを確かめる前に読んだ")
-
-
-
-class ControlDigestTest(unittest.TestCase):
-    """digest の段: 検査を通った出力だけで PR と記録を作り、どこで止まっても続きから同じ結果になること。リモートは手元の bare リポジトリ。"""
-
-    def setUp(self) -> None:
-        from datetime import timezone as tz
-        self.control = load_routine_module("control")
-        self.state = self.control.state
-        self.store = self.control.store
-        self.now = datetime(2026, 10, 19, 0, 5, tzinfo=tz.utc)
-        self.dir = tempfile.TemporaryDirectory()
-        self.tmp = Path(self.dir.name)
-        self.remotes = {}
-        for name in ("sources", "exchange"):
-            remote = self.tmp / f"{name}.git"
-            subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
-            seed = self.tmp / f"seed-{name}"
-            subprocess.run(["git", "init", "-q", "-b", "main", str(seed)], check=True)
-            (seed / "README.md").write_text("x\n", encoding="utf-8")
-            for args in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init"], ["push", "-q", str(remote), "main"]):
-                subprocess.run(["git", "-C", str(seed), *args], check=True)
-            self.remotes[name] = remote
-        self.pr_opened, self.fired = [], []
-        test = self
-
-        class GitHub:
-            bot_id = 111
-
-            def exchange_remote(self):
-                return test.control.exchange.LocalRemote(test.remotes["exchange"])
-
-            def push_files(self, repo, branch, files, message):
-                return "c0ffee"
-
-            def find_pr(self, repo, branch):
-                return None
-
-            def open_pr(self, repo, branch, title, body):
-                test.pr_opened.append(branch)
-                return {"number": 80 + len(test.pr_opened), "url": f"https://github.com/{repo}/pull/80", "user_id": 111}
-
-        self.github = GitHub()
-
-    def tearDown(self) -> None:
-        self.dir.cleanup()
-
-    def ports(self, now=None):
-        sources, exch = self.tmp / "work" / "sources", self.tmp / "work" / "exchange"
-        self.store.sync(sources, str(self.remotes["sources"]))
-        self.store.sync(exch, str(self.remotes["exchange"]))
-        for clone in (sources, exch):
-            subprocess.run(["git", "-C", str(clone), "config", "user.name", "deep-latest"], check=True)
-            subprocess.run(["git", "-C", str(clone), "config", "user.email", "d@l"], check=True)
-        return self.control.Ports(sources, exch, self.github, lambda stage, text: self.fired.append(text) or True, now or self.now,
-                                  sources_remote=str(self.remotes["sources"]), exchange_remote=str(self.remotes["exchange"]))
-
-    def fetched_run(self, p):
-        run = self.state.Run.new("2026-10-19", [], self.now)
-        rd = self.control.run_dir(p, run)
-        cands = [{"id": f"claude-code-docs::page{n}::abc", "source": "claude-code-docs", "surface": "claude-code", "change": "new",
-                  "title": f"p{n}", "url": f"https://code.claude.com/docs/en/p{n}", "body": "本文 " * 30} for n in range(2)]
-        for name, value in (("candidates.json", cands), ("docs.json", []), ("stats.json", []), ("next-snapshots.json", {"claude-code-docs": {"items": {}}})):
-            self.store.write_json(rd / name, value)
-        run.mark("fetched", {"candidates": 2}, self.now)
-        self.control.commit_sources(p, run, "fetched")
-        return run, cands
-
-    def cloud_writes(self, p, run, attempt_id, good=True):
-        """クラウドの代わりに、入力の attempt.json を写した出力のブランチを push する。"""
-        work = self.tmp / f"cloud-{attempt_id}"
-        subprocess.run(["git", "clone", "-q", str(self.remotes["exchange"]), str(work)], check=True)
-        branch = self.control.exchange.branch("in", run.run_id, "digest_fired", None, attempt_id)
-        subprocess.run(["git", "-C", str(work), "checkout", "-q", branch], check=True)
-        attempt = json.loads((work / "in" / "attempt.json").read_text(encoding="utf-8"))
-        cands = json.loads((work / "in" / "chunks" / "claude-code-1.json").read_text(encoding="utf-8"))
-        disp = {c["id"]: {"as": "excluded", "reason": "テスト"} for c in cands}
-        if not good:
-            disp.popitem()
-        out = work / "output"
-        out.mkdir()
-        (out / "meta.json").write_text(json.dumps({k: attempt[k] for k in ("run_id", "stage", "project", "attempt_id", "input_hash")}), encoding="utf-8")
-        (out / "digest.json").write_text(json.dumps({"features": [], "deprecations": [], "new_channels": [], "dispositions": disp}), encoding="utf-8")
-        for args in (["checkout", "-q", "-b", attempt["out_branch"]], ["add", "output"], ["-c", "user.name=c", "-c", "user.email=c@c", "commit", "-qm", "out"],
-                     ["push", "-q", "origin", attempt["out_branch"]]):
-            subprocess.run(["git", "-C", str(work), *args], check=True)
-
-    def test_only_a_checked_output_reaches_the_pr_and_the_record(self) -> None:
-        p = self.ports()
-        run, _ = self.fetched_run(p)
-        for stage in ("input_fixed", "digest_fired"):
-            self.control.step_digest(p, run, stage)
-        self.assertEqual(len(self.fired), 1)
-        self.cloud_writes(p, run, "a1", good=False)
-        self.assertEqual(self.control.step_digest(p, run, "digest_output"), "digest の出力を待っている")
-        self.assertFalse(run.done("digest_output"), "検査に通らない出力を採用した")
-        later = self.ports(self.now + self.state.ATTEMPT_WAIT)
-        self.control.step_digest(later, run, "digest_output")
-        self.assertEqual(len(self.fired), 2, "上限の内側で起動し直さなかった")
-        self.cloud_writes(later, run, "a2")
-        self.control.step_digest(later, run, "digest_output")
-        self.assertEqual(run.output("digest_output")["output"]["attempt"], "a2")
-        for stage in ("digest_checked", "digest_published"):
-            self.control.step_digest(later, run, stage)
-        self.control.commit_sources(later, run, "published")
-        # sources の記録の前に止まった: 新しい clone で状態を読み直して続ける
-        again = self.ports(self.now + timedelta(hours=3))
-        resumed = self.state.load(self.control.run_dir(again, run) / "state.json")
-        self.assertEqual(self.control.publish_digest_pr(again, resumed)["number"], 81)
-        self.assertEqual(self.pr_opened, ["deep-latest/digest-2026-10-19"], "再開で PR をもう 1 本作った")
-        self.control.step_digest(again, resumed, "sources_recorded")
-        self.control.commit_sources(again, resumed, "recorded")
-        index = subprocess.run(["git", "-C", str(self.remotes["sources"]), "show", "main:index.jsonl"], capture_output=True, text=True).stdout
-        self.assertIn('"run_id": "2026-10-19"', index)
-
-    def test_moved_snapshots_restart_the_run(self) -> None:
-        p = self.ports()
-        run, _ = self.fetched_run(p)
-        self.control.step_digest(p, run, "input_fixed")
-        self.store.write_json(self.store.snapshot_path(p.sources, "other"), {"items": {"x": 1}})
-        self.control.commit_sources(p, run, "someone else moved snapshots")
-        for stage in ("digest_fired", "digest_output", "digest_checked", "digest_published"):
-            run.mark(stage, {"url": "u", "number": 1, "sha": "s", "digest_hash": "h", "files": {}}, self.now)
-        self.assertIn("やり直す", self.control.step_digest(p, run, "sources_recorded"))
-        self.assertEqual(run.next_step(), ("fetched", None))
-
-
-
-class ControlStateReviewTest(unittest.TestCase):
-    """T04 のレビュー: 起動の結果を書く前に止まっても二重に起動せず、PR は検査済みの SHA でも照合し、プロジェクトの順を保つこと。"""
-
-    def setUp(self) -> None:
-        from datetime import timezone as tz
-        self.state = load_routine_module("state")
-        self.now = datetime(2026, 10, 19, 0, 5, tzinfo=tz.utc)
-        self.dir = tempfile.TemporaryDirectory()
-        self.path = Path(self.dir.name) / "state.json"
-
-    def tearDown(self) -> None:
-        self.dir.cleanup()
-
-    def test_a_pending_attempt_is_waited_for(self) -> None:
-        run = self.state.Run.new("2026-10-19", [], self.now)
-        run.new_attempt("digest_fired", None, self.now)
-        self.state.save(run, self.path)
-        again = self.state.load(self.path)
-        self.assertFalse(again.may_fire("digest_fired", None, self.now + timedelta(minutes=1)), "起動したかもしれない試行を待たずに二重に起動した")
-
-    def test_pr_must_match_the_checked_sha(self) -> None:
-        run = self.state.Run.new("2026-10-19", [], self.now)
-        run.record_pr("iroha924/dev-claude", 80, 111, "deep-latest/digest-2026-10-19", "abc")
-        self.assertTrue(run.own_pr("iroha924/dev-claude", 80, 111, "deep-latest/digest-2026-10-19", "abc"))
-        self.assertIsNone(run.own_pr("iroha924/dev-claude", 80, 111, "deep-latest/digest-2026-10-19", "def"), "head が検査済みでない PR を制御の PR とした")
-
-    def test_project_order_survives_save_and_load(self) -> None:
-        run = self.state.Run.new("2026-10-19", ["z-project", "a-project"], self.now)
-        for stage in self.state.DIGEST_STAGES:
-            run.mark(stage, {}, self.now)
-        self.state.save(run, self.path)
-        self.assertEqual(self.state.load(self.path).next_step(), ("audit_fired", "z-project"))
-
-
-
-class ExchangeReviewTest(unittest.TestCase):
-    """T05 のレビュー: 読む前に件数を絞り、Unicode の正規化で重なるパスと、決めていないディレクトリを拒むこと。"""
-
-    def setUp(self) -> None:
-        self.x = load_routine_module("exchange")
-        self.dir = tempfile.TemporaryDirectory()
-        self.tmp = Path(self.dir.name)
-
-    def tearDown(self) -> None:
-        self.dir.cleanup()
-
-    def test_unicode_variants_are_duplicates(self) -> None:
-        self.assertTrue(self.x.check_paths(["café.md", "café.md"], None))
-
-    def repo_with(self, tree_files):
-        repo = self.tmp / "r"
-        subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
-        for rel, text in tree_files.items():
-            (repo / rel).parent.mkdir(parents=True, exist_ok=True)
-            (repo / rel).write_text(text, encoding="utf-8")
-        subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
-        subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"], check=True)
-        return repo, subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-
-    def test_too_many_files_are_refused_before_reading(self) -> None:
-        files = {"output/meta.json": "{}", "output/decision.json": "{}"}
-        files.update({f"output/files/f{n}.md": "" for n in range(self.x.MAX_FILES + 1)})
-        repo, sha = self.repo_with(files)
-        reader = self.x.LocalRemote(repo)
-        listing = [e for e in reader.tree(sha) if e["path"].startswith("output")]
-        calls = []
-        real = reader.blob
-        reader.blob = lambda s: calls.append(s) or real(s)
-        with self.assertRaises(self.x.ExchangeError):
-            self.x.read_output(reader, sha, "audit", listing)
-        self.assertLessEqual(len(calls), 2, "件数で拒む前にファイルを読んだ")
-
-    def test_unexpected_directories_are_refused(self) -> None:
-        repo, _ = self.repo_with({"output/meta.json": "{}", "output/digest.json": "{}"})
-        empty_tree = subprocess.run(["git", "-C", str(repo), "mktree"], input="", capture_output=True, text=True).stdout.strip()
-        listing = subprocess.run(["git", "-C", str(repo), "ls-tree", "HEAD:output"], capture_output=True, text=True).stdout
-        output_tree = subprocess.run(["git", "-C", str(repo), "mktree"], input=listing + f"040000 tree {empty_tree}\textra\n", capture_output=True, text=True).stdout.strip()
-        root = subprocess.run(["git", "-C", str(repo), "mktree"], input=f"040000 tree {output_tree}\toutput\n", capture_output=True, text=True).stdout.strip()
-        commit = subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", root, "-m", "x"], capture_output=True, text=True).stdout.strip()
-        with self.assertRaises(self.x.ExchangeError):
-            reader = self.x.LocalRemote(repo)
-            self.x.read_output(reader, commit, "digest", [e for e in reader.tree(commit) if e["path"].startswith("output")])
-
-
-
-class ControlDigestReviewTest(ControlDigestTest):
-    """T06 のレビュー: やり直しで試行の世代を改め、起動が失敗し続けたら閉じ、閉じた run の候補を一度だけ戻し、壊れた出力を検査の違反にすること。"""
-
-    def test_restart_starts_a_new_generation_of_attempts(self) -> None:
-        p = self.ports()
-        run, _ = self.fetched_run(p)
-        self.control.step_digest(p, run, "input_fixed")
-        a1 = run.new_attempt("digest_fired", None, self.now)
-        run.adopt("digest_fired", None, a1, "sha1")
-        self.store.write_json(self.store.snapshot_path(p.sources, "other"), {"items": {"x": 1}})
-        self.control.commit_sources(p, run, "moved")
-        for stage in ("digest_fired", "digest_output", "digest_checked", "digest_published"):
-            run.mark(stage, {"url": "u", "number": 1, "sha": "s", "digest_hash": "h", "files": {}}, self.now)
-        self.control.step_digest(p, run, "sources_recorded")
-        self.assertEqual(run.next_step(), ("fetched", None), "取得からやり直していない")
-        self.assertIsNone(run.adopted("digest_fired", None), "前の世代の採用が残った")
-
-    def test_failing_fires_close_the_run(self) -> None:
-        p = self.ports()
-        run, _ = self.fetched_run(p)
-        self.control.step_digest(p, run, "input_fixed")
-        p.fire = lambda stage, text: False
-        for n in range(4):
-            later = self.ports(self.now + n * self.state.ATTEMPT_WAIT)
-            later.fire = lambda stage, text: False
-            self.control.step_digest(later, run, run.next_step()[0])
-        self.assertTrue(run.data.get("closed"), "起動が失敗し続けた run を閉じなかった")
-
-    def test_closed_run_candidates_come_back_once(self) -> None:
-        p = self.ports()
-        closed = self.state.Run.new("2026-10-12", [], self.now)
-        closed.data["closed"] = {"at": "x", "reason": "r"}
-        self.store.write_json(self.control.run_dir(p, closed) / "candidates.json", [{"id": "s::old::1", "surface": "claude-code", "body": "b"}])
-        self.control.commit_sources(p, closed, "closed")
-        run = self.state.Run.new("2026-10-19", [], self.now)
-        self.assertEqual([c["id"] for c in self.control.stalled_candidates(p, run)], ["s::old::1"])
-        closed.data["closed"]["carried_by"] = run.run_id
-        self.control.commit_sources(p, closed, "carried")
-        later = self.state.Run.new("2026-10-26", [], self.now)
-        self.assertEqual(self.control.stalled_candidates(p, later), [], "閉じた run の候補を毎週戻した")
-
-    def test_bodyless_carried_pages_are_fetched_again(self) -> None:
-        got = self.control.fetch.attach_new_page_bodies([{"id": "i::u::1", "change": "new", "url": "https://code.claude.com/docs/x"}],
-                                                       lambda url, hosts: "本文 " * 60, ["code.claude.com"])
-        self.assertTrue(got[0].get("body"))
-
-    def test_broken_digest_shape_is_a_check_error(self) -> None:
-        for got in ({"features": None}, {"features": 3}, {"features": [{"importance": "x"}]}):
-            with self.subTest(got=got):
-                merged, errors = self.control.check_digest(got, [], "2026-10-19")
-                self.assertTrue(errors)
-
-    def test_upcoming_deprecations_are_carried_into_the_digest(self) -> None:
-        p = self.ports()
-        self.store.write_json(p.sources / "digests" / "2026-10-12" / "digest.json",
-                              {"deprecations": [{"title": "旧モデル", "surface": "claude-api", "deadline": "2027-01-14", "detail": "d",
-                                                 "sources": [{"url": "https://platform.claude.com/docs/x"}]}]})
-        with (p.sources / "index.jsonl").open("w", encoding="utf-8") as index:
-            index.write(json.dumps({"run_id": "2026-10-12", "digest_date": "2026-10-12"}) + "\n")
-        merged = self.control.with_carried_deprecations(p, {"deprecations": []}, "2026-10-19")
-        self.assertEqual([d["title"] for d in merged["deprecations"]], ["旧モデル"])
-
-
-
-class ControlAuditTest(ControlDigestTest):
-    """監査の段: 許す変更だけを公開し、結果ファイルは制御が作り、採否は既知の ID だけを読み、public は拒むこと。"""
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.target = self.tmp / "target"
-        subprocess.run(["git", "init", "-q", "-b", "main", str(self.target)], check=True)
-        (self.target / "docs" / "deep-latest").mkdir(parents=True)
-        self.config = json.dumps({"runner": "claude", "hosts": ["claude"], "allow": ["CLAUDE.md", ".claude/**"], "markdown_body": True,
-                                  "default_branch": "main", "ci_required": True})
-        (self.target / "docs" / "deep-latest" / "config.json").write_text(self.config, encoding="utf-8")
-        (self.target / "CLAUDE.md").write_text("# 指示\n古い書き方\n", encoding="utf-8")
-        (self.target / ".claude").mkdir()
-        (self.target / ".claude" / "settings.json").write_text('{"model": "a"}', encoding="utf-8")
-        self.commit_target("init")
-        self.pushed, self.private = [], True
-        test, git_out = self, lambda *a: subprocess.run(["git", "-C", str(self.target), *a], capture_output=True, text=True, check=True).stdout
-
-        class Target:
-            def repo_info(self, repo):
-                return {"private": test.private}
-
-            def main_sha(self, repo):
-                return git_out("rev-parse", "main").strip()
-
-            def read_file(self, repo, sha, path):
-                done = subprocess.run(["git", "-C", str(test.target), "show", f"{sha}:{path}"], capture_output=True, text=True)
-                return done.stdout if done.returncode == 0 else None
-
-            def list_files(self, repo, sha):
-                return git_out("ls-tree", "-r", "--name-only", sha).split()
-
-            def archive(self, repo, sha, dest):
-                dest.mkdir(parents=True)
-                tar = subprocess.run(["git", "-C", str(test.target), "archive", sha], capture_output=True, check=True).stdout
-                subprocess.run(["tar", "-x", "-C", str(dest)], input=tar, check=True)
-
-            def push_files(self, repo, branch, files, message, base_sha=None):
-                test.pushed.append((repo, branch, sorted(files)))
-                return "beef"
-
-        for name in ("repo_info", "main_sha", "read_file", "list_files", "archive", "push_files"):
-            setattr(self.github, name, getattr(Target(), name))
-        self.project = "iroha924__dev-claude"
-        import hashlib
-        self.projects = [{"repo": "iroha924/dev-claude", "config_sha256": hashlib.sha256(self.config.encode("utf-8")).hexdigest()}]
-
-    def commit_target(self, message):
-        for args in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", message]):
-            subprocess.run(["git", "-C", str(self.target), *args], check=True)
-
-    def ports(self, now=None):
-        p = super().ports(now)
-        p.projects = self.projects
-        p.work = self.tmp / "work" / "w"
-        return p
-
-    def audited_run(self, p):
-        run = self.state.Run.new("2026-10-19", [self.project], self.now)
-        for stage in self.state.DIGEST_STAGES:
-            run.mark(stage, {}, self.now)
-        return run
-
-    def cloud_audits(self, p, run, attempt_id, files, implemented=True):
-        work = self.tmp / f"cloud-audit-{attempt_id}"
-        subprocess.run(["git", "clone", "-q", str(self.remotes["exchange"]), str(work)], check=True)
-        branch = self.control.exchange.branch("in", run.run_id, "audit_fired", self.project, attempt_id)
-        subprocess.run(["git", "-C", str(work), "checkout", "-q", branch], check=True)
-        attempt = json.loads((work / "in" / "attempt.json").read_text(encoding="utf-8"))
-        out = work / "output"
-        (out / "files").mkdir(parents=True)
-        for rel, text in files.items():
-            (out / "files" / rel).parent.mkdir(parents=True, exist_ok=True)
-            (out / "files" / rel).write_text(text, encoding="utf-8")
-        (out / "meta.json").write_text(json.dumps({k: attempt[k] for k in ("run_id", "stage", "project", "attempt_id", "input_hash")}), encoding="utf-8")
-        proposals = [{"file": rel, "target": "本文", "problem": "古い書き方", "change": "新しい書き方にする", "implemented": implemented} for rel in files]
-        (out / "decision.json").write_text(json.dumps({"summary": "s", "adoption": [], "proposals": proposals, "rechecked": [], "unverified": []}), encoding="utf-8")
-        for args in (["checkout", "-q", "-b", attempt["out_branch"]], ["add", "output"], ["-c", "user.name=c", "-c", "user.email=c@c", "commit", "-qm", "out"],
-                     ["push", "-q", "origin", attempt["out_branch"]]):
-            subprocess.run(["git", "-C", str(work), *args], check=True)
-
-    def test_allowed_change_reaches_the_pr_with_a_result_file(self) -> None:
-        p = self.ports()
-        run = self.audited_run(p)
-        self.control.step_audit(p, run, "audit_fired", self.project)
-        self.cloud_audits(p, run, "a1", {".claude/settings.json": '{"model": "a", "hooks": {"x": 1}}'})
-        self.control.step_audit(p, run, "audit_output", self.project)
-        self.assertFalse(run.done("audit_output", self.project), "hook を足す変更を採用した")
-        later = self.ports(self.now + self.state.ATTEMPT_WAIT)
-        self.control.step_audit(later, run, "audit_output", self.project)
-        self.cloud_audits(later, run, "a2", {"CLAUDE.md": "# 指示\n新しい書き方\n"})
-        self.control.step_audit(later, run, "audit_output", self.project)
-        for stage in ("audit_checked", "audit_published"):
-            self.control.step_audit(later, run, stage, self.project)
-        self.assertEqual(self.pushed, [("iroha924/dev-claude", "deep-latest/2026-10-19", ["CLAUDE.md", "docs/deep-latest/2026-10-19-result.md"])])
-        record = json.loads(self.control.audit_record_path(later, self.project).read_text(encoding="utf-8"))
-        self.assertEqual(record["audited_commit"], run.data["projects"][self.project]["base"]["sha"])
-
-    def test_main_moving_restarts_the_project(self) -> None:
-        p = self.ports()
-        run = self.audited_run(p)
-        self.control.step_audit(p, run, "audit_fired", self.project)
-        self.cloud_audits(p, run, "a1", {"CLAUDE.md": "# 指示\n新しい書き方\n"})
-        for stage in ("audit_output", "audit_checked"):
-            self.control.step_audit(p, run, stage, self.project)
-        (self.target / "README.md").write_text("moved\n", encoding="utf-8")
-        self.commit_target("moved")
-        self.assertIn("やり直す", self.control.step_audit(p, run, "audit_published", self.project))
-        self.assertEqual(run.next_step(), ("audit_fired", self.project))
-        self.assertEqual(self.pushed, [])
-
-    def test_public_repositories_are_refused(self) -> None:
-        self.private = False
-        p = self.ports()
-        with self.assertRaises(self.state.StateError):
-            self.control.step_audit(p, self.audited_run(p), "audit_fired", self.project)
-
-    def test_only_known_ids_are_read_as_decisions(self) -> None:
-        p = self.ports()
-        self.store.write_json(self.control.audit_record_path(p, self.project), {"run_id": "2026-10-12", "audited_commit": "x", "digest_seen": {},
-                              "full_done": {}, "open_proposals": [{"id": "DL-2026-10-12-1", "key": "k"}]})
-        (self.target / "docs" / "deep-latest" / "2026-10-12-result.md").write_text(
-            "### DL-2026-10-12-1 a\n\n- 採否: 棄却: いらない\n\n### DL-2026-10-12-9 偽\n\n- 採否: 棄却: x\n", encoding="utf-8")
-        self.commit_target("decisions")
-        run = self.audited_run(p)
-        self.control.prepare_base(p, run, self.project)
-        decisions = self.control.audit_based(p, run, self.project)["decisions"]
-        self.assertEqual(set(decisions), {"DL-2026-10-12-1"})
-
-
-
-class ControlDigestReview2Test(ControlDigestTest):
-    """T18 のレビュー: やり直しで持ち越しを失わず、中の型の崩れを違反にし、本文の無い補完の候補を取り直すこと。"""
-
-    def test_inner_shape_errors_are_check_errors(self) -> None:
-        for got in ({"features": [{"importance": 3, "surface": []}], "deprecations": [], "new_channels": [], "dispositions": {}},
-                    {"features": [{"id": []}], "deprecations": [], "new_channels": [], "dispositions": {}}):
-            with self.subTest(got=str(got)[:40]):
-                merged, errors = self.control.check_digest(got, [], "2026-10-19")
-                self.assertTrue(errors)
-
-    def test_bodyless_backfill_is_fetched_again(self) -> None:
-        got = self.control.fetch.attach_new_page_bodies([{"id": "i::u::1", "change": "backfill", "url": "https://code.claude.com/docs/x"}],
-                                                       lambda url, hosts: "本文 " * 60, ["code.claude.com"])
-        self.assertTrue(got[0].get("body"))
-
-    def test_restart_keeps_candidates_carried_from_a_closed_run(self) -> None:
-        p = self.ports()
-        run = self.state.Run.new("2026-10-19", [], self.now)
-        self.store.write_json(self.control.run_dir(p, run) / "candidates.json", [{"id": "s::old::1", "version": "1", "surface": "claude-code", "change": "changed", "body": "b", "carried": True}])
-        with patch.object(self.control.fetch, "load_sources", lambda: {"hosts": [], "sources": []}):
-            self.control.step_fetch(p, run, fetch_page=lambda u, h: "")
-        got = json.loads((self.control.run_dir(p, run) / "candidates.json").read_text(encoding="utf-8"))
-        self.assertEqual([c["id"] for c in got], ["s::old::1"], "やり直しで持ち越した候補を失った")
-
-
-
-class ControlWorkflowTest(unittest.TestCase):
-    """制御の workflow: 起動は schedule と入力の無い workflow_dispatch だけ、直列、actions は SHA で固定、secret は environment の job だけ。"""
-
-    def setUp(self) -> None:
-        self.text = (install.REPO / "deep-latest" / "workflows" / "deep-latest-control.yml").read_text(encoding="utf-8")
-
-    def test_triggers_and_concurrency(self) -> None:
-        on = self.text.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
-        self.assertEqual(re.findall(r"^  (\w+):", on, re.M), ["schedule", "workflow_dispatch"])
-        self.assertNotIn("inputs", on)
-        self.assertIn("group: deep-latest-control", self.text)
-        self.assertIn("cancel-in-progress: false", self.text)
-
-    def test_actions_are_pinned_and_secrets_live_in_the_environment(self) -> None:
-        for uses in re.findall(r"uses: (\S+)", self.text):
-            self.assertRegex(uses, r"@[0-9a-f]{40}$", uses)
-        self.assertIn("environment: deep-latest", self.text)
-        self.assertIn("persist-credentials: false", self.text)
-        for banned in ("actions/cache", "upload-artifact", "download-artifact", "repository:"):
-            self.assertNotIn(banned, self.text, "artifact・キャッシュ・ほかのリポジトリの checkout を使った")
-
-    def test_week_run_id_follows_monday_nine_in_tokyo(self) -> None:
-        from datetime import timezone as tz
-        control = load_routine_module("control")
-        jst = tz(timedelta(hours=9))
-        self.assertEqual(control.week_run_id(datetime(2026, 10, 19, 8, 59, tzinfo=jst)), "2026-10-12")
-        self.assertEqual(control.week_run_id(datetime(2026, 10, 19, 9, 0, tzinfo=jst)), "2026-10-19")
-        self.assertEqual(control.week_run_id(datetime(2026, 10, 25, 23, 0, tzinfo=jst)), "2026-10-19")
-
-
-
-class ControlRulesetTest(unittest.TestCase):
-    """ルールセットの照合: bypass に App 以外の主体が入っていたり、無効だったりすれば外れにすること。"""
-
-    def test_bypass_and_enforcement_are_checked(self) -> None:
-        control = load_routine_module("control")
-
-        def api_for(bypass, enforcement="active"):
-            def api(path):
-                if path.endswith("/rulesets"):
-                    return [{"id": n} for n, _ in enumerate(control.EXPECTED_RULESETS) if path.split("/")[2] == control.EXPECTED_RULESETS[n][0]]
-                n = int(path.rsplit("/", 1)[1])
-                repo, ref, rules, by = control.EXPECTED_RULESETS[n]
-                actors = [{"actor_id": a, "actor_type": "Integration"} for a in by] + bypass
-                return {"enforcement": enforcement, "conditions": {"ref_name": {"include": [ref]}}, "bypass_actors": actors,
-                        "rules": [{"type": r} for r in rules]}
-            return api
-
-        self.assertEqual(control.check_rulesets(api_for([])), [])
-        self.assertTrue(control.check_rulesets(api_for([{"actor_id": 5, "actor_type": "RepositoryRole"}])), "持ち主の役割の bypass を通した")
-        self.assertTrue(control.check_rulesets(api_for([], "evaluate")))
 
 
 def load_check_plan():
