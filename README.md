@@ -1,8 +1,8 @@
-# hir4ta-developer
+# dev-claude
 
-Claude Code と Codex で共有する規範・スキル・agent 定義の編集元。原則は `~/.claude` と `~/.codex` から symlink で参照し、symlink を拒否する読込口だけ実ファイルでデプロイして、複数の PC で同じ設定を使う。
+Claude Code の規範・スキル・agent 定義の編集元。原則は `~/.claude` から symlink で参照し、symlink を拒否する読込口だけ実ファイルでデプロイして、複数の PC で同じ設定を使う。
 
-**規範はホスト別に 2 本持ち、互いを import しない。**Claude は `claude/CLAUDE.md` と `paths` 付きの `claude/rules/` を、Codex は `AGENTS.md` を読む。両方に写した規範は invariant の名前で結び、検査が突き合わせる（「ホスト別の規範へ分けた（2026-09-23）」）。
+**Codex の設定は dev-codex（`iroha924/dev-codex`）にある**（2026-10-18 に分けた）。会社の PC の Codex の設定は dev-com。3 つは互いを参照せず、それぞれ単独で入れられる。Codex と同じ skill（writing-quality など）も、ここでは `claude/skills/` に別のファイルとして持つ。Codex を使わない PC もあるため（持ち主の判断）。
 
 ## Contents
 
@@ -18,25 +18,25 @@ Claude Code と Codex で共有する規範・スキル・agent 定義の編集�
 ## セットアップ
 
 ```bash
-git clone git@github.com:iroha924/hir4ta-developer.git ~/Projects/hir4ta-developer
-~/Projects/hir4ta-developer/install.py
+git clone git@github.com:iroha924/dev-claude.git ~/Projects/dev-claude
+~/Projects/dev-claude/install.py
 ```
 
-`install.py` は `~/.claude`、`~/.codex`、`~/.agents` へ必要な設定をデプロイする。`~/.claude` が無い PC では Claude 分を、`~/.codex` が無い PC では Codex 分を飛ばすので、Claude Code と Codex は先に一度起動してディレクトリを作っておく。Codex の `config.toml` はデプロイしない。配る先に元からあった、このリポジトリのものでないものは消さず、`~/.hir4ta-backup/<日時>/` へ退避する（下の「配る先に元からあるもの」）。
+`install.py` は `~/.claude` へ必要な設定をデプロイする。Claude Code を先に一度起動して `~/.claude` を作っておく（無いと止まる）。配る先に元からあった、このリポジトリのものでないものは消さず、`~/.hir4ta-backup/<日時>/` へ退避する（下の「配る先に元からあるもの」）。
 
-`CLAUDE.md`、`rules/`、Codex の agent 定義は symlink ではなく実ファイルでデプロイする。Cowork セッションは working directory の外を指す symlink の `~/.claude/CLAUDE.md` と `~/.claude/rules/` をエラーを出さずにスキップする（公式 memory ページの Warning）。`CLAUDE.md` には `@` の import を置かない — Cowork は user scope から作業ディレクトリ外へ解決する import も同様にスキップする。Codex は symlink の agent 定義を拒否し（2026-09-22 に確認）、symlink の場合も起動時のエラーは `agent type is currently not available` となるため、`codex/agents/` を `~/.codex/agents/` へコピーする。
+`CLAUDE.md` と `rules/` は symlink ではなく実ファイルでデプロイする。Cowork セッションは working directory の外を指す symlink の `~/.claude/CLAUDE.md` と `~/.claude/rules/` をエラーを出さずにスキップする（公式 memory ページの Warning）。`CLAUDE.md` には `@` の import を置かない — Cowork は user scope から作業ディレクトリ外へ解決する import も同様にスキップする。
 
-二重ロードを止めるのに `claudeMdExcludes`（project scope）を使い、公式の `instructionFiles` は使わない。パターンにはリポジトリのディレクトリ名を入れない（`**/AGENTS.md` の形にする）。名前を入れると、worktree（`.claude/worktrees/<名前>/`）や別名の clone で外れ、Codex 用の `AGENTS.md` が Claude にも載る。**`instructionFiles` は user scope の settings でしか効かないので、全プロジェクトで AGENTS.md の直読みを止めてしまう** — このリポジトリ固有の事情を、`AGENTS.md` 1 本で書かれた他のリポジトリへ持ち込まないため。代償として、clone してから `install.py` を走らせるまでの間にこのリポジトリで Claude Code を開くと、規範が 1 枚も載らない（エラーは出ない）。
+二重ロードを止めるのに `claudeMdExcludes`（project scope）を使う。このリポジトリで Claude Code を開くと、`~/.claude/CLAUDE.md` と `claude/CLAUDE.md` が同じ本文で 2 回載るため。パターンにはリポジトリのディレクトリ名を入れない（`**/claude/CLAUDE.md` の形にする）。名前を入れると、worktree（`.claude/worktrees/<名前>/`）や別名の clone で外れる。代償として、clone してから `install.py` を走らせるまでの間にこのリポジトリで Claude Code を開くと、規範が 1 枚も載らない（エラーは出ない）。
 
-デプロイした `CLAUDE.md`、`rules/`、Codex の agent 定義は生成物であって編集元ではない。デプロイ先に編集がある場合、次回のデプロイ時に `~/.claude/.hir4ta-manifest.json` と `~/.codex/.hir4ta-agents-manifest.json` の hash で検出して停止する（捨ててよいなら `--force`）。
+デプロイした `CLAUDE.md` と `rules/` は生成物であって編集元ではない。デプロイ先に編集がある場合、次回のデプロイ時に `~/.claude/.hir4ta-manifest.json` の hash で検出して停止する（捨ててよいなら `--force`）。manifest と退避先（`~/.hir4ta-backup/`）の名前は、リポジトリの名前を変える前のまま使っている。
 
 `git pull` のたびに手で叩かなくてよいように、`install.py` は `core.hooksPath` をこの clone の `githooks/` の絶対パスへ向ける。`post-merge` / `post-rewrite` / `post-checkout` / `post-commit` が `install.py --deploy-only` を流してデプロイをやり直し（実ファイルの再生成に加えて、symlink の作成と壊れたリンクの片付けもする。しないのは hook の導入だけ）、`pre-commit` が規範の検査を走らせる（**落ちると commit できない**）。**この 1 回の実行が bootstrap を兼ねている** — `.git/hooks` は git 管理外なので clone 直後には存在しない。
 
 ### 配る先に元からあるもの
 
-`install.py` は、自分が配ったものだけを上書き・削除する。「自分のもの」は、`~/.claude/.hir4ta-manifest.json` と `~/.codex/.hir4ta-*-manifest.json` に記録した実ファイルと、このリポジトリの中を指す symlink である。
+`install.py` は、自分が配ったものだけを上書き・削除する。「自分のもの」は、`~/.claude/.hir4ta-manifest.json` に記録した実ファイルと、このリポジトリの中を指す symlink である。
 
-- 記録の無い既存の `CLAUDE.md`・同名の rule・同名の Codex の定義、このリポジトリの外を指す symlink、実ファイル・ディレクトリは、置き換える前に `~/.hir4ta-backup/<日時>/<HOME からの相対パス>` へ移す。symlink はリンクそのものを移し、参照先には触らない。退避は溜まるので、要らなくなったら手で消す
+- 記録の無い既存の `CLAUDE.md`・同名の rule、このリポジトリの外を指す symlink、実ファイル・ディレクトリは、置き換える前に `~/.hir4ta-backup/<日時>/<HOME からの相対パス>` へ移す。symlink はリンクそのものを移し、参照先には触らない。退避は溜まるので、要らなくなったら手で消す
 - 配布元に無い rule は、記録がある実ファイルだけを消す。会社や他のツールが置いた rule はその場に残る
 - **`~/.claude/rules` 自体が外のディレクトリへの symlink だった場合は、リンクごと退避し、実ディレクトリを作り直す。**その中の rule は以後読み込まれない。戻すなら、退避先のリンクの参照先から要る rule を `~/.claude/rules/` へ写す。リンクが相対パスだった場合、参照先は退避先ではなく元の `~/.claude/` を基準に読む（`readlink` で出た相対パスを `~/.claude/` から辿る）
 - 退避先を配る先と同じディレクトリに置かないのは、`~/.claude/skills/<名前>.bak-<日時>/SKILL.md` のような退避がスキルとして読まれうるため（2026-10-09 までの挙動）
@@ -49,7 +49,6 @@ hook はメインの clone の中でだけ配る。
 
 見送った穴（2026-10-09。起きる条件が今の使い方ではまれで、塞ぐ費用が大きい）:
 
-- `~/.codex/agents` のような親ディレクトリ自体が別の clone への symlink だと、その clone の編集元を消しうる（以前の配り方の名残。今の PC には無い）
 - 2 つの clone の両方に hook を入れると、最後に commit した方へ配布元が切り替わる
 - `install.py` は `githooks/` を毎回生成し直すので、そこに未コミットの編集があると上書きする
 - 途中で中止しても（ローカルの編集の検出など）、それまでに配った分は戻らない
@@ -60,7 +59,7 @@ hook はメインの clone の中でだけ配る。
 **編集はリポジトリ側のパスで行う。**`~/.claude/` 側は symlink か生成物で、そちらを編集しても編集元は変わらず、次のデプロイで消えるか manifest の差分として止まる。symlink のものは**`/rewind` も効かなくなる**（理由は下記）。
 
 ```bash
-cd ~/Projects/hir4ta-developer
+cd ~/Projects/dev-claude
 $EDITOR claude/rules/ai-agent-security.md
 git add -A && git commit -m "docs: ルールを更新" && git push
 ```
@@ -92,24 +91,18 @@ symlink で配る対象を `~/.claude/` 側のパスで編集すると、`/rewin
 ## 構成
 
 ```
-AGENTS.md              Codex 用の規範（~/.codex/AGENTS.md の元）
-skills/                両ツール共有のスキル（Claude と Codex の両方へ配る）
 .github/
 └── workflows/test.yml push と PR で `tests/test_install.py` を流す CI。配らない
 .claude/
-├── settings.json      このリポジトリ専用の設定。~/.claude/CLAUDE.md と二重になる claude/CLAUDE.md と、Codex 用の AGENTS.md が載るのを claudeMdExcludes で止める。配らない
+├── settings.json      このリポジトリ専用の設定。~/.claude/CLAUDE.md と二重になる claude/CLAUDE.md が載るのを claudeMdExcludes で止める。配らない
 └── skills/            このリポジトリ専用のスキル（設定の監査 2 本）。配らない
-.codex/
-└── config.toml        このリポジトリ専用の設定。~/.codex/AGENTS.md と直下の AGENTS.md が二重に載るのを project_doc_max_bytes = 0 で止める。配らない
 claude/
-├── CLAUDE.md          Claude 用の規範（~/.claude/CLAUDE.md の元）。AGENTS.md を import しない
+├── CLAUDE.md          規範（~/.claude/CLAUDE.md の元）
 ├── settings.json      権限・プラグイン・言語設定
 ├── statusline.py      ステータスライン（git の状態・コンテキスト使用量・レート制限を表示）
 ├── agents/            調査・検証・レビューを振るサブエージェントの定義
 ├── rules/             `paths` で対象ファイルを絞ったルール
-└── skills/            Claude だけへ配るスキル（Claude 固有の機構が対象のもの）
-codex/
-└── agents/            Codex 側のサブエージェント定義（TOML）
+└── skills/            スキル
 zenn/                  記事投稿のルールと実例（symlink しない）
 ```
 
@@ -122,28 +115,8 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 | `claude/rules/` | 実ファイルでコピー（`install.py` の冒頭を参照） |
 | `.claude/skills/` | 張らない。プロジェクトスキルなので、このリポジトリで `claude` を起動したときだけ見える |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>` として**スキル個別に** symlink |
-| `skills/<name>/` | `~/.claude/skills/<name>` として symlink（Codex へも同じ実ファイルを張る） |
 
-`~/.codex` 側での対応:
-
-| リポジトリ側 | `~/.codex` 側 |
-| --- | --- |
-| `AGENTS.md`（リポジトリ直下） | `~/.codex/AGENTS.md` として symlink |
-| `codex/agents/<name>.toml` | `~/.codex/agents/<name>.toml` へ実ファイルでコピー。Codex が symlink の agent 定義を拒否するため |
-| `config.toml` | **配らない**。Codex 自身が marketplaces の `last_updated` などを書き換えるので、symlink にすると git が常に汚れる |
-| `skills/<name>/` | **`~/.codex` ではなく `~/.agents/skills/<name>`**。Codex がユーザースコープで走査するのはそちらで、[公式に symlink を追うと明記されている](https://learn.chatgpt.com/docs/build-skills) |
-
-**両ホストで使うスキルは `skills/` に置く。**判断は「Claude 固有の機構に依存するか」で行う。依存するなら `claude/skills/`（`AskUserQuestion` で聞く、`Agent` でレビュアーを起動する、`.claude/` 配下を検査対象にする、など）。
-
-配布は `install.py` が両方へ張るので置くだけでよいが、**中身は両方で動くように書く必要がある**。
-
-| 要素 | Claude | Codex |
-| --- | --- | --- |
-| スクリプトの参照 | `${CLAUDE_SKILL_DIR}/scripts/x.py` | スキルディレクトリからの相対パス `scripts/x.py` |
-| `allowed-tools` / `argument-hint` | 効く | 無視される（書いても害はない） |
-| `AskUserQuestion` / `Agent` ツール | ある | **無い** |
-
-スクリプトの呼び出しは**両方を併記する**。`${CLAUDE_SKILL_DIR}` は Codex では空に展開され、`/scripts/...` を探しにいって失敗する。
+`claude/skills/` には、dev-codex と同じ名前の skill（agent-config、code-comments、review-triage、root-cause、writing-quality）もある。2026-10-18 までは直下の `skills/` に置き、Claude と Codex の両方へ同じ実ファイルを張っていた。分けた後は、それぞれのホストに合わせて別々に直す。
 
 `skills` だけディレクトリ単位で張らないのは、`~/.claude/skills` に外部インストールのスキルが同居するため。Skills CLI（`npx skills`）で入れたものは `~/.agents/.skill-lock.json` の hash 管理下にあり、ディレクトリごと置き換えると巻き込んでしまう（現在は `sentry-cli` が該当）。
 
@@ -214,7 +187,7 @@ Claude Code の mod で、プロンプトの上に CI と PR の状態、sphica 
 
 **`Read(...)` の deny は戻さない**（2026-09-14 にユーザーが判断。deny は日常の作業の邪魔になる）。監査で同じ指摘が出たら、この判断を返す。`autoMode.environment` は置かず、組み込みの既定を使う。`/auto-mode-setup` は symlink 越しに `claude/settings.json` へ `"$defaults"` なしで書き、全プロジェクトの信頼先を置き換えるので、`tests/test_install.py` が `autoMode` の無いことを見る（2026-09-23 に gleanery 固有の値が入っていたのを消した）。
 
-**Claude の `ask` も、Codex の `prefix_rule` も置かない**（2026-09-27、持ち主の判断）。2026-09-26 に `Bash(bunx *)` `Bash(bun x *)` `Bash(npx *)` を置いたが（`bunx biome` が `@biomejs/biome` ではなく無関係な `biome@0.3.3` を実行したため）、グローバルの設定は全リポジトリに効き、エージェントが `npx` を使うたびにセッションをまたいで確認が出て、邪魔なだけだった。パッケージの来歴の確認は、常時規範の「新しく足す依存は install 前に来歴を確かめる」が持つ。Codex 側も同じ 3 つを `codex/rules/package-runners.rules` の `prefix_rule` で `prompt` にしていたが、同じ理由で消した（`codex exec` は承認を求めないので、当たると確認ではなく拒否になっていた）。Codex の rules を足すなら `codex/rules/*.rules` に置けば、`install.py` が `~/.codex/rules/` へ実ファイルで配る（symlink の `.rules` は読まれない。2026-09-26 に実測）。`~/.codex/rules/default.rules` は Codex が許可を書き込むファイルなので配らない。
+**Claude の `ask` も、Codex の `prefix_rule` も置かない**（2026-09-27、持ち主の判断）。2026-09-26 に `Bash(bunx *)` `Bash(bun x *)` `Bash(npx *)` を置いたが（`bunx biome` が `@biomejs/biome` ではなく無関係な `biome@0.3.3` を実行したため）、グローバルの設定は全リポジトリに効き、エージェントが `npx` を使うたびにセッションをまたいで確認が出て、邪魔なだけだった。パッケージの来歴の確認は、常時規範の「新しく足す依存は install 前に来歴を確かめる」が持つ。Codex 側も同じ 3 つを `codex/rules/package-runners.rules` の `prefix_rule` で `prompt` にしていたが、同じ理由で消した（`codex exec` は承認を求めないので、当たると確認ではなく拒否になっていた）。Codex の設定は 2026-10-18 から dev-codex にある。
 
 導入時の設定内容・OS 別セットアップ・相性の悪いコマンドの調査結果（`gh` の TLS 検証失敗、SSH がプロキシを通らない、pnpm ストアだけを `allowWrite` する理由）は git 履歴に残している。
 
@@ -280,34 +253,21 @@ Claude Code の mod は、プラグインの `hooks/hooks.json` の `modules` �
 判断・実装・テストは自分で進め、大量の読み込み・独立したレビュー・並列にできる大きな作業だけを
 `claude/agents/` の役へ振る。流れの定義は `claude/CLAUDE.md`「委任」にある。
 
-| 側 | 役 |
-| --- | --- |
-| Claude | researcher / prose-reviewer |
-| Codex | researcher / prose-reviewer |
+役は researcher と prose-reviewer の 2 つ。Codex の役は dev-codex にあり、TOML で効くキーと `~/.codex/rules` の allow の話もそちらの README に移した。
 
-**Codex の役の TOML では、書き込みも Web 検索も制限できない。**子は親の sandbox・承認・設定を継ぎ、ロールで効くのは
-`developer_instructions`・モデルと effort まわり・`features` と `skills` の無効化だけである（https://github.com/openai/codex/blob/d27764b82f7118f674371e6d6e76271d9d606edb/codex-rs/core/src/agent/role.rs 、
-2026-10-09 に確認。公式の subagents ページは `sandbox_mode` を書けると説明しており、ソースと食い違う）。
-以前は `sandbox_mode = "read-only"` と `web_search = "live"` を書いていたが、どちらも効いていなかったので消した。効くキーの外は
-`tests/test_install.py` の `CodexAgentKeysTest` が落とす。Claude から `codex exec -s read-only` で呼ぶ経路では親が read-only なので
-役も書けないが、対話の Codex（親が workspace-write）から起動した役は書ける。書き換えないことは役の指示で頼んでいるだけである。
-**read-only は `~/.codex/rules/*.rules` の allow に当たるコマンドには効かない**（実測 2026-09-27: `codex exec -s read-only` で
-`git add` が通った）。対話で「常に許可」した `git commit`・`git push`・`npm publish` などがそこに溜まる。Claude から直接呼ぶ
-`codex exec` は `--ignore-rules` で塞いでいる（`claude/skills/codex/references/cli.md`）。対話の Codex とそのサブエージェントには
-渡す口が無く、サブエージェントの read-only も allow に当たると抜ける（実測 2026-09-27）ので、効いてほしくない allow は各 PC で `~/.codex/rules/default.rules` から消す。forbidden を配って塞ぐことは
-しない（対話の使い勝手を落とし、全プロジェクトに効くため）。
+Claude から `codex exec` を呼ぶときは `-s read-only` でも、**`~/.codex/rules/*.rules` の allow に当たるコマンドは sandbox の外で走る**（実測 2026-09-27: `git add` が通った）。
+`--ignore-rules` で塞いでいる（`claude/skills/codex/references/cli.md`）。
 
 **Claude の役を振るとき、同じ依頼を Codex にも並行で出すのは既定ではない**（下の「Codex を必ず通す場面を絞った（2026-10-11）」）。
 出すと決めたときに Codex を起動するのは親で、サブエージェントには `Bash` を渡さない。渡すと下の `researcher` の権限の境界が消える。
 
-**手順は役ではなく `skills/` に置く**（`root-cause`）。両ホストへ同じ実ファイルを張るので、
-Claude も Codex も、親が自分で調べるときに同じ本文を読む。
+**手順は役ではなく skill に置く**（`root-cause`）。親が自分で調べるときにも同じ本文を読む。
 役に埋めていたときは、親が自分で bisect をするときにその知識へ届かなかった。
 
 **レビューの役はここに置かない。**コードのレビューはプラグインが観点を配り、そのリポジトリ固有の
 レビュアーはそのリポジトリの `.claude/agents/` に置く。**例外は `prose-reviewer` 1 本だけ**で、
 `writing-quality` の Step 5 段 2（まっさらなコンテキストのレビュアーを立てる）が要求している。
-返す形は `skills/writing-quality/references/review.md` にあり、基準ごとに 合格 / 不合格 / 未検証 / 該当なし を付け、欠落も要求か読み手の前提と位置を根拠に指摘する（2026-10-09。それまでは「引用できない指摘は書くな」で、欠落を無関係な文の引用に押し込んでいた。`tests/writing-quality/results/` に変更前後の記録がある）。
+返す形は `claude/skills/writing-quality/references/review.md` にあり、基準ごとに 合格 / 不合格 / 未検証 / 該当なし を付け、欠落も要求か読み手の前提と位置を根拠に指摘する（2026-10-09。それまでは「引用できない指摘は書くな」で、欠落を無関係な文の引用に押し込んでいた。`tests/writing-quality/results/` に変更前後の記録がある）。
 あのスキルは Slack・メール・issue も対象にする汎用のものなので、ここ以外に置き場所が無い。
 
 **`AGENTS.md` から `/gleanery:winnow` と `/gleanery:review` の名指しは落とした。**
@@ -316,17 +276,8 @@ Claude も Codex も、親が自分で調べるときに同じ本文を読む。
 **何を呼べばいいかが消える。**対応表を `claude/CLAUDE.md` へ置く案は、Codex 側に `rules/` に
 相当する機構が無いぶん今より悪くなる。入っていない環境では、その行が当たらないだけで済む。
 
-**各 PC の `~/.codex/config.toml` に `web_search = "live"` を手で入れる**（`config.toml` は配っていない）。既定の `cached` は
-OpenAI の索引だけを引き、現行のドキュメントを外へ取りに行かない。入れていない PC では、外部の調査を Claude の `researcher` へ振る。
-**承知の上で採ったリスク（2026-09-15）:** Codex の read-only の sandbox は読み取りを制限せず（実測でリポジトリの外も読めた）、codex プラグインは承認なしで Codex を動かす。live にすると、Issue や Web の本文に仕込まれた指示で、読んだファイルの中身を検索クエリに乗せて外へ出す経路ができる。読めるものには `~/.codex/auth.json` や `~/.claude/.credentials.json`、リポジトリの `.env` も含まれる。Claude の `researcher`（Read と WebFetch を持つ）と同じ種類の経路である。
-同じ場所に `model_reasoning_effort = "medium"` も書く。書かないとモデルの既定で動き、gpt-6.1-sol ではそれが `low` になる（`~/.codex/models_cache.json` のカタログ、2026-10-02 に確認）。
+各 PC の `~/.codex/config.toml` に手で入れる設定（`web_search = "live"`、`model_reasoning_effort = "medium"`）と、そのリスクは dev-codex の README「PC ごとに手で入れる設定」にある。
 Claude から頼むもののうち、直すのが難しい失敗に関わる議論とレビューだけを呼び出し側で `high` に上げる（`claude/skills/codex/references/cli.md`「effort」）。
-最初の `[...]` の表より前（`model` の行の近く）に書く。ファイルの末尾に足すと、直前の表のキーとして読まれる。
-
-```toml
-web_search = "live"
-model_reasoning_effort = "medium"
-```
 
 仕組みで縛っているもの:
 
@@ -431,6 +382,8 @@ Skill にしていたが消した。**Skill はモデルが「関連する」と
   `AGENTS.md` の名前の集合が一致する
 
 **名前の一致は文意の一致を保証しない。**片方だけ意味を書き換えたことは検出できない。
+
+2026-10-18 に Codex の設定を dev-codex へ分け、`AGENTS.md` との突き合わせの検査を外した。今は Claude 側の不変条件が欠けていないことだけを見る。
 
 Codex の使い方は rule ではなく Claude 専用の skill（`claude/skills/codex`）に置いた。gleanery も同じ日に
 Codex の使い方を rule から skill へ移している。`paths` はファイルを読んだときにしか発火せず、Codex を呼ぶ瞬間はそこに当たらない。

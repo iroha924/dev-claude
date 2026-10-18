@@ -1,6 +1,6 @@
 ---
 name: deep-latest
-description: Claude と Codex の公式アップデート（モデルの発表、CLI のリリース、ドキュメントの変更）を日付付きのソースから前回の記録以降の分だけ拾い、この設定リポジトリ（CLAUDE.md / AGENTS.md / rules / skills / agents / settings.json / README / install.py）を直す・足すものを探す。前回から更新が無ければすぐ終わる。`--full` を付けると、公式の現行の仕様と全体を突き合わせる監査もする。見つかったものは一覧で見せ、PR を作るかを持ち主に聞く。「最新の仕様に追従できているか」「公式のアップデートを取り込みたい」「ベストプラクティスに則っているか」と言われたとき、Claude Code や Codex のバージョンが上がった後に使う。リポジトリ内部の構造監査には使わない（deep-audit を使う）。個別ファイルの形式検査にも使わない（docs-audit を使う）。
+description: Claude と Codex の公式アップデート（モデルの発表、CLI のリリース、ドキュメントの変更）を日付付きのソースから前回の記録以降の分だけ拾い、この設定リポジトリ（CLAUDE.md / rules / skills / agents / settings.json / README / install.py）を直す・足すものを探す。前回から更新が無ければすぐ終わる。`--full` を付けると、公式の現行の仕様と全体を突き合わせる監査もする。見つかったものは一覧で見せ、PR を作るかを持ち主に聞く。「最新の仕様に追従できているか」「公式のアップデートを取り込みたい」「ベストプラクティスに則っているか」と言われたとき、Claude Code や Codex のバージョンが上がった後に使う。リポジトリ内部の構造監査には使わない（deep-audit を使う）。個別ファイルの形式検査にも使わない（docs-audit を使う）。
 argument-hint: "[--full] [--days N]"
 ---
 
@@ -64,7 +64,7 @@ sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュ
 
 ### 3. 突き合わせる
 
-対象は `git ls-files` の `AGENTS.md`、`claude/**`、`codex/**`、`skills/**`、`.claude/skills/**`、`README.md`、`install.py`。
+対象は `git ls-files` の `claude/**`、`.claude/skills/**`、`README.md`、`install.py`。
 除外するのは `claude/skills/*/evals/`（意図的に壊した fixture）と `zenn/`（記事）。
 
 - **廃止・非推奨**: 使っている機構・キー・フィールドで、公式が deprecated と書いているもの

@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""設定を ~/.claude、~/.codex、~/.agents へデプロイする。
-
-~/.claude が無い PC（Codex だけの PC）では Claude 分を飛ばし、Codex 分だけを配る。
+"""Claude Code の設定を ~/.claude へデプロイする。
 
 新しい PC では clone 後にこれを 1 回叩けばよい。何度実行しても安全。
 
-CLAUDE.md、rules/、Codex の agent 定義を実ファイルとしてデプロイし、残りは symlink にする。
+CLAUDE.md と rules/ を実ファイルとしてデプロイし、残りは symlink にする。
 Cowork セッションは working directory の外を指す symlink の ~/.claude/CLAUDE.md と
-~/.claude/rules/ をスキップし、Codex は symlink の agent 定義を拒否する。
+~/.claude/rules/ をスキップする。
 
 デプロイした CLAUDE.md と rules/ は生成物であって編集元ではない。~/.claude 側を編集しても
 git に入らず、次のデプロイで消える。manifest の hash で検出して停止する。
@@ -31,14 +29,6 @@ SRC = REPO / "claude"
 HOME = Path.home()
 DST = HOME / ".claude"
 MANIFEST = DST / ".hir4ta-manifest.json"
-CODEX_DST = HOME / ".codex"
-CODEX_AGENT_SRC = REPO / "codex" / "agents"
-CODEX_AGENT_DST = CODEX_DST / "agents"
-CODEX_AGENT_MANIFEST = CODEX_DST / ".hir4ta-agents-manifest.json"
-CODEX_RULE_SRC = REPO / "codex" / "rules"
-CODEX_RULE_DST = CODEX_DST / "rules"
-CODEX_RULE_MANIFEST = CODEX_DST / ".hir4ta-rules-manifest.json"
-AGENTS_SKILL_DST = HOME / ".agents" / "skills"
 # 配る先に元からあった、このリポジトリのものでないものの退避先。配る先と同じディレクトリに
 # 置くと、スキルのディレクトリとしてホストに読まれうるので分ける。
 BACKUP_ROOT = HOME / ".hir4ta-backup"
@@ -231,93 +221,6 @@ def materialize(force: bool) -> dict[str, str]:
     return new_manifest
 
 
-def load_codex_manifest(manifest: Path, suffix: str, label: str) -> dict[str, str]:
-    if not manifest.is_file():
-        return {}
-    try:
-        deployed = json.loads(manifest.read_text()).get("deployed", {})
-    except (json.JSONDecodeError, OSError):
-        return {}
-    if not isinstance(deployed, dict):
-        raise SystemExit(f"Codex {label} manifest の形式が不正: {manifest}")
-    for name, recorded in deployed.items():
-        valid_name = (
-            isinstance(name, str)
-            and Path(name).name == name
-            and "/" not in name
-            and "\\" not in name
-            and name.endswith(suffix)
-        )
-        valid_digest = isinstance(recorded, str) and re.fullmatch(r"[0-9a-f]{64}", recorded)
-        if not valid_name or not valid_digest:
-            raise SystemExit(f"Codex {label} manifest の項目が不正: {name!r}")
-    return deployed
-
-
-def materialize_codex_agents(force: bool) -> None:
-    """Codex の agent 定義を実ファイルでデプロイする。"""
-    materialize_codex(CODEX_AGENT_SRC, CODEX_AGENT_DST, CODEX_AGENT_MANIFEST, ".toml", "agent", force)
-
-
-def materialize_codex_rules(force: bool) -> None:
-    """Codex の rules を実ファイルでデプロイする。symlink の .rules は読まれない。"""
-    materialize_codex(CODEX_RULE_SRC, CODEX_RULE_DST, CODEX_RULE_MANIFEST, ".rules", "rule", force)
-
-
-def materialize_codex(
-    source_dir: Path, destination_dir: Path, manifest: Path, suffix: str, label: str, force: bool
-) -> None:
-    destination_dir.mkdir(parents=True, exist_ok=True)
-    previous = load_codex_manifest(manifest, suffix, label)
-    sources = {path.name: path for path in source_dir.glob(f"*{suffix}")}
-
-    edited = []
-    for name, recorded in previous.items():
-        destination = destination_dir / name
-        if destination.is_file() and not destination.is_symlink():
-            if digest(destination) != recorded:
-                edited.append(name)
-    if edited and not force:
-        print(f"Codex {label} のデプロイ先が編集されている。上書きすると失われるので中止した:", file=sys.stderr)
-        for name in edited:
-            print(f"  {rel(destination_dir / name)}", file=sys.stderr)
-        print(
-            "\n編集元は "
-            f"{rel(source_dir)} 側にある。編集をそちらへ移してから再実行するか、"
-            "捨ててよいなら --force を付ける。",
-            file=sys.stderr,
-        )
-        raise SystemExit(1)
-
-    # 配布元から消えたものは、自分が置いた実ファイルか、このリポジトリを指すリンクだけ消す。
-    # 記録の後で外へのリンクに置き換わったものは残し、次の manifest から外す。
-    for name in sorted(previous.keys() - sources.keys()):
-        destination = destination_dir / name
-        if destination.is_symlink() and not ours(destination):
-            continue
-        if destination.is_symlink() or destination.exists():
-            destination.unlink()
-            print(f"  削除 : {rel(destination)}（編集元から消えている）")
-
-    deployed: dict[str, str] = {}
-    for name, source in sorted(sources.items()):
-        destination = destination_dir / name
-        if destination.is_symlink():
-            if ours(destination):
-                destination.unlink()
-            else:
-                backup(destination)
-        elif destination.exists() and name not in previous and digest(destination) != digest(source):
-            backup(destination)
-        shutil.copyfile(source, destination)
-        deployed[name] = digest(destination)
-
-    manifest.write_text(
-        json.dumps({"deployed": deployed}, ensure_ascii=False, indent=2) + "\n"
-    )
-    print(f"  デプロイ : {rel(destination_dir)}/ （{len(deployed)} 件）")
-
-
 def install_git_hooks() -> None:
     """core.hooksPath をリポジトリ内へ向け、pull/checkout 後に再デプロイさせる。
 
@@ -402,46 +305,16 @@ def deploy_claude_links() -> None:
     for agent in sorted((SRC / "agents").glob("*.md")):
         link(agent, DST / "agents" / agent.name)
 
-    # 両ホスト共有のスキル。Codex 側へは deploy_codex_links が同じ実ファイルを張る。
-    shared = REPO / "skills"
-    if shared.is_dir():
-        for skill in sorted(p for p in shared.iterdir() if p.is_dir()):
-            link(skill, DST / "skills" / skill.name)
-
     (SRC / "statusline.py").chmod(0o755)
-
-
-def deploy_codex_links(force: bool) -> None:
-    # Codex が読むのは ~/.agents/skills であって $CODEX_HOME/skills ではない。
-    # 公式に「follows the symlink target」と明記されているので symlink で足りる。
-    # <https://learn.chatgpt.com/docs/build-skills>
-    shared = REPO / "skills"
-    if shared.is_dir():
-        AGENTS_SKILL_DST.mkdir(parents=True, exist_ok=True)
-        for skill in sorted(p for p in shared.iterdir() if p.is_dir()):
-            link(skill, AGENTS_SKILL_DST / skill.name)
-
-    # Codex 用の規範の AGENTS.md と、サブエージェントの定義と rules を配る。
-    # config.toml は配らない — Codex 自身が marketplaces の last_updated などを
-    # 書き換えるので、symlink にすると git が常に汚れる。
-    if CODEX_DST.is_dir():
-        print(f"リンク先: {REPO / 'AGENTS.md'}")
-        link(REPO / "AGENTS.md", CODEX_DST / "AGENTS.md")
-        materialize_codex_agents(force)
-        materialize_codex_rules(force)
-    else:
-        print("  skip : ~/.codex が無いので Codex 分は張らない")
 
 
 def deploy(force: bool) -> None:
     """git hook を除くデプロイの全部。--deploy-only と通常の実行が同じ判定で動く。"""
-    if DST.is_dir():
-        print(f"リンク先: {SRC}")
-        deploy_claude_links()
-        materialize(force)
-    else:
-        print("  skip : ~/.claude が無いので Claude 分は張らない")
-    deploy_codex_links(force)
+    if not DST.is_dir():
+        raise SystemExit("~/.claude が無い。Claude Code を一度起動してから流す。")
+    print(f"リンク先: {SRC}")
+    deploy_claude_links()
+    materialize(force)
     prune_broken_links()
 
 
@@ -455,9 +328,6 @@ def prune_broken_links() -> None:
         DST,
         DST / "agents",
         DST / "skills",
-        AGENTS_SKILL_DST,
-        CODEX_DST,
-        CODEX_AGENT_DST,
         HOME / ".local/bin",
     ):
         if not parent.is_dir():
@@ -490,7 +360,7 @@ def main() -> None:
     if args.deploy_only:
         return
     install_git_hooks()
-    print("完了。Claude Code / Codex を再起動すると反映される。")
+    print("完了。Claude Code を再起動すると反映される。")
 
 
 if __name__ == "__main__":

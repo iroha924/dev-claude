@@ -29,7 +29,7 @@ allowed-tools: Read, Glob, Grep, Write, AskUserQuestion, Bash(python3 ${CLAUDE_S
 | 承認前に送る | 取り消せない |
 
 **AI らしさや文章の質を点数で測らない。**このリポジトリの実データで、定型句の辞書も文長の統計も、
-修正の判断を一度も変えなかった（経緯は `git log -S'変動係数' -- skills/writing-quality/SKILL.md`）。
+修正の判断を一度も変えなかった（経緯は `git log --follow -S'変動係数' -- claude/skills/writing-quality/SKILL.md`）。
 具体的な基準ごとの合否で見る。
 
 ## Step 0 — 依頼の種類を決める

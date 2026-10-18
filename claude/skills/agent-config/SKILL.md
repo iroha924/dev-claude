@@ -36,6 +36,6 @@ README にはその実装が 27 行から 669 行のシェルパーサに膨れ�
 
 ## デプロイ先を編集しない
 
-`~/.claude/CLAUDE.md`・`~/.claude/rules/`・`~/.codex/agents/*.toml` は `install.py` が作る生成物である。
+`~/.claude/CLAUDE.md`・`~/.claude/rules/` は `install.py` が作る生成物である（Codex の設定は dev-codex の `install.py` が配る）。
 そちらを編集しても git に入らず、次のデプロイで消える（manifest の hash で検出して停止する）。
 編集元は設定リポジトリ側にある。

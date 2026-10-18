@@ -97,6 +97,6 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
 Claude も Codex も常に最新に追従するので、このファイルにバージョンは書かない。各項目には確かめた日付を書く。
 
 1. deep-latest が Codex CLI の新しい正式リリース（`codex-cli` のソース）を出したら、そのノートを読む
-2. このファイルの各項目と、Codex の役の TOML で子に効くキー（`tests/test_install.py` の `CODEX_ROLE_KEYS`、`codex-rs/core/src/agent/role.rs`）のうち、
+2. このファイルの各項目と、Codex の役の TOML で子に効くキー（dev-codex の `tests/test_install.py` の `CODEX_ROLE_KEYS`、`codex-rs/core/src/agent/role.rs`）のうち、
    ノートから変わりうるものを実測し直し、確かめた日付を直す
 3. ノートがまだ公開されていないなどで読み切れなかった回は、deep-latest の記録を進めない（deep-latest の手順 6 の `--hold codex-cli`）
