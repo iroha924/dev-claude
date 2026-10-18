@@ -97,6 +97,17 @@ SKILL.md が dev-claude を前提にせず、README が新しい置き場所と�
   - 結果: red: `python3 tests/test_install.py RepoStateTest` → 1 件 FAIL（`dev\r` と `dev` の不一致）
   - 結果: `python3 tests/test_install.py` → Ran 94 tests OK
 
+- [x] T09: 根拠を取れなかった項目のソースの記録を進めてしまう経路を塞ぐ
+  - 種別: 修正
+  - 計画: S3
+  - 依存: T04（直す対象の手順が要る）
+  - 変更: `claude/skills/deep-latest/SKILL.md`
+  - red: `grep -c -- '--hold <ソース名>' claude/skills/deep-latest/SKILL.md` → 0（codex-cli 以外のソースを止める指示が無い）
+  - 完了条件: `python3 tests/test_install.py` → OK。`grep -c -- '--hold <ソース名>' claude/skills/deep-latest/SKILL.md` → 2
+  - コミット: `fix(deep-latest): 根拠を取れなかった項目のソースの記録を進めない`
+  - 結果: red: `grep -c -- '--hold <ソース名>' claude/skills/deep-latest/SKILL.md` → 0
+  - 結果: `python3 tests/test_install.py` → Ran 94 tests OK。`grep -c -- '--hold <ソース名>' claude/skills/deep-latest/SKILL.md` → 2
+
 - [x] T05: README と deep-audit の境界の書き方を直す
   - 種別: 変更
   - 計画: S4
@@ -113,3 +124,4 @@ SKILL.md が dev-claude を前提にせず、README が新しい置き場所と�
 2026-10-18 / T04 / 手順 5 が相手のリポジトリの文書から見つけた検査のコマンドを流すので、第三者が書いた文書を読んで実行する経路になる（rules/ai-agent-security.md の中核原則）/ 相手の文書はデータとして扱い、見つけたコマンドは選択肢の説明に書いて選ばれるまで流さない、と SKILL.md に足した
 2026-10-18 / T07 / T03 ae78863 と T06 52d4a12 への Codex のレビュー。採用: 両ホストに当たる置き場所を Claude に決める（T03-F2）、hard link と大文字小文字の別名で記録を上書きできる（T06-F1）、名前の末尾の改行を削る（T06-F2）。棄却: settings*.json と *.toml を広く拾う（T03-F1。無関係なファイルを拾いすぎないよう 2 往復目で絞ると合意した形。plan の書き方を実装に合わせて直した）/ 修正タスク T07 を足した
 2026-10-18 / T08 / T04 be6b56c と T07 db5bb8c への Codex のレビュー。採用: 取得に失敗した回の早期終了が全体の突き合わせを飛ばす（T04-F1）、Codex CLI の確かめ直しが dev-claude の cli.md を前提にしている（T04-F2）、名前の末尾の CR を text=True が落とす（T07-F2）。棄却: まだ無い記録先の大文字小文字の別名（T07-F1。記録がまだ無いので失うものが無く、次の commit が正しい形で書き直す）/ 修正タスク T08 を足した
+2026-10-18 / T09 / dev-codex の T01 2d63670 への Codex のレビューの F1（RSS の項目の本文を取れなくても記録が進む）が、元にしたこの Claude 用にも当たる / 修正タスク T09 を足した。T08 の修正は個別のレビューに出さず、PR 前の全差分のレビューで見る（スクリプトへの 3 回目のレビューで、指摘が端のケースに移っていたため）

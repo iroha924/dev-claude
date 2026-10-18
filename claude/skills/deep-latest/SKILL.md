@@ -67,6 +67,7 @@ sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュ
 | Codex の CLI の挙動 | 手元の `codex --help` と `~/.codex/`。公式と食い違えば、実測した日付と食い違いを書く（バージョンの番号は書かない） |
 
 取得に失敗したソースはリトライ 1 回。それでも失敗ならその領域は判定せず、報告で名指しする。
+手順 1 で拾った項目のリンク先を取れなかった・判定できなかったときは、その項目のソースを手順 6 で `--hold` に入れる。
 
 資料どうしが食い違うときだけ、同じ問いを Codex にも出して決着させる（`codex` スキル）。渡すのは手順 1 の項目の一覧と、
 見る対象のファイル。それでも決まらなければ未確認にする。
@@ -139,11 +140,12 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" targets --repo <ルート
 順序は「手順 5 で選ばれた処理を終える → この手順 → 手順 7 の報告」。最後の応答を出した後では実行できない。
 
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" commit <scratchpad>/updates.json [--hold codex-cli] [--full-done]
+python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" commit <scratchpad>/updates.json [--hold <ソース名> ...] [--full-done]
 ```
 
 手順 1 で見た最新の値だけを、手順 1 で決めた相手の記録に書く（取得に失敗したソースと、`--hold` で指定したソースは進めない）。途中で止まった回は記録を進めない。
-Codex CLI のノートを読み切れなかった回は `--hold codex-cli` を付ける（手順 1）。
+Codex CLI のノートを読み切れなかった回は `--hold codex-cli` を付ける（手順 1）。ほかのソースも、拾った項目のリンク先を
+取れなかった・判定できなかったなら `--hold <ソース名>` を付ける（手順 2）。付けずに進めると、その項目は二度と出てこない。
 次の回に同じ項目をもう一度見ることになるが、見落とすよりよい。
 
 `--full-done` は、`--full` の扱いの回で、全体の突き合わせ・根拠のページの取得・`proposal-challenge` を全部終えたときだけ付ける
