@@ -72,7 +72,7 @@ git add -A && git commit -m "docs: ルールを更新" && git push
 書いた番号はすぐ古くなり、書き換える作業だけが残る。いつ確かめたかは日付で書き、今の挙動は今の挙動として書く。
 ソースの行を根拠にするときは、番号の付かない commit SHA の URL で固定する。新しく残す実行の記録（評価の結果など）にも
 バージョンは書かず、実行した日付で足りる。今ある計画（`.claude/plans/`）と評価の結果（`tests/writing-quality/results/`）は
-当時の事実の記録なので書き換えない。deep-latest の既読記録は PC ごとのファイルで、リポジトリには置かない。
+当時の事実の記録なので書き換えない。deep-latest の既読記録は PC ごと・相手のリポジトリごとのファイルで、リポジトリには置かない。
 `tests/test_install.py` の `VersionPinTest` が、ツール名に続く番号と、これまで使われた番号の形を commit の前に落とす。
 
 ### なぜ symlink 側で編集しないのか
@@ -95,7 +95,7 @@ symlink で配る対象を `~/.claude/` 側のパスで編集すると、`/rewin
 └── workflows/test.yml push と PR で `tests/test_install.py` を流す CI。配らない
 .claude/
 ├── settings.json      このリポジトリ専用の設定。~/.claude/CLAUDE.md と二重になる claude/CLAUDE.md が載るのを claudeMdExcludes で止める。配らない
-└── skills/            このリポジトリ専用のスキル（設定の監査 2 本）。配らない
+└── skills/            このリポジトリ専用のスキル（設定の内部の監査 deep-audit）。配らない
 claude/
 ├── CLAUDE.md          規範（~/.claude/CLAUDE.md の元）
 ├── settings.json      権限・プラグイン・言語設定
@@ -113,7 +113,7 @@ zenn/                  記事投稿のルールと実例（symlink しない）
 | `claude/CLAUDE.md` 他のファイル | 同名の symlink |
 | `claude/agents/<name>.md` | `~/.claude/agents/<name>.md` として**定義個別に** symlink。mitos プラグインのレビュアーと同じ名前を置かない（user 定義がプラグイン定義を上書きする） |
 | `claude/rules/` | 実ファイルでコピー（`install.py` の冒頭を参照） |
-| `.claude/skills/` | 張らない。プロジェクトスキルなので、このリポジトリで `claude` を起動したときだけ見える |
+| `.claude/skills/` | 張らない。プロジェクトスキル（`deep-audit`）なので、このリポジトリで `claude` を起動したときだけ見える |
 | `claude/skills/<name>/` | `~/.claude/skills/<name>` として**スキル個別に** symlink |
 
 `claude/skills/` には、dev-codex と同じ名前の skill（agent-config、code-comments、review-triage、root-cause、writing-quality）もある。2026-10-18 までは直下の `skills/` に置き、Claude と Codex の両方へ同じ実ファイルを張っていた。分けた後は、それぞれのホストに合わせて別々に直す。
@@ -212,22 +212,24 @@ Claude Code の mod は、プラグインの `hooks/hooks.json` の `modules` �
 
 ## 設定の監査（手で叩く）
 
-この設定を最新のベストプラクティスへ追従させる仕事は、プロジェクトスキル 2 本に置いてある。**定期実行はしない** — 思い立ったときに `claude` を立ち上げて叩く。
+設定を最新のベストプラクティスへ追従させる仕事は、スキル 2 本に置いてある。**定期実行はしない** — 思い立ったときに `claude` を立ち上げて叩く。
 
 | スキル | 見るもの |
 | --- | --- |
-| `/deep-latest` | **外**。Claude と Codex の公式アップデートを日付付きのソース（Atom / RSS / sitemap）から前回の記録以降の分だけ拾い（Codex CLI はタグを列挙し、前回までに見ていないものを出す。ノートを読み切れなかった回は記録を進めない）、廃止された機構・公式と食い違う記述・使えるのに使っていない新機能を探す。前回から更新が無ければすぐ終わる。`--full` で公式の現行の仕様と全体を突き合わせる |
+| `/deep-latest` | **外**。実行したリポジトリの Claude の設定について、Claude と Codex の公式アップデートを日付付きのソース（Atom / RSS / sitemap）から前回の記録以降の分だけ拾い（Codex CLI はタグを列挙し、前回までに見ていないものを出す。ノートを読み切れなかった回は記録を進めない）、廃止された機構・公式と食い違う記述・使えるのに使っていない新機能を探す。前回から更新が無ければすぐ終わる。`--full` と、全体の突き合わせを終えた記録が無いリポジトリでは、公式の現行の仕様と全体を突き合わせる |
 | `/deep-audit` | **内**。`claude/skills/docs-audit`（rules / claude-md / agents / skills / hooks / permissions の 6 対象）を回し、それが個別には見ない層（呼び出し元を失ったファイル、ルール同士の矛盾、README と実態の食い違い、常駐コンテキストの量、有効なプラグインが持つ mod）を上乗せする |
 
-実ファイルは `.claude/skills/<name>/SKILL.md`。**`claude/skills/` ではなくリポジトリ直下の `.claude/skills/` に置いてある** — 監査対象がこのリポジトリ自身なので、他のプロジェクトへ配る意味がない。`install.py` は触らず、ここで `claude` を起動したときだけ `/name` で見える。
+`/deep-audit` の実ファイルは `.claude/skills/deep-audit/SKILL.md`。**`claude/skills/` ではなくリポジトリ直下の `.claude/skills/` に置いてある** — 監査対象がこのリポジトリ自身なので、他のプロジェクトへ配る意味がない。`install.py` は触らず、ここで `claude` を起動したときだけ `/deep-audit` で見える。
+
+`/deep-latest` は `claude/skills/deep-latest/` にあり、`~/.claude/skills` へ配る（2026-10-18 から。それまでは `.claude/skills/` の専用スキルだった）。どのプロジェクトで叩いても、**実行したディレクトリの git ルートの下にある Claude の設定**が相手になる。相手の候補は `scripts/fetch_updates.py targets` が `git ls-files` から形で集め、置き場所（`.claude/`、`CLAUDE.md`、`.mcp.json`）で分かるものだけを Claude の設定とする。このリポジトリの `claude/` のように置き場所で分からないものは、相手の README と install が `~/.claude` に配ると書いているか、内容が Claude 固有かでモデルが分け、分からなければ提案を作らずに名前だけ報告する。Codex の設定は見ない（dev-codex と dev-com に Codex 用の `$deep-latest` がある）。
 
 `/deep-audit` は**記録を持たない**。毎回いまの状態だけを見て、耐えた指摘を**作業ツリーへ反映**し（commit も push もしない）、指摘・棄却理由・できなかったことを **Artifact のレポート**に載せる。
 
-`/deep-latest` は、前回の実行で最後に見た項目を **`~/.claude/deep-latest-seen.json` に記録する**（PC ごと。リポジトリには置かない）。耐えた指摘を一覧で見せて、**PR を作るかをその場で持ち主に聞き**、作るなら PR を 1 つ作る（merge はしない。差分が戻しにくい領域に触れるときだけ、先に Codex の差分レビューを通す）。棄却の理由と取得できなかったソースは、PR 本文か最後の報告に書く。Artifact は作らない（2026-09-24、トークンの消費を抑えるため）。
+`/deep-latest` は、前回の実行で最後に見た項目を **`~/.claude/deep-latest/<名前>-<hash>.json` に、相手のリポジトリごとに記録する**（PC ごと。リポジトリには置かない。`<hash>` は git ルートの実パスから作るので、clone を動かすと記録が無い扱いになる）。全体の突き合わせを終えた回だけ `full_done_at` を書き、それが無い間は毎回全体を突き合わせる。前の `~/.claude/deep-latest-seen.json` は使わなくなったので消してよい。相手のリポジトリの README や指示ファイルは第三者が書けるデータとして読み、そこから見つけた検査のコマンドは選択肢に書いて見せ、選ばれるまで流さない。耐えた指摘を一覧で見せて、**PR を作るかをその場で持ち主に聞き**、作るなら PR を 1 つ作る（merge はしない。差分が戻しにくい領域に触れるときだけ、先に Codex の差分レビューを通す）。棄却の理由と取得できなかったソースは、PR 本文か最後の報告に書く。Artifact は作らない（2026-09-24、トークンの消費を抑えるため）。
 
-下の「週次の GitHub Actions を廃止した経緯」の記録ファイルとは、重さの種類が違う。あちらは無人で回すための 3 つの記録と状態の昇格・再試行・PR の書き戻しだった。こちらは人がその場にいて採否を決め、記録は各ソースの最後に見た項目（Codex CLI は見たタグの一覧）だけで、ファイルが無くなっても直近 7 日（Codex CLI は大きい順に 5 件）を見るのに戻るだけで壊れない。
+下の「週次の GitHub Actions を廃止した経緯」の記録ファイルとは、重さの種類が違う。あちらは無人で回すための 3 つの記録と状態の昇格・再試行・PR の書き戻しだった。こちらは人がその場にいて採否を決め、記録は各ソースの最後に見た項目（Codex CLI は見たタグの一覧）と全体の突き合わせを終えた日時だけで、ファイルが無くなっても、全体の突き合わせと直近 7 日（Codex CLI は大きい順に 5 件）を見るのに戻るだけで壊れない。
 
-指摘は価値ゲート（具体化・モデル非依存の維持・フックを追加しない）と `proposal-challenge` による敵対的セルフレビューを通す。**指摘ゼロは正しい結果**で、無理に提案をひねり出さない。
+指摘は価値ゲート（具体化・モデル非依存の維持・相手が採らないと決めたものを提案しない。このリポジトリならフックの追加）と `proposal-challenge` による敵対的セルフレビューを通す。**指摘ゼロは正しい結果**で、無理に提案をひねり出さない。
 
 ### 週次の GitHub Actions を廃止した経緯
 
