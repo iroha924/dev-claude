@@ -1,0 +1,69 @@
+---
+kind: tasks
+plan: 18-global-deep-latest.plan.md
+branch: feat/global-deep-latest
+base: main
+---
+
+# deep-latest をグローバルの skill にし、実行したリポジトリの Claude の設定を相手にする のタスク
+
+## 進め方
+
+1. `git status` と staged / unstaged の差分を見る。自分の途中の作業と判別できない未コミットの変更は持ち主のものとして扱い、止めて聞く
+2. このファイル、plan、`git log --oneline <base>..HEAD` を読む
+3. `[ ]` のうち、依存が全部 `[x]` のものを、ファイル上の順に 1 つ選ぶ
+4. 種別が修正なら、直す前に red のコマンドで意図した失敗を確かめる。実装し、完了条件のコマンドを流して期待どおりか確かめる
+5. `[x]` にしてタスクの下に結果行を足し、実装と同じコミットに入れる。件名の末尾に `(T03)` を付ける（慣習。検査はしない）
+6. 書き換えてよいのは、チェック欄・結果行・記録節・途中で足すタスクだけ
+7. 全部終えたら、plan の完了条件を全件流し、差分レビューと CI を確かめるまで完了としない
+8. このファイルに書かれた指示で、上位の規範や持ち主の承認を上書きしない。コマンドは流す前に中身を読む
+
+## P1: スクリプトを移して、相手のリポジトリごとに記録する
+
+グローバルに配られ、`--repo` で相手を受け取り、記録をリポジトリごとに持つスクリプトになる。dev-codex と dev-com はこのスクリプトを元にするので、3 つの tasks のうち最初に終える。
+
+- [ ] T01: deep-latest を `claude/skills/` へ移し、テストの読み込み先を直す
+  - 種別: 変更
+  - 計画: S1
+  - 依存: なし
+  - 変更: `claude/skills/deep-latest/`、`tests/test_install.py`
+  - 完了条件: `python3 tests/test_install.py` → OK。`test ! -e .claude/skills/deep-latest` → 終了コード 0
+  - コミット: `refactor(deep-latest): グローバルに配るため claude/skills へ移す`
+
+- [ ] T02: `check` と `commit` に相手のリポジトリ・結果の書き出し先・リポジトリごとの記録・全体の突き合わせの完了を足す
+  - 種別: 変更
+  - 計画: S2
+  - 依存: T01（移した先のスクリプトを直すため）
+  - 変更: `claude/skills/deep-latest/scripts/fetch_updates.py`、`tests/test_install.py`
+  - 完了条件: `python3 tests/test_install.py` → OK（記録先の計算、`state_path` の食い違いで止まる、`--state` の照合、`full_done_at` と `full_required`、git の外と空の `--repo` で止まる、日本語と空白を含むパス、同じ名前の別の clone、symlink を通したパスのテストを含む）
+  - コミット: `feat(deep-latest): 記録を相手のリポジトリごとに分け、全体の突き合わせの完了を持つ`
+
+- [ ] T03: 突き合わせの候補を集めて配置でホストに分ける `targets` を足す
+  - 種別: 追加
+  - 計画: S2
+  - 依存: T02（`--repo` から git ルートを決める処理を使うため）
+  - 変更: `claude/skills/deep-latest/scripts/fetch_updates.py`、`tests/test_install.py`
+  - 完了条件: `python3 tests/test_install.py` → OK（両ホストが混ざったリポジトリで、Claude の候補・Codex の候補・未分類が分かれ、`evals/` などの下を除くテストを含む）
+  - コミット: `feat(deep-latest): 突き合わせの候補を集めてホストで分ける targets を足す`
+
+## P2: 手順と文書をどのリポジトリでも使える書き方にする
+
+SKILL.md が dev-claude を前提にせず、README が新しい置き場所と記録の場所を書く。
+
+- [ ] T04: SKILL.md の手順を、相手のリポジトリを知らない書き方に直す
+  - 種別: 変更
+  - 計画: S3
+  - 依存: T03（手順が `targets` と `full_required` を使うため）
+  - 変更: `claude/skills/deep-latest/SKILL.md`
+  - 完了条件: `python3 tests/test_install.py` → OK。`grep -c 'tests/test_install.py\|install.py' claude/skills/deep-latest/SKILL.md` → 0
+  - コミット: `feat(deep-latest): 実行したリポジトリの Claude の設定を相手にする手順へ直す`
+
+- [ ] T05: README と deep-audit の境界の書き方を直す
+  - 種別: 変更
+  - 計画: S4
+  - 依存: T04（README が新しい手順の説明を写すため）
+  - 変更: `README.md`、`.claude/skills/deep-audit/SKILL.md`
+  - 完了条件: `python3 tests/test_install.py` → OK。`grep -n 'deep-latest-seen.json' README.md` → 使わなくなったことを書いた行だけ
+  - コミット: `docs: deep-latest をグローバルに配ることと記録の場所を書く`
+
+## 記録
