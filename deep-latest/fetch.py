@@ -659,7 +659,7 @@ def attach_new_page_bodies(candidates: list[dict], fetch_page, hosts: list[str])
     本文の無い候補は層 1 が読めない。"""
     fetched = 0
     for c in candidates:
-        if c["change"] != "new" or c.get("body") or fetched >= NEW_PAGE_LIMIT:
+        if c["change"] not in ("new", "backfill") or c.get("body") or fetched >= NEW_PAGE_LIMIT:
             continue
         url = c.get("url") or ""
         if hosts and not allowed_host(url, hosts):

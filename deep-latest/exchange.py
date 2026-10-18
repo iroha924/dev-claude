@@ -88,16 +88,50 @@ def check_settings(repo: dict, actions: dict) -> list[str]:
     return errors
 
 
-def local_lister(repo: Path):
-    """テストと手元の確かめ用: ローカルの git リポジトリで、git/trees API と同じ形の一覧を作る。"""
-    def lister(sha: str) -> list[dict]:
+class LocalRemote:
+    """テストと手元の確かめ用: ローカルの git リポジトリを、GitHubRemote と同じ口で読む。"""
+
+    def __init__(self, repo: Path) -> None:
+        self.repo = repo
+
+    def head(self, ref: str) -> str | None:
+        done = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "--verify", "-q", f"refs/heads/{ref}^{{commit}}"], capture_output=True)
+        return done.stdout.decode("utf-8").strip() if done.returncode == 0 else None
+
+    def tree(self, sha: str) -> list[dict]:
         out = []
-        for line in filter(None, git(repo, "ls-tree", "-r", "-t", "-z", "--long", sha).decode("utf-8").split("\0")):
+        for line in filter(None, git(self.repo, "ls-tree", "-r", "-t", "-z", "--long", sha).decode("utf-8").split("\0")):
             info, path = line.split("\t", 1)
-            mode, kind, _, size = info.split()
-            out.append({"path": path, "type": kind, "mode": mode, "size": None if size == "-" else int(size)})
+            mode, kind, obj, size = info.split()
+            out.append({"path": path, "type": kind, "mode": mode, "sha": obj, "size": None if size == "-" else int(size)})
         return out
-    return lister
+
+    def blob(self, sha: str) -> bytes:
+        return git(self.repo, "cat-file", "blob", sha)
+
+
+class GitHubRemote:
+    """受け渡し用リポジトリを GitHub の REST で読む（制御用 App のトークンは gh の環境変数で渡し、引数に書かない）。"""
+
+    def __init__(self, repo: str, api) -> None:
+        self.repo, self.api = repo, api
+
+    def head(self, ref: str) -> str | None:
+        got = self.api(f"repos/{self.repo}/git/ref/heads/{ref}", missing_ok=True)
+        return got["object"]["sha"] if got else None
+
+    def tree(self, sha: str) -> list[dict]:
+        got = self.api(f"repos/{self.repo}/git/trees/{sha}?recursive=1")
+        if got.get("truncated"):
+            raise ExchangeError("木の一覧が大きすぎて切り詰められた")
+        return [{"path": e["path"], "type": e["type"], "mode": e["mode"], "sha": e["sha"], "size": e.get("size")} for e in got["tree"]]
+
+    def blob(self, sha: str) -> bytes:
+        import base64
+        got = self.api(f"repos/{self.repo}/git/blobs/{sha}")
+        if got.get("encoding") != "base64":
+            raise ExchangeError("blob の形が違う")
+        return base64.b64decode(got["content"])
 
 
 def git(clone: Path, *args: str) -> bytes:
@@ -107,33 +141,28 @@ def git(clone: Path, *args: str) -> bytes:
     return done.stdout
 
 
-def fix_output(clone: Path, ref: str, lister) -> tuple[str, list[dict]]:
-    """出力のブランチを今の commit SHA で固定し、その SHA のファイルの一覧を返す。以後はこの SHA だけを読む。
+def fix_output(remote, ref: str) -> tuple[str, list[dict]]:
+    """出力のブランチを今の commit SHA で固定し、その SHA の output/ の一覧を返す。以後はこの SHA と一覧の blob だけを読む。
 
-    lister(sha) は、その commit の木を取得せずに列挙する（GitHub の git/trees API。1 件は path・type・mode・size）。
-    一覧で件数と大きさを確かめてから、木だけを取り（blob は取らない）、読む blob を 1 つずつ取る。
-    クラウドが output の外や履歴に大きなものを置いても、取得で詰まらない。"""
-    listed = git(clone, "ls-remote", "origin", f"refs/heads/{ref}").decode("utf-8").split()
-    if not listed:
+    remote は受け渡し用リポジトリを読む口（GitHubRemote か LocalRemote）。ブランチを取得せず、一覧（git/trees）で件数と大きさを
+    確かめてから、決めたファイルの blob だけを 1 つずつ読む。クラウドが output の外や履歴に大きなものを置いても、制御は取らない。"""
+    sha = remote.head(ref)
+    if not sha:
         raise ExchangeError(f"{ref} が無い")
-    sha = listed[0]
-    entries = [e for e in lister(sha) if e["path"] == OUTPUT_DIR or e["path"].startswith(f"{OUTPUT_DIR}/")]
+    entries = [e for e in remote.tree(sha) if e["path"] == OUTPUT_DIR or e["path"].startswith(f"{OUTPUT_DIR}/")]
     blobs = [e for e in entries if e["type"] == "blob"]
     if len(entries) > MAX_FILES * 2 + 2 or len(blobs) > MAX_FILES + 2:
         raise ExchangeError(f"output/ の下が多すぎる（{len(entries)} 件）")
     if sum(int(e.get("size") or 0) for e in blobs) > MAX_TOTAL_BYTES:
         raise ExchangeError("出力の合計が大きすぎる")
-    git(clone, "fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", f"+refs/heads/{ref}:refs/deep-latest/{ref}")
-    if git(clone, "rev-parse", f"refs/deep-latest/{ref}^{{commit}}").decode("utf-8").strip() != sha:
-        raise ExchangeError(f"{ref} が一覧の後に動いた。次の起動で読み直す")
     return sha, entries
 
 
-def read_output(clone: Path, sha: str, kind: str, listing: list[dict]) -> dict:
+def read_output(remote, sha: str, kind: str, listing: list[dict]) -> dict:
     """固定した SHA の output/ を、fix_output の一覧に沿って読む。kind は digest（digest.json）か audit（decision.json と files/）。"""
     # 出力のブランチは入力のブランチから作るので、in/ などの入力も含む。見るのは output/ の下だけ（ディレクトリも含めて）。
     allowed_dirs = {OUTPUT_DIR} if kind == "digest" else {OUTPUT_DIR, f"{OUTPUT_DIR}/files"}
-    entries = {}
+    entries, blob_of = {}, {}
     for e in listing:
         path = e["path"]
         if e["type"] == "tree":
@@ -144,31 +173,39 @@ def read_output(clone: Path, sha: str, kind: str, listing: list[dict]) -> dict:
         if e.get("mode") not in ("100644", "100755") or e["type"] != "blob":
             raise ExchangeError(f"{path}: 通常のファイルでない（{e.get('mode')}）")
         entries[path] = int(e.get("size") or 0)
+        blob_of[path] = e["sha"]
     if len(entries) > MAX_FILES + 2:
         raise ExchangeError(f"ファイルが多すぎる（{len(entries)} 件）")
     if sum(entries.values()) > MAX_TOTAL_BYTES:
         raise ExchangeError("出力の合計が大きすぎる")
+
+    def show(path: str) -> bytes:
+        data = remote.blob(blob_of[path])
+        if len(data) != entries[path]:
+            raise ExchangeError(f"{path}: 一覧と中身の大きさが違う")
+        return data
+
     meta_path = f"{OUTPUT_DIR}/meta.json"
     if meta_path not in entries:
         raise ExchangeError("output/meta.json が無い")
-    out = {"meta": json.loads(git(clone, "show", f"{sha}:{meta_path}"))}
+    out = {"meta": json.loads(show(meta_path))}
     if kind == "digest":
         path = f"{OUTPUT_DIR}/digest.json"
         if path not in entries or entries[path] > MAX_DIGEST_BYTES:
             raise ExchangeError("output/digest.json が無いか大きすぎる")
-        out["digest"] = json.loads(git(clone, "show", f"{sha}:{path}"))
+        out["digest"] = json.loads(show(path))
         extra = set(entries) - {meta_path, path}
     else:
         path = f"{OUTPUT_DIR}/decision.json"
         if path not in entries:
             raise ExchangeError("output/decision.json が無い")
-        out["decision"] = json.loads(git(clone, "show", f"{sha}:{path}"))
+        out["decision"] = json.loads(show(path))
         prefix = f"{OUTPUT_DIR}/files/"
         files = {p[len(prefix):]: p for p in entries if p.startswith(prefix)}
         big = [p for p in files.values() if entries[p] > MAX_FILE_BYTES]
         if big:
             raise ExchangeError(f"{big[0]}: 大きすぎる")
-        out["files"] = {rel: git(clone, "show", f"{sha}:{p}") for rel, p in files.items()}
+        out["files"] = {rel: show(p) for rel, p in files.items()}
         extra = set(entries) - {meta_path, path} - set(files.values())
     if extra:
         raise ExchangeError(f"決めていないファイルがある: {sorted(extra)[:3]}")

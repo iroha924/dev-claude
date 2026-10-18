@@ -206,9 +206,13 @@ def check_digest(got, cands: list[dict], date_text: str) -> tuple[dict | None, l
              if not isinstance(got.get(k), kind)]
     if wrong:
         return None, [f"digest.json の {', '.join(wrong)} の型が違う"]
-    merged = merge_highlights(got, date_text)
-    config = fetch.load_sources()
-    return merged, digest.validate(merged, [c["id"] for c in cands], config["hosts"], fetch.third_party_hosts(config), bodyless(cands))
+    try:
+        merged = merge_highlights(got, date_text)
+        config = fetch.load_sources()
+        return merged, digest.validate(merged, [c["id"] for c in cands], config["hosts"], fetch.third_party_hosts(config), bodyless(cands))
+    except (TypeError, AttributeError, KeyError, ValueError) as error:
+        # 中の項目の型が崩れていると、検査器の途中で例外になる。例外にせず違反として試行に記録する。
+        return None, [f"digest.json の形が崩れている（{type(error).__name__}）"]
 
 
 def digest_inputs(p: Ports, run: state.Run, attempt_id: str) -> tuple[dict, dict]:
@@ -278,16 +282,19 @@ def collect_digest(p: Ports, run: state.Run) -> bool:
         if attempt.get("checked"):
             continue
         ref = exchange.branch("out", run.run_id, "digest_fired", None, attempt["attempt_id"])
-        if store.run_git(p.exchange, "ls-remote", "--exit-code", "origin", f"refs/heads/{ref}").returncode != 0:
+        remote = p.github.exchange_remote()
+        if not remote.head(ref):
             continue
-        attempt["checked"] = True
         manifest = read_json(run_dir(p, run) / "attempts" / f"digest_fired---{attempt['attempt_id']}.json")
         try:
-            sha, listing = exchange.fix_output(p.exchange, ref, p.github.tree_lister("iroha924/deep-latest-exchange"))
-            out = exchange.read_output(p.exchange, sha, "digest", listing)
+            sha, listing = exchange.fix_output(remote, ref)
+            out = exchange.read_output(remote, sha, "digest", listing)
         except (exchange.ExchangeError, ValueError) as error:
+            # 出力そのものの違反だけを検査済みにする（通信の失敗などの例外は、次の起動で読み直す）。
+            attempt["checked"] = True
             attempt["errors"] = [str(error)]
             continue
+        attempt["checked"] = True
         errors = exchange.check_meta(out["meta"], manifest)
         merged, more = check_digest(out["digest"], cands, run.run_id)
         errors += more
@@ -395,8 +402,11 @@ def step_fetch(p: Ports, run: state.Run, fetch_page=None) -> str:
             docs.extend({"id": f"{source['id']}::{i['id']}", "title": i["title"], "url": i["url"], "body": i["body"]} for i in got["items"])
     current = [candidates.versioned(c) for c in found]
     stalled = stalled_runs(p, run)
+    # 取得からやり直す run は、前の取得で閉じた run から持ち越した候補をもう stalled_runs から得られないので、自分の前の候補から戻す。
+    before = run_dir(p, run) / "candidates.json"
+    kept = [c for c in read_json(before) if c.get("carried")] if before.is_file() else []
     # 本文を取れないまま持ち越した候補は、取り直す（取れないままだと unprocessed が続いて終わらない）。
-    carried = fetch.attach_new_page_bodies(last_unprocessed(p) + [c for _, cands in stalled for c in cands], fetch_page, hosts)
+    carried = fetch.attach_new_page_bodies(kept + last_unprocessed(p) + [c for _, cands in stalled for c in cands], fetch_page, hosts)
     all_candidates = candidates.carry(current, carried)
     for other, _ in stalled:
         other.data["closed"]["carried_by"] = run.run_id
@@ -576,17 +586,19 @@ def collect_audit(p: Ports, run: state.Run, project: str) -> bool:
         if attempt.get("checked"):
             continue
         ref = exchange.branch("out", run.run_id, "audit_fired", project, attempt["attempt_id"])
-        if store.run_git(p.exchange, "ls-remote", "--exit-code", "origin", f"refs/heads/{ref}").returncode != 0:
+        remote = p.github.exchange_remote()
+        if not remote.head(ref):
             continue
-        attempt["checked"] = True
         manifest = read_json(run_dir(p, run) / "attempts" / f"audit_fired-{project}-{attempt['attempt_id']}.json")
         try:
-            sha, listing = exchange.fix_output(p.exchange, ref, p.github.tree_lister("iroha924/deep-latest-exchange"))
-            out = exchange.read_output(p.exchange, sha, "audit", listing)
+            sha, listing = exchange.fix_output(remote, ref)
+            out = exchange.read_output(remote, sha, "audit", listing)
             decision = audit.validate_output(out["decision"])
         except (exchange.ExchangeError, ValueError) as error:
+            attempt["checked"] = True
             attempt["errors"] = [str(error)]
             continue
+        attempt["checked"] = True
         copy = base_copy(p, run, project)
         errors = exchange.check_meta(out["meta"], manifest) + exchange.check_paths(sorted(out["files"]), copy)
         if not errors:

@@ -171,6 +171,17 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
   - 結果: `python3 tests/test_install.py ControlAuditTest` → Ran 6 tests OK（hook を足す試行は採用せず次の試行で CLAUDE.md の本文の変更を採用、PR の中身は変えたファイルと結果ファイルだけ、記録を sources に置く、main が動けば最初から、public は拒む、既知でない ID の採否は読まない）
   - 結果: `python3 tests/test_install.py` → Ran 265 tests OK
 
+- [x] T20: T18・T19 のレビューの 5 件（やり直しで持ち越しを失う、中の型の崩れで例外、本文の無い補完の候補を取り直さない、出力のブランチの取得に総量の上限が無い、一時的な失敗で読み直せない）を塞ぐ
+  - 種別: 修正
+  - 計画: S5, S6
+  - 依存: T18（直す対象の digest の段が要る）, T19（直す対象の出力の読み込みが要る）
+  - 変更: `deep-latest/exchange.py`、`deep-latest/control.py`、`deep-latest/fetch.py`、`tests/test_install.py`
+  - red: `python3 tests/test_install.py ControlDigestReview2Test` → 中の型の崩れで例外、backfill を取り直さない、やり直しで持ち越しが 0 件になる、で落ちる
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(deep-latest): 出力をブランチの取得なしに読み、やり直しの持ち越しと補完の取り直しを直す`
+  - 結果: red: `python3 tests/test_install.py ControlDigestReview2Test` → 足した 3 つが落ちる（出力の読み方は形を変えたので、前のテストを新しい口に書き換えた）
+  - 結果: `python3 tests/test_install.py` → Ran 270 tests OK。出力はブランチを取得せず、git/trees の一覧で確かめた blob だけを GitHub の API で読む（GitHubRemote。実際の動きは T10 で確かめる）
+
 ## P5: workflow と GitHub 側を用意する
 
 制御のリポジトリと secret とルールセットが揃い、毎時の workflow が段を進める準備ができている
@@ -247,3 +258,4 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 2026-10-18 / T18 / T06 6ed118d への Codex のレビュー（F1〜F6、5 件は再現あり）を全部採った。T16 87074a9 のレビューは指摘なし / 修正タスク T18 を足した
 2026-10-18 / T19 / T17 4cc2924 への Codex のレビュー（F1 P1）を採った。blob ごとの上限では総量を絞れないので、git/trees の一覧で件数と大きさを確かめてから、木だけを取って読む blob を 1 つずつ取る形にした / 修正タスク T19 を足した
 2026-10-18 / 全体 / 持ち主が「個人用なのでそんなに厳密に固くしすぎなくていい」「P2 とかでもパパッとできるなら修正はして」と言った。T07 からはタスクごとの Codex のレビューをやめ、最後の全差分のレビューだけにする。直すのは致命的なもの（P1）と、すぐ直せる P2。手間のかかるものは既知の制限としてここに残す / 進め方を変えた（Go の範囲の内側）
+2026-10-18 / T20 / T18 3959d00（F1 P1・F2・F3）と T19 cba4200（F1 P1・F2）への Codex のレビューを全部採った（どれもすぐ直せた）/ 修正タスク T20 を足した

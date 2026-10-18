@@ -3116,36 +3116,36 @@ class ExchangeTest(unittest.TestCase):
         self.git(remote, "add", "-A"); self.git(remote, "commit", "-qm", "out")
         ref = self.x.branch("out", "2026-10-19", "digest_fired", None, "a1")
         self.git(remote, "branch", ref)
-        subprocess.run(["git", "clone", "-q", str(remote), str(clone)], check=True)
-        lister = self.x.local_lister(remote)
-        sha, listing = self.x.fix_output(clone, ref, lister)
+        reader = self.x.LocalRemote(remote)
+        sha, listing = self.x.fix_output(reader, ref)
         self.git(remote, "checkout", "-q", ref)
         (remote / "output" / "digest.json").write_text('{"v": 2}', encoding="utf-8")
         self.git(remote, "commit", "-qam", "moved")
-        self.assertEqual(self.x.read_output(clone, sha, "digest", listing)["digest"], {"v": 1}, "固定した後に動いたブランチの中身を読んだ")
+        self.assertEqual(self.x.read_output(reader, sha, "digest", listing)["digest"], {"v": 1}, "固定した後に動いたブランチの中身を読んだ")
         (remote / "output" / "extra.sh").write_text("x", encoding="utf-8")
         self.git(remote, "add", "-A"); self.git(remote, "commit", "-qm", "extra")
-        sha2, listing2 = self.x.fix_output(clone, ref, lister)
+        sha2, listing2 = self.x.fix_output(reader, ref)
         with self.assertRaises(self.x.ExchangeError):
-            self.x.read_output(clone, sha2, "digest", listing2)
+            self.x.read_output(reader, sha2, "digest", listing2)
 
-    def test_oversized_outputs_are_refused_before_fetching(self) -> None:
-        clone = self.tmp / "c"
-        subprocess.run(["git", "init", "-q", str(clone)], check=True)
-        fetched = []
-        real = self.x.git
+    def test_oversized_outputs_are_refused_before_reading(self) -> None:
+        read = []
 
-        def spy(repo, *args):
-            if args[0] == "fetch":
-                fetched.append(args)
-            if args[0] == "ls-remote":
-                return b"deadbeef\trefs/heads/x\n"
-            return real(repo, *args)
+        class Remote:
+            def head(self, ref):
+                return "deadbeef"
 
-        big = [{"path": f"output/f{n}.json", "type": "blob", "mode": "100644", "size": self.x.MAX_FILE_BYTES} for n in range(40)]
-        with patch.object(self.x, "git", spy), self.assertRaises(self.x.ExchangeError):
-            self.x.fix_output(clone, "x", lambda sha: big)
-        self.assertEqual(fetched, [], "大きさを確かめる前に取得した")
+            def tree(self, sha):
+                return [{"path": f"output/f{n}.json", "type": "blob", "mode": "100644", "sha": str(n), "size": test_max} for n in range(40)]
+
+            def blob(self, sha):
+                read.append(sha)
+                return b""
+
+        test_max = self.x.MAX_FILE_BYTES
+        with self.assertRaises(self.x.ExchangeError):
+            self.x.fix_output(Remote(), "x")
+        self.assertEqual(read, [], "大きさを確かめる前に読んだ")
 
 
 
@@ -3176,8 +3176,8 @@ class ControlDigestTest(unittest.TestCase):
         class GitHub:
             bot_id = 111
 
-            def tree_lister(self, repo):
-                return test.control.exchange.local_lister(test.remotes["exchange"])
+            def exchange_remote(self):
+                return test.control.exchange.LocalRemote(test.remotes["exchange"])
 
             def push_files(self, repo, branch, files, message):
                 return "c0ffee"
@@ -3338,17 +3338,13 @@ class ExchangeReviewTest(unittest.TestCase):
         files = {"output/meta.json": "{}", "output/decision.json": "{}"}
         files.update({f"output/files/f{n}.md": "" for n in range(self.x.MAX_FILES + 1)})
         repo, sha = self.repo_with(files)
-        listing = [e for e in self.x.local_lister(repo)(sha) if e["path"].startswith("output")]
+        reader = self.x.LocalRemote(repo)
+        listing = [e for e in reader.tree(sha) if e["path"].startswith("output")]
         calls = []
-        real = self.x.git
-
-        def counting(clone, *args):
-            if args[0] == "show":
-                calls.append(args)
-            return real(clone, *args)
-
-        with patch.object(self.x, "git", counting), self.assertRaises(self.x.ExchangeError):
-            self.x.read_output(repo, sha, "audit", listing)
+        real = reader.blob
+        reader.blob = lambda s: calls.append(s) or real(s)
+        with self.assertRaises(self.x.ExchangeError):
+            self.x.read_output(reader, sha, "audit", listing)
         self.assertLessEqual(len(calls), 2, "件数で拒む前にファイルを読んだ")
 
     def test_unexpected_directories_are_refused(self) -> None:
@@ -3359,7 +3355,8 @@ class ExchangeReviewTest(unittest.TestCase):
         root = subprocess.run(["git", "-C", str(repo), "mktree"], input=f"040000 tree {output_tree}\toutput\n", capture_output=True, text=True).stdout.strip()
         commit = subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", root, "-m", "x"], capture_output=True, text=True).stdout.strip()
         with self.assertRaises(self.x.ExchangeError):
-            self.x.read_output(repo, commit, "digest", [e for e in self.x.local_lister(repo)(commit) if e["path"].startswith("output")])
+            reader = self.x.LocalRemote(repo)
+            self.x.read_output(reader, commit, "digest", [e for e in reader.tree(commit) if e["path"].startswith("output")])
 
 
 
@@ -3555,6 +3552,32 @@ class ControlAuditTest(ControlDigestTest):
         self.control.prepare_base(p, run, self.project)
         decisions = self.control.audit_based(p, run, self.project)["decisions"]
         self.assertEqual(set(decisions), {"DL-2026-10-12-1"})
+
+
+
+class ControlDigestReview2Test(ControlDigestTest):
+    """T18 のレビュー: やり直しで持ち越しを失わず、中の型の崩れを違反にし、本文の無い補完の候補を取り直すこと。"""
+
+    def test_inner_shape_errors_are_check_errors(self) -> None:
+        for got in ({"features": [{"importance": 3, "surface": []}], "deprecations": [], "new_channels": [], "dispositions": {}},
+                    {"features": [{"id": []}], "deprecations": [], "new_channels": [], "dispositions": {}}):
+            with self.subTest(got=str(got)[:40]):
+                merged, errors = self.control.check_digest(got, [], "2026-10-19")
+                self.assertTrue(errors)
+
+    def test_bodyless_backfill_is_fetched_again(self) -> None:
+        got = self.control.fetch.attach_new_page_bodies([{"id": "i::u::1", "change": "backfill", "url": "https://code.claude.com/docs/x"}],
+                                                       lambda url, hosts: "本文 " * 60, ["code.claude.com"])
+        self.assertTrue(got[0].get("body"))
+
+    def test_restart_keeps_candidates_carried_from_a_closed_run(self) -> None:
+        p = self.ports()
+        run = self.state.Run.new("2026-10-19", [], self.now)
+        self.store.write_json(self.control.run_dir(p, run) / "candidates.json", [{"id": "s::old::1", "version": "1", "surface": "claude-code", "change": "changed", "body": "b", "carried": True}])
+        with patch.object(self.control.fetch, "load_sources", lambda: {"hosts": [], "sources": []}):
+            self.control.step_fetch(p, run, fetch_page=lambda u, h: "")
+        got = json.loads((self.control.run_dir(p, run) / "candidates.json").read_text(encoding="utf-8"))
+        self.assertEqual([c["id"] for c in got], ["s::old::1"], "やり直しで持ち越した候補を失った")
 
 
 def load_check_plan():
