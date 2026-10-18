@@ -1029,7 +1029,7 @@ def install_launchd() -> int:
     if done.returncode != 0:
         print("launchctl bootstrap が失敗した: " + done.stderr.decode("utf-8", "replace").strip(), file=sys.stderr)
         return 1
-    print(f"登録した: {PLIST}（毎週月曜 9:00、この PC の時刻）")
+    print(f"登録した: {PLIST}（1 時間ごとに起こし、日本時間の月曜 9:00 を過ぎてその週が終わっていなければ回す）")
     return 0
 
 
