@@ -386,7 +386,7 @@ Skill にしていたが消した。**Skill はモデルが「関連する」と
 2026-10-18 に Codex の設定を dev-codex へ分け、`AGENTS.md` との突き合わせの検査を外した。今は Claude 側の不変条件が欠けていないことだけを見る。
 
 Codex の使い方は rule ではなく Claude 専用の skill（`claude/skills/codex`）に置いた。gleanery も同じ日に
-Codex の使い方を rule から skill へ移している。`paths` はファイルを読んだときにしか発火せず、Codex を呼ぶ瞬間はそこに当たらない。
+Codex の使い方を rule から skill へ移している。`paths` はファイルを読み書きしたときにしか発火せず、Codex を呼ぶ瞬間はそこに当たらない。
 
 ### Codex を必ず通す場面を絞った（2026-10-11）
 
@@ -470,16 +470,16 @@ Claude から Codex へは `codex exec` を直接呼ぶ。**コマンドと既�
 | 機構 | Claude | Codex | トリガ |
 | --- | --- | --- | --- |
 | 常時ロード | `CLAUDE.md` + `paths` 無し rule | `AGENTS.md` | セッション開始 |
-| `paths` 付き rule | あり | **無い** | **一致するファイルを読んだとき。ツール実行では載らない** |
+| `paths` 付き rule | あり | **無い** | **一致するファイルを Read・Write・Edit したとき、または Bash で 1 ファイルを読んだとき。コマンドを流すだけでは載らない** |
 | skill | あり | あり（`~/.agents/skills`） | モデルの判断（description 一致） |
 | hook | `PreToolUse`（`ask` 可） | `PreToolUse`（**`ask` 不可**） | 決定的。イベントと matcher |
 
 > Rules without a `paths` field are loaded unconditionally and apply to all files.
-> Path-scoped rules trigger when Claude reads files matching the pattern, **not on every tool use**.
-> — [memory](https://code.claude.com/docs/en/memory)
+> A path-scoped rule loads when Claude uses the Read, Write, or Edit tool on a matching file. It also loads when Claude views a matching file with a Bash command that counts as a read, such as `cat` or `head` on a single file.
+> — [memory](https://code.claude.com/docs/en/memory)（2026-10-09 に確認。それ以前の公式は Read だけと書いていた）
 
 **帰結: 「コマンドを打つ瞬間」に紐づく規範は hook 以外で条件ロードできない。**
-`git push` も `npm install` も CI の確認も、ファイルを読む行為ではないので `paths` が発火しない。
+`git push` も `npm install` も CI の確認も、ファイルを読み書きする行為ではないので `paths` が発火しない。
 だから常時ロードには下限があり、そこに要るものはコアへ置く。
 
 不変条件が黙って消える経路は、`tests/test_install.py` が塞ぐ。文言ではなく HTML コメントの ID

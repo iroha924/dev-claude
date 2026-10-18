@@ -77,10 +77,10 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
 
 | 項目 | 理由 | 出典 |
 |---|---|---|
-| `--ignore-rules` を付ける | `~/.codex/rules/*.rules` の `prefix_rule(..., decision="allow")` に当たるコマンドは、`-s read-only` でも sandbox の外で走る。対話で「常に許可」した `git commit`・`git push`・`npm publish` などが溜まっている | 実測 2026-09-27: `git add` が通り index に書き込まれ、`--ignore-rules` を付けると `Operation not permitted` |
-| 新しい会話は `-s read-only`、resume は `-c 'sandbox_mode="read-only"'` | `exec resume` には `-s` が無く、渡さずに再開すると `workspace-write` になる | 実測 2026-09-23: 付けないと `touch` が通った |
+| `--ignore-rules` を付ける | `~/.codex/rules/*.rules` の `prefix_rule(..., decision="allow")` に当たるコマンドは、`-s read-only` でも sandbox の外で走る。対話で「常に許可」した `git commit`・`git push`・`npm publish` などが溜まっている | 実測 2026-10-09: `git add` が通り index に書き込まれ、`--ignore-rules` を付けると `Operation not permitted` |
+| 新しい会話は `-s read-only`、resume は `-c 'sandbox_mode="read-only"'` | `exec resume` には `-s` が無い。既定に任せると、各 PC の config.toml の `sandbox_mode` と既定の変化に左右される | 実測 2026-10-09: config.toml に `sandbox_mode` が無ければ、付けなくても新しい会話も resume も read-only だった。2026-09-23 は resume で付けないと `touch` が通った |
 | 依頼文は `- < <dir>/prompt.md` で渡す | 引数で渡すと stdin を追加の文脈として読みに行き、stdin が閉じないと `Reading additional input from stdin...` で止まる。長文はクォートでも壊れる | 実測 2026-09-27 |
-| 再開は `--last` ではなく session id で | `--last` は cwd の直近の会話を選ぶので、並行の依頼と取り違える | https://learn.chatgpt.com/docs/non-interactive-mode |
+| 再開は `--last` ではなく session id で | `--last` は cwd の直近の会話を選ぶので、並行の依頼と取り違える | https://learn.chatgpt.com/docs/developer-commands?surface=cli の `codex exec resume`（2026-10-09 に確認） |
 | 同じ session id を並行で resume しない | 同じ会話への並行の turn の順序は保証が確認できない。並行で頼むなら会話を分ける | 未検証（保証が見つからない） |
 
 塞げる範囲: Claude が直接呼ぶ `codex exec` の shell コマンドについて、rules の allow による sandbox の回避だけ。
@@ -91,7 +91,7 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
 
 - `<dir>/out*.md`（`-o` の先）が最終の答え。`-o` は stdout にも同じものを出すので、log にも残る
 - 終了コードが 0 でない、または出力が空なら `<dir>/log*` を読む。利用上限・障害で返らなかったら「Codex の返答なし」と明示する
-- **終了コード 0 は、Codex の中で走ったコマンドの成功を意味しない**（openai/codex#15536。実測 2026-09-27: 中の `ls` が 1、`git add` が 128 で失敗しても `codex exec` は 0）。検査を流したと書かれていたら、自分で同じコマンドを流して確かめる
+- **終了コード 0 は、Codex の中で走ったコマンドの成功を意味しない**（openai/codex#15536。実測 2026-10-09: 中の `git add` が 128 で失敗しても `codex exec` は 0）。検査を流したと書かれていたら、自分で同じコマンドを流して確かめる
 - 読み終えた `<dir>` は消す
 
 ## 新しいリリースが出たら

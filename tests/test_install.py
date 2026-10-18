@@ -482,7 +482,7 @@ class InvariantTest(unittest.TestCase):
     """規範から不変条件が黙って消えないことを見る。"""
 
     def test_required_invariants_appear_once_in_claude_md(self) -> None:
-        # rule は一致するファイルを読んだときにしか載らないので、CLAUDE.md だけを数える。
+        # rule は一致するファイルを読み書きしたときにしか載らないので、CLAUDE.md だけを数える。
         found = MARKER.findall(install.render_claude_md())
         for invariant in REQUIRED_INVARIANTS:
             self.assertEqual(
