@@ -30,13 +30,15 @@ base: main
   - 完了条件: `python3 deep-latest/routine.py verify-isolation` → 認証が通り、偽の秘密・コピーの外への書き込み・モデルの API 以外への通信・git の管理領域・`GH_TOKEN` がすべて拒否か不在で、終了コード 0。`python3 tests/test_install.py` → OK
   - コミット: `feat(deep-latest): 無人の層 1 を sandbox runtime で囲み、隔離を確かめる verify-isolation を足す`
 
-- [ ] T02: `sources.toml` と `fetch.py` の 6 種類の取得・正規化・`--probe` を作る
+- [x] T02: `sources.json` と `fetch.py` の 6 種類の取得・正規化・`--probe` を作る
   - 種別: 追加
   - 計画: S1, S2
   - 依存: なし
-  - 変更: `deep-latest/sources.toml`、`deep-latest/fetch.py`、`tests/test_install.py`
+  - 変更: `deep-latest/sources.json`、`deep-latest/fetch.py`、`tests/test_install.py`
   - 完了条件: `python3 deep-latest/fetch.py --probe` → 全ソースの到達・形式・件数の表が出て、取れないものは理由と `fallback` の結果つき。`python3 tests/test_install.py` → OK（rss・atom・md-dated・url-set・content・github-releases・json の解析、200 のエラー画面、移転の記録のテスト）
   - コミット: `feat(deep-latest): Claude と Codex の公式のソースの一覧と、6 種類の取得を足す`
+  - 結果: `python3 deep-latest/fetch.py --probe` → 61 ソース中 54 が ✓。✗ の 7 つは help.openai.com の HTTP 403 で、代わりの openai-community-announcements・releases-sh-chatgpt（・codex-whats-new）はすべて ✓。所要 約 70 秒
+  - 結果: `python3 tests/test_install.py` → Ran 110 tests OK（RoutineFetchTest 11 件を足した）
 
 ## P2: 週次の digest（キャッチアップ資料）
 
@@ -70,7 +72,7 @@ base: main
 
 登録したプロジェクトに結果ファイルと変更の PR ができ、launchd が毎週月曜 9 時に全体を回す。
 
-- [ ] T06: プロジェクトの結果ファイルの形式（起点、提案の引き継ぎ、確かめた digest の位置）と登録（`config.toml`、`register`、hash の照合）
+- [ ] T06: プロジェクトの結果ファイルの形式（起点、提案の引き継ぎ、確かめた digest の位置）と登録（`config.json`、`register`、hash の照合）
   - 種別: 追加
   - 計画: S5
   - 依存: T04（`index.jsonl` から未確認の digest を列挙するため）
@@ -106,8 +108,11 @@ base: main
   - 種別: 追加
   - 計画: S9
   - 依存: T08（`run` と launchd が要る）
-  - 変更: `docs/deep-latest/config.toml`
+  - 変更: `docs/deep-latest/config.json`
   - 完了条件: `python3 deep-latest/routine.py register ~/Projects/dev-claude && python3 deep-latest/routine.py run` → digest の PR と dev-claude の結果ファイルの PR ができ、両方の `gh pr checks` が pass。`python3 deep-latest/routine.py status` → 所要時間と段階が完了で出る
   - コミット: `chore(deep-latest): dev-claude を定期実行の対象に登録する`
 
 ## 記録
+2026-10-18 / T02, T06, T10 / 変更欄と名前の `sources.toml`・`config.toml` を `sources.json`・`config.json` に変えた（前: TOML、後: JSON）/ python3 が 3.9 で tomllib が無い
+2026-10-18 / T01 / 専用の CLAUDE_CONFIG_DIR では未ログインになり、ホームを読ませずにサブスクの認証を通すには `claude setup-token` の長期トークンが要る。持ち主に Keychain（サービス名 deep-latest-claude-oauth）へ入れてもらう待ち / 依存の無い T02 を先に進めた
+2026-10-18 / T02 / help.openai.com はブラウザと同じ UA でも 403（bot 対策と見られる）。Python 3.9 の urllib が 308 を追わないので転送の処理を足した。GitHub の releases は per_page=100 で 504 になったので 30 にした。codex-action はリリースを作らないので commits の Atom にした / ソースの一覧と取得に反映

@@ -1248,6 +1248,130 @@ class TargetsTest(unittest.TestCase):
                 self.assertNotIn(name, listed)
 
 
+
+def load_routine_module(name: str):
+    import importlib.util
+    path = install.REPO / "deep-latest" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"deep_latest_{name}", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class RoutineFetchTest(unittest.TestCase):
+    """定期実行の取得が、ソースの形式ごとに項目へ揃え、取れないものを取れたことにしないこと。ネットワークには出ない。"""
+
+    def setUp(self) -> None:
+        self.fetch = load_routine_module("fetch")
+        self.hosts = ["example.com"]
+
+    def run_source(self, source: dict, body: str, content_type: str = "text/plain", final_url: str | None = None) -> dict:
+        def fake_get(url: str, hosts: list[str]) -> dict:
+            final = final_url or url
+            if not self.fetch.allowed_host(final, hosts):
+                return {"status": 200, "final_url": final, "moved_outside": True, "body": b""}
+            return {"status": 200, "final_url": final, "moved_outside": False, "content_type": content_type, "body": body.encode("utf-8")}
+
+        with patch.object(self.fetch, "http_get", fake_get):
+            return self.fetch.fetch_source(dict({"id": "s", "url": "https://example.com/x"}, **source), self.hosts)
+
+    def test_rss_and_atom_use_guid_and_full_body(self) -> None:
+        rss = ('<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><item><title>A</title>'
+               '<link>https://example.com/a</link><guid>g1</guid><pubDate>Tue, 13 Oct 2026 00:00:00 GMT</pubDate>'
+               '<content:encoded><![CDATA[<h2>New</h2><p>Use <code>--flag</code></p>]]></content:encoded></item></channel></rss>')
+        got = self.run_source({"kind": "rss"}, rss)
+        self.assertTrue(got["ok"])
+        self.assertEqual(got["items"][0]["id"], "g1")
+        self.assertIn("## New", got["items"][0]["body"])
+        self.assertIn("`--flag`", got["items"][0]["body"])
+        atom = '<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>e1</id><title>T</title><updated>2026-10-13T00:00:00Z</updated><content>body</content></entry></feed>'
+        self.assertEqual(self.run_source({"kind": "atom"}, atom)["items"][0]["id"], "e1")
+
+    def test_response_that_is_not_the_expected_format_is_a_failure(self) -> None:
+        for source, body, content_type in (
+            ({"kind": "rss"}, "<html><body>Proxy authentication required</body></html>", "text/html"),
+            ({"kind": "atom"}, "<rss><channel/></rss>", "application/xml"),
+            ({"kind": "url-set", "format": "sitemap"}, "<html/>", "text/html"),
+            ({"kind": "md-dated"}, "# Release notes\n\nNothing dated here", "text/markdown"),
+            ({"kind": "md-dated"}, "<html><title>Just a moment...</title></html>", "text/html"),
+        ):
+            with self.subTest(source=source, body=body[:30]):
+                got = self.run_source(source, body, content_type)
+                self.assertFalse(got["ok"], "取れていないソースを取れたことにした")
+                self.assertIn("error", got)
+
+    def test_dated_sections_are_split_by_date_headings_at_any_depth(self) -> None:
+        text = "# Notes\nintro\n### October 15, 2026\nA\n### Oct note\nstill A\n## October 12–16, 2026\nB\n#### 2026-10-01\nC\n"
+        got = self.run_source({"kind": "md-dated"}, text, "text/markdown")
+        self.assertEqual([i["id"] for i in got["items"]], ["October 15, 2026", "October 12–16, 2026", "2026-10-01"])
+        self.assertIn("still A", got["items"][0]["body"])
+
+    def test_month_then_day_and_release_tags(self) -> None:
+        changelog = "# Changelog\n## October, 2026\n### Oct 16\nX\n### Oct 15\nY\n## September, 2026\n### Sep 30\nZ\n"
+        got = self.run_source({"kind": "md-dated", "split": "month-then-day"}, changelog, "text/markdown")
+        self.assertEqual([i["id"] for i in got["items"]], ["October, 2026 / Oct 16", "October, 2026 / Oct 15", "September, 2026 / Sep 30"])
+        tags = '<Release source="chatgpt" date="October 16, 2026" url="u">\n### T\nbody\n</Release>\n<Release source="ios" version="1.2" date="October 15, 2026">\nb\n'
+        got = self.run_source({"kind": "md-dated", "split": "release-tags"}, tags, "text/markdown")
+        self.assertEqual([i["id"] for i in got["items"]], ["chatgpt October 16, 2026", "ios 1.2 October 15, 2026"])
+
+    def test_url_sets_from_sitemap_and_llms_index(self) -> None:
+        sitemap = ('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                   '<url><loc>https://example.com/resources/a</loc></url><url><loc>https://example.com/ja/resources/a</loc></url>'
+                   '<url><loc>https://example.com/other</loc></url></urlset>')
+        got = self.run_source({"kind": "url-set", "format": "sitemap", "include": "/resources/", "exclude": "^https://example\\.com/[a-z]{2}/"}, sitemap, "application/xml")
+        self.assertEqual([i["id"] for i in got["items"]], ["https://example.com/resources/a"])
+        llms = "# Docs\n- [A](https://example.com/docs/en/a.md): x\n- [B](https://example.com/docs/ja/b.md)\n- [A again](https://example.com/docs/en/a.md)\n"
+        got = self.run_source({"kind": "url-set", "format": "llms", "include": "/docs/en/"}, llms)
+        self.assertEqual([i["id"] for i in got["items"]], ["https://example.com/docs/en/a.md"])
+
+    def test_llms_full_is_split_into_pages_for_each_site(self) -> None:
+        source_line = "# A\nSource: https://example.com/docs/en/a\nbody a\n# B\nSource: https://example.com/docs/ja/b\nbody b\n"
+        got = self.run_source({"kind": "content", "split": "llms-full:source-line", "include": "/docs/en/"}, source_line)
+        self.assertEqual([(i["id"], i["title"]) for i in got["items"]], [("https://example.com/docs/en/a", "A")])
+        frontmatter = "# Full\n\n---\ntitle: A\nurl: https://example.com/docs/en/a\n---\nbody a\n\n---\ntitle: B\nurl: https://example.com/docs/en/b\n---\nbody b\n"
+        got = self.run_source({"kind": "content", "split": "llms-full:frontmatter-url"}, frontmatter)
+        self.assertEqual([i["id"] for i in got["items"]], ["https://example.com/docs/en/a", "https://example.com/docs/en/b"])
+        hr = "# Top\n\n---\n\n# Admin\n\nx\n\n---\n\n# Admin\n\ny\n"
+        got = self.run_source({"kind": "content", "split": "llms-full:hr-title"}, hr)
+        self.assertEqual([i["id"] for i in got["items"]], ["Top", "Admin", "Admin #2"], "同じタイトルのページの ID が重なった")
+
+    def test_json_is_flattened_so_each_new_key_is_an_item(self) -> None:
+        got = self.run_source({"kind": "content", "split": "json"}, '{"properties": {"a": {"type": "string"}, "b": {"type": "boolean"}}}')
+        self.assertEqual([i["id"] for i in got["items"]], ["/properties/a/type", "/properties/b/type"])
+
+    def test_redirect_outside_the_registered_hosts_is_not_read(self) -> None:
+        got = self.run_source({"kind": "content"}, "secret", final_url="https://elsewhere.invalid/x")
+        self.assertFalse(got["ok"])
+        self.assertEqual(got["items"], [])
+        got = self.run_source({"kind": "content"}, "moved body", final_url="https://example.com/new")
+        self.assertTrue(got["ok"])
+        self.assertTrue(got["moved"])
+
+    def test_changelog_text_with_block_words_is_not_rejected(self) -> None:
+        got = self.run_source({"kind": "content", "split": "heading:2"}, "## 2.1.0\n- Fixed Access denied errors\n", "text/markdown")
+        self.assertTrue(got["ok"])
+
+    def test_html_keeps_headings_lists_code_and_links(self) -> None:
+        text = self.fetch.html_to_text('<h2>Title</h2><ul><li>one</li></ul><pre>a  b</pre><p>see <a href="https://example.com/d">docs</a></p><script>x()</script>')
+        for part in ("## Title", "- one", "```\na  b\n```", "docs (https://example.com/d)"):
+            self.assertIn(part, text)
+        self.assertNotIn("x()", text)
+
+    def test_sources_file_is_well_formed(self) -> None:
+        config = self.fetch.load_sources()
+        ids = [s["id"] for s in config["sources"]]
+        self.assertEqual(len(ids), len(set(ids)), "ソースの ID が重なっている")
+        kinds = {"rss", "atom", "md-dated", "url-set", "content", "json", "github-releases"}
+        for source in config["sources"]:
+            with self.subTest(source=source["id"]):
+                self.assertIn(source["kind"], kinds)
+                self.assertIn(source["surface"], {"anthropic-news", "claude-apps", "claude-code", "claude-api", "codex", "chatgpt", "openai-dev", "sdk-and-specs"})
+                if source["kind"] != "github-releases":
+                    self.assertTrue(self.fetch.allowed_host(source["url"], config["hosts"]), "登録していないホストのソース")
+                for fallback in source.get("fallback", []):
+                    self.assertIn(fallback, ids)
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"
