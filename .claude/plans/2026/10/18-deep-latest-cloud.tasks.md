@@ -86,12 +86,12 @@ base: main
 
 run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで止まっても続きから同じ結果になる
 
-- [ ] T04: 制御の状態（state.json・試行・未完了の run の順・比べ直し・期限の超過の issue）と status を作る
+- [ ] T04: 制御の状態（state.json・試行・未完了の run の順・比べ直し・期限の超過の issue・制御が作った PR の記録）と status を作る
   - 種別: 追加
   - 計画: S3
   - 依存: T01（control.py が要る）
   - 変更: `deep-latest/control.py`、`deep-latest/state.py`、`tests/test_install.py`
-  - 完了条件: `python3 tests/test_install.py ControlStateTest` → OK（起動不明の試行、再送の上限、古い run を先に処理、snapshot の tree SHA の不一致で比べ直し、期限の超過で issue の本文を作る）
+  - 完了条件: `python3 tests/test_install.py ControlStateTest` → OK（起動不明の試行、再送の上限、古い run を先に処理、snapshot の tree SHA の不一致で比べ直し、期限の超過で issue の本文を作る、記録に無い PR を自分の PR として扱わない）
   - コミット: `feat(deep-latest): 週次の制御の状態と試行の記録を足す`
 - [ ] T05: 受け渡し用リポジトリの入出力（入力の固定と hash、出力の SHA の固定と照合、パスの検査、exchange の設定の確認）を作る
   - 種別: 追加
@@ -112,50 +112,64 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
   - 変更: `deep-latest/control.py`、`deep-latest/layer1-digest.md`、`deep-latest/store.py`、`tests/test_install.py`
   - 完了条件: `python3 tests/test_install.py ControlDigestTest` → OK（検査を通った出力だけで PR と記録、同じ run の再開で PR を 2 本作らない、sources の記録の前に止まっても続きから）
   - コミット: `feat(deep-latest): digest をクラウドの出力から検査して公開する段を作る`
-- [ ] T07: 監査の段（クラウド向けの手順書、基準のコピーへの適用、audit.check、result.md の組み立て、PR、public の登録の拒否、閉じた PR の採否の読み直し）を作る
+- [ ] T07: 監査の段（クラウド向けの手順書、基準のコピーへの適用、audit.check、result.md の組み立て、対象の main の既知の ID の採否だけを読む、PR、public の登録の拒否）を作る
   - 種別: 変更
   - 計画: S7
   - 依存: T05（入出力とパスの検査が要る）, T06（公開した digest の写しが監査の入力になる）
-  - 変更: `deep-latest/control.py`、`deep-latest/layer1-audit.md`、`deep-latest/audit.py`、`deep-latest/result.py`、`tests/test_install.py`
-  - 完了条件: `python3 tests/test_install.py ControlAuditTest` → OK（許されない変更は公開しない、result.md の記録は制御が作る、基準 SHA が変わったら比べ直す、public のリポジトリの登録を拒む、閉じた PR のうち最も新しい結果の採否を読む）
+  - 変更: `deep-latest/control.py`、`deep-latest/layer1-audit.md`、`deep-latest/audit.py`、`deep-latest/result.py`、`deep-latest/targets.py`、`tests/test_install.py`
+  - 完了条件: `python3 tests/test_install.py ControlAuditTest` → OK（許されない変更は公開しない、result.md の記録は制御が作り読み直さない、既知の ID 以外の採否を読まない、対象の main の SHA が変わったら比べ直す、public のリポジトリの登録を拒む）
   - コミット: `feat(deep-latest): 監査をクラウドの出力から検査して PR にする段を作る`
 
 ## P5: workflow と GitHub 側を用意する
 
-毎時の workflow が段を進め、4 つのリポジトリの main が守られている
+制御のリポジトリと secret とルールセットが揃い、毎時の workflow が段を進める準備ができている
 
-- [ ] T08: 制御の workflow（deep-latest-control.yml）と、クラウドのタスクの作り方の README を足す
+- [ ] T08: 制御の workflow（deep-latest-control に置くもの）と、クラウドのタスクの作り方・運用の前提の README を足す
   - 種別: 追加
   - 計画: S8
   - 依存: T06（digest の段が要る）, T07（監査の段が要る）
-  - 変更: `.github/workflows/deep-latest-control.yml`、`README.md`、`tests/test_install.py`
-  - 完了条件: `python3 tests/test_install.py ControlWorkflowTest` → OK（起動は schedule と workflow_dispatch だけ、concurrency が直列、actions は SHA で固定、secret を使う段は既定ブランチだけ）
+  - 変更: `deep-latest/workflows/deep-latest-control.yml`、`deep-latest/README.md`、`tests/test_install.py`
+  - 完了条件: `python3 tests/test_install.py ControlWorkflowTest` → OK（起動は schedule と入力の無い workflow_dispatch だけ、concurrency が直列、actions は SHA で固定、secret を使う job は environment deep-latest、artifact とキャッシュを使わない、ほかのリポジトリを checkout しない）
   - コミット: `feat(deep-latest): 週次の制御の workflow を足す`
-- [ ] T09: 制御用 App・secret・ルールセット・exchange の設定を整え、ルールセットを照合するコマンドを足す
+- [ ] T09: deep-latest-control・制御用 App・secret・ルールセット・Actions の無効化・OIDC の確認を整え、ルールセットを照合するコマンドを足す
   - 種別: 追加
   - 計画: S2
-  - 依存: T01（拒否を確かめるまで secret を置かない）, T08（必須チェックと secret を使う workflow が要る）
+  - 依存: T08（必須チェックと secret を使う workflow が要る）
   - 変更: `deep-latest/control.py`、`tests/test_install.py`
-  - 完了条件: `python3 deep-latest/control.py check-rulesets` → 3 つのプロジェクトの main は bypass なし、deep-latest-sources の main は Restrict updates の bypass が制御用 App だけ、と出て終了コード 0
-  - コミット: `feat(deep-latest): ルールセットと受け渡し用リポジトリの設定を照合する`
+  - 完了条件: `python3 deep-latest/control.py check-rulesets` → 方針の「ルールセット」のとおりの主体と範囲で、終了コード 0
+  - コミット: `feat(deep-latest): ルールセットと各リポジトリの設定を照合する`
+- [ ] T15: 制御のコード・手順書・テンプレート・workflow・テストを deep-latest-control へ移し、dev-claude から消す
+  - 種別: 削除
+  - 計画: S12
+  - 依存: T09（deep-latest-control が要る）
+  - 変更: `deep-latest/control.py`、`deep-latest/state.py`、`deep-latest/exchange.py`、`deep-latest/candidates.py`、`deep-latest/fetch.py`、`deep-latest/digest.py`、`deep-latest/result.py`、`deep-latest/audit.py`、`deep-latest/store.py`、`deep-latest/targets.py`、`deep-latest/sources.json`、`deep-latest/digest_template.html`、`deep-latest/layer1-digest.md`、`deep-latest/layer1-audit.md`、`deep-latest/workflows/deep-latest-control.yml`、`deep-latest/README.md`、`deep-latest/cloud-probe.md`、`deep-latest/cloud-probe.sh`、`deep-latest/cloud-probe.json`、`tests/test_install.py`
+  - 完了条件: `git -C ~/Projects/deep-latest-control ls-files` → 移したファイルがあり、`python3 tests/test_control.py`（deep-latest-control で）→ OK、`python3 tests/test_install.py`（dev-claude で）→ OK
+  - コミット: `refactor(deep-latest): 制御のコードを deep-latest-control へ移す`
 
-## P6: 移行する
+## P6: 新しい前提で測り直して移行する
 
-既存の履歴を引き継いで最初の run をクラウドで完走させ、その後でローカルの仕組みを消す
+守るはずの操作が拒否されることを測り直し、最初の run をクラウドで完走させ、その後でローカルの仕組みを消す
 
+- [ ] T14: probe-record を「通った / 規則で拒否 / 判定できない」に分け、新しい前提の実測（S11）を記録する
+  - 種別: 変更
+  - 計画: S11
+  - 依存: T15（deep-latest-control の environment と workflow で secret の拒否を測る）
+  - 変更: `deep-latest/control.py`、`deep-latest/cloud-probe.md`、`deep-latest/cloud-probe.sh`、`deep-latest/cloud-probe.json`、`tests/test_install.py`
+  - 完了条件: `python3 control.py probe-record` → deep-latest-control で流し、S11 の項目がすべて期待どおりで終了コード 0、merge の API の結果が記録されている
+  - コミット: `feat(deep-latest): 実測を 3 つの判定に分け、新しい前提で測り直す`
 - [ ] T10: 移行の最初の run の印（既存の索引と採否の引き継ぎ、補完の窓）を sources に置くコマンドを足し、最初の run を通す
   - 種別: 追加
   - 計画: S10
-  - 依存: T09（App と secret とルールセットが要る）
+  - 依存: T14（守るはずの操作が拒否されると確かめてから secret を使う段を動かす）
   - 変更: `deep-latest/control.py`、`tests/test_install.py`
-  - 完了条件: `python3 deep-latest/control.py status` → 移行の run が audit_published まで進み、digest の PR と dev-claude の監査の PR の URL が出る
+  - 完了条件: `python3 control.py status` → deep-latest-control で流し、移行の run が audit_published まで進み、digest の PR と dev-claude の監査の PR の URL が出る
   - コミット: `feat(deep-latest): 移行の最初の run を始める印を足す`
-- [ ] T11: ローカルの仕組み（sandbox runtime・launchd・層 1 の起動・routine.py の実行の部分）を消し、README を書き直す
+- [ ] T11: ローカルの仕組み（sandbox runtime・launchd・routine.py）を消し、README を書き直す
   - 種別: 削除
   - 計画: S9
   - 依存: T10（クラウドで 1 回完走してから消す）
   - 変更: `deep-latest/routine.py`、`deep-latest/srt-digest.json`、`deep-latest/srt-audit.json`、`deep-latest/package.json`、`deep-latest/package-lock.json`、`README.md`、`tests/test_install.py`、`.gitignore`
-  - 完了条件: `git ls-files deep-latest | grep -E 'srt-|package'` → 何も出ない、`python3 tests/test_install.py` → OK
+  - 完了条件: `git ls-files deep-latest` → 何も出ない、`python3 tests/test_install.py` → OK
   - コミット: `refactor(deep-latest): ローカルの週次の実行の仕組みを消す`
 
 ## 記録
@@ -167,3 +181,11 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 2026-10-18 / T12 / T02 add1e60 への Codex のレビュー（F1、P1、再現あり）を採った。閉じの区切りの有無を捨てていたので、区切りを消す・足す変更が通った / 修正タスク T12 を足した
 2026-10-18 / T03 / 補完の前提が実データと違った。anthropic.com/news/projects の lastmod は 2024-09-10（2024 年の初代の Projects と同じ URL）、claude.com の記事の一覧とドキュメントの一覧には日付が無く、claude.com の 412 ページ・anthropic.com の 182 ページ・ヘルプの 241 ページは本文をまだ取っていない / 補完の対象に「本文をまだ取っていない追跡のページ」を足し、45 日の判定は層 1 が本文の日付で行う。変更欄に layer1-digest.md を足した（前: 無し）
 2026-10-18 / T13 / T03 0d76bc4 への Codex のレビュー（F1 P1・F2 P2、どちらも再現あり）を採った。T12 36d9fc5 のレビューは指摘なし / 修正タスク T13 を足した
+2026-10-18 / T01 / add_repo がスケジュール済みタスクで承認なしに通った（dev-claude が push の権限つきで付いた）。計画の前提が崩れたので、Codex と新しい会話（01a14f4b）で 3 往復して計画を書き直した。T01 の合格は 3 つの判定に分けて測り直す（T14）
+2026-10-18 / T04 / 完了条件に「記録に無い PR を自分の PR として扱わない」を足した（前: 無し）/ 計画の C6
+2026-10-18 / T07 / 題名と完了条件の「閉じた PR の採否の読み直し」を「対象の main の既知の ID の採否だけを読む」に変え、変更欄に targets.py を足した（前: 閉じた PR から読む。後: main の既知の ID だけ。classify を制御のリポジトリへ取り込むため）/ 計画の C6・C13・C12
+2026-10-18 / T08 / 変更欄の `.github/workflows/deep-latest-control.yml` と `README.md` を `deep-latest/workflows/deep-latest-control.yml` と `deep-latest/README.md` に変え、完了条件に「artifact とキャッシュを使わない、ほかのリポジトリを checkout しない」を足した / workflow は deep-latest-control で動かす（dev-claude の .github に置くと dev-claude で動いてしまう）
+2026-10-18 / T09 / 依存から T01 を外し（前: T01, T08。後: T08）、題名に deep-latest-control・Actions の無効化・OIDC の確認を足した / 計画の C3・C12
+2026-10-18 / T10 / 依存を T09 から T14 に変えた / 新しい前提の実測を通してから secret を使う段を動かす
+2026-10-18 / T11 / 題名と変更欄から、制御の部品を外した（T15 で移す）/ 計画の S12
+2026-10-18 / T14・T15 / 計画の S11・S12 のタスクを足した / 計画の書き直し
