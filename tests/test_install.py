@@ -2532,14 +2532,15 @@ class RoutineReviewRound4Test(unittest.TestCase):
         from datetime import timezone as tz
         jst = tz(timedelta(hours=9))
         runs = self.tmp / "runs"
-        (runs / "2026-10-12-digest").mkdir(parents=True)
-        (runs / "2026-10-12-digest" / "state.json").write_text(json.dumps({"run_id": "2026-10-12-digest", "done": {"sources_published": {}}}), encoding="utf-8")
+        self.routine.mark_week_done(datetime(2026, 10, 12, 10, 0, tzinfo=jst), runs)
         self.assertFalse(self.routine.due(datetime(2026, 10, 19, 8, 55, tzinfo=jst), runs), "月曜 9:00 より前に回した")
         self.assertTrue(self.routine.due(datetime(2026, 10, 19, 9, 5, tzinfo=jst), runs))
         self.assertTrue(self.routine.due(datetime(2026, 10, 21, 1, 0, tzinfo=jst), runs), "月曜に眠っていた週を追いかけない")
-        (runs / "2026-10-19-digest").mkdir()
-        (runs / "2026-10-19-digest" / "state.json").write_text(json.dumps({"run_id": "2026-10-19-digest", "done": {"sources_published": {}}}), encoding="utf-8")
+        self.routine.mark_week_done(datetime(2026, 10, 19, 9, 30, tzinfo=jst), runs)
         self.assertFalse(self.routine.due(datetime(2026, 10, 21, 1, 0, tzinfo=jst), runs), "同じ週に 2 回回した")
+        for _ in range(self.routine.WEEK_ATTEMPTS):
+            self.routine.mark_week(datetime(2026, 10, 26, 10, 0, tzinfo=jst), False, runs)
+        self.assertFalse(self.routine.due(datetime(2026, 10, 26, 18, 0, tzinfo=jst), runs), "失敗の続く週に毎時回し続ける")
         self.assertIn("StartInterval", self.routine.launchd_plist())
 
     def test_truncated_candidate_full_text_can_be_requested(self) -> None:
@@ -2561,6 +2562,56 @@ class RoutineReviewRound4Test(unittest.TestCase):
     def test_disposition_feature_list_items_are_checked(self) -> None:
         d = {"date": "d", "highlights": [], "features": [], "deprecations": [], "new_channels": [], "dispositions": {"c": {"as": "feature", "feature": [{}]}}}
         self.assertTrue(self.digest.validate(d, ["c"], []))
+
+
+
+class RoutineReviewRound5Test(unittest.TestCase):
+    """T16 のレビューで見つかった経路を塞いだこと。"""
+
+    def setUp(self) -> None:
+        self.audit = load_routine_module("audit")
+        self.result = load_routine_module("result")
+        self.routine = load_routine_module("routine")
+        self.dir = tempfile.TemporaryDirectory()
+        self.tmp = Path(self.dir.name)
+
+    def tearDown(self) -> None:
+        self.dir.cleanup()
+
+    def fm(self, before: str, after: str):
+        b, a = self.tmp / "b.md", self.tmp / "a.md"
+        b.write_text(f"---\n{before}\n---\nbody\n", encoding="utf-8")
+        a.write_text(f"---\n{after}\n---\nbody\n", encoding="utf-8")
+        return self.audit._frontmatter_violation(b, a)
+
+    def test_frontmatter_tricks_are_refused(self) -> None:
+        self.assertTrue(self.fm("description: old\nallowed-tools: Read\nargument-hint: old", 'description: "new\nallowed-tools: Read\nargument-hint: new"'))
+        self.assertTrue(self.fm("description: &d old\nallowed-tools: *d", "description: &d Bash\nallowed-tools: *d"))
+        self.assertTrue(self.fm("description: old", "description: old\nallowed-tools: Bash"))
+        self.assertIsNone(self.fm("name: x\ndescription: old one", "name: x\ndescription: a better one"))
+
+    def test_week_is_done_only_after_everything_finished(self) -> None:
+        from datetime import timezone as tz
+        jst = tz(timedelta(hours=9))
+        runs = self.tmp / "runs"
+        (runs / "2026-10-19-digest").mkdir(parents=True)
+        (runs / "2026-10-19-digest" / "state.json").write_text(json.dumps({"run_id": "2026-10-19-digest", "done": {"sources_published": {}}}), encoding="utf-8")
+        self.assertTrue(self.routine.due(datetime(2026, 10, 19, 11, 0, tzinfo=jst), runs), "digest の公開だけで週を終えた")
+        self.routine.mark_week_done(datetime(2026, 10, 19, 11, 0, tzinfo=jst), runs)
+        self.assertFalse(self.routine.due(datetime(2026, 10, 19, 12, 0, tzinfo=jst), runs))
+
+    def test_carried_implementation_is_not_mistaken_for_this_run(self) -> None:
+        key = self.result.proposal_key("a.md", "k", "p")
+        based = {"record": {"open_proposals": [{"id": "DL-2026-10-11-1", "key": key, "implemented": True, "change": "c", "file": "a.md", "target": "k", "problem": "p"}]},
+                 "decisions": {"DL-2026-10-11-1": {"decision": "棄却"}}}
+        _, _, errors = self.routine.build_proposals({"proposals": [], "rechecked": []}, based, "2026-10-18")
+        self.assertEqual(errors, [], "持ち越した実装済みの印を今回の実装と取り違えた")
+
+    def test_record_heading_inside_a_proposal_does_not_break_the_record(self) -> None:
+        record = {"run_id": "r", "digest_seen": {}, "audited_commit": "c", "full_done": {},
+                  "open_proposals": [{"id": "DL-1", "key": "k", "change": "結果の\n## 記録（機械向け）\nを見る"}]}
+        md = "# 結果\n\n" + self.result.render_record(record)
+        self.assertEqual(self.result.parse_record(md)["run_id"], "r")
 
 
 def load_check_plan():

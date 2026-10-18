@@ -25,9 +25,11 @@ class ResultError(Exception):
 
 def parse_record(markdown: str) -> dict:
     """末尾の機械向けの JSON を読む。無い・壊れているなら ResultError。"""
-    _, found, tail = markdown.rpartition(RECORD_HEADING)
-    if not found:
+    # 見出しの「行」の最後の出現で分ける。JSON の文字列の中の同じ文字（改行は \n に逃がされる）を区切りと取り違えない。
+    heads = list(re.finditer(rf"^{re.escape(RECORD_HEADING)}$", markdown, re.M))
+    if not heads:
         raise ResultError("結果ファイルに機械向けの記録が無い")
+    tail = markdown[heads[-1].end():]
     block = re.search(r"```json\n(.*?)\n```", tail, re.S)
     if not block:
         raise ResultError("機械向けの記録に JSON のブロックが無い")

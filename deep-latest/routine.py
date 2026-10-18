@@ -689,7 +689,9 @@ def build_proposals(out: dict, based: dict, today: str) -> tuple[list[dict], lis
     resolved = {r["id"] for r in out["rechecked"] if r.get("state") in ("implemented", "obsolete")} - decided
     previous = [p for p in previous if p["id"] not in resolved]
     carried, suppressed = result.carry_proposals(previous, based["decisions"], new, datetime.strptime(today, "%Y-%m-%d").date())
-    errors = [f"{p['id']} は持ち主が{p.get('decision')}したのに実装した" for p in suppressed if p.get("implemented")]
+    # 今回の実行で実装したものだけを見る（前の回から持ち越した implemented の印と取り違えない）。
+    implemented_now = {p["key"] for p in new if p.get("implemented")}
+    errors = [f"{p['id']} は持ち主が{p.get('decision')}したのに実装した" for p in suppressed if p.get("key") in implemented_now]
     shown = [p for p in carried if p not in suppressed]
     for p in shown:
         p["decision_line"] = ""
@@ -750,7 +752,13 @@ def publish_audit_stage(state: RunState, today: str) -> dict:
         branch = pr["headRefName"]
         store.git(clone, "fetch", "-q", "origin", branch)
         store.git(clone, "checkout", "-q", "-B", branch, "FETCH_HEAD")
-        if store.git(clone, "rev-parse", "HEAD") != pr["headRefOid"]:
+        head = store.git(clone, "rev-parse", "HEAD")
+        if head != pr["headRefOid"]:
+            # 前の実行が追記の push まで終えて止まったなら、その追記を使い直す。違うものなら止める。
+            mine = (state.dir / "result.md").read_text(encoding="utf-8")
+            pushed = store.run_git(clone, "show", f"HEAD:{result.RESULT_DIR}/{today}-result.md")
+            if store.git(clone, "rev-parse", "HEAD^") == pr["headRefOid"] and pushed.returncode == 0 and pushed.stdout.decode("utf-8") == mine:
+                return {"url": pr["url"], "branch": branch, "appended": True}
             raise store.StoreError("開いている PR の head が変わった。次の実行で取り直す")
     else:
         branch = f"deep-latest/{today}"
@@ -955,19 +963,33 @@ def week_start(now: datetime) -> datetime:
     return monday if local >= monday else monday - timedelta(days=7)
 
 
+WEEK_ATTEMPTS = 6
+
+
+def week_file(now: datetime, runs: Path | None = None) -> Path:
+    return (runs or RUNS) / "weeks" / f"{week_start(now).date().isoformat()}.json"
+
+
 def due(now: datetime, runs: Path | None = None) -> bool:
-    """日本時間の月曜 9:00 を過ぎていて、その週の digest がまだ終わっていなければ回す。"""
-    start = week_start(now)
-    root = runs or RUNS
-    for path in (root.glob("*-digest/state.json") if root.is_dir() else []):
-        data = json.loads(path.read_text(encoding="utf-8"))
-        try:
-            day = datetime.strptime(data["run_id"][:10], "%Y-%m-%d").replace(tzinfo=JST)
-        except ValueError:
-            continue
-        if day >= start.replace(hour=0) and "sources_published" in data.get("done", {}):
-            return False
-    return True
+    """日本時間の月曜 9:00 を過ぎていて、その週の全部（digest・CI・登録したプロジェクトの監査）がまだ終わっていなければ回す。
+    失敗が続く週は WEEK_ATTEMPTS 回で諦める（毎時の通知を続けない）。"""
+    path = week_file(now, runs)
+    if not path.is_file():
+        return True
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return not data.get("done") and data.get("attempts", 0) < WEEK_ATTEMPTS
+
+
+def mark_week(now: datetime, done: bool, runs: Path | None = None) -> None:
+    path = week_file(now, runs)
+    data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"attempts": 0}
+    data["attempts"] = data.get("attempts", 0) + 1
+    data["done"] = done
+    write_json(path, data)
+
+
+def mark_week_done(now: datetime, runs: Path | None = None) -> None:
+    mark_week(now, True, runs)
 
 
 def time_zone() -> str:
@@ -1044,7 +1066,12 @@ def main() -> int:
             now = datetime.now(timezone.utc)
             if not due(now):
                 return 0
-            return run_all(now.astimezone(JST).strftime("%Y-%m-%d"))
+            code = run_all(week_start(now).strftime("%Y-%m-%d"))
+            # 0（全部できた）と 3（検査で止めた。持ち主が見るまで変わらない）はその週を終える。1・2 は次の時に続きから。
+            mark_week(now, code in (0, 3))
+            if not due(now) and code not in (0, 3):
+                notify("今週はあきらめた", f"{WEEK_ATTEMPTS} 回続けて終わらなかった。status と routine.log を確かめる")
+            return code
         if args.command == "install-launchd":
             return install_launchd()
         if args.command == "uninstall-launchd":

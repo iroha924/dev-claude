@@ -21,7 +21,8 @@ FORBIDDEN_FILES = (".mcp.json", "hooks.json")
 MANIFESTS = ("package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "requirements.txt", "pyproject.toml", "Pipfile",
              "Pipfile.lock", "poetry.lock", "uv.lock", "go.mod", "go.sum", "Cargo.toml", "Cargo.lock", "Gemfile", "Gemfile.lock")
 # フロントマターで層 1 が変えてよいのは、この素直な書き方のキーだけ（引用符つきのキー、ほかのキー、構造の変更は全部止める）。
-SAFE_FRONTMATTER = re.compile(r"^(description|argument-hint|when_to_use|when-to-use): [^\n]*$")
+# 値は素直な 1 行（引用符・アンカー・エイリアス・ブロック・フロー・タグで始まらない）に限る。複数行に延びたり、ほかのキーを巻き込んだりさせない。
+SAFE_FRONTMATTER = re.compile(r"^(description|argument-hint|when_to_use|when-to-use): [^\"'&*!|>{}\[\]%@`\s][^\n]*$")
 
 
 def walk(root: Path) -> dict[str, Path]:
@@ -84,10 +85,16 @@ def _frontmatter_violation(before: Path | None, after: Path | None) -> str | Non
         return None
     if old is None or new is None:
         return "フロントマターを足す・消す・ファイルを消す変更は提案だけ"
-    changed = [line for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(a=old, b=new).get_opcodes() if tag != "equal"
-               for line in old[i1:i2] + new[j1:j2]]
-    bad = [line for line in changed if not SAFE_FRONTMATTER.match(line)]
-    return f"フロントマターの変更は description などの素直な行だけ: {bad[0][:60]}" if bad else None
+    if len(old) != len(new):
+        return "フロントマターの行を足す・消す変更は提案だけ"
+    for before_line, after_line in zip(old, new):
+        if before_line == after_line:
+            continue
+        # 同じ位置の同じキーの行どうしで、変更の前も後も素直な 1 行のときだけ通す。
+        same_key = before_line.split(":", 1)[0] == after_line.split(":", 1)[0]
+        if not (same_key and SAFE_FRONTMATTER.match(before_line) and SAFE_FRONTMATTER.match(after_line)):
+            return f"フロントマターの変更は description などの素直な行だけ: {after_line[:60]}"
+    return None
 
 
 def check(base: Path, work: Path, config: dict) -> tuple[dict[str, str], list[str]]:

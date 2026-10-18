@@ -176,6 +176,17 @@ base: main
   - 結果: `python3 tests/test_install.py` → Ran 201 tests OK（launchd を 1 時間ごとに起こす形、TOML を提案だけにしたこと、採否は記録にある ID だけを読むことに合わせて前のテスト 4 件を直した）
   - 結果: `claude -p ... --setting-sources local` → 空の作業ディレクトリの下に hook・rules・指示を仕込んだ repo/ を置いて流すと、hook は動かず、rules と入れ子の CLAUDE.md の指示も効かず、仕込んだ指示はファイルの中身として扱われた。`claude --bare` はサブスクのトークンで「Not logged in」だったので使わない
 
+- [x] T17: T16 のレビューの 5 件（フロントマターの複数行とエイリアスでの回り込み、digest の公開だけで週を終える、持ち越した実装済みの印の取り違え、既存の PR への追記の後の再開、提案の本文の中の記録の見出し）を塞ぐ
+  - 種別: 修正
+  - 計画: S5, S6, S7
+  - 依存: T16（直す対象の監査と週の判定が要る）
+  - 変更: `deep-latest/audit.py`、`deep-latest/result.py`、`deep-latest/routine.py`、`README.md`、`tests/test_install.py`
+  - red: `python3 tests/test_install.py RoutineReviewRound5Test` → 足した 4 つのテストが落ちる（failures=3, errors=1）
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(deep-latest): フロントマターの回り込みと記録の取り違えを塞ぎ、週は全部が終わるまで続きから回す`
+  - 結果: red: `python3 tests/test_install.py RoutineReviewRound5Test` → Ran 4 tests, failures=3, errors=1
+  - 結果: `python3 tests/test_install.py` → Ran 205 tests OK（週の判定のテストを、週の記録の形に合わせて直した）
+
 - [x] T10: dev-claude の登録の設定を足し、本物の run-digest を流して、digest の PR と deep-latest-sources の記録、所要時間を確かめる
   - 種別: 追加
   - 計画: S9
@@ -214,3 +225,4 @@ base: main
 2026-10-18 / T10, T15 / register と run-one は既定のブランチ（main）の config.json を基準に読むので、この PR の merge の前には流せない。T10 を「設定を足して本物の run-digest を流す」にし（前: register と run を両方）、register・run-one・launchd の本登録を T15 として取りやめ（merge の後に持ち主と行う運用。plan と tasks はこの PR で消すので、この計画の中では完了できない）
 2026-10-18 / T16 / T07 f6f8502（11 件）・T08 2e7c35c（3 件）・T14 e0535d9（2 件）への Codex のレビューの指摘を全部採った。持ち主に進め方を聞き（修正が新しい欠陥を生むのが 2 回続いたため）、「自動の実装まで今回やり切る」と決まった。TOML の変更とフロントマターの変更（description などの 1 行を除く）は、書き方の違いですり抜けさせないよう、検査で禁止を探すのをやめて全部提案だけにした。launchd は 1 時間ごとに起こし、日本時間の月曜 9:00 を過ぎてその週の digest がまだなら回す / 修正タスク T16 を足した
 2026-10-18 / T10 / 本物の run-digest で PR #72 ができたが、CI が TermTest と VersionPinTest で落ちた（digest は外の発表の記録で、バージョンの番号は中身そのもの）。docs/deep-latest/ を両方の検査から外した。#72 は main から切ったので、その CI はこの PR の merge の後に流し直す / 完了条件と変更欄を変えた（前: #72 の CI が pass、後: テストが OK で、#72 の CI は merge の後に確かめる。変更欄に tests/test_install.py を足した）。テストが本物のログ（~/Library/Logs/deep-latest/routine.log）に書いていたのも直した
+2026-10-18 / T17 / T16 ff2cb1f への Codex のレビューの 5 件を全部採った。週の完了は weeks/<月曜>.json に持ち、digest・CI・監査が全部終わる（終了コード 0 か、検査で止めた 3）まで毎時続きから回す。失敗が 6 回続いた週はあきらめて知らせる / 修正タスク T17 を足した
