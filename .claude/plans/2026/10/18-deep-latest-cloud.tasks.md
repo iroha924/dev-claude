@@ -115,6 +115,17 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
   - 結果: red: `python3 tests/test_install.py ControlStateReviewTest` → FAILED (failures=2, errors=1)
   - 結果: `python3 tests/test_install.py` → Ran 247 tests OK
 
+- [x] T17: 出力の読み込みの前の守り（取得の深さと大きさ、読む前の件数、Unicode の正規化で重なるパス、決めていないディレクトリ）を足す（T05 のレビューの指摘）
+  - 種別: 修正
+  - 計画: S5
+  - 依存: T05（直す対象の入出力が要る）
+  - 変更: `deep-latest/exchange.py`、`tests/test_install.py`
+  - red: `python3 tests/test_install.py ExchangeReviewTest` → 件数で拒まずに読む、空のディレクトリを通す、café の 2 つの書き方を重複にしない、の 3 つが FAIL
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(deep-latest): クラウドの出力を読む前に件数・正規化・ディレクトリで絞る`
+  - 結果: red: `python3 tests/test_install.py ExchangeReviewTest` → FAILED (failures=3)
+  - 結果: `python3 tests/test_install.py` → Ran 250 tests OK（output/ の外を拒む案は、出力のブランチが入力の in/ を含むので外し、見る範囲を output/ の下に限った）
+
 ## P4: digest と監査の段を作る
 
 クラウドの出力を検査し、検査を通ったものだけで digest の PR、既読の更新、監査の PR を作る
@@ -208,3 +219,4 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 2026-10-18 / T06 / 変更欄の store.py を state.py に変えた（前: store.py、後: state.py。store は今のまま使え、閉じた run を pending から外す変更が state.py に要った）/ 手順書 layer1-digest.md はクラウドの入出力の形に書き換えたので、T11 で消すまでローカルの routine.py の need.json の往復とは合わない
 2026-10-18 / T13 / 31e5c64 への Codex のレビューは指摘なし
 2026-10-18 / T16 / T04 e99b0ce への Codex のレビュー（F1 P1・F2・F3、F1 と F3 は再現あり）を全部採った / 修正タスク T16 を足した
+2026-10-18 / T17 / T05 59b0243 への Codex のレビュー（F1〜F4、F2 と F3 は再現あり）を全部採った / 修正タスク T17 を足した

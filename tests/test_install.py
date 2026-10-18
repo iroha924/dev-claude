@@ -3287,6 +3287,58 @@ class ControlStateReviewTest(unittest.TestCase):
         self.assertEqual(self.state.load(self.path).next_step(), ("audit_fired", "z-project"))
 
 
+
+class ExchangeReviewTest(unittest.TestCase):
+    """T05 のレビュー: 読む前に件数を絞り、Unicode の正規化で重なるパスと、決めていないディレクトリを拒むこと。"""
+
+    def setUp(self) -> None:
+        self.x = load_routine_module("exchange")
+        self.dir = tempfile.TemporaryDirectory()
+        self.tmp = Path(self.dir.name)
+
+    def tearDown(self) -> None:
+        self.dir.cleanup()
+
+    def test_unicode_variants_are_duplicates(self) -> None:
+        self.assertTrue(self.x.check_paths(["café.md", "café.md"], None))
+
+    def repo_with(self, tree_files):
+        repo = self.tmp / "r"
+        subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+        for rel, text in tree_files.items():
+            (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+            (repo / rel).write_text(text, encoding="utf-8")
+        subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"], check=True)
+        return repo, subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+
+    def test_too_many_files_are_refused_before_reading(self) -> None:
+        files = {"output/meta.json": "{}", "output/decision.json": "{}"}
+        files.update({f"output/files/f{n}.md": "" for n in range(self.x.MAX_FILES + 1)})
+        repo, sha = self.repo_with(files)
+        calls = []
+        real = self.x.git
+
+        def counting(clone, *args):
+            if args[0] == "show":
+                calls.append(args)
+            return real(clone, *args)
+
+        with patch.object(self.x, "git", counting), self.assertRaises(self.x.ExchangeError):
+            self.x.read_output(repo, sha, "audit")
+        self.assertLessEqual(len(calls), 2, "件数で拒む前にファイルを読んだ")
+
+    def test_unexpected_directories_are_refused(self) -> None:
+        repo, _ = self.repo_with({"output/meta.json": "{}", "output/digest.json": "{}"})
+        empty_tree = subprocess.run(["git", "-C", str(repo), "mktree"], input="", capture_output=True, text=True).stdout.strip()
+        listing = subprocess.run(["git", "-C", str(repo), "ls-tree", "HEAD:output"], capture_output=True, text=True).stdout
+        output_tree = subprocess.run(["git", "-C", str(repo), "mktree"], input=listing + f"040000 tree {empty_tree}\textra\n", capture_output=True, text=True).stdout.strip()
+        root = subprocess.run(["git", "-C", str(repo), "mktree"], input=f"040000 tree {output_tree}\toutput\n", capture_output=True, text=True).stdout.strip()
+        commit = subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", root, "-m", "x"], capture_output=True, text=True).stdout.strip()
+        with self.assertRaises(self.x.ExchangeError):
+            self.x.read_output(repo, commit, "digest")
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"

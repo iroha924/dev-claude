@@ -10,6 +10,7 @@ import hashlib
 import json
 import posixpath
 import subprocess
+import unicodedata
 from pathlib import Path
 
 OUTPUT_DIR = "output"
@@ -66,10 +67,12 @@ def check_paths(paths: list[str], base: Path | None) -> list[str]:
         if any(part.lower() == ".git" for part in parts):
             errors.append(f"{rel}: .git に触れる")
             continue
-        if rel.lower() in seen:
-            errors.append(f"{rel}: 重なっている（大文字と小文字の違いだけのものを含む）")
+        # 大文字と小文字、Unicode の正規化の違いだけのものは、macOS などで同じファイルになる。
+        key = unicodedata.normalize("NFC", rel).casefold()
+        if key in seen:
+            errors.append(f"{rel}: 重なっている（大文字と小文字や Unicode の正規化の違いだけのものを含む）")
             continue
-        seen.add(rel.lower())
+        seen.add(key)
         if base is not None and any((base / Path(*parts[:n])).is_symlink() for n in range(1, len(parts) + 1)):
             errors.append(f"{rel}: 基準のコピーで symlink を通る")
     return errors
@@ -94,20 +97,30 @@ def git(clone: Path, *args: str) -> bytes:
 
 def fix_output(clone: Path, ref: str) -> str:
     """出力のブランチを今の commit SHA で固定する。以後はこの SHA だけを読む（ブランチが動いても検査と公開の中身は変わらない）。"""
-    git(clone, "fetch", "-q", "origin", f"+refs/heads/{ref}:refs/deep-latest/{ref}")
+    # 先頭の 1 commit だけを取り、大きな blob は取らない（クラウドが履歴や output の外に大きなものを置いても、取得で詰まらない）。
+    git(clone, "fetch", "-q", "--depth", "1", f"--filter=blob:limit={MAX_TOTAL_BYTES}", "origin", f"+refs/heads/{ref}:refs/deep-latest/{ref}")
     return git(clone, "rev-parse", f"refs/deep-latest/{ref}^{{commit}}").decode("utf-8").strip()
 
 
 def read_output(clone: Path, sha: str, kind: str) -> dict:
     """固定した SHA の output/ を読む。kind は digest（digest.json）か audit（decision.json と files/）。"""
-    listed = git(clone, "ls-tree", "-r", "-z", "--long", sha, f"{OUTPUT_DIR}/").decode("utf-8").split("\0")
+    # 出力のブランチは入力のブランチから作るので、in/ などの入力も含む。見るのは output/ の下だけ（ディレクトリも含めて）。
+    listed = git(clone, "ls-tree", "-r", "-t", "-z", "--long", sha, OUTPUT_DIR).decode("utf-8").split("\0")
+    allowed_dirs = {OUTPUT_DIR} if kind == "digest" else {OUTPUT_DIR, f"{OUTPUT_DIR}/files"}
     entries = {}
     for line in filter(None, listed):
         info, path = line.split("\t", 1)
         mode, kind_, _, size = info.split()
+        if kind_ == "tree":
+            # 決めたディレクトリ（監査の files/ の下は任意の深さ）以外は、空のものも拒む。
+            if not (path in allowed_dirs or (kind == "audit" and path.startswith(f"{OUTPUT_DIR}/files/"))):
+                raise ExchangeError(f"{path}/: 決めていないディレクトリ")
+            continue
         if mode not in ("100644", "100755") or kind_ != "blob":
             raise ExchangeError(f"{path}: 通常のファイルでない（{mode}）")
         entries[path] = int(size)
+    if len(entries) > MAX_FILES + 2:
+        raise ExchangeError(f"ファイルが多すぎる（{len(entries)} 件）")
     total = sum(entries.values())
     if total > MAX_TOTAL_BYTES:
         raise ExchangeError("出力の合計が大きすぎる")
