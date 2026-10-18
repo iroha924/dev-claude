@@ -71,6 +71,17 @@ base: main
   - 結果: `python3 tests/test_install.py RoutineCandidatesTest` → Ran 5 tests OK
   - 結果: `python3 tests/test_install.py` → Ran 229 tests OK
 
+- [x] T13: 補完が、同じ回の通常の取得が先に本文の基準を埋めたページを落とし、空の応答で基準を進める（T03 のレビューの指摘）のを塞ぐ
+  - 種別: 修正
+  - 計画: S4
+  - 依存: T03（直す対象の補完が要る）
+  - 変更: `deep-latest/candidates.py`、`tests/test_install.py`
+  - red: `python3 tests/test_install.py CandidatesBackfillReviewTest` → backfill が previous を受け取らず ERROR、空の応答で body が '  ' になって FAIL
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(deep-latest): 補完の対象を比較の前の基準で決め、空の応答で基準を進めない`
+  - 結果: red: `python3 tests/test_install.py CandidatesBackfillReviewTest` → FAILED (failures=1, errors=1)
+  - 結果: `python3 tests/test_install.py` → Ran 231 tests OK
+
 ## P3: 制御の骨組みを作る
 
 run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで止まっても続きから同じ結果になる
@@ -155,3 +166,4 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 2026-10-18 / T01 / 変更欄の cloud-probe.sh を足した（前: 無し）/ 実測のスクリプトをリポジトリに残すため
 2026-10-18 / T12 / T02 add1e60 への Codex のレビュー（F1、P1、再現あり）を採った。閉じの区切りの有無を捨てていたので、区切りを消す・足す変更が通った / 修正タスク T12 を足した
 2026-10-18 / T03 / 補完の前提が実データと違った。anthropic.com/news/projects の lastmod は 2024-09-10（2024 年の初代の Projects と同じ URL）、claude.com の記事の一覧とドキュメントの一覧には日付が無く、claude.com の 412 ページ・anthropic.com の 182 ページ・ヘルプの 241 ページは本文をまだ取っていない / 補完の対象に「本文をまだ取っていない追跡のページ」を足し、45 日の判定は層 1 が本文の日付で行う。変更欄に layer1-digest.md を足した（前: 無し）
+2026-10-18 / T13 / T03 0d76bc4 への Codex のレビュー（F1 P1・F2 P2、どちらも再現あり）を採った。T12 36d9fc5 のレビューは指摘なし / 修正タスク T13 を足した

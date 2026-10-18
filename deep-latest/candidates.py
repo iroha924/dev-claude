@@ -62,7 +62,8 @@ def add_carried_deprecations(current: list[dict], previous: list[dict]) -> list[
     return current + [d for d in previous if (d.get("surface"), d.get("title")) not in seen]
 
 
-def backfill(source: dict, snapshot: dict, now: datetime, fetch_page, hosts: list[str], days: int = BACKFILL_DAYS) -> list[dict]:
+def backfill(source: dict, snapshot: dict, now: datetime, fetch_page, hosts: list[str], days: int = BACKFILL_DAYS,
+             previous: dict | None = None) -> list[dict]:
     """移行の回だけ使う。既読の基準に入っていて候補に出なかった項目のうち、直近の可能性があるものを「補完」の候補にする。
 
     - 日付つきの項目（フィード・リリースノート・releases）: 直近 days 日のもの
@@ -70,6 +71,7 @@ def backfill(source: dict, snapshot: dict, now: datetime, fetch_page, hosts: lis
     - 追跡しないページ: lastmod が直近 days 日のもの
 
     lastmod は公開日ではなく、日付の無い一覧もあるので、本当に直近の発表かは層 1 が本文の日付で決める（手順書に書く）。
+    本文を取っていないかは、同じ回の比較（fetch.compare）が基準を埋める前の snapshot（previous）で見る。
     """
     items = snapshot.get("items", {})
     out = []
@@ -79,18 +81,21 @@ def backfill(source: dict, snapshot: dict, now: datetime, fetch_page, hosts: lis
                 out.append(fetch.candidate(source, "backfill", None, item, id=f"{source['id']}::backfill::{item['id']}", body=item.get("body", "")))
         return out
     pages = snapshot.setdefault("pages", {})
+    before = (previous if previous is not None else snapshot).get("pages", {})
     track = source.get("track")
     for url, item in items.items():
         if hosts and not fetch.allowed_host(url, hosts):
             continue
         tracked = bool(track and re.search(track, url))
-        unread = tracked and (pages.get(url) or {}).get("hash") is None
+        unread = tracked and (before.get(url) or {}).get("hash") is None
         if not (unread or fetch._recent(item.get("date"), now, days)):
             continue
         body = (pages.get(url) or {}).get("body") or ""
         if not body:
             try:
                 body = fetch_page(url, hosts)
+                if len(body.strip()) < fetch.MIN_CHARS:
+                    raise fetch.FetchError("本文が短すぎる（空の応答かエラーの画面）")
             except fetch.FetchError as error:
                 out.append(fetch.candidate(source, "backfill", None, item, id=f"{source['id']}::backfill::{url}", body_error=str(error)))
                 continue

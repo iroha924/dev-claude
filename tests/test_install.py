@@ -2964,6 +2964,31 @@ class RoutineCandidatesTest(unittest.TestCase):
         self.assertEqual(got[0]["change"], "backfill")
 
 
+
+class CandidatesBackfillReviewTest(unittest.TestCase):
+    """T03 のレビュー: 通常の取得が先に本文の基準を埋めても補完し、空の応答で基準を進めないこと。"""
+
+    def setUp(self) -> None:
+        from datetime import timezone as tz
+        self.c = load_routine_module("candidates")
+        self.now = datetime(2026, 10, 19, tzinfo=tz.utc)
+        self.source = {"id": "claude-com-articles", "surface": "claude-apps", "kind": "url-set", "track": "^https://claude\\.com/resources/"}
+        self.url = "https://claude.com/resources/articles/projects-redesigned"
+
+    def test_page_filled_by_the_normal_fetch_is_still_backfilled(self) -> None:
+        previous = {"items": {self.url: {"id": self.url, "url": self.url, "title": "t", "date": None}}, "pages": {self.url: {"hash": None, "body": ""}}}
+        after_compare = {"items": previous["items"], "pages": {self.url: {"hash": "h", "body": "September 17, 2026 Projects " * 20}}}
+        got = self.c.backfill(self.source, after_compare, self.now, lambda u, h: "x", ["claude.com"], previous=previous)
+        self.assertEqual([c["url"] for c in got], [self.url], "通常の取得が埋めたページを補完から落とした")
+
+    def test_empty_response_keeps_the_page_unread(self) -> None:
+        snapshot = {"items": {self.url: {"id": self.url, "url": self.url, "title": "t", "date": None}}, "pages": {}}
+        got = self.c.backfill(self.source, snapshot, self.now, lambda u, h: "  ", ["claude.com"])
+        self.assertFalse(got[0].get("body"))
+        self.assertTrue(got[0].get("body_error"))
+        self.assertIsNone((snapshot["pages"].get(self.url) or {}).get("hash"), "空の応答で本文の基準を進めた")
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"
