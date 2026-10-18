@@ -159,6 +159,14 @@ def chunks(cands: list[dict]) -> list[tuple[str, list[dict]]]:
     return out
 
 
+def with_carried_deprecations(p: Ports, merged: dict, date_text: str) -> dict:
+    """前の digest の、期限がまだ来ていない廃止を足す（元のページが変わらなければ候補に出ないので）。"""
+    rows = [r for r in store.load_index(p.sources) if r.get("digest_date") != date_text]
+    path = p.sources / "digests" / rows[-1]["digest_date"] / "digest.json" if rows else None
+    previous = read_json(path) if path and path.is_file() else None
+    return dict(merged, deprecations=candidates.add_carried_deprecations(merged["deprecations"], candidates.previous_deprecations(previous, date_text)))
+
+
 def merge_highlights(got: dict, date_text: str) -> dict:
     """クラウドの digest.json に日付と要点を足す（要点は重要度で制御が選ぶ）。"""
     merged = {"date": date_text, "highlights": [], "features": got.get("features", []), "deprecations": got.get("deprecations", []),
@@ -176,6 +184,11 @@ def bodyless(cands: list[dict]) -> list[str]:
 def check_digest(got, cands: list[dict], date_text: str) -> tuple[dict | None, list[str]]:
     if not isinstance(got, dict):
         return None, ["digest.json がオブジェクトでない"]
+    # 要点を組み立てる前に形を見る（壊れた形で例外にせず、検査の違反として試行に記録する）。
+    wrong = [k for k, kind in (("features", list), ("deprecations", list), ("new_channels", list), ("dispositions", dict))
+             if not isinstance(got.get(k), kind)]
+    if wrong:
+        return None, [f"digest.json の {', '.join(wrong)} の型が違う"]
     merged = merge_highlights(got, date_text)
     config = fetch.load_sources()
     return merged, digest.validate(merged, [c["id"] for c in cands], config["hosts"], fetch.third_party_hosts(config), bodyless(cands))
@@ -265,7 +278,7 @@ def collect_digest(p: Ports, run: state.Run) -> bool:
             attempt["errors"] = errors[:50]
             continue
         if run.adopt("digest_fired", None, attempt["attempt_id"], sha):
-            store.write_json(run_dir(p, run) / "digest.json", merged)
+            store.write_json(run_dir(p, run) / "digest.json", with_carried_deprecations(p, merged, run.run_id))
             return True
     return False
 
@@ -323,11 +336,17 @@ def record_sources(p: Ports, run: state.Run) -> dict | None:
 
 def stalled_candidates(p: Ports, run: state.Run) -> list[dict]:
     """試行が上限まで通らずに閉じた run の候補（既読は進んでいないが、持ち越しで来た候補はここから戻さないと消える）。"""
+    return [c for _, cands in stalled_runs(p, run) for c in cands]
+
+
+def stalled_runs(p: Ports, run: state.Run) -> list[tuple[state.Run, list[dict]]]:
+    """閉じた run のうち、まだどの run も候補を持ち越していないもの（一度持ち越したら、以後は戻さない）。"""
     out = []
     for path in sorted((p.sources / "runs").glob("*/state.json")) if (p.sources / "runs").is_dir() else []:
         other = state.load(path)
-        if other.run_id != run.run_id and other.data.get("closed") and (path.parent / "candidates.json").is_file():
-            out.extend(read_json(path.parent / "candidates.json"))
+        closed = other.data.get("closed")
+        if other.run_id != run.run_id and closed and not closed.get("carried_by") and (path.parent / "candidates.json").is_file():
+            out.append((other, read_json(path.parent / "candidates.json")))
     return out
 
 
@@ -358,7 +377,13 @@ def step_fetch(p: Ports, run: state.Run, fetch_page=None) -> str:
         if got["ok"] and source["kind"] in ("content", "md-dated"):
             docs.extend({"id": f"{source['id']}::{i['id']}", "title": i["title"], "url": i["url"], "body": i["body"]} for i in got["items"])
     current = [candidates.versioned(c) for c in found]
-    all_candidates = candidates.carry(current, last_unprocessed(p), stalled_candidates(p, run))
+    stalled = stalled_runs(p, run)
+    # 本文を取れないまま持ち越した候補は、取り直す（取れないままだと unprocessed が続いて終わらない）。
+    carried = fetch.attach_new_page_bodies(last_unprocessed(p) + [c for _, cands in stalled for c in cands], fetch_page, hosts)
+    all_candidates = candidates.carry(current, carried)
+    for other, _ in stalled:
+        other.data["closed"]["carried_by"] = run.run_id
+        state.save(other, run_dir(p, other) / "state.json")
     rd = run_dir(p, run)
     for name, value in (("candidates.json", all_candidates), ("docs.json", docs), ("stats.json", stats), ("next-snapshots.json", snapshots)):
         store.write_json(rd / name, value)
@@ -378,6 +403,9 @@ def step_digest(p: Ports, run: state.Run, stage: str) -> str:
         if attempt and run.attempts("digest_fired", None)[-1]["status"] in ("fired", "unknown"):
             run.mark("digest_fired", {"attempt": attempt}, p.now)
             return f"digest を起動した（{attempt}）"
+        if attempt is None and run.exhausted("digest_fired", None, p.now):
+            run.data["closed"] = {"at": p.now.isoformat(), "reason": "digest の起動が上限まで通らなかった"}
+            return "digest の起動が上限まで失敗した。候補は次の run へ持ち越す"
         return "digest を起動できなかった"
     if stage == "digest_output":
         if collect_digest(p, run):
@@ -403,9 +431,9 @@ def step_digest(p: Ports, run: state.Run, stage: str) -> str:
     if stage == "sources_recorded":
         row = record_sources(p, run)
         if row is None:
-            run.forget(state.DIGEST_STAGES[1:])
+            run.restart()
             run.data.setdefault("restarted", []).append(p.now.isoformat())
-            return "既読が入力の固定の後に動いていたので、入力の固定からやり直す"
+            return "既読が入力の固定の後に動いていたので、取得からやり直す"
         run.mark("sources_recorded", {"index": row}, p.now)
         return "既読を進めた"
     raise state.StateError(f"digest の段ではない: {stage}")

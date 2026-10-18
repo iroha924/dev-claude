@@ -63,6 +63,13 @@ class Run:
         for stage in stages:
             self._done(project).pop(stage, None)
 
+    def restart(self) -> None:
+        """取得からやり直す。試行は世代を改めて退避し（ID とブランチ名が前の世代と重ならない）、前の世代の採用は使わない。"""
+        self.forget(DIGEST_STAGES)
+        self.data.setdefault("old_attempts", []).extend(self.data["attempts"])
+        self.data["attempts"] = []
+        self.data["generation"] = self.data.get("generation", 0) + 1
+
     def complete(self) -> bool:
         return self.done("sources_recorded") and all(self.done("audit_published", p) for p in self.data["projects"])
 
@@ -101,7 +108,8 @@ class Run:
         """起動の前に試行を記録する（起動の応答を失っても、同じ試行を二度起動しない）。"""
         if not self.may_fire(stage, project, now):
             raise StateError(f"{self.run_id}: {stage} {project or ''} の試行は待ちか上限")
-        attempt_id = f"a{len(self.attempts(stage, project)) + 1}"
+        generation = self.data.get("generation", 0)
+        attempt_id = f"{'g%d' % generation if generation else ''}a{len(self.attempts(stage, project)) + 1}"
         self.data["attempts"].append({"stage": stage, "project": project, "attempt_id": attempt_id, "fired_at": _iso(now),
                                       "status": "pending", "output_sha": None})
         return attempt_id

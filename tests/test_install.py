@@ -3249,7 +3249,7 @@ class ControlDigestTest(unittest.TestCase):
         for stage in ("digest_fired", "digest_output", "digest_checked", "digest_published"):
             run.mark(stage, {"url": "u", "number": 1, "sha": "s", "digest_hash": "h", "files": {}}, self.now)
         self.assertIn("やり直す", self.control.step_digest(p, run, "sources_recorded"))
-        self.assertEqual(run.next_step(), ("input_fixed", None))
+        self.assertEqual(run.next_step(), ("fetched", None))
 
 
 
@@ -3337,6 +3337,70 @@ class ExchangeReviewTest(unittest.TestCase):
         commit = subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", root, "-m", "x"], capture_output=True, text=True).stdout.strip()
         with self.assertRaises(self.x.ExchangeError):
             self.x.read_output(repo, commit, "digest")
+
+
+
+class ControlDigestReviewTest(ControlDigestTest):
+    """T06 のレビュー: やり直しで試行の世代を改め、起動が失敗し続けたら閉じ、閉じた run の候補を一度だけ戻し、壊れた出力を検査の違反にすること。"""
+
+    def test_restart_starts_a_new_generation_of_attempts(self) -> None:
+        p = self.ports()
+        run, _ = self.fetched_run(p)
+        self.control.step_digest(p, run, "input_fixed")
+        a1 = run.new_attempt("digest_fired", None, self.now)
+        run.adopt("digest_fired", None, a1, "sha1")
+        self.store.write_json(self.store.snapshot_path(p.sources, "other"), {"items": {"x": 1}})
+        self.control.commit_sources(p, run, "moved")
+        for stage in ("digest_fired", "digest_output", "digest_checked", "digest_published"):
+            run.mark(stage, {"url": "u", "number": 1, "sha": "s", "digest_hash": "h", "files": {}}, self.now)
+        self.control.step_digest(p, run, "sources_recorded")
+        self.assertEqual(run.next_step(), ("fetched", None), "取得からやり直していない")
+        self.assertIsNone(run.adopted("digest_fired", None), "前の世代の採用が残った")
+
+    def test_failing_fires_close_the_run(self) -> None:
+        p = self.ports()
+        run, _ = self.fetched_run(p)
+        self.control.step_digest(p, run, "input_fixed")
+        p.fire = lambda stage, text: False
+        for n in range(4):
+            later = self.ports(self.now + n * self.state.ATTEMPT_WAIT)
+            later.fire = lambda stage, text: False
+            self.control.step_digest(later, run, run.next_step()[0])
+        self.assertTrue(run.data.get("closed"), "起動が失敗し続けた run を閉じなかった")
+
+    def test_closed_run_candidates_come_back_once(self) -> None:
+        p = self.ports()
+        closed = self.state.Run.new("2026-10-12", [], self.now)
+        closed.data["closed"] = {"at": "x", "reason": "r"}
+        self.store.write_json(self.control.run_dir(p, closed) / "candidates.json", [{"id": "s::old::1", "surface": "claude-code", "body": "b"}])
+        self.control.commit_sources(p, closed, "closed")
+        run = self.state.Run.new("2026-10-19", [], self.now)
+        self.assertEqual([c["id"] for c in self.control.stalled_candidates(p, run)], ["s::old::1"])
+        closed.data["closed"]["carried_by"] = run.run_id
+        self.control.commit_sources(p, closed, "carried")
+        later = self.state.Run.new("2026-10-26", [], self.now)
+        self.assertEqual(self.control.stalled_candidates(p, later), [], "閉じた run の候補を毎週戻した")
+
+    def test_bodyless_carried_pages_are_fetched_again(self) -> None:
+        got = self.control.fetch.attach_new_page_bodies([{"id": "i::u::1", "change": "new", "url": "https://code.claude.com/docs/x"}],
+                                                       lambda url, hosts: "本文 " * 60, ["code.claude.com"])
+        self.assertTrue(got[0].get("body"))
+
+    def test_broken_digest_shape_is_a_check_error(self) -> None:
+        for got in ({"features": None}, {"features": 3}, {"features": [{"importance": "x"}]}):
+            with self.subTest(got=got):
+                merged, errors = self.control.check_digest(got, [], "2026-10-19")
+                self.assertTrue(errors)
+
+    def test_upcoming_deprecations_are_carried_into_the_digest(self) -> None:
+        p = self.ports()
+        self.store.write_json(p.sources / "digests" / "2026-10-12" / "digest.json",
+                              {"deprecations": [{"title": "旧モデル", "surface": "claude-api", "deadline": "2027-01-14", "detail": "d",
+                                                 "sources": [{"url": "https://platform.claude.com/docs/x"}]}]})
+        with (p.sources / "index.jsonl").open("w", encoding="utf-8") as index:
+            index.write(json.dumps({"run_id": "2026-10-12", "digest_date": "2026-10-12"}) + "\n")
+        merged = self.control.with_carried_deprecations(p, {"deprecations": []}, "2026-10-19")
+        self.assertEqual([d["title"] for d in merged["deprecations"]], ["旧モデル"])
 
 
 def load_check_plan():

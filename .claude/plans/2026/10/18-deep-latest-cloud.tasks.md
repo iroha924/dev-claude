@@ -139,6 +139,17 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
   - コミット: `feat(deep-latest): digest をクラウドの出力から検査して公開する段を作る`
   - 結果: `python3 tests/test_install.py ControlDigestTest` → Ran 2 tests OK（検査に通らない a1 は採用せず、待ちの時間の後に a2 を起動して採用、再開で PR を 2 本作らない、snapshots が動いていれば入力の固定からやり直す）
   - 結果: `python3 tests/test_install.py` → Ran 244 tests OK
+- [x] T18: digest の段の 6 件（やり直しで古い試行の採用が残る、起動が失敗し続けると閉じない、閉じた run の候補が毎週戻る、本文の無い持ち越しを取り直さない、壊れた形で例外になる、廃止を引き継がない）を塞ぐ（T06 のレビューの指摘）
+  - 種別: 修正
+  - 計画: S6
+  - 依存: T06（直す対象の digest の段が要る）
+  - 変更: `deep-latest/control.py`、`deep-latest/state.py`、`tests/test_install.py`
+  - red: `python3 tests/test_install.py ControlDigestReviewTest` → 6 つが落ちる（failures=3, errors=3）
+  - 完了条件: `python3 tests/test_install.py` → OK
+  - コミット: `fix(deep-latest): digest の段のやり直し・閉じ方・持ち越し・形の検査・廃止の引き継ぎを直す`
+  - 結果: red: `python3 tests/test_install.py ControlDigestReviewTest` → Ran 7 tests, failures=3, errors=3
+  - 結果: `python3 tests/test_install.py` → Ran 258 tests OK（やり直しは入力の固定からではなく取得から、試行の ID に世代を付けて前の世代のブランチと重ねない、に合わせて前のテスト 1 件を直した）
+
 - [ ] T07: 監査の段（クラウド向けの手順書、基準のコピーへの適用、audit.check、result.md の組み立て、対象の main の既知の ID の採否だけを読む、PR、public の登録の拒否）を作る
   - 種別: 変更
   - 計画: S7
@@ -220,3 +231,4 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 2026-10-18 / T13 / 31e5c64 への Codex のレビューは指摘なし
 2026-10-18 / T16 / T04 e99b0ce への Codex のレビュー（F1 P1・F2・F3、F1 と F3 は再現あり）を全部採った / 修正タスク T16 を足した
 2026-10-18 / T17 / T05 59b0243 への Codex のレビュー（F1〜F4、F2 と F3 は再現あり）を全部採った / 修正タスク T17 を足した
+2026-10-18 / T18 / T06 6ed118d への Codex のレビュー（F1〜F6、5 件は再現あり）を全部採った。T16 87074a9 のレビューは指摘なし / 修正タスク T18 を足した
