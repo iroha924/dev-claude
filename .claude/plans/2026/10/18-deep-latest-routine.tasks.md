@@ -124,13 +124,14 @@ base: main
   - 結果: `python3 tests/test_install.py` → Ran 167 tests OK（前の見本 2 つを、追跡するページの hosts と候補の双方向の対応に合わせて直した）
   - 結果: `python3 deep-latest/fetch.py --probe` → 60 ソース中 53 が ✓。✗ は help.openai.com の 7 つで、代わりはすべて ✓
 
-- [ ] T07: 監査の層 1（`layer1-audit.md`、git の無い作業用のコピー）と層 2 の検査と公開（許可したパス、禁止したキー、hook を無効にした commit、既存の PR への追記、CI の待ち）、`run-one`
+- [x] T07: 監査の層 1（`layer1-audit.md`、git の無い作業用のコピー）と層 2 の検査と公開（許可したパス、禁止したキー、hook を無効にした commit、既存の PR への追記、CI の待ち）、`run-one`
   - 種別: 追加
   - 計画: S6
   - 依存: T01（層 1 を囲む設定が要る）, T06（結果ファイルと登録が要る）
-  - 変更: `deep-latest/layer1-audit.md`、`deep-latest/routine.py`、`tests/test_install.py`
+  - 変更: `deep-latest/layer1-audit.md`、`deep-latest/audit.py`、`deep-latest/routine.py`、`tests/test_install.py`
   - 完了条件: `python3 tests/test_install.py` → OK（`allow` の外・禁止したキー・symlink・サイズで公開しないこと、開いている PR の head が変わったら取り直すこと、同じ実行 ID の再開で PR を 2 本作らないテスト）
   - コミット: `feat(deep-latest): プロジェクトの設定を監査して結果ファイルと変更の PR を作る run-one を足す`
+  - 結果: `python3 tests/test_install.py` → Ran 179 tests OK（RoutineAuditTest 5 件: 許した本文と設定の変更は通る、allow の外・docs/deep-latest・permissions・hooks・.mcp.json・依存の定義・config.toml の sandbox と承認・フロントマターの allowed-tools・大きすぎる、で止まる、symlink と markdown_body、組み立てた結果ファイルを次の回が読めて持ち主の棄却も読める、層 1 の出力の形の検査）
 
 - [ ] T08: `run`・`status`・通知・launchd の登録と解除
   - 種別: 追加
@@ -168,3 +169,4 @@ base: main
 2026-10-18 / T01 / 層 1 は専用の CLAUDE_CONFIG_DIR と、キーチェーンの setup-token のトークン（CLAUDE_CODE_OAUTH_TOKEN）で動かす。sandbox runtime は package-lock.json でバージョンを固定し npm ci --ignore-scripts で入れる。推移的な依存の @pondwader/socks5-server は 2022 年からあり週 41 万ダウンロード、Anthropic の package.json が宣言している / 変更欄に package.json と package-lock.json を足した（前: routine.py・srt-*.json・テスト、後: それに 2 つを足す）
 2026-10-18 / T13 / T04 1d67318（3 件）・T06 ee1d45c（4 件）・T11 ef3cfbe（4 件）・T12 b0decde（5 件）への Codex のレビューの指摘を全部採った。初回の追跡するページは上限ずつ何回かに分けて埋め、本文の基準が無いページの数を集計に出す（基準ができるまでの追記は拾えないと集計で分かる）/ 修正タスク T13 を足した
 2026-10-18 / T05 / 本物の層 1 で公開の手前まで通した。見つけて直したこと: 検査の型の違反が後ろの機能へ連鎖していた、1 つの候補（リリースノートの 1 日分）が複数の機能の根拠になるのを許していなかった、初回に CHANGELOG（日付なし）から Claude Code の今週のリリースを 1 件も拾えなかった（feed.xml を足した）、初回に sitemap の更新日で本文の無い候補を作っていた、タブの並びが ABC 順だった。面ごとの出力をその場で検査し、違反があれば 1 回だけ直させる往復を足した / 変更欄に fetch.py・digest.py・digest_template.html・sources.json を足した（前: layer1-digest.md・routine.py・テスト）
+2026-10-18 / T07 / 差分の検査と結果ファイルの組み立てを audit.py に分けた / 変更欄に audit.py を足した（前: layer1-audit.md・routine.py・テスト）。publish と CI の待ちは GitHub を相手にするので、通しの確認は T10 の実走で行う

@@ -2,6 +2,7 @@
 """deep-latest を無人で回す。週次の digest を作り、登録したプロジェクトを監査して PR を作る。
 
   routine.py run-digest [--date YYYY-MM-DD]
+  routine.py run-one <repo> [--date YYYY-MM-DD]
   routine.py check-only <実行 ID>
   routine.py register <repo>
   routine.py verify-isolation
@@ -17,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -27,6 +29,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import audit  # noqa: E402
 import digest  # noqa: E402
 import fetch  # noqa: E402
 import result  # noqa: E402
@@ -512,6 +515,244 @@ def check_only(run_id: str) -> int:
     return 0 if not errors else 3
 
 
+# ---- プロジェクトの監査
+
+
+AUDIT_STAGES = ("based", "layer1", "checked", "published", "ci")
+CLAUDE_TARGETS = HERE.parent / "claude" / "skills" / "deep-latest" / "scripts" / "fetch_updates.py"
+
+
+def github_slug(root: Path) -> str:
+    url = store.git(root, "remote", "get-url", "origin")
+    m = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?$", url)
+    if not m:
+        raise result.ResultError(f"GitHub のリポジトリでない（今は GitHub だけ）: {url}")
+    return m.group(1)
+
+
+def classify(work: Path, names: list[str]) -> dict:
+    """基準 commit のファイルの一覧を、置き場所で Claude と Codex の設定に分ける（手動の /deep-latest と同じ決まり）。"""
+    import importlib.util
+    from pathlib import PurePosixPath
+    spec = importlib.util.spec_from_file_location("fetch_updates", CLAUDE_TARGETS)
+    fu = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fu)
+    out = {"claude": [], "codex": [], "unclassified": []}
+    for name in sorted(names):
+        path = PurePosixPath(name)
+        if not fu.is_candidate(work, path):
+            continue
+        host = fu.host_by_placement(path)
+        out[host or "unclassified"].append(name)
+    return out
+
+
+def open_deep_latest_pr(slug: str) -> dict | None:
+    listed = subprocess.run(["gh", "pr", "list", "--repo", slug, "--state", "open", "--json", "headRefName,url,headRefOid", "--limit", "100"],
+                            capture_output=True, timeout=120)
+    if listed.returncode != 0:
+        raise store.StoreError("PR の一覧を取れない: " + listed.stderr.decode("utf-8", "replace").strip()[-200:])
+    found = [pr for pr in json.loads(listed.stdout.decode("utf-8") or "[]") if pr["headRefName"].startswith("deep-latest/")]
+    return found[0] if found else None
+
+
+def base_stage(state: RunState, root: Path, today: str) -> None:
+    branch, commit = base_commit(root)
+    text = show(root, commit, result.CONFIG_PATH)
+    if text is None:
+        raise result.ResultError(f"{result.CONFIG_PATH} が基準 commit に無い（register の前にコミットする）")
+    approved = APPROVED / f"{repo_key(root)}.sha256"
+    result.check_approved(text, approved.read_text(encoding="utf-8") if approved.is_file() else None)
+    config = result.load_config(text)
+    names = store.git(root, "ls-tree", "-r", "--name-only", commit).splitlines()
+    latest = result.latest_result(names)
+    record, decisions = None, {}
+    if latest:
+        md = show(root, commit, latest)
+        record, decisions = result.parse_record(md), result.parse_decisions(md)
+    store.sync(SOURCES_CLONE)
+    rows = store.load_index(SOURCES_CLONE)
+    start = result.start_point(record, rows, datetime.strptime(today, "%Y-%m-%d").date(), config["hosts"])
+    digests = []
+    for run_id in start["digests"]:
+        row = next(r for r in rows if r["run_id"] == run_id)
+        day = row["digest_date"]
+        files = {f"{day}/{n}": (SOURCES_CLONE / "digests" / day / n).read_text(encoding="utf-8") for n in ("index.html", "digest.json")}
+        if digest.digest_hash(files) != row["digest_hash"]:
+            raise store.StoreError(f"{run_id} の digest の写しが索引の hash と合わない")
+        digests.append({"run_id": run_id, "date": day, "commit": row.get("digest_commit"), "digest": json.loads(files[f"{day}/digest.json"])})
+    work = state.dir / "work"
+    pristine = state.dir / "base"
+    for target in (work, pristine):
+        shutil.rmtree(target, ignore_errors=True)
+        target.mkdir(parents=True)
+        archive = subprocess.run(["git", "-C", str(root), "archive", commit], capture_output=True, timeout=600, env=store_env())
+        if archive.returncode != 0:
+            raise store.StoreError("git archive が失敗した")
+        subprocess.run(["tar", "-x", "-C", str(target)], input=archive.stdout, check=True, timeout=600)
+    slug = github_slug(root)
+    pr = open_deep_latest_pr(slug)
+    input_dir = state.dir / "input"
+    shutil.rmtree(input_dir, ignore_errors=True)
+    write_json(input_dir / "task.json", {"repo": slug, "hosts": config["hosts"], "allow": config["allow"], "markdown_body": config["markdown_body"],
+                                         "open_pr": pr is not None, "full_hosts": start["full_hosts"], "today": today})
+    write_json(input_dir / "targets.json", classify(pristine, names))
+    write_json(input_dir / "previous.json", {"open_proposals": (record or {}).get("open_proposals", []), "decisions": decisions})
+    write_json(input_dir / "digests" / "index.json", [{"run_id": d["run_id"], "date": d["date"], "ref": "digest の実行 ID と機能の ID の組"} for d in digests])
+    for d in digests:
+        write_json(input_dir / "digests" / f"{d['run_id']}.json", d["digest"])
+    state.mark("based", {"root": str(root), "slug": slug, "branch": branch, "commit": commit, "config": config, "start": start,
+                         "record": record, "decisions": decisions, "open_pr": pr,
+                         "digests": [{"run_id": d["run_id"], "date": d["date"], "commit": d["commit"]} for d in digests]})
+
+
+def store_env() -> dict:
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def layer1_audit_stage(state: RunState) -> None:
+    work, input_dir = state.dir / "work", state.dir / "input"
+    prompt = (HERE / "layer1-audit.md").read_text(encoding="utf-8") + f"\n\nINPUT={input_dir}\n作業ディレクトリ={work}\n"
+    done = run_isolated(HERE / "srt-audit.json", work, input_dir, ["claude", "-p", prompt, *LAYER1_FLAGS])
+    (state.dir / "layer1-stdout.txt").write_bytes(done.stdout[-200_000:])
+    state.mark("layer1", {"returncode": done.returncode})
+
+
+def build_proposals(out: dict, based: dict, today: str) -> tuple[list[dict], list[dict], list[str]]:
+    """層 1 の提案に ID を振り、前回の未決着と合わせる。戻り値は (結果ファイルに載せる提案, 次へ持ち越す提案, 違反)。"""
+    new = []
+    for n, p in enumerate(out["proposals"], 1):
+        new.append(dict(p, id=f"DL-{today}-{n}", key=result.proposal_key(p["file"], p["target"], p["problem"]), first_seen=today))
+    previous = [dict(p) for p in (based["record"] or {}).get("open_proposals", [])]
+    resolved = {r["id"] for r in out["rechecked"] if r.get("state") in ("implemented", "obsolete")}
+    previous = [p for p in previous if p["id"] not in resolved]
+    carried, suppressed = result.carry_proposals(previous, based["decisions"], new, datetime.strptime(today, "%Y-%m-%d").date())
+    errors = [f"{p['id']} は持ち主が{p.get('decision')}したのに実装した" for p in suppressed if p.get("implemented")]
+    shown = [p for p in carried if p not in suppressed]
+    for p in shown:
+        p["decision_line"] = ""
+    return shown, [{k: p.get(k) for k in ("id", "key", "file", "target", "problem", "first_seen", "decision", "until")} for p in carried], errors
+
+
+def check_audit_stage(state: RunState, today: str) -> list[str]:
+    based = state.output("based")
+    work = state.dir / "work"
+    try:
+        out = audit.read_output(work)
+    except (ValueError, OSError) as error:
+        state.mark("check_failed", {"errors": [str(error)]})
+        return [str(error)]
+    changes, errors = audit.check(state.dir / "base", work, based["config"])
+    if based["open_pr"] and changes:
+        errors.append("前回の PR が開いているのに設定を変えた（結果ファイルだけを足す回）")
+    shown, carried, proposal_errors = build_proposals(out, based, today)
+    errors += proposal_errors
+    if errors:
+        state.mark("check_failed", {"errors": errors[:50]})
+        return errors
+    hosts = based["config"]["hosts"]
+    previous_full = (based["record"] or {}).get("full_done", {})
+    record = {"run_id": state.run_id, "audited_commit": based["commit"],
+              "digest_seen": ({"run_id": based["digests"][-1]["run_id"], "commit": based["digests"][-1]["commit"]} if based["digests"]
+                              else (based["record"] or {}).get("digest_seen", {})),
+              "full_done": {h: (today if h in based["start"]["full_hosts"] else previous_full.get(h)) for h in hosts},
+              "open_proposals": carried}
+    meta = {"date": today, "repo": based["slug"], "branch": based["branch"], "commit": based["commit"], "hosts": hosts,
+            "full_hosts": based["start"]["full_hosts"], "digests": [d["run_id"] for d in based["digests"]]}
+    text = audit.render_result(out, shown, changes, result.render_record(record), meta)
+    result.parse_record(text)
+    (state.dir / "result.md").write_text(text, encoding="utf-8")
+    state.mark("checked", {"changes": changes, "proposals": len(shown)})
+    return []
+
+
+def publish_audit_stage(state: RunState, today: str) -> dict:
+    based = state.output("based")
+    changes = state.output("checked")["changes"]
+    slug, pr = based["slug"], based["open_pr"]
+    clone = state.dir / "pr-clone"
+    shutil.rmtree(clone, ignore_errors=True)
+    store.git(state.dir, "clone", "-q", "--no-checkout", f"https://github.com/{slug}.git", "pr-clone")
+    if pr:
+        branch = pr["headRefName"]
+        store.git(clone, "fetch", "-q", "origin", branch)
+        store.git(clone, "checkout", "-q", "-B", branch, "FETCH_HEAD")
+        if store.git(clone, "rev-parse", "HEAD") != pr["headRefOid"]:
+            raise store.StoreError("開いている PR の head が変わった。次の実行で取り直す")
+    else:
+        branch = f"deep-latest/{today}"
+        store.git(clone, "fetch", "-q", "origin", based["commit"])
+        store.git(clone, "checkout", "-q", "-B", branch, based["commit"])
+        for rel, kind in changes.items():
+            target = clone / rel
+            if kind == "deleted":
+                if target.exists():
+                    target.unlink()
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(state.dir / "work" / rel, target)
+    result_path = clone / result.RESULT_DIR / f"{today}-result.md"
+    result_path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(state.dir / "result.md", result_path)
+    store.git(clone, "add", "-A")
+    if store.run_git(clone, "diff", "--cached", "--quiet").returncode != 0:
+        # 持ち主の承認した例外: hook を動かさない（リポジトリ由来のコードを層 2 で実行しない）。検査は PR の CI に任せる。
+        store.git(clone, "commit", "-q", "-m", f"chore(deep-latest): {today} の監査の結果" + ("と設定の更新" if changes and not pr else ""))
+        if pr:
+            remote_head = store.git(clone, "ls-remote", "origin", f"refs/heads/{branch}").split()[0]
+            if remote_head != pr["headRefOid"]:
+                raise store.StoreError("push の前に PR の head が変わった。次の実行で取り直す")
+        store.git(clone, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
+    if pr:
+        return {"url": pr["url"], "branch": branch, "appended": True}
+    existing = subprocess.run(["gh", "pr", "list", "--repo", slug, "--head", branch, "--state", "open", "--json", "url"], capture_output=True, timeout=120)
+    found = json.loads(existing.stdout.decode("utf-8") or "[]") if existing.returncode == 0 else []
+    if found:
+        return {"url": found[0]["url"], "branch": branch, "appended": False}
+    body = state.dir / "pr-body.md"
+    body.write_text(f"deep-latest の監査（{state.run_id}）。結果と提案は `{result.RESULT_DIR}/{today}-result.md`。\n\n"
+                    f"- 変えたファイル: {len(changes)} 件\n- 本文の意味（承認の手順を緩めていないかなど）は機械で検査していない。差分をレビューしてから merge する\n"
+                    "- commit は hook を動かさずに作った（持ち主が承認した例外）。検査はこの PR の CI に任せる\n", encoding="utf-8")
+    made = subprocess.run(["gh", "pr", "create", "--repo", slug, "--base", based["branch"].split("/", 1)[1], "--head", branch,
+                           "--title", f"chore(deep-latest): {today} の監査", "--body-file", str(body)], capture_output=True, timeout=120)
+    if made.returncode != 0:
+        raise store.StoreError("PR を作れない: " + made.stderr.decode("utf-8", "replace").strip()[-300:])
+    return {"url": made.stdout.decode("utf-8").strip().splitlines()[-1], "branch": branch, "appended": False}
+
+
+def run_one(repo: Path, today: str) -> int:
+    root = Path(store.git(repo, "rev-parse", "--show-toplevel")).resolve()
+    state = RunState(f"{today}-{repo_key(root)}")
+    if state.done("check_failed"):
+        notify("監査の検査で停止", f"{state.run_id}: 公開しなかった")
+        return 3
+    try:
+        if not state.done("based"):
+            base_stage(state, root, today)
+        if not state.done("layer1"):
+            layer1_audit_stage(state)
+        if not state.done("checked") and check_audit_stage(state, today):
+            notify("監査の検査で停止", f"{state.run_id}: 公開しなかった。{state.dir} を確かめる")
+            return 3
+        if not state.done("published"):
+            state.mark("published", publish_audit_stage(state, today))
+        pr = state.output("published")
+        if not state.done("ci"):
+            try:
+                ci = wait_ci(pr["url"])
+            except subprocess.TimeoutExpired:
+                ci = "timeout"
+            if ci == "none":
+                subprocess.run(["gh", "pr", "comment", pr["url"], "--body", "この PR には CI が無いので、未検査です（deep-latest）。"], capture_output=True, timeout=120)
+            state.mark("ci", ci)
+        notify("監査の PR", f"{state.run_id}: {pr['url']}（CI: {state.output('ci')}）")
+        return 0
+    except (store.StoreError, result.ResultError, digest.DigestError, IsolationError, OSError, subprocess.SubprocessError) as error:
+        notify("監査が途中で止まった", f"{state.run_id}: {type(error).__name__}。次の実行で続きから")
+        log(f"{state.run_id}: {error}")
+        return 1
+
+
 def repo_key(root: Path) -> str:
     """承認の記録の名前。同じ名前の別の clone を分けるため、実パスの hash を添える。"""
     import hashlib
@@ -573,6 +814,9 @@ def main() -> int:
     sub.add_parser("verify-isolation")
     rd = sub.add_parser("run-digest")
     rd.add_argument("--date", default=datetime.now().strftime("%Y-%m-%d"))
+    ro = sub.add_parser("run-one")
+    ro.add_argument("repo", type=Path)
+    ro.add_argument("--date", default=datetime.now().strftime("%Y-%m-%d"))
     co = sub.add_parser("check-only")
     co.add_argument("run_id")
     args = parser.parse_args()
@@ -587,6 +831,11 @@ def main() -> int:
                 notify("隔離が効いていない", "層 1 を動かさずに止めた。verify-isolation で確かめる")
                 return 1
             return run_digest(args.date)
+        if args.command == "run-one":
+            if verify_isolation():
+                notify("隔離が効いていない", "層 1 を動かさずに止めた。verify-isolation で確かめる")
+                return 1
+            return run_one(args.repo, args.date)
         if args.command == "check-only":
             return check_only(args.run_id)
         if args.command == "verify-isolation":

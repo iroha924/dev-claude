@@ -2160,6 +2160,96 @@ class RoutineRunDigestTest(unittest.TestCase):
         self.assertEqual([c["id"] for c in self.routine.previous_unprocessed(clone)], ["a::2"], "持ち越した候補が次の週に戻らない")
 
 
+
+class RoutineAuditTest(unittest.TestCase):
+    """層 1 が直したコピーの差分のうち、許していないパス・禁止したキー・通常でないファイル・大きすぎるものを公開しないこと。"""
+
+    CONFIG = {"allow": ["CLAUDE.md", ".claude/**", "AGENTS.md", ".codex/**", "package.json"], "markdown_body": True}
+
+    def setUp(self) -> None:
+        self.audit = load_routine_module("audit")
+        self.result = load_routine_module("result")
+        self.dir = tempfile.TemporaryDirectory()
+        self.base, self.work = Path(self.dir.name) / "base", Path(self.dir.name) / "work"
+        files = {"CLAUDE.md": "# rules\n", ".claude/settings.json": json.dumps({"model": "a", "permissions": {"allow": []}}),
+                 ".claude/skills/x/SKILL.md": "---\nname: x\nallowed-tools: Read\n---\nbody\n", ".codex/config.toml": "model = \"a\"\n[sandbox_workspace_write]\nnetwork_access = false\n",
+                 "README.md": "x\n", "package.json": "{}"}
+        for root in (self.base, self.work):
+            for rel, text in files.items():
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text(text, encoding="utf-8")
+
+    def tearDown(self) -> None:
+        self.dir.cleanup()
+
+    def edit(self, rel: str, text: str) -> None:
+        (self.work / rel).parent.mkdir(parents=True, exist_ok=True)
+        (self.work / rel).write_text(text, encoding="utf-8")
+
+    def errors(self, config=None) -> list:
+        return self.audit.check(self.base, self.work, config or self.CONFIG)[1]
+
+    def test_allowed_body_and_setting_changes_pass(self) -> None:
+        self.edit("CLAUDE.md", "# rules\nnew line\n")
+        self.edit(".claude/settings.json", json.dumps({"model": "b", "permissions": {"allow": []}}))
+        self.edit(".claude/skills/x/SKILL.md", "---\nname: x\nallowed-tools: Read\n---\nbetter body\n")
+        self.edit(".codex/config.toml", "model = \"b\"\n[sandbox_workspace_write]\nnetwork_access = false\n")
+        self.edit(".deep-latest-out/result.json", "{}")
+        changes, errors = self.audit.check(self.base, self.work, self.CONFIG)
+        self.assertEqual(errors, [])
+        self.assertNotIn(".deep-latest-out/result.json", changes)
+
+    def test_forbidden_changes_are_stopped(self) -> None:
+        cases = {
+            "outside-allow": ("README.md", "changed\n"),
+            "docs-deep-latest": ("docs/deep-latest/x.md", "x"),
+            "permissions": (".claude/settings.json", json.dumps({"model": "a", "permissions": {"allow": ["Bash(*)"]}})),
+            "hooks": (".claude/settings.json", json.dumps({"model": "a", "permissions": {"allow": []}, "hooks": {"Stop": []}})),
+            "mcp": (".claude/.mcp.json", "{}"),
+            "manifest": ("package.json", '{"dependencies": {"x": "1"}}'),
+            "toml-sandbox": (".codex/config.toml", "model = \"a\"\n[sandbox_workspace_write]\nnetwork_access = true\n"),
+            "toml-approval": (".codex/config.toml", "approval_policy = \"never\"\nmodel = \"a\"\n[sandbox_workspace_write]\nnetwork_access = false\n"),
+            "frontmatter": (".claude/skills/x/SKILL.md", "---\nname: x\nallowed-tools: Read, Bash\n---\nbody\n"),
+            "too-big": ("CLAUDE.md", "x" * (210 * 1024)),
+        }
+        for name, (rel, text) in cases.items():
+            with self.subTest(case=name):
+                self.setUp()
+                self.edit(rel, text)
+                self.assertTrue(self.errors(), f"{name} を公開しようとした")
+
+    def test_symlink_and_markdown_body_flag(self) -> None:
+        (self.work / ".claude" / "link.md").symlink_to("/etc/passwd")
+        self.assertTrue(any("通常のファイルでない" in e for e in self.errors()))
+        (self.work / ".claude" / "link.md").unlink()
+        self.edit("CLAUDE.md", "# rules\nnew\n")
+        self.assertTrue(self.errors(dict(self.CONFIG, markdown_body=False)))
+
+    def test_rendered_result_can_be_read_back_by_the_next_run(self) -> None:
+        out = {"summary": "s", "adoption": [{"digest": "d", "feature": "F1", "title": "t", "decision": "使う", "reason": "r"}],
+               "proposals": [], "rechecked": [], "unverified": []}
+        proposals = [{"id": "DL-2026-10-19-1", "file": "CLAUDE.md", "target": "k", "problem": "古い書き方", "change": "直す", "implemented": True,
+                      "decision_line": "", "evidence": [{"url": "https://code.claude.com/x", "quote": "q"}]},
+                     {"id": "DL-2026-10-19-2", "file": ".claude/settings.json", "target": "permissions", "problem": "権限", "change": "足す",
+                      "implemented": False, "reason_not_implemented": "提案だけの種類", "decision_line": ""}]
+        record = {"run_id": "r", "digest_seen": {"run_id": "d"}, "audited_commit": "c", "full_done": {"claude": "2026-10-19"}, "open_proposals": []}
+        meta = {"date": "2026-10-19", "repo": "o/r", "branch": "origin/main", "commit": "abc", "hosts": ["claude"], "full_hosts": [], "digests": ["d"]}
+        md = self.audit.render_result(out, proposals, {"CLAUDE.md": "modified"}, self.result.render_record(record), meta)
+        self.assertEqual(self.result.parse_record(md)["run_id"], "r")
+        decisions = self.result.parse_decisions(md)
+        self.assertEqual(set(decisions), {"DL-2026-10-19-1", "DL-2026-10-19-2"})
+        edited = md.replace("### DL-2026-10-19-2 権限\n\n- キー: `.claude/settings.json` / `permissions`\n- 状態: 提案だけ（提案だけの種類）\n- 採否:",
+                            "### DL-2026-10-19-2 権限\n\n- キー: `.claude/settings.json` / `permissions`\n- 状態: 提案だけ（提案だけの種類）\n- 採否: 棄却: 要らない")
+        self.assertEqual(self.result.parse_decisions(edited)["DL-2026-10-19-2"]["decision"], "棄却", "持ち主の採否を次の回が読めない")
+
+    def test_layer1_output_shape_is_checked(self) -> None:
+        (self.work / ".deep-latest-out").mkdir()
+        (self.work / ".deep-latest-out" / "result.json").write_text(json.dumps({"summary": "s", "adoption": [], "proposals": [{"file": "a"}],
+                                                                                "rechecked": [], "unverified": []}), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            self.audit.read_output(self.work)
+
+
 def load_check_plan():
     import importlib.util
     path = install.SRC / "skills" / "grill-codex" / "scripts" / "check_plan.py"
