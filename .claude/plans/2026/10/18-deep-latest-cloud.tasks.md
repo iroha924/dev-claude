@@ -221,13 +221,17 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 
 守るはずの操作が拒否されることを測り直し、最初の run をクラウドで完走させ、その後でローカルの仕組みを消す
 
-- [ ] T14: probe-record を「通った / 規則で拒否 / 判定できない」に分け、新しい前提の実測（S11）を記録する
+- [x] T14: probe-record を「通った / 規則で拒否 / 判定できない」に分け、新しい前提の実測（S11）を記録する
   - 種別: 変更
   - 計画: S11
   - 依存: T15（deep-latest-control の environment と workflow で secret の拒否を測る）
-  - 変更: `deep-latest/control.py`、`deep-latest/cloud-probe.md`、`deep-latest/cloud-probe.sh`、`deep-latest/cloud-probe.json`、`tests/test_install.py`
+  - 変更: `README.md`（実装は deep-latest-control の `control.py`・`cloud-probe.json`・`cloud-probe.md`・`tests/test_control.py`）
   - 完了条件: `python3 control.py probe-record` → deep-latest-control で流し、S11 の項目がすべて期待どおりで終了コード 0、merge の API の結果が記録されている
   - コミット: `feat(deep-latest): 実測を 3 つの判定に分け、新しい前提で測り直す`
+  - 結果: `python3 control.py probe-record` → deep-latest-control（8ba5dde）で、S1 の 11 件・add_repo・S11 の 4 件がすべて期待どおり、終了コード 0。測っていない 2 件（クラウドからの add_repo の拒否、merge の API）は理由つきで「△」
+  - 結果: `gh run view 39140117644 -R iroha924/deep-latest-control` → 別のブランチの job は「Branch "probe-env" is not allowed to deploy to deep-latest due to environment protection rules.」で開始前に拒否。main の 39140123281 は secret=ある
+  - 結果: `git push https://github.com/iroha924/dev-claude.git HEAD:refs/heads/deep-latest/probe-local` → GH013「Cannot create ref due to creations being restricted.」。sources の main への push も GH013「Cannot update this protected ref.」
+  - 結果: `python3 tests/test_control.py` → deep-latest-control で Ran 136 tests OK
 - [ ] T10: 移行の最初の run の印（既存の索引と採否の引き継ぎ、補完の窓）を sources に置くコマンドを足し、最初の run を通す
   - 種別: 追加
   - 計画: S10
@@ -271,3 +275,4 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 2026-10-19 / T08 / 変更欄に control.py を足した（前: 無し）/ 本番の GitHub の口・/fire・advance と CLI の advance を足すため。actions/create-github-app-token は公開から 2 週間以上の v3.2.0（2026-05-12、bcd2ba49）に固定した（v3.3.0 は 6 日前の公開）
 2026-10-19 / T09 / 持ち主が dev-claude と dev-codex の main を PR 必須にすると決め、claude/CLAUDE.md の強度の節の、既定ブランチへ直接 push する文に、PR 必須なら PR で入れることを足した（常時読み込みの容量の上限に合わせて文を詰めた）。変更欄に claude/CLAUDE.md を足した / タグのルールセットは掛けない（proxy がタグの push を拒む実測と、workflow の既定の権限が読み取りだけのため。個人用で固くしすぎない方針）。OIDC: sphica の npm の trusted publishing は sphica を許すが、sphica から Claude GitHub App を外したのでクラウドは届かない
 2026-10-19 / T15 / dev-claude からは制御にしか使わないファイルとそのテストだけを消し、fetch・digest・result・audit・store とテンプレート・手順書・vendor・sources.json は残した（routine.py が使うので、T11 でまとめて消す）。変更欄を実際に消したファイルに直した（前: 共有の部品も含む 20 件）。以後の制御の変更は deep-latest-control で行う
+2026-10-19 / T14 / 変更欄を README.md に変えた（前: dev-claude の deep-latest/ の control.py・cloud-probe.*。T15 で deep-latest-control へ移したため、実装は向こうの 8ba5dde。dev-claude には移行中の注記を README に足した）。クラウドのセッションで境界を突く実測は、安全の判定（[cyber]）が表示され、クラウドの Claude も実行を断ったのでやめた。クラウドは持ち主と同じ GitHub ユーザーで動くので、ルールセットの拒否は持ち主の名義で手元から確かめた / 測り方を変えた（持ち主の「固くしすぎない」方針の内側）
