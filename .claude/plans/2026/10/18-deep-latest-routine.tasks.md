@@ -132,4 +132,5 @@ base: main
 2026-10-18 / T01 / 専用の CLAUDE_CONFIG_DIR では未ログインになり、ホームを読ませずにサブスクの認証を通すには `claude setup-token` の長期トークンが要る。持ち主に Keychain（サービス名 deep-latest-claude-oauth）へ入れてもらう待ち / 依存の無い T02 を先に進めた
 2026-10-18 / T02 / help.openai.com はブラウザと同じ UA でも 403（bot 対策と見られる）。Python 3.9 の urllib が 308 を追わないので転送の処理を足した。GitHub の releases は per_page=100 で 504 になったので 30 にした。codex-action はリリースを作らないので commits の Atom にした / ソースの一覧と取得に反映
 2026-10-18 / T04 / `deep-latest-sources` を private で作った。ブランチ保護は「Upgrade to GitHub Pro or make this repository public」（HTTP 403）で掛けられない / 完了条件の欄を変えた（前: protection の allow_force_pushes が false、後: 履歴を書き換える push がコードに無いことをテストで確かめる）。層 2 は早送りの push だけ。サーバー側でも守るなら public にする選択肢を持ち主に出す
-\n2026-10-18 / T11 / T02 7301e80 と T03 f443b03 への Codex のレビューの 14 件を全部採った。T02 の結果行の「61 ソース中 54」は数え違いで、実際は 59（T11 で claude-dev-index を足して 60）/ 修正タスク T11 を足した\n
+
+2026-10-18 / T11 / T02 7301e80 と T03 f443b03 への Codex のレビューの 14 件を全部採った。T02 の結果行の「61 ソース中 54」は数え違いで、実際は 59（T11 で claude-dev-index を足して 60）/ 修正タスク T11 を足した
