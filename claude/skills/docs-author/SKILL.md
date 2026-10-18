@@ -85,7 +85,7 @@ argument-hint: "[作りたいもの（自然文で可）]"
 **個人の好みをチーム共有の場所に置かない。** 文体・記法・命名の趣味は個人スコープへ。
 チームが困るものだけがプロジェクトスコープに入る。
 
-このマシンでは個人用の実ファイルを`~/Projects/hir4ta-developer/claude/`に置き、
+このマシンでは個人用の実ファイルを`~/Projects/dev-claude/claude/`に置き、
 `~/.claude/`からsymlinkする（`install.py`が張る）。個人スキルを新規作成したら
 `install.py`を再実行するか、手でsymlinkを張る。
 

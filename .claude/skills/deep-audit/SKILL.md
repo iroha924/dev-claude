@@ -19,7 +19,7 @@ description: このリポジトリ全体の構造監査。既存の監査スキ�
 
 `docs-audit` を引数なしで 1 回実行して指摘を集める。6 対象(rules / claude-md / agents / skills / hooks / permissions)を既定の探索先で回る。
 
-**明示パスは渡さない。** `docs-audit` の既定の探索先は、このリポジトリの `claude/`(ドットなし)配置を全対象でカバーしている — `claude/rules/`、`claude/CLAUDE.md`(Claude 用の規範。デプロイしたもの `~/.claude/CLAUDE.md` の元) と直下の `AGENTS.md`(Codex 用の規範。`~/.codex/AGENTS.md` の元)、`claude/agents/`、`claude/skills/` と `.claude/skills/` の両方(このリポジトリ専用のスキル。自分自身も監査対象から外さない)、`claude/settings.json`。
+**明示パスは渡さない。** `docs-audit` の既定の探索先は、このリポジトリの `claude/`(ドットなし)配置を全対象でカバーしている — `claude/rules/`、`claude/CLAUDE.md`(規範。デプロイしたもの `~/.claude/CLAUDE.md` の元)、`claude/agents/`、`claude/skills/` と `.claude/skills/` の両方(このリポジトリ専用のスキル。自分自身も監査対象から外さない)、`claude/settings.json`。
 
 **背景で走る。** `context: fork` で `background: false` を持たないため、呼び出しはその場で返り、結果は後から届く。**結果が揃うまで手順 2 へ進まないこと。** 揃う前に進むと、まだ返っていない監査が「指摘ゼロ」として集計される。
 
@@ -36,9 +36,9 @@ description: このリポジトリ全体の構造監査。既存の監査スキ�
 構造監査は**個々のファイルの正しさしか見ない**。正しく書かれた死んだファイルも、正しく書かれた矛盾するルールも、指摘ゼロで通過する。
 
 - **呼び出し元を失ったファイル**: スクリプト・SKILL.md・設定が、参照元を失ったまま残っていないか。呼び出し元はそれぞれ、`claude/skills/` はスキル機構(`~/.claude/skills/` への symlink)、`.claude/skills/` はこのリポジトリでの `/name` 起動、スクリプト（`*.sh` `*.py`）は `install.py` か手順書。リポジトリ全体を `grep` して呼び出し元が見つからないものを指摘する
-- **ルール同士の矛盾と重複**: `claude/CLAUDE.md` と `claude/rules/` が同じ事項に別のことを書いていないか。`AGENTS.md` と Claude 側は意図して二重に書いてある（ホスト別）ので、**invariant の名前で結ばれていない重複と、結ばれているのに文意が食い違うもの**を指摘する。名前の一致は `tests/test_install.py` が見るが、文意は見ない
+- **ルール同士の矛盾と重複**: `claude/CLAUDE.md` と `claude/rules/` が同じ事項に別のことを書いていないか
 - **実態との食い違い**: README の構成図と symlink 表が `install.py` の実際の挙動と合っているか。`claude/` にあるのに `install.py` が配っていないもの、逆に `install.py` が張ろうとして実ファイルが無いものはないか
-- **常駐コンテキストの量**: Claude に載るのは `claude/CLAUDE.md` の写しの `~/.claude/CLAUDE.md`、Codex に載るのは `AGENTS.md` なので、**それぞれの行数**と、`claude/rules/` のうち `paths` フロントマターを持たないファイルのワード数合計を報告する。公式の目安は 1 ファイル 200 行未満。**超過していても直す判断は人間が下す** — このスキルは記録を持たないので増減は測れない。増えていたら `paths` でスコープするか skills へ移す候補を挙げる
+- **常駐コンテキストの量**: Claude に載るのは `claude/CLAUDE.md` の写しの `~/.claude/CLAUDE.md` なので、**その行数**と、`claude/rules/` のうち `paths` フロントマターを持たないファイルのワード数合計を報告する。公式の目安は 1 ファイル 200 行未満。**超過していても直す判断は人間が下す** — このスキルは記録を持たないので増減は測れない。増えていたら `paths` でスコープするか skills へ移す候補を挙げる
 - **有効なプラグインが持つ mod**: `claude/settings.json` の `enabledPlugins` で有効なプラグインのインストール先（`~/.claude/plugins/installed_plugins.json` の `installPath`）に、`modules` を持つ `hooks/hooks.json` があるか。あれば `claude plugin validate <installPath>` の `hooks:` と `calls:` をレポートへ写す。`hooks:` に `tool.check` があるものは、この構成では `deny` を上書きできる（README「mod は deny を上書きできる（2026-10-13）」）。**直さず、持ち主への報告として挙げる** — 入れるかどうかは持ち主が決める。0 個のときも「0 個」と書く
 - **スキル一覧の可視性**: `~/.claude/skills/` には外部インストールのスキルが同居する。使っていないものが毎ターン description 分のコンテキストを食っていないか。畳みたいものがあれば、相手のファイルを編集せず `settings.json` の `skillOverrides` で制御する(取れる値は公式ドキュメントで確かめる)
 

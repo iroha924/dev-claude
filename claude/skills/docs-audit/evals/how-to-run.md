@@ -27,7 +27,7 @@
 
 ```bash
 work="$(mktemp -d)"
-cp -R ~/Projects/hir4ta-developer/claude/skills/docs-audit/evals/agents/fixtures/broken-agents "$work/"
+cp -R ~/Projects/dev-claude/claude/skills/docs-audit/evals/agents/fixtures/broken-agents "$work/"
 (cd "$work" && claude -p "/docs-audit agents $work/broken-agents" --output-format json < /dev/null) > run.json
 ```
 
