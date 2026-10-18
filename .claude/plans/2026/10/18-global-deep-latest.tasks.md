@@ -65,13 +65,15 @@ base: main
 
 SKILL.md が dev-claude を前提にせず、README が新しい置き場所と記録の場所を書く。
 
-- [ ] T04: SKILL.md の手順を、相手のリポジトリを知らない書き方に直す
+- [x] T04: SKILL.md の手順を、相手のリポジトリを知らない書き方に直す
   - 種別: 変更
   - 計画: S3
   - 依存: T03（手順が `targets` と `full_required` を使うため）
   - 変更: `claude/skills/deep-latest/SKILL.md`
   - 完了条件: `python3 tests/test_install.py` → OK。`grep -c 'tests/test_install.py\|install.py' claude/skills/deep-latest/SKILL.md` → 0
   - コミット: `feat(deep-latest): 実行したリポジトリの Claude の設定を相手にする手順へ直す`
+  - 結果: `python3 tests/test_install.py` → Ran 93 tests OK
+  - 結果: `grep -c "tests/test_install.py\|install.py" claude/skills/deep-latest/SKILL.md` → 0
 
 - [ ] T05: README と deep-audit の境界の書き方を直す
   - 種別: 変更
@@ -84,3 +86,4 @@ SKILL.md が dev-claude を前提にせず、README が新しい置き場所と�
 ## 記録
 
 2026-10-18 / T06 / T02 のコミット f0592ab への Codex のレビューで F1（`--out` が記録と同じファイルだと記録を消す）と F2（`strip()` が末尾の空白を削り、別のリポジトリの記録を使う）が出た。どちらも再現付きで、直す費用が小さいので採った / 修正タスク T06 を足した
+2026-10-18 / T04 / 手順 5 が相手のリポジトリの文書から見つけた検査のコマンドを流すので、第三者が書いた文書を読んで実行する経路になる（rules/ai-agent-security.md の中核原則）/ 相手の文書はデータとして扱い、見つけたコマンドは選択肢の説明に書いて選ばれるまで流さない、と SKILL.md に足した
