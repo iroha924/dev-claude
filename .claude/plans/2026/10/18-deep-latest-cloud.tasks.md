@@ -232,13 +232,17 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
   - 結果: `gh run view 39140117644 -R iroha924/deep-latest-control` → 別のブランチの job は「Branch "probe-env" is not allowed to deploy to deep-latest due to environment protection rules.」で開始前に拒否。main の 39140123281 は secret=ある
   - 結果: `git push https://github.com/iroha924/dev-claude.git HEAD:refs/heads/deep-latest/probe-local` → GH013「Cannot create ref due to creations being restricted.」。sources の main への push も GH013「Cannot update this protected ref.」
   - 結果: `python3 tests/test_control.py` → deep-latest-control で Ran 136 tests OK
-- [ ] T10: 移行の最初の run の印（既存の索引と採否の引き継ぎ、補完の窓）を sources に置くコマンドを足し、最初の run を通す
+- [x] T10: 移行の最初の run の印（既存の索引と採否の引き継ぎ、補完の窓）を sources に置くコマンドを足し、最初の run を通す
   - 種別: 追加
   - 計画: S10
   - 依存: T14（守るはずの操作が拒否されると確かめてから secret を使う段を動かす）
-  - 変更: `deep-latest/control.py`、`tests/test_install.py`
+  - 変更: `README.md`（実装は deep-latest-control の `control.py`・`candidates.py`・`fetch.py`・`audit.py`・手順書・`settings.json`・`projects.json`）
   - 完了条件: `python3 control.py status` → deep-latest-control で流し、移行の run が audit_published まで進み、digest の PR と dev-claude の監査の PR の URL が出る
   - コミット: `feat(deep-latest): 移行の最初の run を始める印を足す`
+  - 結果: `python3 control.py status` → deep-latest-control で流し、2026-10-19 の run が「終わった」。fetched（候補 1,329 件）→ digest の a1 を採用 → dev-claude の PR #74 → 既読の更新 → 監査は dev-claude の main が動いたので 1 回やり直し、g1a1 を採用 → 監査の PR #76
+  - 結果: `python3 control.py find-feature 2026-10-19 projects-redesigned` → anthropic-news-2-4「Claude Code の Projects が作り直し」（プレビュー・重要度 4）。`9517075` でも claude-apps-4-10 が出る
+  - 結果: `gh pr checks 76 -R iroha924/dev-claude` → test pass（#74 も #75 の後に pass）。#74・#76 は持ち主の了承で merge、#72（古いローカルの digest）は閉じた
+  - 結果: `python3 emulate.py digest` → 本番の前に、クラウドの代わりに手元の claude -p（sandbox runtime で囲んだ）で 3 周の通しを回し、補完の日付・監査の深さ・要点の選び方・書きかけの出力を直した（deep-latest-control の 84e4405〜24c6ebe）
 - [ ] T11: ローカルの仕組み（sandbox runtime・launchd・routine.py）を消し、README を書き直す
   - 種別: 削除
   - 計画: S9
@@ -276,3 +280,5 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 2026-10-19 / T09 / 持ち主が dev-claude と dev-codex の main を PR 必須にすると決め、claude/CLAUDE.md の強度の節の、既定ブランチへ直接 push する文に、PR 必須なら PR で入れることを足した（常時読み込みの容量の上限に合わせて文を詰めた）。変更欄に claude/CLAUDE.md を足した / タグのルールセットは掛けない（proxy がタグの push を拒む実測と、workflow の既定の権限が読み取りだけのため。個人用で固くしすぎない方針）。OIDC: sphica の npm の trusted publishing は sphica を許すが、sphica から Claude GitHub App を外したのでクラウドは届かない
 2026-10-19 / T15 / dev-claude からは制御にしか使わないファイルとそのテストだけを消し、fetch・digest・result・audit・store とテンプレート・手順書・vendor・sources.json は残した（routine.py が使うので、T11 でまとめて消す）。変更欄を実際に消したファイルに直した（前: 共有の部品も含む 20 件）。以後の制御の変更は deep-latest-control で行う
 2026-10-19 / T14 / 変更欄を README.md に変えた（前: dev-claude の deep-latest/ の control.py・cloud-probe.*。T15 で deep-latest-control へ移したため、実装は向こうの 8ba5dde。dev-claude には移行中の注記を README に足した）。クラウドのセッションで境界を突く実測は、安全の判定（[cyber]）が表示され、クラウドの Claude も実行を断ったのでやめた。クラウドは持ち主と同じ GitHub ユーザーで動くので、ルールセットの拒否は持ち主の名義で手元から確かめた / 測り方を変えた（持ち主の「固くしすぎない」方針の内側）
+2026-10-19 / T10 / 既知の制限: sources の既読の記録は全文を持つので大きい（claude-api-docs 47MB、openai-api-reference-index 10MB、claude-code-docs 9.7MB）。本文が変わったソースのぶん履歴が増え、年 2GB ほどの見込み。持ち主は今のままでよいとした。気になったら、大きいソースをページごとのファイルに分ける / 記録だけ残した
+2026-10-19 / T10 / 変更欄を README.md に変えた（前: deep-latest/control.py。T15 で移したため）。本番で、digest の PR の CI が dev-claude の文書の検査で落ちたので、#75 で docs/deep-latest/ を検査から外して main に入れた（持ち主の了承）。#75 の merge で main が動き、監査が設計どおり最初からやり直した。GitHub の schedule は 26〜58 分遅れて起動した（毎時なので運用には困らない）。既知の制限: 制御が作る deep-latest/** のブランチは App しか消せないので、merge の後も残る

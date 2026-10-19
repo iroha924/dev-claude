@@ -254,8 +254,8 @@ Claude Code の mod は、プラグインの `hooks/hooks.json` の `modules` �
 ## 週次の定期実行（deep-latest/）
 
 **移行中（2026-10-19）:** 週次の実行は、GitHub Actions の制御（private の `iroha924/deep-latest-control`）と、クラウドのスケジュール済みタスクへ移している。
-制御のコードとその使い方・受け入れている危険・守りの実測の記録（`cloud-probe.json`）は向こうにある。下のローカルの仕組み（launchd と sandbox runtime）は、
-クラウドで 1 回通した後に消す（計画は `.claude/plans/2026/10/18-deep-latest-cloud.plan.md`）。
+制御のコードとその使い方・受け入れている危険・守りの実測の記録（`cloud-probe.json`）は向こうにある。2026-10-19 の週に、クラウドで最初の run を通した（digest の PR #74、監査の PR #76）。
+下のローカルの仕組み（launchd と sandbox runtime）は消す（計画は `.claude/plans/2026/10/18-deep-latest-cloud.plan.md`）。
 
 launchd が 1 時間ごとに `deep-latest/routine.py run` を起こし、日本時間の月曜 9:00 を過ぎてその週の分（digest・CI・登録したプロジェクトの監査）が終わっていなければ回す（PC が眠っていた週も起きたときに追いかける。失敗が 6 回続いた週はあきらめて知らせる）。Claude と Codex の公式の更新を漏らさず集めてキャッチアップ資料（digest）にし、登録したプロジェクトの Claude と Codex の設定を最新に合わせる PR を作る（2026-10-18）。計画と Codex との議論の記録は git の履歴にある（`git log --all -- .claude/plans/2026/10/18-deep-latest-routine.plan.md`）。
 
