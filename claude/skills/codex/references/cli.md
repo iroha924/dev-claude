@@ -10,9 +10,9 @@ cwd は対象のリポジトリにする。git リポジトリの外なら `--sk
 
 ```bash
 # 新しい会話
-codex exec -s read-only --ignore-rules -c model_reasoning_effort="<effort>" -o <dir>/out1.md - < <dir>/prompt1.md > <dir>/log1 2>&1
+cat ~/.claude/skills/codex/assets/non-interactive.md <dir>/prompt1.md | codex exec -s read-only --ignore-rules -c model_reasoning_effort="<effort>" -o <dir>/out1.md - > <dir>/log1 2>&1
 # 同じ会話の続き。<session id> は <dir>/log1 の `session id:` の行
-codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules -c model_reasoning_effort="<effort>" -o <dir>/outN.md - < <dir>/promptN.md > <dir>/logN 2>&1
+cat ~/.claude/skills/codex/assets/non-interactive.md <dir>/promptN.md | codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules -c model_reasoning_effort="<effort>" -o <dir>/outN.md - > <dir>/logN 2>&1
 ```
 
 - Bash の `run_in_background` で投げ、完了の通知を待つ。重い依頼は 1 往復 10〜15 分かかる。途中で止めない
@@ -29,9 +29,9 @@ codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules -c m
 
 ```bash
 # 新しい会話でスキーマを使う
-codex exec -s read-only --ignore-rules -c model_reasoning_effort="<effort>" --output-schema ~/.claude/skills/codex/assets/review.schema.json -o <dir>/out1.json - < <dir>/prompt1.md > <dir>/log1 2>&1
+cat ~/.claude/skills/codex/assets/non-interactive.md <dir>/prompt1.md | codex exec -s read-only --ignore-rules -c model_reasoning_effort="<effort>" --output-schema ~/.claude/skills/codex/assets/review.schema.json -o <dir>/out1.json - > <dir>/log1 2>&1
 # 同じ会話の続きでスキーマを使う
-codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules -c model_reasoning_effort="<effort>" --output-schema ~/.claude/skills/codex/assets/discuss.schema.json -o <dir>/outN.json - < <dir>/promptN.md > <dir>/logN 2>&1
+cat ~/.claude/skills/codex/assets/non-interactive.md <dir>/promptN.md | codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules -c model_reasoning_effort="<effort>" --output-schema ~/.claude/skills/codex/assets/discuss.schema.json -o <dir>/outN.json - > <dir>/logN 2>&1
 ```
 
 受け取りの 2 段目（JSON として読めて top-level の required が揃う）はこの 1 行で見る。0 で終われば通っている。
@@ -79,7 +79,8 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
 |---|---|---|
 | `--ignore-rules` を付ける | `~/.codex/rules/*.rules` の `prefix_rule(..., decision="allow")` に当たるコマンドは、`-s read-only` でも sandbox の外で走る。対話で「常に許可」した `git commit`・`git push`・`npm publish` などが溜まっている | 実測 2026-10-09: `git add` が通り index に書き込まれ、`--ignore-rules` を付けると `Operation not permitted` |
 | 新しい会話は `-s read-only`、resume は `-c 'sandbox_mode="read-only"'` | `exec resume` には `-s` が無い。既定に任せると、各 PC の config.toml の `sandbox_mode` と既定の変化に左右される | 実測 2026-10-09: config.toml に `sandbox_mode` が無ければ、付けなくても新しい会話も resume も read-only だった。2026-09-23 は resume で付けないと `touch` が通った |
-| 依頼文は `- < <dir>/prompt.md` で渡す | 引数で渡すと stdin を追加の文脈として読みに行き、stdin が閉じないと `Reading additional input from stdin...` で止まる。長文はクォートでも壊れる | 実測 2026-09-27 |
+| 依頼文は `-` を付けて stdin で渡す（`cat` でつないだパイプ） | 引数で渡すと stdin を追加の文脈として読みに行き、stdin が閉じないと `Reading additional input from stdin...` で止まる。長文はクォートでも壊れる。パイプは `cat` が読み終えると閉じる | 実測 2026-09-27（`- <` で渡す形）、2026-10-19（`cat … \|` の形で終了コード 0 と答えが返った） |
+| 依頼文の前に `assets/non-interactive.md` をつなぐ | cwd のプロジェクトの AGENTS.md に、返事を待つ案内（モデルや effort の切り替えなど）があると、Codex がそれを出して止まり、依頼に手を付けないまま返る。スキーマ付きなら中身の空の JSON が返り、終了コードは 0。非対話を知らせるフックが無い PC で起きる。依頼文ごとに書くと書き忘れるので、ファイルにしてコマンドでつなぐ（`tests/test_install.py` の `CodexCliTest` が付け忘れを落とす） | 実測 2026-10-19: dev-com を cwd にしたレビューが「【設定の切り替え】…」を返し、`reviewed_scope.covered` が空。前置きを付けてやり直すと進んだ |
 | 再開は `--last` ではなく session id で | `--last` は cwd の直近の会話を選ぶので、並行の依頼と取り違える | https://learn.chatgpt.com/docs/developer-commands?surface=cli の `codex exec resume`（2026-10-09 に確認） |
 | 同じ session id を並行で resume しない | 同じ会話への並行の turn の順序は保証が確認できない。並行で頼むなら会話を分ける | 未検証（保証が見つからない） |
 
