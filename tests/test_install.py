@@ -594,6 +594,8 @@ def text_files() -> list[Path]:
         candidates = [install.REPO / name for name in listed.stdout.split("\0") if name]
     else:
         candidates = list(install.REPO.rglob("*"))
+    # docs/deep-latest/ は週次の定期実行が書く外の発表の記録で、このリポジトリの文章ではない（クラウドの Claude が書く）。
+    candidates = [p for p in candidates if not p.relative_to(install.REPO).as_posix().startswith("docs/deep-latest/")]
     out = []
     for path in sorted(candidates):
         if set(path.relative_to(install.REPO).parts) & skip:
@@ -618,7 +620,8 @@ VERSION_PINS = (
 )
 # 当時の事実の記録（計画と評価の実行記録）と記事は書き換えない。fixtures はわざと作った材料。
 # 除外はこれだけにする。text_files() の除外（results・icons の場所を問わない、大きいファイル）は使わない。
-VERSION_PIN_EXEMPT = (".claude/plans/", "tests/writing-quality/results/", "zenn/")
+# docs/deep-latest/ は週次の定期実行が書く外の発表の記録（バージョンの番号は中身そのもの）。
+VERSION_PIN_EXEMPT = (".claude/plans/", "tests/writing-quality/results/", "zenn/", "docs/deep-latest/")
 
 
 def version_pin_files() -> list[Path]:
