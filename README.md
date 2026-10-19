@@ -217,12 +217,12 @@ Claude Code の mod は、プラグインの `hooks/hooks.json` の `modules` �
 
 | スキル | 見るもの |
 | --- | --- |
-| `/deep-latest` | **外**。実行したリポジトリの Claude の設定について、Claude と Codex の公式アップデートを日付付きのソース（Atom / RSS / sitemap）から前回の記録以降の分だけ拾い（Codex CLI はタグを列挙し、前回までに見ていないものを出す。ノートを読み切れなかった回は記録を進めない）、廃止された機構・公式と食い違う記述・使えるのに使っていない新機能を探す。前回から更新が無ければすぐ終わる。`--full` と、全体の突き合わせを終えた記録が無いリポジトリでは、公式の現行の仕様と全体を突き合わせる |
+| `/deep-latest` | **外**。実行したリポジトリの Claude と Codex の設定について、Claude と Codex の公式アップデートを日付付きのソース（Atom / RSS / sitemap）から前回の記録以降の分だけ拾い（Codex CLI はタグを列挙し、前回までに見ていないものを出す。ノートを読み切れなかった回は記録を進めない）、廃止された機構・公式と食い違う記述・使えるのに使っていない新機能を探す。前回から更新が無ければすぐ終わる。`--full` と、全体の突き合わせを終えた記録が無いリポジトリでは、公式の現行の仕様と全体を突き合わせる |
 | `/deep-audit` | **内**。`claude/skills/docs-audit`（rules / claude-md / agents / skills / hooks / permissions の 6 対象）を回し、それが個別には見ない層（呼び出し元を失ったファイル、ルール同士の矛盾、README と実態の食い違い、常駐コンテキストの量、有効なプラグインが持つ mod）を上乗せする |
 
 `/deep-audit` の実ファイルは `.claude/skills/deep-audit/SKILL.md`。**`claude/skills/` ではなくリポジトリ直下の `.claude/skills/` に置いてある** — 監査対象がこのリポジトリ自身なので、他のプロジェクトへ配る意味がない。`install.py` は触らず、ここで `claude` を起動したときだけ `/deep-audit` で見える。
 
-`/deep-latest` は `claude/skills/deep-latest/` にあり、`~/.claude/skills` へ配る（2026-10-18 から。それまでは `.claude/skills/` の専用スキルだった）。どのプロジェクトで叩いても、**実行したディレクトリの git ルートの下にある Claude の設定**が相手になる。相手の候補は `scripts/fetch_updates.py targets` が `git ls-files` から形で集め、置き場所（`.claude/`、`CLAUDE.md`、`.mcp.json`）で分かるものだけを Claude の設定とする。このリポジトリの `claude/` のように置き場所で分からないものは、相手の README と install が `~/.claude` に配ると書いているか、内容が Claude 固有かでモデルが分け、分からなければ提案を作らずに名前だけ報告する。Codex の設定は見ない（dev-codex と dev-com に Codex 用の `$deep-latest` がある）。
+`/deep-latest` は `claude/skills/deep-latest/` にあり、`~/.claude/skills` へ配る（2026-10-18 から。それまでは `.claude/skills/` の専用スキルだった）。どのプロジェクトで叩いても、**実行したディレクトリの git ルートの下にある Claude と Codex の設定**が相手になる（Codex の設定は 2026-10-19 から。Codex を使わずに Claude だけで見られるように）。相手の候補は `scripts/fetch_updates.py targets` が `git ls-files` から形で集め、置き場所（Claude は `.claude/`、`CLAUDE.md`、`.mcp.json`。Codex は `.codex/`、`.agents/`、`AGENTS.md`）で分かるものはそのホストの設定とする。このリポジトリの `claude/` のように置き場所で分からないものは、相手の README と install がどこへ配ると書いているか、内容がどちらに固有かでモデルが分け、分からなければ提案を作らずに名前だけ報告する。
 
 `/deep-audit` は**記録を持たない**。毎回いまの状態だけを見て、耐えた指摘を**作業ツリーへ反映**し（commit も push もしない）、指摘・棄却理由・できなかったことを **Artifact のレポート**に載せる。
 
@@ -268,7 +268,7 @@ private の `iroha924/deep-latest-control` にある（2026-10-19 から。そ�
 - `docs/deep-latest/` は外の発表の記録なので、文書の検査（言葉の言い換えとバージョンの固定）から外す（`tests/test_install.py`）
 
 「週次の GitHub Actions を廃止した経緯」の 4 つのコストのうち、資格情報の分離は、制御のコードと secret を Claude GitHub App を入れない
-deep-latest-control に置くことで払った（2026-10-19）。既読の記録元（`deep-latest-sources` の main）は、ルールセットで制御用 App だけが更新できる。
+deep-latest-control に置くことで払った（2026-10-19）。既読の記録元（`deep-latest-exchange` の main。2026-10-19 に `deep-latest-sources` をまとめた）は、ルールセットで制御用 App だけが更新できる。
 
 ## 委任の構成（素の claude で始める）
 
