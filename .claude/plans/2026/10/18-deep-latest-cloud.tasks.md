@@ -243,13 +243,15 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
   - 結果: `python3 control.py find-feature 2026-10-19 projects-redesigned` → anthropic-news-2-4「Claude Code の Projects が作り直し」（プレビュー・重要度 4）。`9517075` でも claude-apps-4-10 が出る
   - 結果: `gh pr checks 76 -R iroha924/dev-claude` → test pass（#74 も #75 の後に pass）。#74・#76 は持ち主の了承で merge、#72（古いローカルの digest）は閉じた
   - 結果: `python3 emulate.py digest` → 本番の前に、クラウドの代わりに手元の claude -p（sandbox runtime で囲んだ）で 3 周の通しを回し、補完の日付・監査の深さ・要点の選び方・書きかけの出力を直した（deep-latest-control の 84e4405〜24c6ebe）
-- [ ] T11: ローカルの仕組み（sandbox runtime・launchd・routine.py）を消し、README を書き直す
+- [x] T11: ローカルの仕組み（sandbox runtime・launchd・routine.py）を消し、README を書き直す
   - 種別: 削除
   - 計画: S9
   - 依存: T10（クラウドで 1 回完走してから消す）
-  - 変更: `deep-latest/routine.py`、`deep-latest/srt-digest.json`、`deep-latest/srt-audit.json`、`deep-latest/package.json`、`deep-latest/package-lock.json`、`README.md`、`tests/test_install.py`、`.gitignore`
+  - 変更: `deep-latest/routine.py`、`deep-latest/srt-digest.json`、`deep-latest/srt-audit.json`、`deep-latest/package.json`、`deep-latest/package-lock.json`、`deep-latest/fetch.py`、`deep-latest/digest.py`、`deep-latest/result.py`、`deep-latest/audit.py`、`deep-latest/store.py`、`deep-latest/sources.json`、`deep-latest/digest_template.html`、`deep-latest/layer1-digest.md`、`deep-latest/layer1-audit.md`、`README.md`、`tests/test_install.py`
   - 完了条件: `git ls-files deep-latest` → 何も出ない、`python3 tests/test_install.py` → OK
   - コミット: `refactor(deep-latest): ローカルの週次の実行の仕組みを消す`
+  - 結果: `git ls-files deep-latest | grep -E 'srt-|package'` → 何も出ない（`git ls-files deep-latest` も空。共有の部品も deep-latest-control に移した後なので消した）
+  - 結果: `python3 tests/test_install.py` → Ran 99 tests OK（deep-latest の部品のテストは deep-latest-control の tests/test_control.py に移してある）
 
 ## 記録
 
@@ -282,3 +284,4 @@ run ごとの状態と試行の記録で、毎時 1 段ずつ進み、どこで�
 2026-10-19 / T14 / 変更欄を README.md に変えた（前: dev-claude の deep-latest/ の control.py・cloud-probe.*。T15 で deep-latest-control へ移したため、実装は向こうの 8ba5dde。dev-claude には移行中の注記を README に足した）。クラウドのセッションで境界を突く実測は、安全の判定（[cyber]）が表示され、クラウドの Claude も実行を断ったのでやめた。クラウドは持ち主と同じ GitHub ユーザーで動くので、ルールセットの拒否は持ち主の名義で手元から確かめた / 測り方を変えた（持ち主の「固くしすぎない」方針の内側）
 2026-10-19 / T10 / 既知の制限: sources の既読の記録は全文を持つので大きい（claude-api-docs 47MB、openai-api-reference-index 10MB、claude-code-docs 9.7MB）。本文が変わったソースのぶん履歴が増え、年 2GB ほどの見込み。持ち主は今のままでよいとした。気になったら、大きいソースをページごとのファイルに分ける / 記録だけ残した
 2026-10-19 / T10 / 変更欄を README.md に変えた（前: deep-latest/control.py。T15 で移したため）。本番で、digest の PR の CI が dev-claude の文書の検査で落ちたので、#75 で docs/deep-latest/ を検査から外して main に入れた（持ち主の了承）。#75 の merge で main が動き、監査が設計どおり最初からやり直した。GitHub の schedule は 26〜58 分遅れて起動した（毎時なので運用には困らない）。既知の制限: 制御が作る deep-latest/** のブランチは App しか消せないので、merge の後も残る
+2026-10-19 / T11 / 変更欄を実際に消したファイルにした（前: .gitignore を含む 8 件。.gitignore の node_modules/ は一般の行なので残した。共有の部品・手順書・テンプレート・vendor・sources.json もここで消した）。README の節を deep-latest-control への案内に書き直した

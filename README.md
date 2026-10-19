@@ -12,7 +12,7 @@ Claude Code の規範・スキル・agent 定義の編集元。原則は `~/.cla
 - フックを置く条件
 - Bash のサンドボックスを使わない方針
 - 設定の監査（手で叩く）
-- 週次の定期実行（deep-latest/）
+- 週次の定期実行（deep-latest-control）
 - 委任の構成（素の claude で始める）
 - このリポジトリに入れていないもの
 
@@ -104,7 +104,6 @@ claude/
 ├── agents/            調査・検証・レビューを振るサブエージェントの定義
 ├── rules/             `paths` で対象ファイルを絞ったルール
 └── skills/            スキル
-deep-latest/           週次の定期実行（launchd から直接呼ぶ。配らない）
 zenn/                  記事投稿のルールと実例（symlink しない）
 ```
 
@@ -181,7 +180,7 @@ Claude Code の mod で、プロンプトの上に CI と PR の状態、sphica 
 
 ## Bash のサンドボックスを使わない方針
 
-`settings.json` に `sandbox` は置かない。ふだんのセッションの話で、週次の定期実行（`deep-latest/`）の無人の Claude は、これとは別に sandbox runtime でプロセスごと囲む（下の「週次の定期実行」）。捨てたフックの受け皿として「実行後の到達範囲を OS に強制させる」狙いで入れたことがあるが、`~/.claude` の更新や `install.py` の再実行のような日常の書き込みが弾かれ、その都度サンドボックスを解除して回す運用になった。
+`settings.json` に `sandbox` は置かない。ふだんのセッションの話で、週次の定期実行の無人の Claude は、クラウドのスケジュール済みタスクで動く（下の「週次の定期実行」）。捨てたフックの受け皿として「実行後の到達範囲を OS に強制させる」狙いで入れたことがあるが、`~/.claude` の更新や `install.py` の再実行のような日常の書き込みが弾かれ、その都度サンドボックスを解除して回す運用になった。
 
 **削除で開いたままになる穴**は `rules/ai-agent-security.md` に書いてあるとおり。`permissions.deny` の `Read(...)` は、Bash で Claude Code が認識する `cat` `head` `tail` `sed` `tee` と入力リダイレクト `< file` には効くが、`python3 -c` のような任意のサブプロセスや、ファイル名を出さない `grep -r` には及ばない。Bash パターンは前方一致で迂回できる。
 
@@ -251,55 +250,25 @@ Claude Code の mod は、プラグインの `hooks/hooks.json` の `modules` �
 上の廃止とは別のものである。あちらは CI の中でエージェントを動かし、記録と資格情報の分離を抱えていた。こちらはエージェントを動かさず、権限は `contents: read` だけで、secret を渡さず、状態を持たない。使う Action は `actions/checkout` だけで、commit SHA で固定している。
 
 
-## 週次の定期実行（deep-latest/）
+## 週次の定期実行（deep-latest-control）
 
-**移行中（2026-10-19）:** 週次の実行は、GitHub Actions の制御（private の `iroha924/deep-latest-control`）と、クラウドのスケジュール済みタスクへ移している。
-制御のコードとその使い方・受け入れている危険・守りの実測の記録（`cloud-probe.json`）は向こうにある。2026-10-19 の週に、クラウドで最初の run を通した（digest の PR #74、監査の PR #76）。
-下のローカルの仕組み（launchd と sandbox runtime）は消す（計画は `.claude/plans/2026/10/18-deep-latest-cloud.plan.md`）。
+Claude と Codex の公式の更新を毎週集めてキャッチアップ資料（digest）にし、このリポジトリの Claude の設定を最新に合わせる仕組みは、
+private の `iroha924/deep-latest-control` にある（2026-10-19 から。それまでの launchd と sandbox runtime のローカルの仕組みは消した。計画と議論の記録は
+`git log --all -- .claude/plans/2026/10/18-deep-latest-cloud.plan.md`）。毎週月曜 9:00 JST 以降に、GitHub Actions の制御が取得と検査を、
+クラウドのスケジュール済みタスク（Claude）が判断と文章を受け持ち、このリポジトリに次の 2 つの PR を作る。
 
-launchd が 1 時間ごとに `deep-latest/routine.py run` を起こし、日本時間の月曜 9:00 を過ぎてその週の分（digest・CI・登録したプロジェクトの監査）が終わっていなければ回す（PC が眠っていた週も起きたときに追いかける。失敗が 6 回続いた週はあきらめて知らせる）。Claude と Codex の公式の更新を漏らさず集めてキャッチアップ資料（digest）にし、登録したプロジェクトの Claude と Codex の設定を最新に合わせる PR を作る（2026-10-18）。計画と Codex との議論の記録は git の履歴にある（`git log --all -- .claude/plans/2026/10/18-deep-latest-routine.plan.md`）。
+- digest の PR: `docs/deep-latest/digest/<日付>/`（`index.html` が本体。dev-com の report と同じデザイン）
+- 監査の PR: `docs/deep-latest/<日付>-result.md` と、自動で直した設定（自動で変えてよい範囲は `docs/deep-latest/config.json`）
 
-| 段 | すること |
-| --- | --- |
-| 取得 | `fetch.py` が `sources.json` の約 60 本の公式のソースを取り、前回のスナップショットと「日付付きの項目」「URL の一覧」「ページの中身」の差分で候補を作る |
-| digest | 層 1（隔離した `claude -p`）が候補を面ごとに読み、`digest.json` を書く。`digest.py` が形と網羅を検査し、dev-com の session-report と同じデザインの HTML にして、このリポジトリの `docs/deep-latest/digest/<日付>/` へ PR にする |
-| 記録 | 前回の本文・持ち越す候補・digest の写し・索引を private の `iroha924/deep-latest-sources` に 1 commit で push する。既読はここで進む |
-| 監査 | 登録したプロジェクトごとに、未確認の digest を入力に、層 1 が git の無いコピーで設定を直し、`audit.py` が差分を検査して、`docs/deep-latest/<日付>-result.md` と変更の PR を作る |
+使い方・入れ方・受け入れている危険・守りの実測の記録は、deep-latest-control の README と `cloud-probe.md` にある。このリポジトリで決めていることは次の 3 つ。
 
-**2 つの層に分けている。**層 1 は Web から取った文章を読む Claude で、sandbox runtime（`@anthropic-ai/sandbox-runtime`、`package-lock.json` で固定）でプロセスごと囲む。読めるのは作業用のコピーと入力だけ（ホームの下も、`/Volumes`・`/private/tmp`・`/private/var/folders` も読めない）、通信はモデルの API だけで、GitHub の資格情報・鍵・git の管理領域に届かない。自分の設定（作業ディレクトリの `.claude/`・`CLAUDE.md`、claude の設定のディレクトリの `settings.json`・hooks・skills など）は書けず、hook は `disableAllHooks` で止める。層 2 は決まった手順のスクリプトで、層 1 の出力を検査してから commit・push・PR を作る。`routine.py verify-isolation` が毎回の最初に囲みを確かめ、外れていたら層 1 を動かさない。
+- 制御用 App の bot（`deep-latest[bot]`）が作った PR だけを merge する。クラウドは持ち主と同じ名義で動くので、名義では見分けられない
+- 採否は、監査の PR を merge した後に、main の結果ファイルの各提案の「採否」の行に書く（棄却なら `- 採否: 棄却: 理由`、延期なら `- 採否: 延期 YYYY-MM-DD 理由`）。
+  何も書かなければ、決着するまで次の回へ持ち越す
+- `docs/deep-latest/` は外の発表の記録なので、文書の検査（言葉の言い換えとバージョンの固定）から外す（`tests/test_install.py`）
 
-### 入れ方
-
-1. サブスクの長期トークン: 自分のターミナルで `claude setup-token` を流し、表示されたトークンを `security add-generic-password -a "$USER" -s deep-latest-claude-oauth -U -w` でキーチェーンに入れる（`!` で流すと会話の記録に残る）。有効期限は 1 年ほど
-2. `cd deep-latest && npm ci --ignore-scripts`（sandbox runtime。初回の実行でも自動で入る）
-3. `python3 deep-latest/routine.py verify-isolation` が ✓ になることを確かめる
-4. 監査したいプロジェクトに `docs/deep-latest/config.json` を足して既定のブランチへ入れ、`python3 deep-latest/routine.py register <そのリポジトリ>` を流す。中身を見せたうえで、承認した config の hash を `~/.config/deep-latest/approved/` に書く。config を変えたら register し直すまで、そのプロジェクトは止まる
-5. `python3 deep-latest/routine.py install-launchd`。外すときは `uninstall-launchd`。様子は `status`、記録は `~/Library/Logs/deep-latest/`
-
-`config.json` のキー: `runner`（今は `claude` だけ）、`hosts`（`claude` と `codex`）、`allow`（自動で変えてよいパスの glob）、`markdown_body`（Markdown の本文も変えてよいか）、`default_branch`、`ci_required`（`true` だけ）。
-
-### 持ち主が承認した例外
-
-- **Markdown の本文も自動で変える**（`markdown_body: true`）。本文の意味（承認の手順を緩めていないかなど）は機械で検査しない。歯止めは持ち主の PR のレビュー
-- **層 2 の commit で git の hook を動かさない。**hook はリポジトリ由来のコードで、層 1 が書いたものを実行しうるため。検査は PR の CI に任せ、CI の無いプロジェクトは登録しない（`ci_required: true`）。常時規範の「`--no-verify` は使わない」の例外で、ここだけに限る
-
-**自動で変えるのは、Markdown（本文と `description` などの 1 行）と、`settings*.json` の決まったキー（`model`・`outputStyle` など。一覧は `audit.py` の `SAFE_SETTINGS_KEYS`）の値だけ。**権限・hook・MCP・プラグイン・依存・スクリプト・TOML・ほかの JSON・ファイルの削除は、どちらの場合も提案だけ（`audit.py` が差分で止める。許すものを数え、禁止を数えない）。
-
-### 結果ファイルの採否
-
-各提案には ID（`DL-<日付>-<連番>`）がある。持ち主が PR の中で書くのは例外だけで、棄却なら `- 採否: 棄却: 理由`、延期なら `- 採否: 延期 YYYY-MM-DD 理由`。何も書かなければ、決着するまで次の回へ持ち越す。PR を閉じても棄却とは見なさない（merge せずに閉じた PR の結果ファイルと採否は、次の回が読み直す）。前の回の PR が開いている間は、設定を変えずに結果ファイルだけを足す。
-
-### ソースの一覧を変える
-
-`deep-latest/sources.json` を直して PR にする。digest の「新しい公式の経路の候補」は自動では足さない。`python3 deep-latest/fetch.py --probe` で全ソースの到達と件数を確かめる。help.openai.com（ChatGPT のリリースノート）は bot に 403 を返すことがあり、取れない週は Community の告知・learn の What's new・releases.sh（第三者。答え合わせだけ）で補い、digest にそう出る。第三者のまとめだけが出典の項目は、`digest.py` が機能にさせず、公式で確かめられるまで持ち越す。
-
-### 拾えないもの
-
-段階的な配信、アカウントごとの機能の切り替え、メールだけの告知（廃止の通知など）、公開の Web に載らない変更。digest の「取得」のタブに毎回書く。
-
-### 週次の GitHub Actions をやめた経緯との関係
-
-「週次の GitHub Actions を廃止した経緯」の 4 つのコストのうち、記録は結果ファイルと `deep-latest-sources` に寄せて軽くした。採否と持ち越し、公開の途中からの再開、資格情報の分離は、無人で PR まで作る以上は払うと決めて作った（2026-10-18、Codex と合意）。GitHub の無料のプランでは private のリポジトリにブランチ保護を掛けられないので、`deep-latest-sources` の履歴を書き換えないことはコードとテスト（早送りの push だけ）で守る。public にすればサーバー側でも守れる。
+「週次の GitHub Actions を廃止した経緯」の 4 つのコストのうち、資格情報の分離は、制御のコードと secret を Claude GitHub App を入れない
+deep-latest-control に置くことで払った（2026-10-19）。既読の記録元（`deep-latest-sources` の main）は、ルールセットで制御用 App だけが更新できる。
 
 ## 委任の構成（素の claude で始める）
 
