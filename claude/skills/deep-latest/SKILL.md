@@ -31,6 +31,7 @@ Codex の設定も Claude が見る（Codex の `$deep-latest` を使わなく�
 python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" check --repo <ルート> --out <scratchpad>/updates.json [--days N]
 ```
 
+標準出力に、ソースごとの件数と新しい項目が 1 行ずつ出る。判定はそれを読み、JSON は手順 6 に渡すために置く（項目は `sources[].new_items`）。
 結果の `full_required` が `true` なら、`--full` が無くても `--full` の扱いにし、報告に「全体の突き合わせを終えた記録が無いので全体を見た」と書く。
 終了コード 2 は相手か記録先が決まらなかったことを表す（標準エラーに理由）。止めて持ち主に聞く。
 
@@ -63,10 +64,11 @@ sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュ
 | 見るもの | 取得先 |
 | --- | --- |
 | 手順 1 で拾った項目 | 各項目のリンク先 |
-| Claude Code の設定・機構全般（`--full`） | <https://code.claude.com/docs/llms.txt> から該当ページを辿る |
+| Claude Code の設定・機構全般（`--full`） | <https://code.claude.com/docs/llms.txt> から該当ページを辿る。各ページは URL の末尾に `.md` を付けると Markdown で取れる |
 | Agent Skills のオーサリング（`--full`） | <https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices> |
 | Codex の仕様 | <https://learn.chatgpt.com/docs>（全文は <https://learn.chatgpt.com/docs/llms-full.txt>） |
 | Codex の `config.toml` のキー | <https://raw.githubusercontent.com/openai/codex/main/codex-rs/core/config.schema.json> |
+| Codex の plugin の manifest と、同梱の hooks・MCP（相手が Codex の plugin を持つとき） | <https://developers.openai.com/plugins/build/plugins>（learn.chatgpt.com の全文には載っていない） |
 | Codex の CLI の挙動 | 手元の `codex --help` と `~/.codex/`。公式と食い違えば、実測した日付と食い違いを書く（バージョンの番号は書かない） |
 
 取得に失敗したソースはリトライ 1 回。それでも失敗ならその領域は判定せず、報告で名指しする。
@@ -83,7 +85,8 @@ sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュ
 python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" targets --repo <ルート>
 ```
 
-- `classified` は置き場所で Claude か Codex の設定と分かったもの（`.claude/`・`CLAUDE.md`・`.mcp.json` と、`.codex/`・`.agents/`・`AGENTS.md`）。そのまま対象にする
+- `classified` は置き場所で Claude か Codex の設定と分かったもの（`.claude/`・`.claude-plugin/`・`CLAUDE.md`・`.mcp.json` と、`.codex/`・`.codex-plugin/`・`.agents/`・`AGENTS.md`）と、
+  plugin の manifest の `hooks`・`mcpServers` が名指すファイル（名指した manifest のホスト。両方のホストが名指せば `unclassified`）。そのまま対象にする
 - `unclassified` は形だけ当たったもの。相手の install のスクリプトか README が `~/.claude`・`~/.codex`・`~/.agents` に配ると書いているか、
   内容がどちらかに固有（Claude はフロントマターの `allowed-tools`・`context: fork`、本文の `${CLAUDE_SKILL_DIR}`。Codex は
   `developer_instructions` を持つ TOML、`agents/openai.yaml`）なら、そのホストの設定として対象にする。
@@ -116,7 +119,8 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" targets --repo <ルート
 
 1. **具体化**: 「どのファイルのどの記述が、出典のどの記述を根拠に、どう変わるべきか」を書き出す。言えない指摘は捨てる
 2. **モデル非依存の維持**: モデル固有の知見は、モデルが変わっても成立する原則に言い換えられるときだけ反映する
-3. **相手が採らないと決めたものを提案しない**: 相手の README と指示ファイルから、棄却した機構の記録を探す。覆すには実害の証拠が要る。
+3. **相手が採らないと決めたものを提案しない**: 相手の README と指示ファイルから、棄却した機構の記録を探す。
+   相手のリポジトリの過去の決定を引ける MCP がこのセッションにあれば（Sphica など）、指摘ごとにそれも引く。覆すには実害の証拠が要る。
    記録が見つからなければ、この段を飛ばしたと報告に書く
 4. **敵対的セルフレビュー**: 残った指摘を 1 ファイルへ番号付きで書き出し、`proposal-challenge <そのパス>` を実行する。
    反論に耐えたものだけ残し、棄却した分は理由ごと報告に載せる。`proposal-challenge` が見つからない環境（Cowork、cloud）では
