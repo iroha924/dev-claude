@@ -222,7 +222,7 @@ Claude Code の mod は、プラグインの `hooks/hooks.json` の `modules` �
 
 `/deep-audit` の実ファイルは `.claude/skills/deep-audit/SKILL.md`。**`claude/skills/` ではなくリポジトリ直下の `.claude/skills/` に置いてある** — 監査対象がこのリポジトリ自身なので、他のプロジェクトへ配る意味がない。`install.py` は触らず、ここで `claude` を起動したときだけ `/deep-audit` で見える。
 
-`/deep-latest` は `claude/skills/deep-latest/` にあり、`~/.claude/skills` へ配る（2026-10-18 から。それまでは `.claude/skills/` の専用スキルだった）。どのプロジェクトで叩いても、**実行したディレクトリの git ルートの下にある Claude と Codex の設定**が相手になる（Codex の設定は 2026-10-19 から。Codex を使わずに Claude だけで見られるように）。相手の候補は `scripts/fetch_updates.py targets` が `git ls-files` から形で集め、置き場所（Claude は `.claude/`、`CLAUDE.md`、`.mcp.json`。Codex は `.codex/`、`.agents/`、`AGENTS.md`）で分かるものはそのホストの設定とする。このリポジトリの `claude/` のように置き場所で分からないものは、相手の README と install がどこへ配ると書いているか、内容がどちらに固有かでモデルが分け、分からなければ提案を作らずに名前だけ報告する。
+`/deep-latest` は `claude/skills/deep-latest/` にあり、`~/.claude/skills` へ配る（2026-10-18 から。それまでは `.claude/skills/` の専用スキルだった）。どのプロジェクトで叩いても、**実行したディレクトリの git ルートの下にある Claude と Codex の設定**が相手になる（Codex の設定は 2026-10-19 から。Codex を使わずに Claude だけで見られるように）。相手の候補は `scripts/fetch_updates.py targets` が `git ls-files` から形で集め、置き場所（Claude は `.claude/`、`.claude-plugin/`、`CLAUDE.md`、`.mcp.json`。Codex は `.codex/`、`.codex-plugin/`、`.agents/`、`AGENTS.md`）で分かるものはそのホストの設定とする。plugin の manifest の `hooks` と `mcpServers` が名指すファイルは、名前の形では分からないので manifest から辿り、名指した manifest のホストの設定とする（2026-10-19 から。sphica の `hooks/codex.json` が候補から漏れていた）。このリポジトリの `claude/` のように置き場所で分からないものは、相手の README と install がどこへ配ると書いているか、内容がどちらに固有かでモデルが分け、分からなければ提案を作らずに名前だけ報告する。
 
 `/deep-audit` は**記録を持たない**。毎回いまの状態だけを見て、耐えた指摘を**作業ツリーへ反映**し（commit も push もしない）、指摘・棄却理由・できなかったことを **Artifact のレポート**に載せる。
 

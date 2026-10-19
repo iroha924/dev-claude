@@ -20,6 +20,7 @@ import argparse
 import hashlib
 import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -44,9 +45,13 @@ HOST = "all"
 # 意図的に壊した fixture や同梱のライブラリは、設定ではない。
 EXCLUDED_DIRS = {"evals", "fixtures", "vendor", "node_modules"}
 PLACEMENT = {
-    "claude": ({".claude"}, {"CLAUDE.md", "CLAUDE.local.md", ".mcp.json"}),
-    "codex": ({".agents", ".codex"}, {"AGENTS.md", "AGENTS.override.md"}),
+    "claude": ({".claude", ".claude-plugin"}, {"CLAUDE.md", "CLAUDE.local.md", ".mcp.json"}),
+    "codex": ({".agents", ".codex", ".codex-plugin"}, {"AGENTS.md", "AGENTS.override.md"}),
 }
+MANIFEST_HOST = {".claude-plugin": "claude", ".codex-plugin": "codex"}
+# plugin の manifest が読み込ませるファイルは、名前の形では設定と分からない（Codex の hooks を codex.json と名付けるなど）。
+MANIFEST_KEYS = ("hooks", "mcpServers")
+CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 RELEASE_TAG = re.compile(r"refs/tags/(rust-v(\d+)\.(\d+)\.(\d+))$")
 FIRST_RUN_TAGS = 5
 ATOM = "{http://www.w3.org/2005/Atom}"
@@ -83,6 +88,8 @@ def is_candidate(root: Path, path: PurePosixPath) -> bool:
     if name in {"CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", "AGENTS.override.md", "SKILL.md", ".mcp.json", "hooks.json"}:
         return True
     parent = dirs[-1] if dirs else ""
+    if name in {"plugin.json", "marketplace.json"}:
+        return parent in MANIFEST_HOST
     if name.endswith(".md"):
         return "rules" in dirs or parent == "agents"
     if name == "openai.yaml":
@@ -107,16 +114,49 @@ def host_by_placement(path: PurePosixPath) -> str | None:
     return hits.pop() if len(hits) == 1 else None
 
 
+def named_by_manifest(repo_root: Path, tracked: set[str], manifest: PurePosixPath) -> set[str]:
+    """manifest の hooks と mcpServers が名指す、plugin の中で git が追っているファイル。インラインの定義は辿らない。"""
+    try:
+        data = json.loads((repo_root / manifest).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    if not isinstance(data, dict):
+        return set()
+    plugin_root = str(manifest.parent.parent)
+    found = set()
+    for key in MANIFEST_KEYS:
+        value = data.get(key)
+        for entry in value if isinstance(value, list) else [value]:
+            if not isinstance(entry, str) or not entry.startswith("./"):
+                continue
+            name = posixpath.normpath(posixpath.join(plugin_root, entry))
+            inside = (plugin_root == "." and not name.startswith("..")) or name.startswith(plugin_root + "/")
+            if inside and name in tracked:
+                found.add(name)
+    return found
+
+
 def targets(repo_root: Path, host: str) -> dict:
     listed = local_git(["-C", str(repo_root), "ls-files", "-z"])
     if listed.returncode != 0:
         raise UsageError(listed.stderr.decode("utf-8", "replace").strip() or "git ls-files が失敗した")
-    out = {"repo_root": str(repo_root), "host": host, "classified": [], "other_host": [], "unclassified": []}
-    for name in sorted(n.decode("utf-8") for n in listed.stdout.split(b"\0") if n):
+    names = sorted(n.decode("utf-8") for n in listed.stdout.split(b"\0") if n)
+    tracked = set(names)
+    named: dict[str, set[str]] = {}
+    for name in names:
         path = PurePosixPath(name)
-        if not is_candidate(repo_root, path):
+        if path.name == "plugin.json" and path.parent.name in MANIFEST_HOST:
+            for target in named_by_manifest(repo_root, tracked, path):
+                named.setdefault(target, set()).add(MANIFEST_HOST[path.parent.name])
+    out = {"repo_root": str(repo_root), "host": host, "classified": [], "other_host": [], "unclassified": []}
+    for name in names:
+        path = PurePosixPath(name)
+        candidate = is_candidate(repo_root, path)
+        if not candidate and name not in named:
             continue
-        found = host_by_placement(path)
+        placed = host_by_placement(path) if candidate else None
+        hosts = ({placed} if placed else set()) | named.get(name, set())
+        found = hosts.pop() if len(hosts) == 1 else None
         out["unclassified" if found is None else "classified" if host in {found, "all"} else "other_host"].append(name)
     return out
 
@@ -274,6 +314,30 @@ def check(days: int, state_path: Path, repo_root: Path) -> dict:
     return result
 
 
+def summary(result: dict) -> list[str]:
+    """check の結果を、ソースごとの件数と項目の 1 行ずつにする。JSON のキーを読み違えて 0 件と見ないため。"""
+
+    def clean(text: object) -> str:
+        # タイトルは外から来る。改行で要約の行を作らせない。
+        return CONTROL.sub(" ", str(text or ""))
+
+    lines = [f"full_required: {str(result['full_required']).lower()}  any_new: {str(result['any_new']).lower()}  "
+             f"all_ok: {str(result['all_ok']).lower()}"]
+    for source in result["sources"]:
+        if not source["ok"]:
+            lines.append(f"{source['name']}: 取得に失敗 ({clean(source['error'])})")
+            continue
+        if source["since"]:
+            basis = f"{source['since']} から"
+        else:
+            basis = "見たタグの一覧と比べて" if source["since_from"] == "record" else source["since_from"]
+        lines.append(f"{source['name']}: {source['new_count']} 件（{basis}）")
+        for item in source["new_items"]:
+            parts = [item["date"], None if item["title"] == item["link"] else item["title"], item["link"]]
+            lines.append(clean("  - " + " ".join(str(p) for p in parts if p)))
+    return lines
+
+
 def load_seen_tags(state: dict, name: str) -> set[str] | None:
     """記録の形が崩れていれば None を返し、呼び出し側は初回の見方に戻る。"""
     record = state.get("sources", {}).get(name)
@@ -351,6 +415,11 @@ def main() -> int:
                 raise UsageError(f"--out が記録先 {state} と同じ。check は記録を書き換えない")
             result = check(args.days, state, root)
             args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            # コンソールの文字コードで書けない文字は、落とさずにエスケープして出す。
+            reconfigure = getattr(sys.stdout, "reconfigure", None)
+            if reconfigure:
+                reconfigure(errors="backslashreplace")
+            print("\n".join(summary(result)))
         elif args.command == "commit":
             commit(args.result, args.state, args.hold, args.full_done)
         else:

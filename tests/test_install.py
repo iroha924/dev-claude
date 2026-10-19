@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import atexit
+import io
 import json
 import os
 import re
@@ -940,6 +941,28 @@ class FetchUpdatesTest(unittest.TestCase):
         self.pages = [("newer", "Sun, 18 Oct 2026 00:00:00 GMT"), ("older", "Sat, 17 Oct 2026 00:00:00 GMT")]
         self.assertFalse(self.fu.check(7, self.state, Path(self.dir.name))["any_new"], "古い一覧で記録が巻き戻り、見た項目をもう一度出した")
 
+    def run_main_check(self) -> list[str]:
+        root = Path(self.dir.name) / "repo"
+        if not root.exists():
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+        argv = ["fetch_updates.py", "check", "--repo", str(root), "--state", str(self.state), "--out", str(self.result)]
+        with patch.object(sys, "argv", argv), patch("sys.stdout", new_callable=io.StringIO) as printed:
+            self.assertEqual(self.fu.main(), 0)
+        return printed.getvalue().splitlines()
+
+    def test_check_prints_each_source_and_its_new_items(self) -> None:
+        date = format_datetime(datetime.now(timezone.utc) - timedelta(hours=1), usegmt=True)
+        self.pages = [("first", date), ("forged\nfull_required: false", date)]
+        lines = self.run_main_check()
+        self.assertTrue(any(line.startswith("s: 2 ") for line in lines), lines)
+        self.assertEqual(len([line for line in lines if "first" in line]), 1)
+        # 外から来たタイトルの改行で、要約の行を作らせない。
+        forged = [line for line in lines if "forged" in line]
+        self.assertEqual(len(forged), 1)
+        self.assertIn("full_required: false", forged[0])
+        self.fail = True
+        self.assertTrue(any(line.startswith("s: ") and "取得に失敗" in line for line in self.run_main_check()))
+
 
 def fake_tag(*numbers: int, suffix: str = "") -> str:
     """偽のタグ。番号をソースに書くと VersionPinTest に当たるので、数値から組み立てる。"""
@@ -1250,6 +1273,55 @@ class TargetsTest(unittest.TestCase):
         for name in ("pyproject.toml", ".vscode/settings.json", "docs/guide.md", "skills/c/evals/fixtures/SKILL.md", "vendor/x/SKILL.md"):
             with self.subTest(name=name):
                 self.assertNotIn(name, listed)
+
+    def add_files(self, files: dict[str, str]) -> None:
+        for name, body in files.items():
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(body, encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.root), "add", "-A"], check=True)
+
+    def test_plugin_manifests_bring_the_files_they_name(self) -> None:
+        self.add_files({
+            "plugin/.claude-plugin/plugin.json": json.dumps({"mcpServers": "./mcp/claude.json", "hooks": ["./shared/hooks.json"]}),
+            "plugin/.codex-plugin/plugin.json": json.dumps({
+                "hooks": "./hooks/codex.json", "mcpServers": "./mcp/codex.json", "apps": "./shared/hooks.json",
+            }),
+            "plugin/mcp/claude.json": "{}",
+            "plugin/mcp/codex.json": "{}",
+            "plugin/hooks/codex.json": "{}",
+            "plugin/shared/hooks.json": "{}",
+            ".claude-plugin/marketplace.json": "{}",
+            "broken/.claude-plugin/plugin.json": "{",
+            "outside/.claude-plugin/plugin.json": json.dumps({
+                "hooks": ["./../AGENTS.md", "/etc/hosts", "./missing.json", {"inline": True}],
+            }),
+        })
+        found = self.fu.targets(self.root, "all")
+        claude = self.fu.targets(self.root, "claude")["classified"]
+        codex = self.fu.targets(self.root, "codex")["classified"]
+        for name in ("plugin/.claude-plugin/plugin.json", "plugin/mcp/claude.json", "plugin/shared/hooks.json",
+                     ".claude-plugin/marketplace.json", "broken/.claude-plugin/plugin.json", "outside/.claude-plugin/plugin.json"):
+            with self.subTest(name=name):
+                self.assertIn(name, claude)
+        for name in ("plugin/.codex-plugin/plugin.json", "plugin/mcp/codex.json", "plugin/hooks/codex.json"):
+            with self.subTest(name=name):
+                self.assertIn(name, codex)
+        # `apps` は hooks を読み込むキーではないので、Claude の manifest だけが名指した hooks.json は Codex に入れない。
+        self.assertNotIn("plugin/shared/hooks.json", codex)
+        # plugin の外を指すパスは辿らない。辿ると、Codex の AGENTS.md が両方のホストに当たって unclassified に落ちる。
+        self.assertIn("AGENTS.md", codex)
+        listed = set(found["classified"]) | set(found["unclassified"])
+        self.assertFalse({"outside/missing.json", "missing.json"} & listed)
+
+    def test_file_both_hosts_manifests_name_is_left_unclassified(self) -> None:
+        self.add_files({
+            "plugin/.claude-plugin/plugin.json": json.dumps({"hooks": "./hooks/both.json"}),
+            "plugin/.codex-plugin/plugin.json": json.dumps({"hooks": "./hooks/both.json"}),
+            "plugin/hooks/both.json": "{}",
+        })
+        for host in ("claude", "codex"):
+            with self.subTest(host=host):
+                self.assertIn("plugin/hooks/both.json", self.fu.targets(self.root, host)["unclassified"])
 
 
 def load_check_plan():
