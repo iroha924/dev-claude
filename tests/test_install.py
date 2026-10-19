@@ -595,7 +595,7 @@ def text_files() -> list[Path]:
         candidates = [install.REPO / name for name in listed.stdout.split("\0") if name]
     else:
         candidates = list(install.REPO.rglob("*"))
-    # docs/deep-latest/ は週次の定期実行が書く外の発表の記録で、このリポジトリの文章ではない（層 1 が書く）。
+    # docs/deep-latest/ は週次の定期実行が書く外の発表の記録で、このリポジトリの文章ではない（クラウドの Claude が書く）。
     candidates = [p for p in candidates if not p.relative_to(install.REPO).as_posix().startswith("docs/deep-latest/")]
     out = []
     for path in sorted(candidates):
