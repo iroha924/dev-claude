@@ -3,7 +3,7 @@
 
   fetch_updates.py check --repo PATH --out result.json [--days N] [--state PATH]
   fetch_updates.py commit result.json [--state PATH] [--hold SOURCE ...] [--full-done]
-  fetch_updates.py targets --repo PATH [--host claude|codex]
+  fetch_updates.py targets --repo PATH [--host all|claude|codex]
 
 記録は相手のリポジトリ（--repo の git ルート）ごとに持つ。同じ PC で別のリポジトリを回しても、
 片方で進めた記録のせいでもう片方が項目を見落とさないため。
@@ -40,7 +40,7 @@ SOURCES = [
     # タグを列挙し、見たタグの一覧（seen_tags）に無い正式タグを出す。タグは日時を持たない。
     ("codex-cli", "git-tags", "https://github.com/openai/codex"),
 ]
-HOST = "claude"
+HOST = "all"
 # 意図的に壊した fixture や同梱のライブラリは、設定ではない。
 EXCLUDED_DIRS = {"evals", "fixtures", "vendor", "node_modules"}
 PLACEMENT = {
@@ -117,7 +117,7 @@ def targets(repo_root: Path, host: str) -> dict:
         if not is_candidate(repo_root, path):
             continue
         found = host_by_placement(path)
-        out["unclassified" if found is None else "classified" if found == host else "other_host"].append(name)
+        out["unclassified" if found is None else "classified" if host in {found, "all"} else "other_host"].append(name)
     return out
 
 
@@ -341,7 +341,7 @@ def main() -> int:
     m.add_argument("--full-done", action="store_true", help="全体の突き合わせを終えた回だけ付ける")
     t = sub.add_parser("targets")
     t.add_argument("--repo", required=True, help="相手のリポジトリの中のパス。git ルートに直す")
-    t.add_argument("--host", choices=sorted(PLACEMENT), default=HOST)
+    t.add_argument("--host", choices=[*sorted(PLACEMENT), "all"], default=HOST)
     args = parser.parse_args()
     try:
         if args.command == "check":

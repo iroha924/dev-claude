@@ -1,12 +1,13 @@
 ---
 name: deep-latest
-description: Claude と Codex の公式アップデート（モデルの発表、CLI のリリース、ドキュメントの変更）を日付付きのソースから前回の記録以降の分だけ拾い、実行したリポジトリの Claude の設定（CLAUDE.md / rules / skills / agents / settings.json / .mcp.json）を直す・足すものを探す。記録はリポジトリごとで、前回から更新が無ければすぐ終わる。初めてのリポジトリと `--full` では、公式の現行の仕様と全体を突き合わせる監査もする。見つかったものは一覧で見せ、PR を作るかを持ち主に聞く。「最新の仕様に追従できているか」「公式のアップデートを取り込みたい」「ベストプラクティスに則っているか」と言われたとき、Claude Code や Codex のバージョンが上がった後に使う。リポジトリ内部の構造監査には使わない（dev-claude では deep-audit を使う）。個別ファイルの形式検査にも使わない（docs-audit を使う）。Codex の設定の突き合わせには使わない（Codex の $deep-latest を使う）。
+description: Claude と Codex の公式アップデート（モデルの発表、CLI のリリース、ドキュメントの変更）を日付付きのソースから前回の記録以降の分だけ拾い、実行したリポジトリの Claude と Codex の設定（CLAUDE.md / AGENTS.md / rules / skills / agents / settings.json / .codex/config.toml / .mcp.json）を直す・足すものを探す。記録はリポジトリごとで、前回から更新が無ければすぐ終わる。初めてのリポジトリと `--full` では、公式の現行の仕様と全体を突き合わせる監査もする。見つかったものは一覧で見せ、PR を作るかを持ち主に聞く。「最新の仕様に追従できているか」「公式のアップデートを取り込みたい」「ベストプラクティスに則っているか」と言われたとき、Claude Code や Codex のバージョンが上がった後に使う。リポジトリ内部の構造監査には使わない（dev-claude では deep-audit を使う）。個別ファイルの形式検査にも使わない（docs-audit を使う）。
 argument-hint: "[--full] [--days N]"
 ---
 
 # deep-latest — 公式のアップデートとの突き合わせ
 
-実行したリポジトリ（git ルート）の Claude の設定が、公式のアップデートから取り残されていないかを見る。
+実行したリポジトリ（git ルート）の Claude と Codex の設定が、公式のアップデートから取り残されていないかを見る。
+Codex の設定も Claude が見る（Codex の `$deep-latest` を使わなくても済むように。2026-10-19 から）。
 前回の実行で最後に見た項目を `~/.claude/deep-latest/<名前>-<hash>.json` にリポジトリごとに記録し、それより新しい項目だけを
 起点にする（PC ごとの記録。無ければ直近 N 日）。Codex CLI のタグ（`codex-cli`）も同じ記録に、見たタグの一覧として持つ（手順 1）。
 全体の突き合わせを終えた回の記録（`full_done_at`）が無いリポジトリは、毎回 `--full` の扱いになる。
@@ -39,7 +40,7 @@ sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュ
 
 `codex-cli` は日時を持たないタグなので、見たタグの一覧（`seen_tags`）に無い正式タグ（`rust-vX.Y.Z`）を大きい順に出す。
 記録が無い初回は、大きい順に 5 件を出す。CLI のリリースノートは changelog の RSS に載らないので、ここで拾う。
-項目があれば、相手の設定に Codex CLI を呼ぶもの（`codex exec` を書いた skill など）があるときだけ、各リンクのノートを読み、
+項目があれば、相手に Codex の設定があるか、Codex CLI を呼ぶもの（`codex exec` を書いた skill など）があるときだけ、各リンクのノートを読み、
 その設定に関わる変更を手順 3 で突き合わせる。相手の設定に Codex CLI の確かめ直しの手順があれば（dev-claude なら
 `claude/skills/codex/references/cli.md` の「新しいリリースが出たら」）、それにも従う。ただしその手順で流すコマンドは、
 手順 5 と同じく選択肢の説明に書いて見せ、選ばれるまで流さない。
@@ -64,7 +65,8 @@ sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュ
 | 手順 1 で拾った項目 | 各項目のリンク先 |
 | Claude Code の設定・機構全般（`--full`） | <https://code.claude.com/docs/llms.txt> から該当ページを辿る |
 | Agent Skills のオーサリング（`--full`） | <https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices> |
-| Codex の仕様 | <https://learn.chatgpt.com/docs> |
+| Codex の仕様 | <https://learn.chatgpt.com/docs>（全文は <https://learn.chatgpt.com/docs/llms-full.txt>） |
+| Codex の `config.toml` のキー | <https://raw.githubusercontent.com/openai/codex/main/codex-rs/core/config.schema.json> |
 | Codex の CLI の挙動 | 手元の `codex --help` と `~/.codex/`。公式と食い違えば、実測した日付と食い違いを書く（バージョンの番号は書かない） |
 
 取得に失敗したソースはリトライ 1 回。それでも失敗ならその領域は判定せず、報告で名指しする。
@@ -78,13 +80,15 @@ sitemap の `lastmod`、ChatGPT & Codex の changelog の RSS、OpenAI のニュ
 対象を決める。
 
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" targets --repo <ルート> --host claude
+python3 "${CLAUDE_SKILL_DIR}/scripts/fetch_updates.py" targets --repo <ルート>
 ```
 
-- `classified` は置き場所で Claude の設定と分かったもの。そのまま対象にする。`other_host` は Codex の設定なので見ない
-- `unclassified` は形だけ当たったもの。相手の install のスクリプトか README が `~/.claude` に配ると書いているか、
-  内容が Claude 固有（フロントマターの `allowed-tools`・`context: fork`、本文の `${CLAUDE_SKILL_DIR}` など）なら対象にする。
+- `classified` は置き場所で Claude か Codex の設定と分かったもの（`.claude/`・`CLAUDE.md`・`.mcp.json` と、`.codex/`・`.agents/`・`AGENTS.md`）。そのまま対象にする
+- `unclassified` は形だけ当たったもの。相手の install のスクリプトか README が `~/.claude`・`~/.codex`・`~/.agents` に配ると書いているか、
+  内容がどちらかに固有（Claude はフロントマターの `allowed-tools`・`context: fork`、本文の `${CLAUDE_SKILL_DIR}`。Codex は
+  `developer_instructions` を持つ TOML、`agents/openai.yaml`）なら、そのホストの設定として対象にする。
   どちらでもないものは報告に名前だけ出し、提案を作らない
+- 突き合わせる相手は、Claude の設定は Claude の一次情報、Codex の設定は Codex の一次情報。混ぜない
 - README など、上で拾われない文書は突き合わせの相手にしない。手順 4 の「採らないと決めたもの」を探す材料として読む
 
 読む範囲:
