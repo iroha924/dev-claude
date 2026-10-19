@@ -9,9 +9,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.request
 from contextlib import ExitStack, contextmanager
 import xml.etree.ElementTree as install_et
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.utils import format_datetime
 from pathlib import Path
 from unittest.mock import patch
@@ -823,7 +824,6 @@ class ReferenceTest(unittest.TestCase):
                         known[target],
                         f"{path.name}:{i} {target} に無い節を指している: 「{section}」",
                     )
-
 
 
 def load_fetch_updates():

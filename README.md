@@ -12,6 +12,7 @@ Claude Code の規範・スキル・agent 定義の編集元。原則は `~/.cla
 - フックを置く条件
 - Bash のサンドボックスを使わない方針
 - 設定の監査（手で叩く）
+- 週次の定期実行（deep-latest-control）
 - 委任の構成（素の claude で始める）
 - このリポジトリに入れていないもの
 
@@ -179,7 +180,7 @@ Claude Code の mod で、プロンプトの上に CI と PR の状態、sphica 
 
 ## Bash のサンドボックスを使わない方針
 
-`settings.json` に `sandbox` は置かない。捨てたフックの受け皿として「実行後の到達範囲を OS に強制させる」狙いで入れたことがあるが、`~/.claude` の更新や `install.py` の再実行のような日常の書き込みが弾かれ、その都度サンドボックスを解除して回す運用になった。
+`settings.json` に `sandbox` は置かない。ふだんのセッションの話で、週次の定期実行の無人の Claude は、クラウドのスケジュール済みタスクで動く（下の「週次の定期実行」）。捨てたフックの受け皿として「実行後の到達範囲を OS に強制させる」狙いで入れたことがあるが、`~/.claude` の更新や `install.py` の再実行のような日常の書き込みが弾かれ、その都度サンドボックスを解除して回す運用になった。
 
 **削除で開いたままになる穴**は `rules/ai-agent-security.md` に書いてあるとおり。`permissions.deny` の `Read(...)` は、Bash で Claude Code が認識する `cat` `head` `tail` `sed` `tee` と入力リダイレクト `< file` には効くが、`python3 -c` のような任意のサブプロセスや、ファイル名を出さない `grep -r` には及ばない。Bash パターンは前方一致で迂回できる。
 
@@ -248,6 +249,26 @@ Claude Code の mod は、プラグインの `hooks/hooks.json` の `modules` �
 
 上の廃止とは別のものである。あちらは CI の中でエージェントを動かし、記録と資格情報の分離を抱えていた。こちらはエージェントを動かさず、権限は `contents: read` だけで、secret を渡さず、状態を持たない。使う Action は `actions/checkout` だけで、commit SHA で固定している。
 
+
+## 週次の定期実行（deep-latest-control）
+
+Claude と Codex の公式の更新を毎週集めてキャッチアップ資料（digest）にし、このリポジトリの Claude の設定を最新に合わせる仕組みは、
+private の `iroha924/deep-latest-control` にある（2026-10-19 から。それまでの launchd と sandbox runtime のローカルの仕組みは消した。計画と議論の記録は
+`git log --all -- .claude/plans/2026/10/18-deep-latest-cloud.plan.md`）。毎週月曜 9:00 JST 以降に、GitHub Actions の制御が取得と検査を、
+クラウドのスケジュール済みタスク（Claude）が判断と文章を受け持ち、このリポジトリに次の 2 つの PR を作る。
+
+- digest の PR: `docs/deep-latest/digest/<日付>/`（`index.html` が本体。dev-com の report と同じデザイン）
+- 監査の PR: `docs/deep-latest/<日付>-result.md` と、自動で直した設定（自動で変えてよい範囲は `docs/deep-latest/config.json`）
+
+使い方・入れ方・受け入れている危険・守りの実測の記録は、deep-latest-control の README と `cloud-probe.md` にある。このリポジトリで決めていることは次の 3 つ。
+
+- 制御用 App の bot（`deep-latest[bot]`）が作った PR だけを merge する。クラウドは持ち主と同じ名義で動くので、名義では見分けられない
+- 採否は、監査の PR を merge した後に、main の結果ファイルの各提案の「採否」の行に書く（棄却なら `- 採否: 棄却: 理由`、延期なら `- 採否: 延期 YYYY-MM-DD 理由`）。
+  何も書かなければ、決着するまで次の回へ持ち越す
+- `docs/deep-latest/` は外の発表の記録なので、文書の検査（言葉の言い換えとバージョンの固定）から外す（`tests/test_install.py`）
+
+「週次の GitHub Actions を廃止した経緯」の 4 つのコストのうち、資格情報の分離は、制御のコードと secret を Claude GitHub App を入れない
+deep-latest-control に置くことで払った（2026-10-19）。既読の記録元（`deep-latest-sources` の main）は、ルールセットで制御用 App だけが更新できる。
 
 ## 委任の構成（素の claude で始める）
 
