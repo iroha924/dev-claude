@@ -6,6 +6,8 @@ allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/check_plan.py *)
 
 # 計画を Codex と詰め、tasks のとおりに実装して完了を確かめる
 
+今は使えない。2026-11-08 から持ち主の Codex は無料プランで、`codex exec` が失敗する（設定のモデルが 400 を返す）。流さずに、流していないことと理由を報告や PR 本文に書く。
+
 1 回きりの依頼は `codex` スキルが持つ。このスキルは、同じ Codex の会話を続けて合意まで議論し、その合意を plan と tasks に落として実装し切る点が違う。
 以下で `<skill>` は `${CLAUDE_SKILL_DIR}`（このスキルのディレクトリ）を指す。
 
