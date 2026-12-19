@@ -400,9 +400,6 @@ function standaloneSvg() {
   const clone = svg.cloneNode(true);
   const [w, h] = SEM.viewBox;
   const H = h + TITLE_BAND;
-  clone.setAttribute('viewBox', `0 0 ${w} ${H}`);
-  clone.setAttribute('width', w);
-  clone.setAttribute('height', H);
   clone.classList.remove('has-focus', 'revealing');
   clone.querySelector('g').setAttribute('transform', `translate(0 ${TITLE_BAND})`);
   for (const el of clone.querySelectorAll('[style]')) el.removeAttribute('style');
@@ -429,14 +426,6 @@ function standaloneSvg() {
     .filter((r) => r.selectorText && !CHROME.test(r.selectorText))
     .map((r) => r.cssText).join('\n');
 
-  const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-  style.textContent = `svg{${vars};background:var(--paper);font-family:${computed.fontFamily || 'sans-serif'}}\n${sheet}`;
-  clone.insertBefore(style, clone.firstChild);
-  const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-  bg.setAttribute('width', w); bg.setAttribute('height', H);
-  bg.setAttribute('fill', paper);
-  clone.insertBefore(bg, style.nextSibling);
-
   const head = document.createElementNS('http://www.w3.org/2000/svg', 'text');
   head.setAttribute('x', 24); head.setAttribute('y', 31);
   head.setAttribute('font-size', 17); head.setAttribute('font-weight', 700);
@@ -449,6 +438,22 @@ function standaloneSvg() {
     sub.textContent = SEM.subtitle;
     head.appendChild(sub);
   }
+  // 題は折り返さないので、狭い図では右端が切れる。長さは描かれている要素でしか測れない
+  svg.appendChild(head);
+  const W = Math.max(w, Math.ceil(head.getComputedTextLength()) + 24 * 2);
+  head.remove();
+  clone.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  clone.setAttribute('width', W);
+  clone.setAttribute('height', H);
+
+  const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+  style.textContent = `svg{${vars};background:var(--paper);font-family:${computed.fontFamily || 'sans-serif'}}\n${sheet}`;
+  clone.insertBefore(style, clone.firstChild);
+  const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  bg.setAttribute('width', W); bg.setAttribute('height', H);
+  bg.setAttribute('fill', paper);
+  clone.insertBefore(bg, style.nextSibling);
+
   clone.insertBefore(head, bg.nextSibling);
   return new XMLSerializer().serializeToString(clone);
 }
@@ -465,13 +470,11 @@ document.getElementById('btn-svg').addEventListener('click', () => {
   download(new Blob([standaloneSvg()], { type: 'image/svg+xml' }), `${baseName}.svg`);
 });
 document.getElementById('btn-png').addEventListener('click', () => {
-  const [w, h] = SEM.viewBox;
-  // 題の帯のぶん、書き出す SVG は図より高い。canvas を図の高さのままにすると下端が切れる
-  const H = h + TITLE_BAND;
   const scale = 2;
   const img = new Image();
   img.onload = () => {
-    const canvas = Object.assign(document.createElement('canvas'), { width: w * scale, height: H * scale });
+    // 書き出す SVG は題のぶん図より大きい。図の寸法で canvas を作ると端が切れる
+    const canvas = Object.assign(document.createElement('canvas'), { width: img.naturalWidth * scale, height: img.naturalHeight * scale });
     const ctx = canvas.getContext('2d');
     ctx.scale(scale, scale);
     ctx.drawImage(img, 0, 0);
