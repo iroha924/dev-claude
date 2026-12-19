@@ -6,7 +6,7 @@ description: >
   モデル依存の持ち込みの4観点で反証を試み、耐えたものだけを存続させる。提案リストのファイル
   パスを引数に取り、そのテキストだけを見て判断する。コードのバグ finding には使わない（あれは再現で判定する）。コードレビューそのものにも使わない。
 when_to_use: >
-  `deep-audit` / `deep-latest` の価値ゲートで、提案を作業ツリーへ反映する前に。提案を捨てる
+  `deep-audit` の価値ゲートで、提案を作業ツリーへ反映する前に。提案を捨てる
   理由を探したいとき。
 argument-hint: "[提案リストのファイルパス]"
 allowed-tools: Read, Glob, Grep, WebFetch(domain:code.claude.com), WebFetch(domain:platform.claude.com)
