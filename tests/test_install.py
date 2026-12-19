@@ -416,7 +416,7 @@ RULE_INVARIANTS = (
 # 2026-09-24 に、挙動を変えない小さな変更は PR を作らず main へ直接 push すると「強度」へ足した。ブランチを切るかは
 # 最初の commit の前に決まるため（持ち主の判断。改名に PR を立てかけて「直接 main に push でよかった」と言われた）。
 # 2026-10-11 に、Codex を通す場面を戻しにくい領域の計画とレビューへ絞り、規模によらない調べものの並行を外した
-# （持ち主の判断。README「Codex を必ず通す場面を絞った（2026-10-11）」）。
+# （持ち主の判断。docs/decisions.md「Codex を必ず通すのは戻しにくい領域だけ」）。
 # 一時データは作成時から所有するセッションを区別し、別セッションを巻き込む削除を防ぐ必要がある。
 CLAUDE_MAX_LINES = 101
 CLAUDE_MAX_BYTES = 10984
@@ -427,10 +427,10 @@ MARKER = re.compile(r"<!--\s*invariant:\s*([a-z0-9-]+)\s*-->")
 FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*$", re.DOTALL | re.MULTILINE)
 # 相対リンク。`[x](path "title")` のタイトルと、囲みの <> を取り除く。
 RELATIVE_LINK = re.compile(r"\[[^\]]*\]\(\s*<?(?!https?:|mailto:|#)([^)>\s]+)")
-# 規範どうしの参照。`rules/<name>.md` と、`<file>「<節名>」`。
+# 規範どうしの参照。`rules/<name>.md` と、`<file>「<節名>」`。README は拡張子を省いた形でも書かれる。
 RULE_REF = re.compile(r"(?:claude/)?rules/([a-z0-9-]+\.md)")
 SECTION_REF = re.compile(
-    r"`?(README\.md|claude/CLAUDE\.md)`?[ \t]{0,4}(?:の[ \t]{0,4})?「([^」]{2,40})」"
+    r"`?(README(?:\.md)?|docs/decisions\.md|claude/CLAUDE\.md)`?[ \t]{0,4}(?:の[ \t]{0,4})?「([^」]{2,40})」"
 )
 HEADING = re.compile(r"^#{1,4}\s+(.+?)\s*$", re.MULTILINE)
 
@@ -572,7 +572,7 @@ class SettingsTest(unittest.TestCase):
 
     def test_auto_mode_uses_builtin_defaults(self) -> None:
         # `/auto-mode-setup` は ~/.claude/settings.json へ書き、そこは claude/settings.json への symlink。
-        # "$defaults" なしで書かれると既定の信頼先を丸ごと置き換える（README「Bash のサンドボックスを使わない方針」）。
+        # "$defaults" なしで書かれると既定の信頼先を丸ごと置き換える（docs/decisions.md「Bash のサンドボックスを使わない」）。
         settings = json.loads((install.SRC / "settings.json").read_text())
         self.assertFalse("autoMode" in settings, "autoMode は置かず、組み込みの既定を使う")
 
@@ -823,8 +823,11 @@ class ReferenceTest(unittest.TestCase):
                     )
 
     def test_section_references_resolve(self) -> None:
+        readme = headings_of(install.REPO / "README.md")
         known = {
-            "README.md": headings_of(install.REPO / "README.md"),
+            "README": readme,
+            "README.md": readme,
+            "docs/decisions.md": headings_of(install.REPO / "docs" / "decisions.md"),
             "claude/CLAUDE.md": headings_of(install.SRC / "CLAUDE.md"),
         }
         for path in referring_files():
@@ -835,6 +838,30 @@ class ReferenceTest(unittest.TestCase):
                         known[target],
                         f"{path.name}:{i} {target} に無い節を指している: 「{section}」",
                     )
+
+
+# README は入れ方・何があるか・いつ動くか・更新の仕方だけを書く。判断の理由や実測は docs/decisions.md へ置く。
+README_MAX_LINES = 150
+
+
+class ReadmeTest(unittest.TestCase):
+    """README が短いまま、配るものを全部載せていること。"""
+
+    def test_stays_short(self) -> None:
+        lines = len((install.REPO / "README.md").read_text().splitlines())
+        self.assertLessEqual(
+            lines, README_MAX_LINES, f"README が {lines} 行。理由や実測は docs/decisions.md へ置く"
+        )
+
+    def test_lists_every_skill_agent_and_rule(self) -> None:
+        text = (install.REPO / "README.md").read_text()
+        names = [p.parent.name for p in (install.SRC / "skills").glob("*/SKILL.md")]
+        names += [p.parent.name for p in (install.REPO / ".claude" / "skills").glob("*/SKILL.md")]
+        names += [p.stem for p in (install.SRC / "agents").glob("*.md")]
+        names += [p.stem for p in (install.SRC / "rules").glob("*.md")]
+        self.assertTrue(names)
+        missing = sorted(n for n in names if not re.search(rf"^\| `/?{re.escape(n)}` \|", text, re.MULTILINE))
+        self.assertFalse(missing, f"README の表に無い: {missing}")
 
 
 def load_check_plan():
