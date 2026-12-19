@@ -44,7 +44,7 @@ description: 調査・文章のレビュー・差分のレビュー・判断の�
 
 片方が返らなかったときは、返った側だけで進めず、返らなかったことを報告に書く。
 Claude 側の役（`researcher` と `prose-reviewer`）は `Bash` を持たないので、Codex を起動するのは親である。
-**Codex の `read-only` は読み取りを隔離しない**（README「委任の構成（素の claude で始める）」の実測）ので、隔離の根拠にしない。
+**Codex の `read-only` は読み取りを隔離しない**（`references/cli.md`）ので、隔離の根拠にしない。
 
 ## 受け取り方
 

@@ -85,7 +85,7 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
 | 同じ session id を並行で resume しない | 同じ会話への並行の turn の順序は保証が確認できない。並行で頼むなら会話を分ける | 未検証（保証が見つからない） |
 
 塞げる範囲: Claude が直接呼ぶ `codex exec` の shell コマンドについて、rules の allow による sandbox の回避だけ。
-**read-only は読み取りを隔離しない**（リポジトリの外も `~/.codex/auth.json` も読める。README「委任の構成（素の claude で始める）」）。
+**read-only は読み取りを隔離しない**（リポジトリの外も `~/.codex/auth.json` も読める）。
 プラグイン・MCP・フック経由の動作と、対話の Codex は対象外。`--ignore-rules` はサブエージェントにも引き継がれる（実測 2026-09-27: 付けずに `researcher` へ `git add` を頼むと通り、付けると `Operation not permitted`。allow に無い `touch` はどちらでも止まる）。
 
 ## 受け取り
