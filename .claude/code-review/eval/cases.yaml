@@ -1,0 +1,82 @@
+cases:
+  - name: sha-44e89e47
+    base: 68d893cfdb4e4ea07d24cf4bbc8449b4a2cb625c
+    head: 44e89e47340ae54233deccc1465fae09dfda7efc
+    expected_findings:
+      - file: install.py
+        line: 155
+        severity: important
+        summary: materialize() は、配布元に無い ~/.claude/rules/*.md を、自分が置いたもの（manifest に記録があるもの）かを確かめずに消す。 利用者が元から置いていた rule が、退避も確認も無く失われる。以前の install.sh はディレクトリごと退避していた。
+        failure_scenario: 自作の my-team.md を ~/.claude/rules/ に置いている人が初めて install.py を流すと、my-team.md が削除される。
+      - file: install.py
+        line: 142
+        severity: important
+        summary: materialize() は、利用者が元から持っていた実ファイルの ~/.claude/CLAUDE.md を、退避も警告もせずに上書きする。 check_local_edits() は manifest に記録のあるファイルしか見ないので、初回の実行では止まらない。
+        failure_scenario: 自分で書いた ~/.claude/CLAUDE.md がある PC で初めて install.py を流すと、その中身が生成物に置き換わり、元に戻せない。
+      - file: install.py
+        line: 192
+        severity: important
+        summary: core.hooksPath に入れた post-checkout などの hook は、linked worktree の中でも動き、そこに切り出したコミットの install.py を --deploy-only で流す。過去のコミットや作業途中のブランチの設定が、全体の ~/.claude へ配られる。
+        failure_scenario: git worktree add で1か月前のコミットを切り出すと、~/.claude がその時点の設定に置き換わる。 worktree を消すと、そこを指す symlink がすべて壊れる。
+    source: fixed in PR 56
+  - name: sha-48c9a82f
+    base: cb67469d901b0f793b9d52c968cb0c61a8307a16
+    head: 48c9a82f14bc3e263e1295edd6b4697b6b1abb73
+    expected_findings:
+      - file: .github/workflows/sync.yml
+        line: 55
+        severity: important
+        summary: 「パースと検証」のステップは環境変数を渡さずに sync-to-db.mjs --dry-run を流すが、スクリプトは --dry-run でも 起動時に SUPABASE_URL などを必須にしているので、パースに届く前に必ず終了コード 1 で落ちる。 continue-on-error が付いているため job は緑のままで、検証は一度も走らない。
+        failure_scenario: 規約違反のある knowledge のファイルを push すると、このステップは「環境変数が足りません」で終わり、 違反が報告されないまま後続の同期が進む。
+    source: fixed in 923714e1
+  - name: sha-2a9e0bfc
+    base: 3735f6790746f7ef0ab216ebbc37243195ed78fd
+    head: 2a9e0bfced4abcab5c4ea69f85d6aa30abb1ca65
+    expected_findings:
+      - file: bin/codex-talk
+        line: 157
+        severity: important
+        summary: background のジョブを待つ status --wait の結果を捨て、result コマンドの終了コードをそのまま成否にしている。 result はジョブが失敗しても 0 を返し、本文も「Turn failed」の形にならないので、失敗したジョブが成功として返る。
+        failure_scenario: 利用上限に達して Codex のジョブが失敗しても codex-talk は 0 で終わり、呼び出し側は回答を得たものとして先へ進む。
+    source: fixed in 3910760e
+  - name: pr-68
+    base: 64412552c23840d445ba62ae75f532e1f61c465b
+    head: a06afe2fdeb212f11851395366fc8787816a3de3
+    expected_findings: []
+    source: PR 68
+    labels:
+      - answer: not_worth_raising
+        file: install.py
+        line: 314
+        summary: "On a PC with only Codex, every pull, commit and branch switch now prints an error. `deploy()` used to skip the Claude side when `~/.claude` was missing. It now stops with `SystemExit`, and the post-merge, post-commit, post-checkout and post-rewrite hooks that earlier runs installed still call `insta… [+222 chars]"
+      - answer: not_worth_raising
+        file: install.py
+        line: 327
+        summary: "On a PC that ran the old install.py, links that pointed into this repo stay behind broken, and nothing removes them. The change removed the Codex deploy code and also took `CODEX_DST`, `AGENTS_SKILL_DST` and `CODEX_AGENT_DST` off the list that `prune_broken_links` cleans. `~/.codex/AGENTS.md` still … [+308 chars]"
+  - name: pr-63
+    base: efb79b177b344c0f34595a6f7f10c259d5f565ef
+    head: 913697a5133b78cfe29e861423069036eac7b05f
+    expected_findings: []
+    source: PR 63
+  - name: sha-58624eba
+    base: e536b7fc099301f9496c66c9e50fd44f449c1aa2
+    head: 58624ebaf589783ad9ab2a5820ba7eea26ba1a65
+    expected_findings:
+      - file: claude/skills/atlas/assets/template.html
+        line: 447
+        severity: important
+        summary: >
+          standaloneSvg() は題の帯（TITLE_BAND）の 48px だけ SVG を高くするが、PNG の書き出しは canvas の高さを
+          SEM.viewBox の h のまま作るので、図の下端 48px が PNG から切れる。
+        failure_scenario: >
+          高さ 400 の図で PNG のボタンを押すと、SVG は高さ 448 なのに canvas は 400 ぶんしかなく、一番下のノードが欠ける。
+    source: "fixed in 60df5809"
+    labels:
+      - answer: real
+        file: claude/skills/atlas/assets/template.html
+        line: 415
+        summary: "On narrow diagrams the baked-in title and subtitle get cut off at the right edge. They are drawn as a single unwrapped line at x=24, and the exported SVG is only w wide (its viewBox width). Nothing measures the text or widens the band. The compilers do widen the layout to fit node and message labels… [+249 chars]"
+      - answer: real
+        file: claude/skills/atlas/assets/template.html
+        line: 447
+        summary: "The exported PNG now loses the bottom 48px of the diagram. standaloneSvg() makes the SVG 48px taller (height H = h + TITLE_BAND), but the PNG handler still sizes the canvas from SEM.viewBox as w*scale by h*scale. drawImage(img, 0, 0) draws the image at its full height, so the bottom of the figure fa… [+133 chars]"
