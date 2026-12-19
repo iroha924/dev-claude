@@ -151,7 +151,7 @@ Codex の設定は `iroha924/dev-codex` に分け、2 つのリポジトリは�
 - 退避先を `~/.claude` の外に置くのは、`skills/` の中の退避がスキルとして読まれうるため
 - `~/.claude/rules` 自体が外への symlink だった場合は、リンクごと退避して作り直す。その中の rule は読まれなくなるので、要るものを `~/.claude/rules/` へ写す。相対パスのリンクは、元の `~/.claude/` を基準に辿る
 
-**git hook は、メインの clone の中でだけ配る。**`core.hooksPath` を絶対パスにし、worktree の中では何もしない。以前は bisect などで切り出した古いコミットの設定が全体へ配られ、worktree を消すとリンクが壊れた（2026-10-09 に実測）。
+**git hook は、メインの clone の中でだけ配る。**`core.hooksPath` を絶対パスにし、worktree の中では配らない（`pre-commit` の検査は走る）。以前は bisect などで切り出した古いコミットの設定が全体へ配られ、worktree を消すとリンクが壊れた（2026-10-09 に実測）。
 
 **このリポジトリで起動したときの二重読み込みは、`claudeMdExcludes` で止める。**パターンにリポジトリのディレクトリ名を入れない。worktree や別名の clone で外れる。代わりに、clone してから `install.py` を流すまでは規範が 1 枚も載らない。
 

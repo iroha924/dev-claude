@@ -132,4 +132,4 @@ Claude Code 本体のレビューは `/code-review high <PR番号>`。このレ�
 | commit できない | 出ているテストの失敗を直し、`git add` し直す（`git add` 済みの内容を検査している）。手で流すなら `python3 tests/test_install.py` |
 | clone を別の場所へ移した | `git config --unset core.hooksPath` の後に `install.py` を流す |
 | 会社のツールが `core.hooksPath` を使っている PC | hook は入らない。`git pull` の後に `install.py --deploy-only` を流す |
-| 配る前の設定に戻したい | `~/.hir4ta-backup/<日時>/` から戻す。溜まったら手で消す |
+| 配る前の設定を使いたい | `~/.hir4ta-backup/<日時>/` にある。同じ場所へ戻すと次に配るときにまた退避されるか止まるので、要る中身をこのリポジトリへ写す。溜まったら手で消す |
