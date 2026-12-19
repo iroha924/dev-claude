@@ -80,6 +80,8 @@ CVSS高スコアのinjectionが刺さった事例など。エージェントにw
 
 - secretを、コミットされる`.mcp.json`に書かない（`env`直書き禁止）。self-loadする`.env`（gitignore済み）かsecret manager参照にする。
 - MCP toolの出力・webhook payloadはuntrustedデータとして扱う（中核原則）。
+- MCPサーバーはスキルも配れる。中身はサーバー側でいつでも変えられ、auto modeの分類器はスキルの本文を読まずに可否を決める（[公式](https://code.claude.com/docs/en/mcp)、2026-12-19に確認）。足すのは信頼できるサーバーだけにし、全バージョンを承認する`Skill(mcp__<server>__*)`のallowは置かない。スキルだけ止めるなら同じ形をdenyに書く。
+- tool全体は使わせて危険な引数だけ止めるなら、denyかaskに`mcp__github__create_pull_request(repo:acme*)`の形で書く。引数を省いた呼び出しには当たらない（2026-12-19に実測）ので、必ず止めたいtoolは引数を付けずにtoolごとdenyする。
 - webhook常駐サーバはlocalhostバインド + 認証必須。公開する場合は署名検証（HMAC）をfail-closedにする。
 
 ### 4. 権限設定の限界を理解する

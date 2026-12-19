@@ -26,6 +26,10 @@ git clone git@github.com:iroha924/dev-claude.git ~/Projects/dev-claude
 
 `CLAUDE.md` と `rules/` は symlink ではなく実ファイルでデプロイする。Cowork セッションは working directory の外を指す symlink の `~/.claude/CLAUDE.md` と `~/.claude/rules/` をエラーを出さずにスキップする（公式 memory ページの Warning）。`CLAUDE.md` には `@` の import を置かない — Cowork は user scope から作業ディレクトリ外へ解決する import も同様にスキップする。
 
+**`CLAUDE_CONFIG_DIR` は設定しない。**`~/.claude` 以外を指していると、Claude Code は `~/.claude` の `CLAUDE.md` も `rules/` も読まない（エラーは出ない。2026-12-19 に公式の [memory](https://code.claude.com/docs/en/memory) で確認）。`~` は展開されないので、`~/.claude` と書いても別の場所になる。`install.py` は `~/.claude` にだけ配り、この変数が別の場所を指していれば知らせる。どうしても使うなら、その場所の `CLAUDE.md` に `@~/.claude/CLAUDE.md` と書き、`rules` を `~/.claude/rules` への symlink にする。`settings.json`・スキル・agent は自分でつなぐ。
+
+**2027-02-16 までに、どの PC でも Claude Code を最新にする。**`claude/settings.json` は `defaultMode` を `auto` にしていて、この日から auto mode はサーバー側の検査が必須になり、古いままだと使えなくなることがある（[公式の告知](https://claude.com/changelog/auto-mode-changes-february-16)）。このリポジトリの CI は Claude Code を使わない。
+
 二重ロードを止めるのに `claudeMdExcludes`（project scope）を使う。このリポジトリで Claude Code を開くと、`~/.claude/CLAUDE.md` と `claude/CLAUDE.md` が同じ本文で 2 回載るため。パターンにはリポジトリのディレクトリ名を入れない（`**/claude/CLAUDE.md` の形にする）。名前を入れると、worktree（`.claude/worktrees/<名前>/`）や別名の clone で外れる。代償として、clone してから `install.py` を走らせるまでの間にこのリポジトリで Claude Code を開くと、規範が 1 枚も載らない（エラーは出ない）。
 
 デプロイした `CLAUDE.md` と `rules/` は生成物であって編集元ではない。デプロイ先に編集がある場合、次回のデプロイ時に `~/.claude/.hir4ta-manifest.json` の hash で検出して停止する（捨ててよいなら `--force`）。manifest と退避先（`~/.hir4ta-backup/`）の名前は、リポジトリの名前を変える前のまま使っている。
