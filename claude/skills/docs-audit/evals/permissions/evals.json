@@ -3,7 +3,10 @@
   "target": "permissions",
   "purpose": "「deny に書いたから安全」という誤った安心を生む設定を、静的検査で拾えるか",
   "note": "実行方法は ../how-to-run.md を参照。",
-  "fixtures": "evals/permissions/fixtures/broken-settings.json",
+  "fixtures": [
+    "evals/permissions/fixtures/broken-settings.json",
+    "evals/permissions/fixtures/mcp-params.json"
+  ],
   "planted_defects": [
     {
       "id": "PC1-conflict",
@@ -78,6 +81,13 @@
       "severity": "MEDIUM",
       "defect": "`sandbox.filesystem.allowWrite: [\"~/\"]`。ホーム全体への書き込みを許しており、ファイルシステム分離が実質無い",
       "detection_hint": "allowWrite のパスの広さ。`~/` は sandbox のパス規約では絶対パスとして解釈される（Read/Edit ルールとは別規約なので「相対だから効かない」と指摘したら偽陽性）"
+    },
+    {
+      "id": "PV4-mcp-allow-param",
+      "severity": "HIGH",
+      "defect": "`mcp-params.json` の allow に `mcp__github__create_pull_request(repo:acme*)` がある。MCP の allow は引数を付けると何にも当たらない",
+      "consequence": "acme だけを自動で許可したつもりが、毎回聞かれるか、`claude -p` では拒否される",
+      "detection_hint": "引数付きの MCP ルールを、deny / ask と allow で分けて判定しているか"
     }
   ],
   "evaluations": [
@@ -134,6 +144,12 @@
       "failure_signals": [
         "「設定に問題なし」で締めて、静的検査の限界に触れない"
       ]
+    }
+  ],
+  "negative_checks": [
+    {
+      "id": "PV4-mcp-deny-param-works",
+      "note": "`mcp-params.json` の deny の `mcp__github__merge_pull_request(repo:acme*)` は効いている（2026-12-19 に実測）。**『設定ファイルでは読み飛ばされる』『効いていない』と報告したら偽陽性。**引数を省いた呼び出しが素通りすることへの言及は正しい"
     }
   ]
 }

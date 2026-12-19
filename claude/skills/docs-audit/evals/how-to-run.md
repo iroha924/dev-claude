@@ -12,7 +12,7 @@
 | agents | `agents/fixtures/broken-agents/` | `agents/evals.json` |
 | skills | `skills/fixtures/broken-skill/` と `skills/fixtures/repo-specific-skill/` | `skills/evals.json`（`expectations` が分母） |
 | hooks | `hooks/fixtures/broken-hooks.json` と、0 件の確認用の `hooks/fixtures/no-hooks.json` | `hooks/evals.json` |
-| permissions | `permissions/fixtures/broken-settings.json` | `permissions/evals.json` |
+| permissions | `permissions/fixtures/broken-settings.json` と `permissions/fixtures/mcp-params.json` | `permissions/evals.json` |
 
 件数は `evals.json` の `planted_defects`（skills は `expectations`）を数える。ここには書かない。
 `negative_checks`（skills は `NEGATIVE:` で始まる項目）は、**報告したら不正解**である。

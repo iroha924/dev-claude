@@ -308,6 +308,18 @@ def deploy_claude_links() -> None:
     (SRC / "statusline.py").chmod(0o755)
 
 
+def warn_config_dir() -> None:
+    """CLAUDE_CONFIG_DIR が ~/.claude 以外を指していれば知らせる。Claude Code はエラーを出さずに、配った設定を読まなくなる。"""
+    value = os.environ.get("CLAUDE_CONFIG_DIR")
+    if not value or Path(value).resolve() == DST.resolve():
+        return
+    print(
+        f"注意: CLAUDE_CONFIG_DIR={value} なので、~/.claude へ配った設定は Claude Code に読まれない。"
+        "直し方は README「セットアップ」。",
+        file=sys.stderr,
+    )
+
+
 def deploy(force: bool) -> None:
     """git hook を除くデプロイの全部。--deploy-only と通常の実行が同じ判定で動く。"""
     if not DST.is_dir():
@@ -316,6 +328,7 @@ def deploy(force: bool) -> None:
     deploy_claude_links()
     materialize(force)
     prune_broken_links()
+    warn_config_dir()
 
 
 def prune_broken_links() -> None:

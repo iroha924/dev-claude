@@ -322,10 +322,10 @@ class LinkTest(unittest.TestCase):
 class DeployTest(unittest.TestCase):
     """git hook が呼ぶ --deploy-only を一時 HOME で流す。通常の実行は hook を入れるので使い捨ての clone で見る。"""
 
-    def deploy(self, home: Path) -> subprocess.CompletedProcess:
+    def deploy(self, home: Path, **env: str) -> subprocess.CompletedProcess:
         return subprocess.run(
             [sys.executable, str(install.REPO / "install.py"), "--deploy-only"],
-            env={"HOME": str(home), "PATH": "/usr/bin:/bin"},
+            env={"HOME": str(home), "PATH": "/usr/bin:/bin", **env},
             capture_output=True,
             text=True,
         )
@@ -348,6 +348,21 @@ class DeployTest(unittest.TestCase):
             result = self.deploy(home)
             self.assertNotEqual(result.returncode, 0)
             self.assertFalse((home / ".claude").exists(), "~/.claude が無いのに作った")
+
+    def test_warns_when_the_config_dir_is_elsewhere(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            (home / ".claude").mkdir()
+            # `~` は展開されないので、~/.claude と書いても別のディレクトリになる
+            for value in (str(home / "other"), "~/.claude"):
+                with self.subTest(value=value):
+                    result = self.deploy(home, CLAUDE_CONFIG_DIR=value)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("CLAUDE_CONFIG_DIR", result.stderr)
+                    self.assertTrue((home / ".claude" / "CLAUDE.md").is_file(), "デプロイを止めた")
+            for env in ({}, {"CLAUDE_CONFIG_DIR": ""}, {"CLAUDE_CONFIG_DIR": f"{home}/.claude/"}):
+                with self.subTest(env=env):
+                    self.assertNotIn("CLAUDE_CONFIG_DIR", self.deploy(home, **env).stderr)
 
     def test_replaces_links_left_by_an_old_layout(self) -> None:
         # 2026-10-18 まで、Codex と共有する skill はリポジトリ直下の skills/ にあった。
