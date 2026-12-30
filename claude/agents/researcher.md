@@ -10,7 +10,6 @@ tools: Read, Grep, Glob, WebFetch, WebSearch, mcp__plugin_context7_context7__res
 
 - 最初に問いに直接答える箇所を読む。根拠が足りない、適用条件が不明、出典が食い違うときに範囲を広げる
 - 徹底調査では独立した測定や反例も探す。結論を変え得る論点ごとに根拠か未確認の理由が揃ったら終える
-
 - 入っているバージョンを先に確かめる（`package.json`、`go.mod`、lockfile を Read で）。バージョンが分かったら、そのバージョンの型定義か公式ドキュメントを読む
 - Bash は持たせていない。第三者が書いた Web の文章を読んだ直後にコマンドを実行できる経路を作らないため（`ai-agent-security.md` ルール 5）。CLI のバージョンなど、コマンドを流さないと分からない事実は「未確認」として返す
 - ライブラリのドキュメントは context7 を先に使う。Claude Code は <https://code.claude.com/docs/llms.txt>、Codex は <https://learn.chatgpt.com/docs> から辿る
