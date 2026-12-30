@@ -73,7 +73,8 @@
     "code-review@claude-plugins-official": true,
     "serena@claude-plugins-official": true,
     "sphica@sphica": true,
-    "github@synced": false
+    "github@synced": false,
+    "shiryo@shiryo": true
   },
   "extraKnownMarketplaces": {
     "openai-codex": {
@@ -87,6 +88,12 @@
         "source": "github",
         "repo": "iroha924/sphica"
       }
+    },
+    "shiryo": {
+      "source": {
+        "source": "git",
+        "url": "git@github.com:iroha924/shiryo.git"
+      }
     }
   },
   "language": "Japanese",
@@ -96,17 +103,17 @@
       "effortLevel": "high"
     }
   },
-  "tui": "fullscreen",
-  "skipWorkflowUsageWarning": true,
-  "theme": "dark-ansi",
-  "editorMode": "normal",
-  "agentPushNotifEnabled": true,
-  "skipAutoPermissionPrompt": true,
   "pluginConfigs": {
     "sphica@sphica": {
       "options": {
         "shell_write_delivery": true
       }
     }
-  }
+  },
+  "tui": "fullscreen",
+  "skipWorkflowUsageWarning": true,
+  "theme": "dark-ansi",
+  "editorMode": "normal",
+  "agentPushNotifEnabled": true,
+  "skipAutoPermissionPrompt": true
 }
