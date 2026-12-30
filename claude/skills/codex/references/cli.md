@@ -6,13 +6,13 @@ Claude から Codex（`codex exec`）を呼ぶコマンドは、このファイ�
 ## コマンド
 
 依頼文と出力は実行ごとの一時ディレクトリ `<dir>` に置く。Bash の呼び出しをまたいでシェル変数は残らないので、パスは実際の値で書く。
-cwd は対象のリポジトリにする。git リポジトリの外なら `--skip-git-repo-check` を足す。モデルは渡さない（Codex の既定に従う）。effort は下の「effort」の表で決め、毎回 `-c` で渡す。
+cwd は対象のリポジトリにする。git リポジトリの外なら `--skip-git-repo-check` を足す。モデルは渡さない（Codex の既定に従う）。effort は下の「effort」の表で決め、毎回 `--effort` で渡す。
 
 ```bash
 # 新しい会話
-cat ~/.claude/skills/codex/assets/non-interactive.md <dir>/prompt1.md | codex exec -s read-only --ignore-rules -c model_reasoning_effort="<effort>" -o <dir>/out1.md - > <dir>/log1 2>&1
+cat ~/.claude/skills/codex/assets/non-interactive.md <dir>/prompt1.md | codex exec -s read-only --ignore-rules --effort <effort> -o <dir>/out1.md - > <dir>/log1 2>&1
 # 同じ会話の続き。<session id> は <dir>/log1 の `session id:` の行
-cat ~/.claude/skills/codex/assets/non-interactive.md <dir>/promptN.md | codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules -c model_reasoning_effort="<effort>" -o <dir>/outN.md - > <dir>/logN 2>&1
+cat ~/.claude/skills/codex/assets/non-interactive.md <dir>/promptN.md | codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules --effort <effort> -o <dir>/outN.md - > <dir>/logN 2>&1
 ```
 
 - Bash の `run_in_background` で投げ、完了の通知を待つ。重い依頼は 1 往復 10〜15 分かかる。途中で止めない
@@ -29,9 +29,9 @@ cat ~/.claude/skills/codex/assets/non-interactive.md <dir>/promptN.md | codex ex
 
 ```bash
 # 新しい会話でスキーマを使う
-cat ~/.claude/skills/codex/assets/non-interactive.md <dir>/prompt1.md | codex exec -s read-only --ignore-rules -c model_reasoning_effort="<effort>" --output-schema ~/.claude/skills/codex/assets/review.schema.json -o <dir>/out1.json - > <dir>/log1 2>&1
+cat ~/.claude/skills/codex/assets/non-interactive.md <dir>/prompt1.md | codex exec -s read-only --ignore-rules --effort <effort> --output-schema ~/.claude/skills/codex/assets/review.schema.json -o <dir>/out1.json - > <dir>/log1 2>&1
 # 同じ会話の続きでスキーマを使う
-cat ~/.claude/skills/codex/assets/non-interactive.md <dir>/promptN.md | codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules -c model_reasoning_effort="<effort>" --output-schema ~/.claude/skills/codex/assets/discuss.schema.json -o <dir>/outN.json - > <dir>/logN 2>&1
+cat ~/.claude/skills/codex/assets/non-interactive.md <dir>/promptN.md | codex exec resume <session id> -c 'sandbox_mode="read-only"' --ignore-rules --effort <effort> --output-schema ~/.claude/skills/codex/assets/discuss.schema.json -o <dir>/outN.json - > <dir>/logN 2>&1
 ```
 
 受け取りの 2 段目（JSON として読めて top-level の required が揃う）はこの 1 行で見る。0 で終われば通っている。
@@ -53,11 +53,11 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
 
 | 用途 | effort | 渡し方 |
 |---|---|---|
-| PR を merge する前の全差分のレビュー | `high` | `-c model_reasoning_effort="high"` |
+| PR を merge する前の全差分のレビュー | `high` | `--effort high` |
 | 計画・判断の議論のうち、schema・マイグレーション・権限・リリース・セキュリティに関わるもの | `high` | 同上。resume のたびに付ける |
 | タスクごとの差分レビューのうち、schema・マイグレーション・書き込みの経路・権限に触れるもの | `high` | 同上 |
 | 資料どうしが食い違う調査の決着、元の指摘が重い（P1 相当の）修正の再レビュー | `high` | 同上 |
-| 上に当たらない議論・タスクごとのレビュー・修正の差分の再レビュー、一次情報の調査、文章のレビュー | `medium` | `-c model_reasoning_effort="medium"` |
+| 上に当たらない議論・タスクごとのレビュー・修正の差分の再レビュー、一次情報の調査、文章のレビュー | `medium` | `--effort medium` |
 | `xhigh` 以上 | 使わない | `high` でも決着しない判断に限り、持ち主に聞いてから |
 
 - gpt-6.1-sol の既定は `low`（この PC の `~/.codex/models_cache.json` の `default_reasoning_level`、2026-10-02 に確認）。
@@ -70,7 +70,8 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
   テスト・文面のタスクは指摘なし。medium で同じ指摘が出るかは測っていない
 - 個人の PC の `~/.codex/config.toml` には、モデルも effort も書かない（2026-10-18、持ち主の判断。Codex を直接使うときは既定で動かす）。
   書かないと、ログの頭は `reasoning effort: none` になる（実測 2026-10-18。モデルは gpt-6.1-sol。実際に効く値がモデルの一覧の既定の `low` かは未確認）。
-  Claude から呼ぶときは、どの行でも effort を `-c` で渡す（実測 2026-10-18: 渡すと `reasoning effort: medium`。2026-09-27 に resume でも効くことを確かめた）。
+  Claude からは専用の `--effort` を使う。従来の `-c model_reasoning_effort=…` は値の引用符が紛らわしいので使わない。
+  2026-12-30 に新規で `medium`、同じ会話の resume で `high` を指定し、ログの `reasoning effort` が切り替わることを確認した。
   渡し忘れは `tests/test_install.py` の `CodexCliTest` が落とす
 
 ## 必ず守ること

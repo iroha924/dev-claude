@@ -775,7 +775,8 @@ class CodexCliTest(unittest.TestCase):
             line = command_part(line)
             where = f"cli.md:{i}"
             self.assertIn("--ignore-rules", line, f"{where} --ignore-rules が無い（rules の allow で sandbox を抜ける）")
-            self.assertIn("model_reasoning_effort=", line, f"{where} effort を -c で渡していない（config.toml に書かないので、gpt-6.1-sol は low で動く）")
+            self.assertIn("--effort <effort>", line, f"{where} --effort で表の値を渡す")
+            self.assertNotIn("model_reasoning_effort", line, f"{where} effort を二重に指定しない")
             self.assertIn("assets/non-interactive.md", line, f"{where} 依頼文の前に非対話の前置きをつないでいない（作業フォルダの AGENTS.md の、返事を待つ案内で止まり、返答が空になる）")
             if " resume " in line:
                 self.assertIn("sandbox_mode=\"read-only\"", line, f"{where} resume は -c 'sandbox_mode=\"read-only\"' を渡す")
