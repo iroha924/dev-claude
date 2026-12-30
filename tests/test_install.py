@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import atexit
+import contextlib
+import importlib.util
+import io
 import json
 import os
 import re
@@ -598,6 +601,24 @@ class WorkflowTest(unittest.TestCase):
                 self.assertNotRegex(text, r"読み終えた.*消す|worktree remove --force")
                 self.assertIn("一時データ", text)
 
+    def test_evaluation_continues_after_a_failed_case(self) -> None:
+        path = install.REPO / "tests/eval_workflow.py"
+        spec = importlib.util.spec_from_file_location("eval_workflow", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        failures = (subprocess.CalledProcessError(1, "claude", output="", stderr="usage limit"),
+                    subprocess.TimeoutExpired("claude", 120))
+        for failure in failures:
+            with self.subTest(failure=type(failure).__name__):
+                out = io.StringIO()
+                with patch.object(module.subprocess, "run", side_effect=failure), contextlib.redirect_stdout(out):
+                    results = [module.evaluate(name, "medium", install.REPO) for name in module.CASES]
+                self.assertEqual(results, [False] * len(module.CASES))
+                rows = [json.loads(line) for line in out.getvalue().splitlines()]
+                self.assertTrue(all(row["error"] for row in rows))
+                if isinstance(failure, subprocess.CalledProcessError):
+                    self.assertIn("usage limit", rows[0]["error"])
+
     def test_bun_lockfiles_trigger_dependency_checks(self) -> None:
         paths = (install.SRC / "rules/dependency-security.md").read_text().split("---")[1]
         for name in ("bun.lock", "bun.lockb"):
@@ -870,6 +891,22 @@ class CodexCliTest(unittest.TestCase):
                 self.assertIn("sandbox_mode=\"read-only\"", line, f"{where} resume は -c 'sandbox_mode=\"read-only\"' を渡す")
             else:
                 self.assertIn("-s read-only", line, f"{where} -s read-only が無い")
+
+    def test_skills_do_not_record_whether_codex_is_available(self) -> None:
+        # 使えるかは契約や障害で変わる。スキルに書くと、戻った後も必須のレビューが飛ばされる。
+        for name in ("codex", "grill-codex"):
+            text = (install.SRC / "skills" / name / "SKILL.md").read_text()
+            self.assertNotRegex(text, r"今は使えない|無料プラン", f"{name} に一時的な利用状況を書いている")
+
+    def test_irreversible_reviews_use_high_effort(self) -> None:
+        section = CODEX_CLI.read_text().split("## effort")[1].split("\n## ")[0]
+        rows = [line for line in section.splitlines()
+                if line.startswith("|") and ("計画・判断の議論" in line or "タスクごとの差分レビュー" in line)]
+        self.assertEqual(len(rows), 2)
+        for row in rows:
+            self.assertIn("| `high` |", row)
+            for area in ("schema", "マイグレーション", "書き込みの経路", "権限", "公開契約", "リリース", "セキュリティ"):
+                self.assertIn(area, row)
 
     def test_tilde_fence_is_a_code_block(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
