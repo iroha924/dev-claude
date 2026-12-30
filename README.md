@@ -7,11 +7,13 @@ Claude Code の個人設定をまとめたリポジトリ。ここを編集し�
 
 ## セットアップ
 
+Git と Python 3 が必要。個人用に auto mode と一時ディレクトリの読み書きを許可している。使う前に [権限とプラグイン](claude/settings.json) を確認する。
+
 1. Claude Code を最新にして一度起動し、`~/.claude` を作る
-2. clone して `install.py` を流す。何度流しても安全
+2. clone して `install.py` を流す。別の `core.hooksPath` が設定されていなければ、このリポジトリの Git フックも有効になる
 
 ```bash
-git clone git@github.com:iroha924/dev-claude.git ~/Projects/dev-claude
+git clone https://github.com/iroha924/dev-claude.git ~/Projects/dev-claude
 ~/Projects/dev-claude/install.py
 ```
 
@@ -44,7 +46,6 @@ git clone git@github.com:iroha924/dev-claude.git ~/Projects/dev-claude
 | `code-comments` | コードのコメントを、後から読む人に必要なことだけに絞る | コメントを書く・直すとき |
 | `review-triage` | 受け取ったレビュー指摘を、直すものと見送るものに分ける | 「レビューが来た」「この指摘どうする」 |
 | `root-cause` | `git bisect` で、壊れた原因のコミットを探す | bisect を始める前 |
-| `atlas` | 構成図・シーケンス図・状態遷移図などを 1 枚の HTML に描く | 「構成図にして」「この手順を図にして」 |
 | `codex` | 調べものやレビューを Codex に頼み、結果を突き合わせる | 戻しにくい変更を merge する前、資料が食い違うとき |
 | `grill-codex` | 計画を Codex と詰めて文書にし、Go の後に実装まで進める | 戻しにくい変更の計画を立てるとき、「Codex と詰めて」 |
 | `agent-config` | 設定を変える前に、過去の判断と編集する場所を確かめる | 「hook を入れたい」「rule を足したい」、設定が効かないとき |
@@ -99,7 +100,7 @@ Claude が別の文脈で作業させる相手。ふだんは Claude が自分�
 
 | プラグイン | できること |
 |---|---|
-| shiryo | 日本語の HTML 資料の作成と照合。`/shiryo:report`、`/shiryo:review` |
+| shiryo | 構成図・フロー図・シーケンス図を含む日本語の HTML 資料の作成と照合。`/shiryo:report`、`/shiryo:review` |
 | sphica | 過去の会話から決定を記録し、探す。`/sphica:trace`、`/sphica:review` |
 | codex | Codex に調査や修正を任せる。`/codex:rescue` |
 | context7 | ライブラリの最新のドキュメントを引く |

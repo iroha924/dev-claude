@@ -337,10 +337,28 @@ class DeployTest(unittest.TestCase):
             (home / ".codex").mkdir()
             result = self.deploy(home)
             self.assertEqual(result.returncode, 0, result.stderr)
-            for skill in (p for p in (install.SRC / "skills").iterdir() if p.is_dir()):
+            for skill in (p.parent for p in (install.SRC / "skills").glob("*/SKILL.md")):
                 self.assertEqual((home / ".claude" / "skills" / skill.name).readlink(), skill)
             self.assertEqual(list((home / ".codex").iterdir()), [], "~/.codex へ配った")
             self.assertFalse((home / ".agents").exists(), "~/.agents へ配った")
+
+    def test_leftover_dependencies_do_not_install_a_skill(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, isolated_home(Path(directory)):
+            src = Path(directory) / "src"
+            skills = install.DST / "skills"
+            skills.mkdir(parents=True)
+            for name in ("old", "fresh", "external"):
+                (src / "skills" / name / "node_modules").mkdir(parents=True)
+            (src / "statusline.py").touch()
+            (skills / "old").symlink_to(src / "skills/old")
+            (skills / "external").symlink_to(src)
+            with patch.object(install, "SRC", src):
+                install.deploy_claude_links()
+                install.prune_broken_links()
+            self.assertFalse((skills / "old").is_symlink())
+            self.assertFalse((skills / "fresh").is_symlink())
+            self.assertEqual((skills / "external").readlink(), src)
+            self.assertTrue((src / "skills/old/node_modules").is_dir())
 
     def test_stops_without_claude(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -572,13 +590,6 @@ class WorkflowTest(unittest.TestCase):
             self.assertTrue((install.REPO / ".claude/skills" / name / "SKILL.md").is_file())
             self.assertFalse((install.SRC / "skills" / name).exists())
 
-    def test_atlas_firing_candidates_are_installed(self) -> None:
-        skills = install.SRC / "skills"
-        spec = json.loads((skills / "atlas/evals/firing.json").read_text())
-        for name in spec["skills"]:
-            self.assertTrue((skills / name / "SKILL.md").is_file(), name)
-        self.assertLessEqual({case["expect"] for case in spec["cases"]}, set(spec["skills"]))
-
     def test_cleanup_waits_for_approval(self) -> None:
         for filename in ("codex/references/cli.md", "grill-codex/references/planning.md",
                          "grill-codex/references/implementing.md", "root-cause/SKILL.md"):
@@ -655,7 +666,7 @@ class SettingsTest(unittest.TestCase):
 
 
 # 開発者がふだん使わない硬い言葉や直訳調の言葉。読み手が普段使う言葉へ置き換えた（2026-09-23、持ち主の指示）。戻さないために見る。
-# 言葉の中身で判定するので、別の意味で使う言葉（atlas の XML の「実体宣言」など）は入れない。
+# 言葉の中身で判定するので、別の意味で使う言葉は入れない。
 # 正規表現で持つのは、同じ字を含む別の言葉（出版、図版、版画、版元、日本語、単語、語彙、予約語）を止めないため。
 UNCOMMON_TERMS = {
     r"(?<![出図])版(?![画元])": "バージョン",

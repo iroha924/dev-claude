@@ -297,7 +297,13 @@ def deploy_claude_links() -> None:
     # ディレクトリごと置き換えるとそれを巻き込んでしまう。
     (DST / "skills").mkdir(parents=True, exist_ok=True)
     for skill in sorted(p for p in (SRC / "skills").iterdir() if p.is_dir()):
-        link(skill, DST / "skills" / skill.name)
+        dest = DST / "skills" / skill.name
+        if (skill / "SKILL.md").is_file():
+            link(skill, dest)
+        elif dest.is_symlink() and dest.readlink() == skill:
+            # Git 管理外の node_modules などが残ると、削除済みのスキルもリンク切れにならない。
+            dest.unlink()
+            print(f"  削除 : {rel(dest)} (SKILL.md が存在しない)")
 
     # agents も個別に張る。mitos プラグインが配るレビュアーと同じ名前をここに置くと、
     # user 定義が同名のプラグイン定義を上書きしてプラグイン側が永久に効かなくなる。

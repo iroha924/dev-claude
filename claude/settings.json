@@ -92,7 +92,7 @@
     "shiryo": {
       "source": {
         "source": "git",
-        "url": "git@github.com:iroha924/shiryo.git"
+        "url": "https://github.com/iroha924/shiryo.git"
       }
     }
   },

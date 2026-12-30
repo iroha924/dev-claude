@@ -1,9 +1,0 @@
-{
-  "type": "architecture",
-  "meta": { "title": "居ないアイコン", "viewBox": [600, 300] },
-  "nodes": [
-    { "id": "a", "kind": "backend", "label": "A", "icon": "aws:eventbridge", "pos": [40, 40], "size": [200, 90] },
-    { "id": "b", "kind": "backend", "label": "B", "pos": [320, 40], "size": [200, 90] }
-  ],
-  "edges": [{ "from": "a", "to": "b" }]
-}
