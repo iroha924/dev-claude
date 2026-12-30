@@ -364,6 +364,21 @@ class DeployTest(unittest.TestCase):
                 with self.subTest(env=env):
                     self.assertNotIn("CLAUDE_CONFIG_DIR", self.deploy(home, **env).stderr)
 
+    def test_moving_skill_to_project_retires_only_our_link(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            skills = home / ".claude" / "skills"
+            skills.mkdir(parents=True)
+            old = skills / "proposal-challenge"
+            old.symlink_to(install.SRC / "skills" / old.name)
+            external = skills / "external"
+            external.symlink_to(home / "external")
+            result = self.deploy(home)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse(old.is_symlink())
+            self.assertTrue(external.is_symlink())
+            self.assertTrue((install.REPO / ".claude/skills" / old.name / "SKILL.md").is_file())
+
     def test_replaces_links_left_by_an_old_layout(self) -> None:
         # 2026-10-18 まで、Codex と共有する skill はリポジトリ直下の skills/ にあった。
         with tempfile.TemporaryDirectory() as directory:
@@ -549,6 +564,68 @@ class PayloadBudgetTest(unittest.TestCase):
         lines, size = len(nonempty_lines(payload)), len(payload.encode())
         self.assertLessEqual(lines, CLAUDE_MAX_LINES, f"Claude 常時ロード {lines} 非空行")
         self.assertLessEqual(size, CLAUDE_MAX_BYTES, f"Claude 常時ロード {size} bytes")
+
+
+class WorkflowTest(unittest.TestCase):
+    def test_audit_skills_stay_in_this_project(self) -> None:
+        for name in ("proposal-challenge", "deep-audit"):
+            self.assertTrue((install.REPO / ".claude/skills" / name / "SKILL.md").is_file())
+            self.assertFalse((install.SRC / "skills" / name).exists())
+
+    def test_atlas_firing_candidates_are_installed(self) -> None:
+        skills = install.SRC / "skills"
+        spec = json.loads((skills / "atlas/evals/firing.json").read_text())
+        for name in spec["skills"]:
+            self.assertTrue((skills / name / "SKILL.md").is_file(), name)
+        self.assertLessEqual({case["expect"] for case in spec["cases"]}, set(spec["skills"]))
+
+    def test_cleanup_waits_for_approval(self) -> None:
+        for filename in ("codex/references/cli.md", "grill-codex/references/planning.md",
+                         "grill-codex/references/implementing.md", "root-cause/SKILL.md"):
+            with self.subTest(filename=filename):
+                text = (install.SRC / "skills" / filename).read_text()
+                self.assertNotRegex(text, r"読み終えた.*消す|worktree remove --force")
+                self.assertIn("一時データ", text)
+
+    def test_bun_lockfiles_trigger_dependency_checks(self) -> None:
+        paths = (install.SRC / "rules/dependency-security.md").read_text().split("---")[1]
+        for name in ("bun.lock", "bun.lockb"):
+            self.assertIn(f'"**/{name}"', paths)
+
+    def test_plugin_table_covers_enabled_plugins(self) -> None:
+        settings = json.loads((install.SRC / "settings.json").read_text())
+        readme = (install.REPO / "README.md").read_text()
+        table = readme.split("## プラグインと権限")[1].split("## ")[0]
+        for plugin, enabled in settings["enabledPlugins"].items():
+            if enabled:
+                self.assertIn(f"| {plugin.split('@')[0]} |", table)
+
+
+class StatusLineTest(unittest.TestCase):
+    def render(self, **fields) -> str:
+        with tempfile.TemporaryDirectory() as folder:
+            fields["workspace"] = {"current_dir": folder}
+            return subprocess.run([sys.executable, str(install.SRC / "statusline.py")],
+                                  input=json.dumps(fields), text=True, capture_output=True,
+                                  check=True).stdout
+
+    def test_model_and_effort_share_the_context_row(self) -> None:
+        row = self.render(model={"display_name": "Example"}, effort={"level": "medium"},
+                          context_window={"used_percentage": 38})
+        self.assertEqual(len(row.splitlines()), 1)
+        for item in ("Example", "medium", "38%"):
+            self.assertIn(item, row)
+
+    def test_partial_or_missing_session_fields(self) -> None:
+        self.assertEqual(self.render(), "")
+        self.assertIn("example-id", self.render(model={"id": "example-id"}, effort=None))
+        self.assertIn("high", self.render(model=None, effort={"level": "high"}))
+        self.assertNotIn("None", self.render(context_window={"used_percentage": 0}))
+
+    def test_display_name_cannot_insert_terminal_controls(self) -> None:
+        row = self.render(model={"display_name": "x\n\x1b[2Jtest"})
+        self.assertNotIn("\x1b[2J", row)
+        self.assertNotIn("\n", row)
 
 
 class SettingsTest(unittest.TestCase):

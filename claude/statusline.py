@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Claude Code の status line。stdin の JSON を読んで最大 4 行を返す。
 
-行の順序は git / ctx / 5h / 7d。値の無い行は丸ごと省く。
+行の順序は git / モデル・effort・ctx / 5h / 7d。値の無い行は丸ごと省く。
 
 bash の実装から移した。jq を 5 回起動していた分がそのまま消えるので、
 インタプリタ起動が重くなっても全体では速い（実測: 72ms -> 下記 verify で確認）。
@@ -211,14 +211,21 @@ def main() -> None:
     limits = data.get("rate_limits") or {}
     five = limits.get("five_hour") or {}
     seven = limits.get("seven_day") or {}
-    ctx = (data.get("context_window") or {}).get("used_percentage")
+    ctx = to_pct((data.get("context_window") or {}).get("used_percentage"))
+    model = data.get("model") or {}
+    name = model.get("display_name") or model.get("id")
+    effort = (data.get("effort") or {}).get("level")
+    session = ["".join(c for c in value if c.isprintable()) for value in (name, effort)
+               if isinstance(value, str) and value]
+    if ctx is not None:
+        session.append(format_bar(ctx))
 
     # Claude Code が渡す作業ディレクトリで git を評価する（cwd は保証されない）
     cwd = (data.get("workspace") or {}).get("current_dir") or None
 
     rows = [
         build_git(cwd),
-        format_bar(to_pct(ctx)) if to_pct(ctx) is not None else "",
+        "  ".join(session),
         build_line(to_pct(five.get("used_percentage")), five.get("resets_at"), "5h"),
         build_line(to_pct(seven.get("used_percentage")), seven.get("resets_at"), "7d"),
     ]

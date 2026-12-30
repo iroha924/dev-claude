@@ -24,7 +24,7 @@ git clone git@github.com:iroha924/dev-claude.git ~/Projects/dev-claude
 
 ## 設定を変える
 
-**編集するのはこのリポジトリの中のファイル。**`~/.claude` 側で直すと、`CLAUDE.md` と `rules/` は次に配るときに止まって反映されず、残りは `/rewind` で戻せなくなる。main へは PR で入れる。
+**編集するのはこのリポジトリの中のファイル。**`~/.claude` 側で直すと、`CLAUDE.md` と `rules/` は次に配るときに止まって反映されず、残りは `/rewind` で戻せなくなる。小さな文書修正は main に直接 push できる。挙動が変わるときは作業ブランチで検証する。
 
 | 変えたもの | 反映されるとき |
 |---|---|
@@ -50,14 +50,14 @@ git clone git@github.com:iroha924/dev-claude.git ~/Projects/dev-claude
 | `agent-config` | 設定を変える前に、過去の判断と編集する場所を確かめる | 「hook を入れたい」「rule を足したい」、設定が効かないとき |
 | `docs-author` | スキル・agent・rule を公式の書き方に沿って新しく作る | 「スキルを作りたい」「このルールはどこに書く？」 |
 | `docs-audit` | 設定ファイルを公式ドキュメントと突き合わせて点検する | `/docs-audit [対象]`、「CLAUDE.md が長すぎる」 |
-| `proposal-challenge` | 点検で出た提案に反論し、要らないものを落とす | `deep-audit` の途中 |
-| `deep-audit` | このリポジトリ全体を点検して直す（commit はしない）。**ここで起動したときだけ使える** | `/deep-audit`。設定をまとめて変えた後、久しぶりに触るとき |
+| `proposal-challenge` | このリポジトリ専用。点検の提案を実ファイルと照合する | `deep-audit` の途中 |
+| `deep-audit` | このリポジトリ専用。点検結果と改善案を会話に返す | `/deep-audit`。最新の公式推奨も調べるときは `/deep-audit latest` |
 
 戻しにくい変更とは、schema・マイグレーション・データの書き込み・権限・公開契約・リリース・セキュリティに触れるもの。
 
 ## agent
 
-Claude が別の文脈で作業させる相手。ふだんは Claude が自分で進め、次の 2 つの場面だけ振る。
+Claude が別の文脈で作業させる相手。ふだんは Claude が自分で進め、次の 2 役に必要なときだけ振る。Shiryo 資料の照合は同梱の `shiryo:reviewer` に任せる。
 
 | agent | できること | 動くきっかけ |
 |---|---|---|
@@ -75,16 +75,23 @@ Claude が別の文脈で作業させる相手。ふだんは Claude が自分�
 
 下の 3 つは `claude/rules/` にある。
 
+## モデルや手順を変えたときの比較
+
+`python3 tests/eval_workflow.py --repeat 2` は Claude の利用枠を使う。ツールを無効にして規範と設問を渡し、
+承認回数、削除・投稿の判断、委任先、監査範囲、途中レビューを比べる。変更前の比較には `--root <変更前の作業ツリー>` を付け、
+モデル、正誤、時間、出力トークンを記録する。`--effort high` でも比較できる。
+これは判断の検査で、ツールの権限や自動起動は別に検証する。
+
 ## 自動で動くもの
 
 | もの | 動くとき | すること |
 |---|---|---|
 | git hook `pre-commit` | このリポジトリで commit する前 | `tests/test_install.py` を流す。**落ちると commit できない** |
 | git hook `post-commit` `post-merge` `post-rewrite` `post-checkout` | commit・merge・rebase・ブランチの切り替えの後 | `~/.claude` へ配り直す |
-| CI（`.github/workflows/test.yml`） | PR と main への push | 同じテストを流す。通らないと merge できない |
+| CI（`.github/workflows/test.yml`） | PR と main への push | 同じテストを流す。直接 push できるので、実行結果も確認する |
 | sphica のフック | 会話の開始、依頼の送信、ファイルの読み書きなど | 会話を記録し、関係する過去の決定を Claude に渡す |
 | codex のフック | 会話の開始・終了、応答の終わり | Codex との接続を片付ける。応答のレビューは既定では切ってあり、`/codex:setup` で切り替える |
-| ステータスライン | Claude Code の画面の下に常に表示 | git の状態、文脈の使用量、5 時間と 7 日の利用枠 |
+| ステータスライン | Claude Code の画面の下に常に表示 | git の状態、モデルとセッションの effort、文脈の使用量、5 時間と 7 日の利用枠 |
 
 **このリポジトリ自身は、Claude Code のフックを置いていない。**理由と、置いてよい条件は [docs/decisions.md](docs/decisions.md) の「フックを置く条件」。
 
@@ -92,6 +99,7 @@ Claude が別の文脈で作業させる相手。ふだんは Claude が自分�
 
 | プラグイン | できること |
 |---|---|
+| shiryo | 日本語の HTML 資料の作成と照合。`/shiryo:report`、`/shiryo:review` |
 | sphica | 過去の会話から決定を記録し、探す。`/sphica:trace`、`/sphica:review` |
 | codex | Codex に調査や修正を任せる。`/codex:rescue` |
 | context7 | ライブラリの最新のドキュメントを引く |
@@ -112,7 +120,7 @@ Claude Code 本体のレビューは `/code-review high <PR番号>`。このレ�
 | 場所 | 中身 | 配るか |
 |---|---|---|
 | `claude/` | 配る設定のすべて | `CLAUDE.md` と `rules/` はコピー、残りは symlink |
-| `.claude/` | このリポジトリ専用の設定と `deep-audit` | 配らない |
+| `.claude/` | 専用の設定と `deep-audit`、`proposal-challenge` | 配らない |
 | `install.py`、`githooks/` | 配る仕組み。`githooks/` は `install.py` が書き出す | 配らない |
 | `tests/` | commit と CI で流すテストと、`writing-quality` の評価 | 配らない |
 | `docs/` | 判断の記録 | 配らない |
