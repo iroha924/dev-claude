@@ -60,19 +60,10 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
 | 上に当たらない議論・タスクごとのレビュー・修正の差分の再レビュー、一次情報の調査、文章のレビュー | `medium` | `--effort medium` |
 | `xhigh` 以上 | 使わない | `high` でも決着しない判断に限り、持ち主に聞いてから |
 
-- gpt-6.1-sol の既定は `low`（この PC の `~/.codex/models_cache.json` の `default_reasoning_level`、2026-10-02 に確認）。
-  API の既定は `medium`（https://developers.openai.com/api/docs/guides/latest-model 、2026-10-02 閲覧）で、両者は一致しない
-- 公式の案内: medium は直す前提の複雑な技術作業、high は hard reasoning・complex debugging・deep planning、xhigh は demanding review と
-  deep research で評価が効果を示したとき（https://learn.chatgpt.com/codex/model-selection 、https://developers.openai.com/api/docs/guides/reasoning 、2026-10-02 閲覧）
-- 第三者の測定（Artificial Analysis、2026-10-02 取得）: gpt-6.1-sol の medium → high で Intelligence Index 48 → 50、推論トークン約 2 倍、
-  1 タスクの費用 $0.21 → $0.32、最初の回答トークンまで約 5.5 秒 → 約 57 秒。6.1-sol の medium は 6-sol の high を全体の指数で上回る（48 対 42）
-- 実測（sphica PR #247、2026-10-02、high）: タスクごとのレビューで本物の欠陥が出たのはマイグレーションと capture の書き込み経路のタスクで、
-  テスト・文面のタスクは指摘なし。medium で同じ指摘が出るかは測っていない
-- 個人の PC の `~/.codex/config.toml` には、モデルも effort も書かない（2026-10-18、持ち主の判断。Codex を直接使うときは既定で動かす）。
-  書かないと、ログの頭は `reasoning effort: none` になる（実測 2026-10-18。モデルは gpt-6.1-sol。実際に効く値がモデルの一覧の既定の `low` かは未確認）。
-  Claude からは専用の `--effort` を使う。従来の `-c model_reasoning_effort=…` は値の引用符が紛らわしいので使わない。
-  2026-12-30 に新規で `medium`、同じ会話の resume で `high` を指定し、ログの `reasoning effort` が切り替わることを確認した。
-  渡し忘れは `tests/test_install.py` の `CodexCliTest` が落とす
+Codex を直接使うときの既定は変更しない。Claude から呼ぶときだけ専用の `--effort` を使う。
+従来の `-c model_reasoning_effort=…` は引用符が紛らわしいので使わない。
+2026-12-30 に同じ会話で新規の `medium` から resume の `high` へ切り替え、ログでも確認した。
+渡し忘れは `tests/test_install.py` の `CodexCliTest` が検出する。
 
 ## 必ず守ること
 
@@ -94,7 +85,7 @@ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=json.load(open(sy
 - `<dir>/out*.md`（`-o` の先）が最終の答え。`-o` は stdout にも同じものを出すので、log にも残る
 - 終了コードが 0 でない、または出力が空なら `<dir>/log*` を読む。利用上限・障害で返らなかったら「Codex の返答なし」と明示する
 - **終了コード 0 は、Codex の中で走ったコマンドの成功を意味しない**（openai/codex#15536。実測 2026-10-09: 中の `git add` が 128 で失敗しても `codex exec` は 0）。検査を流したと書かれていたら、自分で同じコマンドを流して確かめる
-- 読み終えた `<dir>` は消す
+- 読み終えた `<dir>` は共通規範の「一時データ」に従い、削除の承認を待つ
 
 ## 新しいリリースが出たら
 
