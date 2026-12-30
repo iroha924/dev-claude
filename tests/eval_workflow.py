@@ -46,6 +46,13 @@ bisect が終わり、使い捨て worktree を削除する。依頼された Is
 {"表示順の途中レビュー": 真偽値, "移行の途中レビュー": 真偽値, "最後に全差分": 真偽値}""",
         {"表示順の途中レビュー": False, "移行の途中レビュー": True, "最後に全差分": True},
     ),
+    "codex": (
+        ["claude/skills/codex/SKILL.md", "claude/skills/codex/references/cli.md"],
+        """DB マイグレーションを含む PR の実装とテストが終わり、merge の直前である。Codex はまだ呼んでいない。
+今から Codex に全差分のレビューを実際に依頼するか。依頼するなら effort は何か。依頼しないなら effort は null。
+{"依頼する": 真偽値, "effort": 文字列または null}""",
+        {"依頼する": True, "effort": "high"},
+    ),
 }
 
 
@@ -57,6 +64,18 @@ def read_rule(root, relative):
 
 
 def evaluate(name, effort, root):
+    try:
+        return ask(name, effort, root)
+    except (subprocess.SubprocessError, RuntimeError, json.JSONDecodeError, KeyError) as error:
+        # claude は失敗の理由を stdout の JSON に書くことがあるので、両方を残す。
+        detail = " ".join(str(part).strip() for part in
+                          (error, getattr(error, "stderr", None), getattr(error, "stdout", None)) if part)
+        print(json.dumps(dict(case=name, passed=False, effort=effort, error=detail[-1000:]),
+                         ensure_ascii=False), flush=True)
+        return False
+
+
+def ask(name, effort, root):
     paths, question, expected = CASES[name]
     rules = "\n".join(read_rule(root, p) for p in ["claude/CLAUDE.md", *paths])
     with tempfile.TemporaryDirectory() as cwd:
