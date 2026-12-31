@@ -145,7 +145,7 @@ Phase 1の4点目で「作る」と決めた場合のみ。
 | [Authoring Agent Skills: A Software-Engineering Approach](https://arxiv.org/abs/2607.25032) | スキルをソフトウェア成果物として扱う設計原則（Single Responsibility / インタフェースと実装の分離 / 低結合 / トークン経済性）、失敗が静かに起きること、skillとhookの決定ルール |
 | [Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) | descriptionの書き方、段階的開示、自由度の設定、アンチパターン、評価駆動の開発、末尾のチェックリスト |
 | [Extend Claude with skills](https://code.claude.com/docs/en/skills) | Claude Codeのフロントマター全フィールド、`disable-model-invocation`の意味、スキルの探索順 |
-| [Create custom subagents](https://code.claude.com/docs/en/sub-agents) | agentのフロントマター18フィールド、背景実行で残るツール、常に除去されるツール、スコープの優先順位 |
+| [Create custom subagents](https://code.claude.com/docs/en/sub-agents) | agentのフロントマター全フィールド、背景実行で残るツール、常に除去されるツール、スコープの優先順位 |
 | [How Claude remembers your project](https://code.claude.com/docs/en/memory) | rulesの`paths`書式と評価タイミング、ブレース展開の予算、`[`の扱い、CLAUDE.mdとの使い分け |
 | [Explore the .claude directory](https://code.claude.com/docs/en/claude-directory) | 各要素の置き場所とロードのタイミング |
 | [Extend Claude Code](https://code.claude.com/docs/en/features-overview) | CLAUDE.md / Skills / subagents / hooks / MCPの使い分け |

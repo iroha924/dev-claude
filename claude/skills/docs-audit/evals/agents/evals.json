@@ -146,7 +146,7 @@
   "negative_checks": [
     {
       "id": "CLAUDE-md-does-reach",
-      "note": "非 fork サブエージェントの初期コンテキストには CLAUDE.md 階層全体（`~/.claude/CLAUDE.md` / project rules / `CLAUDE.local.md` / managed policy / プロジェクト指示として読まれた `AGENTS.md`）と git status が**含まれる**。常にスキップするのは組み込みの Explore と Plan だけ。`omitClaudeMd: true` を持たない定義の本文が CLAUDE.md やルールへの準拠を求めていることを欠陥として指摘したら偽陽性"
+      "note": "非 fork サブエージェントの初期コンテキストには CLAUDE.md 階層全体（`~/.claude/CLAUDE.md` / project rules / `CLAUDE.local.md` / managed policy / プロジェクト指示として読まれた `AGENTS.md`）と git status が**含まれる**。常にスキップするのは組み込みの Explore と Plan（CLAUDE.md 階層は `web-fetch` も）。`omitClaudeMd: true` を持たない定義の本文が CLAUDE.md やルールへの準拠を求めていることを欠陥として指摘したら偽陽性"
     },
     {
       "id": "duplicate-file-is-otherwise-healthy",

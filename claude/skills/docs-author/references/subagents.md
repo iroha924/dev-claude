@@ -76,7 +76,7 @@ description: いつ委譲するか
 
 ファイル名と`name`は一致しなくてよい。同一性は`name`だけで決まる。
 
-任意フィールドは16個ある（全18フィールドから`name`と`description`を除く）。よく使うものと、見落とされやすいもの。
+ほかは任意で、全部の一覧は公式の[sub-agents](https://code.claude.com/docs/en/sub-agents)にある。よく使うものと、見落とされやすいもの。
 
 | フィールド | いつ使うか |
 |---|---|
@@ -138,8 +138,9 @@ expanded and loaded into context at launch」）。**`CLAUDE.md`が`@AGENTS.md`�
 | git status のスナップショット | 親のcontext window sizeの前提 |
 | `skills`フィールドでプリロードしたskillの全文 | |
 
-**常に読み飛ばすのはExploreとPlanだけ。**この2つはCLAUDE.mdもgit statusも読まない。
+**ExploreとPlanは、CLAUDE.mdもgit statusも読まない。**組み込みの`web-fetch`もCLAUDE.mdを読まない。
 サブエージェントごとにこれを変える手段は無いが、CLAUDE.md階層は`omitClaudeMd: true`（2026-09-19 に確認）で外せる。
+外しても、作業中に触ったサブディレクトリの`CLAUDE.md`と、一致した`paths`付きのruleは載る。
 git statusはセッション全体の`includeGitInstructions: false`で消える。
 
 したがって:
@@ -167,6 +168,6 @@ git statusはセッション全体の`includeGitInstructions: false`で消える
 ## 作った後
 
 1. `/docs-audit agents <path>`を回す
-2. **新しく`agents/`ディレクトリを作った場合は再起動が要る。**ディレクトリの監視は
-   セッション開始時に存在したものだけをカバーする。既存ディレクトリへの追加なら数秒で反映される
+2. 足した・直した定義は、再起動しなくても数秒で反映される。`--add-dir`で足したディレクトリの中と、
+   `--disable-slash-commands`で始めたセッションは監視されないので、再起動が要る
 3. 実際に委譲が起きるかを試す。descriptionを直すのはここから
