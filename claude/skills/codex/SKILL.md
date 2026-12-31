@@ -51,7 +51,8 @@ Claude 側の役（`researcher` と `prose-reviewer`）は `Bash` を持たな�
 1. 終了コードが 0 で、`-o` の出力が空でない
 2. JSON として読めて、スキーマの top-level の required が揃う（cli.md「返答の形」の 1 行）。読めなければ切れた出力か失敗時の自由文なので、
    「Codex の返答なし」として扱う。型と enum は検査し直さない（strict が保証する）
-3. レビューなら、`reviewed_scope.target` が頼んだ SHA / 範囲と一致し、`not_covered` と `failed_checks` の中身を差分とログで確かめる。
+3. レビューなら、`reviewed_scope.target` が頼んだ SHA / 範囲と一致することを確かめる。`covered` と `not_covered` を実際の差分に照らし、
+   説明のない抜けと `failed_checks` を調べる。確認できなかった範囲は未完了とする。
    **この照合を通るまで、`findings` が空でも「指摘なし」と読まない**
 
 - 利用上限・障害で返らなかったら「Codex のレビュー未完了」と明示する。**Codex の沈黙を合意に読み替えない**

@@ -97,11 +97,6 @@
     }
   },
   "language": "Japanese",
-  "modelSettings": {
-    "claude-opus-5-5": {
-      "effortLevel": "high"
-    }
-  },
   "pluginConfigs": {
     "sphica@sphica": {
       "options": {
