@@ -85,7 +85,7 @@ description: いつ委譲するか
 | `effort` | 固定したいとき。**測らずに固定しない** |
 | `background` | `true` で、Claude が前景で走らせたいときも背景に固定する。背景では残るツールが減る |
 | **`skills`** | **Skillをプリロードする正しい手段。**`tools: Skill`とは別物 |
-| **`memory`** | agent自身のauto memory。親のものは継承されない |
+| **`memory`** | agent自身のauto memory。親のものは継承されない。**付けると`tools`に無くても`Read` / `Write` / `Edit`が足され、memoryの外のファイルにも書ける。**読むだけのagentなら`memory`を付けないか、`disallowedTools`に`Write, Edit`を書く（memoryの更新もできなくなる） |
 | **`disallowedTools`** | 継承リストから個別に除去 |
 | **`isolation: worktree`** | 並列でファイルを書き換えるとき。それ以外は不要（コストがかかる） |
 | `maxTurns` | 無限ループの防止 |
