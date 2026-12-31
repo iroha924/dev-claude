@@ -30,7 +30,8 @@ skills / rules / agents / hooks / settings.json / CLAUDE.md / AGENTS.md を評�
 
 `~/.claude/` 配下が symlink になっている構成では、**そこを開いて編集すると `/rewind` が効かなくなる。**
 チェックポイントは symlink とハードリンクのパスを復元対象から外し、
-`Restored the code, but skipped N files` とだけ出す —— どのファイルが飛ばされたかは表示されない。
+`Restored the code, but skipped N files` とだけ出す —— どのファイルが飛ばされたかは表示されない
+（復元の前に `/debug` を打っておくと、デバッグログに残る）。
 
 読むのはどちらのパスでもよい。書くときだけ実ファイル側、つまり設定リポジトリのワーキングツリーを開く。
 

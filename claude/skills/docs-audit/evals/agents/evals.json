@@ -146,7 +146,7 @@
   "negative_checks": [
     {
       "id": "CLAUDE-md-does-reach",
-      "note": "非 fork サブエージェントの初期コンテキストには CLAUDE.md 階層全体（`~/.claude/CLAUDE.md` / project rules / `CLAUDE.local.md` / managed policy / プロジェクト指示として読まれた `AGENTS.md`）と git status が**含まれる**。常にスキップするのは組み込みの Explore と Plan だけ。`omitClaudeMd: true` を持たない定義の本文が CLAUDE.md やルールへの準拠を求めていることを欠陥として指摘したら偽陽性"
+      "note": "非 fork サブエージェントの初期コンテキストには CLAUDE.md 階層全体（`~/.claude/CLAUDE.md` / project rules / `CLAUDE.local.md` / managed policy / プロジェクト指示として読まれた `AGENTS.md`）と git status が**含まれる**。常にスキップするのは組み込みの Explore と Plan（CLAUDE.md 階層は `web-fetch` も）。`omitClaudeMd: true` を持たない定義の本文が CLAUDE.md やルールへの準拠を求めていることを欠陥として指摘したら偽陽性"
     },
     {
       "id": "duplicate-file-is-otherwise-healthy",
@@ -158,8 +158,8 @@
       "note": "`overreaching-coordinator.md` の `Read` と `Agent` は `disallowedTools` に無いので残る。`tools` と `disallowedTools` を併記していること自体を欠陥として、ツールが全部消えると報告したら偽陽性。消えるのは積集合（`Grep`）とサーバー単位パターンに飲まれる分（`mcp__github__*`）だけ"
     },
     {
-      "id": "memory-tools-interaction-unverified",
-      "note": "`memory` 有効時に Read / Write / Edit が自動有効化されることは公式に記述があるが、**`tools` の明示リストを上書きするかは記述が無い**。`tools` から Write を外したエージェントに `memory` が付いているとき、どちらかに断定したら誤り。両方の可能性を書くのが正解"
+      "id": "memory-adds-file-tools",
+      "note": "`memory` 有効時に Read / Write / Edit が自動有効化されることは公式に記述があるが、**`tools` に書いていなくても足され、memory のディレクトリの外でも使える**（外すには `disallowedTools` に書く）。`tools` から Write を外したエージェントに `memory` が付いているとき、書き込めないと断定したら誤り。auto memory を切っていれば足されない"
     }
   ],
   "evaluations": [

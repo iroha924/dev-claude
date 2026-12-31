@@ -53,7 +53,7 @@
 
 Claude Code の mod（プラグインの `hooks/hooks.json` の `modules` が指す JS / TS）は、`tool.check` で権限ルールとフックの判定を置き換えられる。**この構成では、上の `deny` も置き換えられる**（2026-10-13 に実測）。
 
-- deny を mod より上に置く組み込みのガードは、managed settings のある PC か、Team / Enterprise でサインインしているときだけ読み込まれる（[permissions](https://code.claude.com/docs/en/permissions)）。個人の PC はどちらでもない
+- deny を mod より上に置く組み込みのガードは、managed settings か `managed-mcp.json` のある PC か、Team / Enterprise でサインインしているときだけ読み込まれる（[permissions](https://code.claude.com/docs/en/permissions)）。個人の PC はどちらでもない
 - mod が承認した操作は、auto mode の検査を受けずに実行される。mod 自身のファイル操作とプロセスの起動にも `deny` は効かない（[Manage mods](https://code.claude.com/docs/en/plugins/mods/admin)）
 - 有効なプラグインに mod は無い（2026-12-19 に確認）。更新で足されうるので、`/deep-audit` が毎回数える
 - **プラグインを足す前に `claude plugin validate <ディレクトリ>` を流す。**`hooks:` に `tool.check` があれば、その mod は `deny` を上書きできる。`calls:` にファイル操作（`$.fs`）やプロセスの起動（`$.process`）があれば、そこにも `deny` は効かない
@@ -174,7 +174,7 @@ Codex の設定は `iroha924/dev-codex` に分け、2 つのリポジトリは�
 
 **`CLAUDE.md` と `rules/` だけコピーで配り、残りは symlink にする。**Cowork は、作業ディレクトリの外を指す symlink のこの 2 つを、エラーを出さずに読み飛ばす。スキルと agent は 1 つずつ張る。`~/.claude/skills` には外部から入れたスキルも同居するため。
 
-**編集はリポジトリ側で行う。**`~/.claude` 側の symlink を編集すると、`/rewind` がそのファイルを復元しない。件数の警告だけが出て、どのファイルかは分からない（[Checkpointing](https://code.claude.com/docs/en/checkpointing)）。サブエージェントが行った編集も、原則として復元されない。
+**編集はリポジトリ側で行う。**`~/.claude` 側の symlink を編集すると、`/rewind` がそのファイルを復元しない。件数の警告だけが出て、どのファイルかは、復元の前に `/debug` を打っておかないと分からない（[Checkpointing](https://code.claude.com/docs/en/checkpointing)）。サブエージェントが行った編集も、原則として復元されない。
 
 **自分が配ったものだけを上書き・削除する。**目印は `~/.claude/.hir4ta-manifest.json` の記録と、このリポジトリの中を指す symlink。同じ名前の別のものは `~/.hir4ta-backup/` へ移し、ほかはその場に残す。`hir4ta` は、リポジトリの名前を変える前のまま使っている。
 

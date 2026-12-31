@@ -86,7 +86,7 @@
 |---|---|---|
 | 書いたのに守られない | rule / CLAUDE.mdに強制を期待している | hook / permissionsへ移す |
 | 使わないセッションでもコンテキストを食う | 手順をrule / CLAUDE.mdに書いている | skillへ移す |
-| agentが期待した道具を使わない | 背景実行で削られている | メイン会話に戻すか、`background`を明示 |
+| agentが期待した道具を使わない | 背景実行で削られている | メイン会話に戻す。`context: fork`のスキルなら`background: false`でもよい。agentの`background`は背景に固定する`true`だけなので、書いてもツールは戻らない |
 | 発火しない | skillのdescriptionが弱い、または`disable-model-invocation` | descriptionを直すか、明示起動に切り替える |
 | 他のメンバーから不評 | 個人の好みをprojectスコープに置いた | userスコープへ移す |
 
