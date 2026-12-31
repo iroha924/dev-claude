@@ -104,7 +104,6 @@ Claude が別の文脈で作業させる相手。ふだんは Claude が自分�
 | sphica | 過去の会話から決定を記録し、探す。`/sphica:trace`、`/sphica:review` |
 | codex | Codex に調査や修正を任せる。`/codex:rescue` |
 | context7 | ライブラリの最新のドキュメントを引く |
-| serena | コードを関数や型の単位で探す・直す |
 | frontend-design | 画面のデザイン |
 | code-review | PR のレビュー（`/code-review:code-review`） |
 
@@ -130,7 +129,7 @@ Claude Code 本体のレビューは `/code-review high <PR番号>`。このレ�
 このリポジトリに入れていないもの:
 
 - `~/.claude/project-configs/`（平文のパスワードを含む）
-- 外部から入れたスキル（`sentry-cli` など）。`npx skills` が管理していて、消すときは `npx skills remove <名前> -g`
+- 外部から入れたスキル（`find-skills` など）。`npx skills` が管理していて、消すときは `npx skills remove <名前> -g`
 - auto memory（Claude が会話から自動で残すメモ。PC ごとに別）
 
 ## 困ったとき
