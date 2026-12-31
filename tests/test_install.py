@@ -808,7 +808,7 @@ class VersionPinTest(unittest.TestCase):
                     self.assertEqual(found, {"docs/results/a.md", "docs/icons/a.md", "docs/a.md"})
 
     def test_leaves_other_numbers(self) -> None:
-        for text in ("`@<sha>  # v1.2.3`", "Python 3.9", "gpt-6.1-sol", "2026-10-09", "node 20.11.1", "Opus 5.5"):
+        for text in ("`@<sha>  # v1.2.3`", "Python 3.9", "gpt-6.1-sol", "2026-10-09", "node 20.11.1", "Opus 5.6"):
             self.assertEqual(version_pins(text), [], text)
 
 
