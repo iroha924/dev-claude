@@ -26,7 +26,7 @@ git clone https://github.com/iroha924/dev-claude.git ~/Projects/dev-claude
 
 ## 設定を変える
 
-**編集するのはこのリポジトリの中のファイル。**`~/.claude` 側で直すと、`CLAUDE.md` と `rules/` は次に配るときに止まって反映されず、残りは `/rewind` で戻せなくなる。小さな文書修正は main に直接 push できる。挙動が変わるときは作業ブランチで検証する。
+**編集するのはこのリポジトリの中のファイル。**`~/.claude` 側で直すと、`CLAUDE.md` と `rules/` は次に配るときに止まって反映されず、残りは `/rewind` で戻せなくなる。main は PR でしか変えられず、CI の `test` が通らないと merge できない。毎週月曜に、公式資料と突き合わせた変更の PR が届くことがある（[docs/decisions.md](docs/decisions.md) の「設定の点検は週に 1 回、クラウドで行う」）。
 
 | 変えたもの | 反映されるとき |
 |---|---|
@@ -89,7 +89,7 @@ Claude が別の文脈で作業させる相手。ふだんは Claude が自分�
 |---|---|---|
 | git hook `pre-commit` | このリポジトリで commit する前 | `tests/test_install.py` を流す。**落ちると commit できない** |
 | git hook `post-commit` `post-merge` `post-rewrite` `post-checkout` | commit・merge・rebase・ブランチの切り替えの後 | `~/.claude` へ配り直す |
-| CI（`.github/workflows/test.yml`） | PR と main への push | 同じテストを流す。直接 push できるので、実行結果も確認する |
+| CI（`.github/workflows/test.yml`） | PR と main への push | 同じテストを流す。**落ちると merge できない** |
 | sphica のフック | 会話の開始、依頼の送信、ファイルの読み書きなど | 会話を記録し、関係する過去の決定を Claude に渡す |
 | codex のフック | 会話の開始・終了、応答の終わり | Codex との接続を片付ける。応答のレビューは既定では切ってあり、`/codex:setup` で切り替える |
 | ステータスライン | Claude Code の画面の下に常に表示 | git の状態、モデルとセッションの effort、文脈の使用量、5 時間と 7 日の利用枠 |
