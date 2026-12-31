@@ -129,7 +129,7 @@ Claude Code 本体のレビューは `/code-review high <PR番号>`。このレ�
 このリポジトリに入れていないもの:
 
 - `~/.claude/project-configs/`（平文のパスワードを含む）
-- 外部から入れたスキル（`find-skills` など）。`npx skills` が管理していて、消すときは `npx skills remove <名前> -g`
+- 外部から入れたスキル。`npx skills` で入れたものを消すときは `npx skills remove <名前> -g`
 - auto memory（Claude が会話から自動で残すメモ。PC ごとに別）
 
 ## 困ったとき
