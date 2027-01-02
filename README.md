@@ -98,7 +98,7 @@ Claude が別の文脈で作業させる相手。ふだんは Claude が自分�
 
 | プラグイン | できること |
 |---|---|
-| kotoba | 日本語の文章を書く・直す・レビューする。`/kotoba:write`、`/kotoba:review`。GitHub では公開していないので、使う PC ごとに手元のフォルダーから `claude plugin marketplace add` で登録する |
+| kotoba | 日本語の文章を書く・直す・レビューする。`/kotoba:write`、`/kotoba:review` |
 | shiryo | 構成図・フロー図・シーケンス図を含む日本語の HTML 資料の作成と照合。`/shiryo:report`、`/shiryo:review` |
 | sphica | 過去の会話から決定を記録し、探す。`/sphica:trace`、`/sphica:review` |
 | codex | Codex に調査や修正を任せる。`/codex:rescue` |

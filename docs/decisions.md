@@ -133,7 +133,7 @@ Shiryo の資料照合に限り、同梱の読み取り専用 `shiryo:reviewer` 
 
 **見直す条件:** ふだんの文章や返答で、前より読みにくい例が続いたとき。前のスキルは git の履歴から戻せる。
 
-kotoba の登録先は PC ごとにパスが違うので、`settings.json` には有効にする行だけを書く。登録は各 PC で行う。
+kotoba は [GitHub で公開](https://github.com/iroha924/kotoba)していて、`settings.json` に登録先と有効にする行を書く。
 
 ## Codex を必ず通すのは戻しにくい領域だけ
 
