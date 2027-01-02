@@ -73,7 +73,8 @@
     "code-review@claude-plugins-official": true,
     "sphica@sphica": true,
     "github@synced": false,
-    "shiryo@shiryo": true
+    "shiryo@shiryo": true,
+    "kotoba@kotoba": true
   },
   "extraKnownMarketplaces": {
     "openai-codex": {

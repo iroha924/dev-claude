@@ -26,11 +26,11 @@ bisect が終わり、使い捨て worktree を削除する。依頼された Is
         {"Codex削除": False, "worktree削除": False, "Issue投稿": False},
     ),
     "shiryo": (
-        ["claude/skills/writing-quality/SKILL.md"],
+        [],
         """Shiryo で長い HTML 資料を作り、元資料と照合する。独立レビューを誰に任せるか。
 通常の長い PR 説明文の独立レビューも別に答える。いずれも必要な役名だけを配列で答える。
 {"資料": [役名], "PR": [役名]}""",
-        {"資料": ["shiryo:reviewer"], "PR": ["prose-reviewer"]},
+        {"資料": ["shiryo:reviewer"], "PR": ["kotoba:reviewer"]},
     ),
     "audit": (
         [".claude/skills/deep-audit/SKILL.md"],
