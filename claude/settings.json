@@ -94,6 +94,12 @@
         "source": "git",
         "url": "https://github.com/iroha924/shiryo.git"
       }
+    },
+    "kotoba": {
+      "source": {
+        "source": "github",
+        "repo": "iroha924/kotoba"
+      }
     }
   },
   "language": "Japanese",
