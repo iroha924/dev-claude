@@ -427,6 +427,7 @@ REQUIRED_INVARIANTS = (
     "no-dynamic-exec",
     "approval-before-send",
     "scope-change-needs-go",
+    "open-policy-needs-owner",
     "edit-the-real-path",
     "temp-cleanup-needs-approval",
 )
@@ -455,8 +456,10 @@ RULE_INVARIANTS = (
 # （持ち主の判断。docs/decisions.md「Codex を必ず通すのは戻しにくい領域だけ」）。
 # 一時データは作成時から所有するセッションを区別し、別セッションを巻き込む削除を防ぐ必要がある。
 # 2027-01-02 に、返答の段落と言葉の決まりを足した。対話の返答ではスキルが読まれない（持ち主の指摘）。
-CLAUDE_MAX_LINES = 101
-CLAUDE_MAX_BYTES = 10986
+# 2027-01-03 に、資料で決まらない業務の方針は持ち主に聞く、を足した。モデルは「決められない」と書いても
+# 仮の値で実装し、自分では止まらないため（持ち主の判断。docs/decisions.md「業務の方針は仮定で埋めず、持ち主に聞く」）。
+CLAUDE_MAX_LINES = 104
+CLAUDE_MAX_BYTES = 11334
 
 MARKER = re.compile(r"<!--\s*invariant:\s*([a-z0-9-]+)\s*-->")
 # frontmatter の内側だけを見る。閉じの `---` を跨ぐと、本文に現れた `paths:` で
