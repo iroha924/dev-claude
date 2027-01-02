@@ -42,7 +42,6 @@ git clone https://github.com/iroha924/dev-claude.git ~/Projects/dev-claude
 
 | スキル | できること | 動くきっかけ |
 |---|---|---|
-| `writing-quality` | 人に読まれる文章を書く・直す・見る | PR や issue を作る直前、「返信の文面を考えて」「この文章を書き直して」 |
 | `code-comments` | コードのコメントを、後から読む人に必要なことだけに絞る | コメントを書く・直すとき |
 | `review-triage` | 受け取ったレビュー指摘を、直すものと見送るものに分ける | 「レビューが来た」「この指摘どうする」 |
 | `root-cause` | `git bisect` で、壊れた原因のコミットを探す | bisect を始める前 |
@@ -58,12 +57,11 @@ git clone https://github.com/iroha924/dev-claude.git ~/Projects/dev-claude
 
 ## agent
 
-Claude が別の文脈で作業させる相手。ふだんは Claude が自分で進め、次の 2 役に必要なときだけ振る。Shiryo 資料の照合は同梱の `shiryo:reviewer` に任せる。
+Claude が別の文脈で作業させる相手。ふだんは Claude が自分で進め、必要なときだけ次の役に振る。文章のレビューは `kotoba:reviewer`、Shiryo 資料の照合は `shiryo:reviewer` に任せる（どちらもプラグインに同梱）。
 
 | agent | できること | 動くきっかけ |
 |---|---|---|
 | `researcher` | 公式ドキュメントなど、リポジトリの外を調べる。コマンドは実行できない | 大量に読む調べものがあるとき |
-| `prose-reviewer` | 書いた本人ではない目で文章を見る | `writing-quality` で、長い文章や重要な文章を書いたとき |
 
 ## 規範とルール
 
@@ -100,6 +98,7 @@ Claude が別の文脈で作業させる相手。ふだんは Claude が自分�
 
 | プラグイン | できること |
 |---|---|
+| kotoba | 日本語の文章を書く・直す・レビューする。`/kotoba:write`、`/kotoba:review`。GitHub では公開していないので、使う PC ごとに手元のフォルダーから `claude plugin marketplace add` で登録する |
 | shiryo | 構成図・フロー図・シーケンス図を含む日本語の HTML 資料の作成と照合。`/shiryo:report`、`/shiryo:review` |
 | sphica | 過去の会話から決定を記録し、探す。`/sphica:trace`、`/sphica:review` |
 | codex | Codex に調査や修正を任せる。`/codex:rescue` |
@@ -122,7 +121,7 @@ Claude Code 本体のレビューは `/code-review high <PR番号>`。このレ�
 | `claude/` | 配る設定のすべて | `CLAUDE.md` と `rules/` はコピー、残りは symlink |
 | `.claude/` | 専用の設定と `deep-audit`、`proposal-challenge` | 配らない |
 | `install.py`、`githooks/` | 配る仕組み。`githooks/` は `install.py` が書き出す | 配らない |
-| `tests/` | commit と CI で流すテストと、`writing-quality` の評価 | 配らない |
+| `tests/` | commit と CI で流すテスト | 配らない |
 | `docs/` | 判断の記録 | 配らない |
 | `zenn/` | Zenn の記事を書くときの決めごと | 配らない |
 

@@ -454,8 +454,9 @@ RULE_INVARIANTS = (
 # 2026-10-11 に、Codex を通す場面を戻しにくい領域の計画とレビューへ絞り、規模によらない調べものの並行を外した
 # （持ち主の判断。docs/decisions.md「Codex を必ず通すのは戻しにくい領域だけ」）。
 # 一時データは作成時から所有するセッションを区別し、別セッションを巻き込む削除を防ぐ必要がある。
+# 2027-01-02 に、返答の段落と言葉の決まりを足した。対話の返答ではスキルが読まれない（持ち主の指摘）。
 CLAUDE_MAX_LINES = 101
-CLAUDE_MAX_BYTES = 10984
+CLAUDE_MAX_BYTES = 10986
 
 MARKER = re.compile(r"<!--\s*invariant:\s*([a-z0-9-]+)\s*-->")
 # frontmatter の内側だけを見る。閉じの `---` を跨ぐと、本文に現れた `paths:` で
@@ -739,9 +740,9 @@ VERSION_PINS = (
     re.compile(r"(?<![0-9A-Za-z_.])v?2\.\d+\.\d{3}(?![0-9A-Za-z_.])"),
     re.compile(r"(?<![0-9A-Za-z_.])v?0\.1\d{2}\.\d+(?![0-9A-Za-z_.])"),
 )
-# 当時の事実の記録（計画と評価の実行記録）と記事は書き換えない。fixtures はわざと作った材料。
+# 当時の事実の記録（計画）と記事は書き換えない。fixtures はわざと作った材料。
 # 除外はこれだけにする。text_files() の除外（results・icons の場所を問わない、大きいファイル）は使わない。
-VERSION_PIN_EXEMPT = (".claude/plans/", "tests/writing-quality/results/", "zenn/")
+VERSION_PIN_EXEMPT = (".claude/plans/", "zenn/")
 
 
 def version_pin_files() -> list[Path]:
@@ -794,7 +795,7 @@ class VersionPinTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory)
             names = ("docs/results/a.md", "docs/icons/a.md", "skills/x/fixtures/a.md", ".claude/plans/a.md",
-                     "tests/writing-quality/results/a.md", "zenn/a.md", "docs/a.md")
+                     "zenn/a.md", "docs/a.md")
             for name in names:
                 (repo / name).parent.mkdir(parents=True, exist_ok=True)
                 (repo / name).write_text("x\n")
